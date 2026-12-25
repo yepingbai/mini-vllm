@@ -60562,3 +60562,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 切片：449 个文件、7027 个用例（7015 + 12）全绿。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.292 150756 —— 量测计数的关系已有臂在读（撤回，no_unread_variable）
+
+- 取锁 15:07:56，分支 `bench-dev-improved-150756-agent1`，基线 `a72607208`。
+- 探测（只读）：每条提案用 `binds`（真正摆在一起比的样本数）与 `breaks`（其中对不上的条数）交代量测。
+  扫 438 条把两者都写成整数的提案：没有一条 `breaks` 超过 `binds`、也没有负数，0 破。据此写了一条
+  只读臂 `_measured_breaks_is_bounded_by_its_binds_unbound` 和 12 个用例，施工提交 `73acd38d5`
+  （T+0m46s，在 T+6 盒内）。
+- 切片跑红两处才发现：`tests/test_check_release_state_proposal_measurement.py` 早已在测同一条关系，
+  臂 `_proposal_measurement_counts_its_own_binding_unbound`（22544 行）读的正是这对计数，而且更严
+  （还要求 `binds` 必须为正）。这正是本轮可变变量并不存在——不是新关系，是已有关系的重复实现。
+- 处置：`git checkout a72607208 -- scripts/check_release_state.py` 并删掉新测试模块，撤回提交 `88220cbc3`，
+  `scripts/` 与 `tests/` 相对基线**逐字节相同**，timed path 未动。ledger `decision: rejected`、
+  `failure_reasons: ["no_unread_variable"]`、`proposal_id: null`、`tl_signoff: REJECTED`。
+- 同轮被否的提案：`transcribed` 布尔形状（383 处 0 破，与 p1 同属字段形状族）；`deferred_findings`
+  条目为字符串且轮次号存在（424 项非字符串、24 处轮次号无对应 ledger 行）；`ceiling_estimate`
+  字符串（319 处里 6 处非字符串）。
+- 切片无代码变化：450 个文件、7027 个用例全绿。版本链不推进（仍 v011），B8 仍为 `78.76`。

@@ -1,0 +1,29 @@
+{
+  "base_sha": "a726072086ac7e00163dd3374436e48ead25c279",
+  "baseline": {
+    "files": 450,
+    "passed": 7027
+  },
+  "branch": "bench-dev-improved-150756-agent1",
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope150756.txt)",
+  "errors": 0,
+  "exit_code": 0,
+  "failed": 0,
+  "files": 450,
+  "new_tests": 0,
+  "note": "本轮施工被撤回（22544 行的既有臂已读同一关系）：scripts/tests 与基线逐字节相同，文件数 450、用例 7027",
+  "passed": 7027,
+  "predicted": 7027,
+  "run_id": "150756",
+  "scope_file": "/tmp/scope150756.txt",
+  "skipped": 0,
+  "suite_size": 7027,
+  "published": {
+    "final_head": "121c24a1f0eea575d68b25cbfa61fc23a47fc717",
+    "final_tree": "119205f4c36c0cee11f695a9675023d47a9ababa",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-150756-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "base_sha": "a726072086ac7e00163dd3374436e48ead25c279",
+  "branch": "bench-dev-improved-150756-agent1",
+  "changed_files": [
+    "benchmarks/ledger/150756.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/150756/no_gate.json",
+    "benchmarks/results/gates/150756/proposals.json",
+    "benchmarks/results/gates/150756/proposals_decision.json",
+    "benchmarks/results/gates/150756/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "cycle": "150756",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_unread_variable"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "none kept: the relation built this cycle was already read by an existing arm",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": null,
+    "filed": [
+      "150756-p1",
+      "150756-p2",
+      "150756-p3",
+      "150756-p4"
+    ],
+    "record": "benchmarks/results/gates/150756/proposals_decision.json"
+  },
+  "reason": "no unread variable: the one relation this cycle built (a probe's breaks may not exceed the binds it reports; 438 proposals, 0 breaks) is already read by _proposal_measurement_counts_its_own_binding_unbound at line 22544, which also requires binds to be positive -- the construction was reverted in 88220cbc3 and scripts/tests are byte-identical to the base revision, so nothing landed and the timed path is untouched",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/150756/pytest.json",
+    "failed": 0,
+    "files": 450,
+    "passed": 7027
+  },
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

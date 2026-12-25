@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-150756-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-25T15:08:00+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_unread_variable"
+  ],
+  "gate_artifact": "benchmarks/results/gates/150756/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "本轮唯一可变关系（量测的 breaks 不得超过 binds，438 条 0 破）施工后才发现已由 _proposal_measurement_counts_its_own_binding_unbound（22544 行）读着且更严，故按 no_unread_variable 撤回（88220cbc3），scripts/tests 与基线逐字节相同；另测 transcribed 383 处 0 破（同族）、deferred_findings 424 项非字符串且 24 处轮次号不存在、ceiling_estimate 6 处非字符串；无 perf 主张",
+  "perf_index": null,
+  "proposal_id": null,
+  "provenance": null,
+  "reason": "no_unread_variable",
+  "rounds": null,
+  "run_id": "150756",
+  "schema_version": 1,
+  "tl_approval": "REJECTED:no-unread-variable",
+  "tl_signoff": "REJECTED"
+}
