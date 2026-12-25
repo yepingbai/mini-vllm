@@ -60760,3 +60760,26 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.301 194631 —— lane 的 hypothesis 必须是自己的断言
+
+- 取锁 19:46:31，分支 `bench-dev-improved-194631-agent1`，基线 `3dbf63c76`。
+- 探测（只读）：旧的按 lane 拆开的记录（一轮八条）开头是 `hypothesis`——worker 提出来要检验的那条可证
+  伪断言。这个键比档案大部分内容都新，模板一抄就空着；而八条 lane 写同一句，等于一个发现被登记了八
+  次，不是八条 lane。**此前没有任何臂读过 `hypothesis`**（它只出现在 `lane_pN.json` 这类文件里）。
+- 先否掉四条同轮提案：`perf_index` 等于 `b8_tok_s / b8_baseline_tok_s`（16 份里 **16 份都不等**，比值
+  另有一层口径）；`accuracy.exact` 等于 `accuracy.total`（32 份 0 破，但 accuracy 一族已有四条臂）；
+  `accuracy.total` 等于 12（把标准里的常数抄成臂，且与前一条重叠）；`one_variable` 是布尔值
+  （438 份是布尔，**350 份写成字符串**）。
+- 剩下的 `hypothesis`：**529 份全部非空**；同轮登记两条以上断言的 **66 轮没有一轮重复同一句**，0 破。
+- 新臂 `_hypothesis_is_the_lane_s_own_claim_unbound`（插在
+  `_proposal_why_is_its_own_sentence_unbound` 之前，接线紧随
+  `bad_proposal_why_is_its_own_sentence`，消息紧随其元组之后）。
+- 判读口径：只判写了 `hypothesis` 这个键的记录——键不在不判；键在却不是非空字符串要判（键在而值为
+  空，是一条说了等于没说的断言）；同轮重复时按先出现的那条报后一条，跨轮重复不判。
+- 实测：529 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_hypothesis.py`）。
+- 施工提交 `2b8d7dc52`（T+2m52s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
