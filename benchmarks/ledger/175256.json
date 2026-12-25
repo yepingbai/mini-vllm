@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-175256-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-25T17:54:00+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gate_artifact": "benchmarks/results/gates/175256/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "schema_version 只读臂：写了版本号的行必须写这个读者认识的整数 1（1809 行 0 破，另 13 行没有这个键；该字段此前无臂读，按错版本的形状读会把缺字段当成「没有这个事实」）；同轮否掉 notes 非空（641/1822 空串）、agent 非空（97 空串 16 null）、kind 每行都写（80 行 null）、reason 非空（120 行不合）；只读工具轮，无 perf 主张；新增 11 用例",
+  "perf_index": null,
+  "proposal_id": "175256-p5",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "175256",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:175256-p5",
+  "tl_signoff": "REJECTED"
+}

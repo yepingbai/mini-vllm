@@ -60668,3 +60668,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`：`lane` 全写（268/1897 无键）、`what`（45 处）、`finding`（66 处）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.297 175256 —— 写了 schema_version 的 ledger 行必须写这个读者认识的那个版本
+
+- 取锁 17:52:56，分支 `bench-dev-improved-175256-agent1`，基线 `0fe038ed9`。
+- 探测（只读）：`schema_version` 是唯一说明一行 ledger 按哪种行形状写下的标记。按错版本的形状读，
+  缺失或改名的字段会被读成「没有这个事实」；而它在 `scripts/check_release_state.py` 里此前只被提到 1 次、
+  **没有任何臂读它**（行级臂读的是 id、时间、裁决、文件与计数）。
+- 先否掉四条同族口径：`notes` 1822 行里 **641 行是空串**（早期轮次不写散文）；`agent` 1806 行里
+  **97 行空串、16 行 null**，还有 `verification`/`tl` 等不同写法；`kind` 有 **80 行是 null**、
+  另有 `gate_comparison` 等第三方写法；`reason` 有 **120 行缺失或不是非空字符串**。
+- 剩下的 `schema_version`：1809 行写了它，**全是整数 1、0 破**（另 13 行没有这个键）。
+- 新臂 `_ledger_schema_version_is_the_known_one_unbound`（插在
+  `_proposal_lane_is_a_stated_name_unbound` 之前，接线紧随 `bad_proposal_lane_is_a_stated_name`，
+  消息紧随其元组之后）。
+- 判读口径：只判写了 `schema_version` 的行；值是整数 1（`True` 不算，JSON 布尔在 Python 里等于 1）才算
+  这个读者认识的形状；字符串、2、`null` 都不行；没写这个键的行、不是对象的行都不判。
+- 实测：1809 行 0 破，publish 之后重跑仍 0 破。
+- 新增用例 11 个全绿（`tests/test_check_release_state_ledger_schema_version.py`）。
+- 施工提交 `870085f7e`（T+2m01s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`：`notes`、`agent`、`kind`、`reason`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

@@ -14006,6 +14006,41 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _ledger_schema_version_is_the_known_one_unbound(root) -> list[str]:
+    """A ledger row that states ``schema_version`` must state the known one.
+
+    The archive's rows are one append-only table written over months, and
+    ``schema_version`` is the only field that says which shape the row was
+    written against.  A reader that trusts a row's keys without checking the
+    version will read a v2 row with a v1 reader -- or, worse, a row that
+    claims a version no writer here ever emitted -- and take missing or
+    renamed fields for absent facts.  No arm read it: the row-level arms check
+    ids, times, decisions, files and counts.
+
+    Read one version per row: where ``schema_version`` is present it is the
+    integer 1.  A row that states no version is not judged -- 13 rows predate
+    the key.
+
+    Measured: 1809 rows state ``schema_version`` and every one of them is 1.
+    """
+    bad = []
+    ledger = root / "benchmarks" / "ledger"
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        if "schema_version" not in row:
+            continue
+        value = row["schema_version"]
+        if isinstance(value, int) and not isinstance(value, bool) and value == 1:
+            continue
+        bad.append(
+            f"benchmarks/ledger/{path.name} states schema_version={value!r}, "
+            "which is not the row shape this reader knows"
+        )
+    return bad
+
+
 def _proposal_lane_is_a_stated_name_unbound(root) -> list[str]:
     """A proposal that states ``lane`` must state it as a non-empty name.
 
@@ -26334,6 +26369,7 @@ def main() -> int:
     bad_proposal_relation_is_stated = _proposal_relation_is_stated_unbound(root)
     bad_receipt_gist_is_a_stated_line = _receipt_gist_is_a_stated_line_unbound(root)
     bad_proposal_lane_is_a_stated_name = _proposal_lane_is_a_stated_name_unbound(root)
+    bad_ledger_schema_version_is_the_known_one = _ledger_schema_version_is_the_known_one_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27203,6 +27239,9 @@ def main() -> int:
         (not bad_proposal_lane_is_a_stated_name,
          "a proposal states a lane that names no seat: "
          + "; ".join(bad_proposal_lane_is_a_stated_name)),
+        (not bad_ledger_schema_version_is_the_known_one,
+         "a ledger row states a schema version this reader does not know: "
+         + "; ".join(bad_ledger_schema_version_is_the_known_one)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),

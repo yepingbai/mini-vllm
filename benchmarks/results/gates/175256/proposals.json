@@ -1,0 +1,77 @@
+{
+  "branch": "bench-dev-improved-175256-agent1",
+  "cycle": "175256",
+  "filed_at": "2026-12-25T17:56:00+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T17:56:00+08:00",
+      "id": "175256-p1",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "ledger 行的 notes 要写一句话",
+      "relation": "benchmarks/ledger/*.json 的 notes 值 -> 非空字符串",
+      "measured": {
+        "binds": 1822,
+        "breaks": 641,
+        "detail": "1822 行里 641 行的 notes 是空串（早期轮次不写散文），故『notes 非空』被档案自己否掉"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T17:56:00+08:00",
+      "id": "175256-p2",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "ledger 行的 agent 要写一个非空的名字",
+      "relation": "benchmarks/ledger/*.json 的 agent 值 -> 非空字符串",
+      "measured": {
+        "binds": 1806,
+        "breaks": 113,
+        "detail": "1806 行里 97 行是空串、16 行 null，另有 verification/tl 等不同写法，不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T17:56:00+08:00",
+      "id": "175256-p3",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "每行 ledger 都要写 kind",
+      "relation": "benchmarks/ledger/*.json -> kind 键",
+      "measured": {
+        "binds": 1822,
+        "breaks": 80,
+        "detail": "1822 行里 80 行 kind 是 null，另有 gate_comparison 等第三方写法，『每行都写 kind』不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T17:56:00+08:00",
+      "id": "175256-p4",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "ledger 行的 reason 要写一句话",
+      "relation": "benchmarks/ledger/*.json 的 reason 值 -> 非空字符串",
+      "measured": {
+        "binds": 1822,
+        "breaks": 120,
+        "detail": "1822 行里 120 行的 reason 缺失或不是非空字符串，故『reason 非空』不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T17:56:00+08:00",
+      "id": "175256-p5",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "写了 schema_version 的行要写这个读者认识的那个版本",
+      "relation": "benchmarks/ledger/*.json 的 schema_version 值 -> 整数 1",
+      "measured": {
+        "binds": 1809,
+        "breaks": 0,
+        "detail": "1809 行写了 schema_version，全是整数 1、0 破（另有 13 行没有这个键）。这个字段是唯一说明该行按哪种行形状写下的标记，而 check_release_state.py 里此前只有 1 处提到它、没有任何臂读它——按错版本的形状读，缺字段会被当成「没有这个事实」"
+      }
+    }
+  ]
+}
