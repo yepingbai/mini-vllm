@@ -61297,3 +61297,29 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.322 070141 —— 端到端量出来的速率，不能高过它自己里面那段 decode 的速率
+
+- 取锁 07:01:41，分支 `bench-dev-improved-070141-agent1`，基线 `7d4bcdbdb`。
+- 探测（只读）：探测轮次对同一批行记两个速率——`decode_tok_s` 只在 decode 阶段量，`out_tok_s` 把整个请求
+  （含前面的 prefill）一起量。整体包含 decode 那一段再多一点开销，所以整体的速率不可能反而更大；哪一行里它更大，
+  就说明这两个数不是同一次跑出来的，而把大的那个当成引擎吞吐引用出去的人，引的是一个它自己的 decode 阶段都没达到的数。
+  **此前没有任何臂读过这两个键**（先 `grep '"out_tok_s"'` 确认 0 引用）。
+- 先否掉四条同轮提案（**本轮重新实测**）：`viable: false` 必须带 `abstain_reason`（72 份里 **8 份**写 false
+  却没有 abstain_reason，`130743`/`121604`）；`wall_s ≥ t_s`（84 行里 **每一行** 都反过来，同一段时间的两种口径，
+  关系方向相反）；`below_bar == (perf_index_max < 1.03)`（222 组里 **44 组**对不上）；`branch_triage.json`
+  里 cluster 的 `n_branches` 等于它自己列的 `subjects` 条数（54 个里 **34 个**对不上）。
+- 剩下这一条：**156 份轮次文档里的 2688 行同时写了这两个速率，没有一行的端到端速率高过 decode 速率**，
+  0 破、**不需要任何例外集合**。只写一个速率的不判；不是数值的不判。
+- 新臂 `_an_end_to_end_rate_does_not_beat_the_decode_rate_unbound`（插在
+  `_a_lag_correlation_stays_within_one_unbound` 之前，接线紧随 `bad_a_lag_correlation_stays_within_one`，
+  消息紧随其元组之后）。
+- 判读口径：逐个文档深度遍历——同一格里同时有数值 `decode_tok_s` 与 `out_tok_s` 时，
+  `out_tok_s` 不得大于 `decode_tok_s`（留 `1e-9` 容差，否则按“端到端高过 decode”报出两个值）；
+  任一格不是数值（含布尔）跳过；文档不是对象时不判。
+- 实测：2688 行 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_rate_bound.py`；先确认该路径不存在）。
+- 施工提交 `ffd4003aa`（T+2m18s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
