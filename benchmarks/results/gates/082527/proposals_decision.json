@@ -2,7 +2,7 @@
  "approved": {
   "id": "082527-p1",
   "landed": {
-   "commit": "",
+   "commit": "884bb8867",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_live_cycles_shell.py",
