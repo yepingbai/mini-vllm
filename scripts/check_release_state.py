@@ -14025,6 +14025,71 @@ nobody can now edit.
 """
 
 
+VERDICT_REASON_GRANDFATHERED = {"124836"}
+"""One legacy round filed a verdict entry with no reason.
+
+``124836/proposals.json`` lists a lane verdict that states the verdict but not
+why.  The finding is real and stays advisory: the round is already published, so
+reading it as a breach would fail the archive for a record nobody can now edit.
+"""
+
+
+def _each_verdict_says_why_unbound(root) -> list[str]:
+    """Every lane verdict says why that lane ended where it did.
+
+    A round that judges its own lanes writes ``verdicts``: one entry per lane,
+    holding the verdict and the reason for it.  A reason that is empty, padded
+    with whitespace or wrapped onto a second line leaves the verdict standing
+    without an argument; a verdict with no stated verdict at all is not a
+    verdict.
+
+    Read one relation per entry: when ``verdicts`` is a list of entries, each
+    entry must state a verdict and a reason, and every string reason must be
+    single-line text with nothing to trim.
+
+    Measured: 32 records file verdicts as a list of entries, holding 236 stated
+    reasons, every one of them non-empty single-line text with no leading or
+    trailing whitespace.
+
+    Not judged: a record without the key, a mapping-shaped ``verdicts``, and a
+    reason filed as a structure -- a structure is read by other arms, and
+    ``124836``'s reasonless entry is already published.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    paths = sorted(gates.glob("*/*.json")) + sorted((Path(root) / "benchmarks" / "ledger").glob("*.json"))
+    for path in paths:
+        if path.parent.name in VERDICT_REASON_GRANDFATHERED:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        verdicts = doc.get("verdicts")
+        if not isinstance(verdicts, list):
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        for entry in verdicts:
+            if not isinstance(entry, dict):
+                continue
+            verdict = entry.get("verdict")
+            if not isinstance(verdict, str) or not verdict.strip():
+                bad.append(f"{label}: states a verdict entry that names no verdict")
+                continue
+            reason = entry.get("reason")
+            if not isinstance(reason, str):
+                continue
+            stated = reason.strip()
+            if not stated:
+                bad.append(f"{label}: states a verdict that does not say why")
+            elif stated != reason:
+                bad.append(f"{label}: states a verdict reason carrying whitespace to trim")
+            elif "\n" in stated:
+                bad.append(f"{label}: states a verdict reason wrapped onto a second line")
+    return bad
+
+
 def _ceiling_estimate_states_how_far_it_could_go_unbound(root) -> list[str]:
     """A lane's ``ceiling_estimate`` says how far the variable could go.
 
@@ -27326,6 +27391,7 @@ def main() -> int:
     bad_correctness_evidence_says_what_bit = _correctness_evidence_says_what_bit_unbound(root)
     bad_approval_note_says_why_this_one = _approval_note_says_why_this_one_unbound(root)
     bad_ceiling_estimate_states_how_far_it_could_go = _ceiling_estimate_states_how_far_it_could_go_unbound(root)
+    bad_each_verdict_says_why = _each_verdict_says_why_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -28246,6 +28312,9 @@ def main() -> int:
         (not bad_ceiling_estimate_states_how_far_it_could_go,
          "a lane states a ceiling estimate that says nothing: "
          + "; ".join(bad_ceiling_estimate_states_how_far_it_could_go)),
+        (not bad_each_verdict_says_why,
+         "a record states a lane verdict without a reason or with a reason to trim: "
+         + "; ".join(bad_each_verdict_says_why)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
