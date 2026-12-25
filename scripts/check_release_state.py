@@ -7837,6 +7837,99 @@ def _publish_stamps_declare_their_contract_and_refs_unbound(root) -> list[str]:
     return bad
 
 
+def _seeded_pages_are_stamped_after_the_rows_they_summarize_unbound(root) -> list[str]:
+    """A page that carries its own snapshot must be stamped after the rows in it.
+
+    Publish rebuilds two pages that ship a snapshot inline rather than fetching one:
+    ``dashboard/live-cycles-data.js`` (the static cycles board) and the seed inside
+    ``dashboard/live.html`` (the offline fallback).  Both stamp themselves ``built_at``.
+    The stamp arm beside this one reads ``generated_at`` on the three json boards, so
+    these two were the only rebuilt artifacts whose stamp nobody compared with the
+    archive they summarize -- a page could keep yesterday's snapshot and still look
+    current, because nothing here knew which moment the rows beside it arrived.
+    Measured: both pages are stamped after the newest ledger row, and both stamps
+    carry the offset they were written in, 0 breaks.
+
+    Not judged: an absent page, a page with no ``built_at`` (there is no claim to
+    order), and a stamp without an offset (it cannot be ordered against the rows).
+    """
+    bad: list[str] = []
+
+    def instant(text):
+        if not isinstance(text, str) or not text.strip():
+            return None
+        value = text.strip()
+        if len(value) > 5 and value[-5] in "+-" and value[-4:].isdigit():
+            value = f"{value[:-2]}:{value[-2:]}"
+        try:
+            return datetime.fromisoformat(value)
+        except (TypeError, ValueError):
+            return None
+
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    newest = None
+    for row_path in sorted(ledger.glob("*.json")):
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        stamp = row.get("created_at") if isinstance(row, dict) else None
+        parsed = instant(stamp)
+        if parsed is None or parsed.tzinfo is None:
+            continue
+        if newest is None or parsed > newest[0]:
+            newest = (parsed, stamp)
+    if newest is None:
+        return bad
+    pages = []
+    data = Path(root) / "benchmarks" / "results" / "dashboard" / "live-cycles-data.js"
+    if data.is_file():
+        try:
+            text = data.read_text()
+        except OSError as exc:
+            bad.append(f"live-cycles-data.js is unreadable: {exc}")
+        else:
+            start, end = text.find("{"), text.rfind("}")
+            payload = None
+            if start >= 0 and end > start:
+                try:
+                    payload = json.loads(text[start:end + 1])
+                except ValueError:
+                    payload = None
+            if isinstance(payload, dict):
+                pages.append(("live-cycles-data.js", payload.get("built_at")))
+    live = Path(root) / "benchmarks" / "results" / "dashboard" / "live.html"
+    if live.is_file():
+        try:
+            page = live.read_text()
+        except OSError as exc:
+            bad.append(f"live.html is unreadable: {exc}")
+        else:
+            found = re.search(r'<script id="seed" type="application/json">(.*?)</script>',
+                              page, re.S)
+            seed = None
+            if found is not None:
+                try:
+                    seed = json.loads(found.group(1))
+                except ValueError:
+                    seed = None
+            if isinstance(seed, dict):
+                pages.append(("live.html's seed", seed.get("built_at")))
+    for name, stamp in pages:
+        parsed = instant(stamp)
+        if parsed is None:
+            continue
+        if parsed.tzinfo is None:
+            bad.append(f"{name} is stamped {stamp!r}, which does not name the offset "
+                       f"it was written in")
+        elif parsed < newest[0]:
+            bad.append(f"{name} is stamped {stamp!r}, before the newest ledger row it "
+                       f"summarizes ({newest[1]!r})")
+    return bad
+
+
 def _regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound(root) -> list[str]:
     """A board rebuilt at publish must be stamped after the row it summarizes.
 
@@ -25787,6 +25880,7 @@ def main() -> int:
     bad_dashboard_cumulative_is_the_product_of_its_chain = _dashboard_cumulative_is_the_product_of_its_chain_unbound(root)
     bad_dashboard_point_sequence_is_numbered_and_unique = _dashboard_point_sequence_is_numbered_and_unique_unbound(root)
     bad_regenerated_boards_are_stamped_after_the_rows_they_summarize = _regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound(root)
+    bad_seeded_pages_stamped_after_rows = _seeded_pages_are_stamped_after_the_rows_they_summarize_unbound(root)
     bad_publish_stamps_declare_their_contract_and_refs = _publish_stamps_declare_their_contract_and_refs_unbound(root)
     bad_runbook_headings_are_distinct_and_in_order = _runbook_headings_are_distinct_and_in_order_unbound(root)
     bad_trend_page_figures_resolve = _trend_page_figures_resolve_unbound(root)
@@ -26408,6 +26502,9 @@ def main() -> int:
         (not bad_regenerated_boards_are_stamped_after_the_rows_they_summarize,
          "a regenerated board is stamped before the ledger row it summarizes: "
          + "; ".join(bad_regenerated_boards_are_stamped_after_the_rows_they_summarize)),
+        (not bad_seeded_pages_stamped_after_rows,
+         "a page that ships its own snapshot is stamped before the rows it summarizes: "
+         + "; ".join(bad_seeded_pages_stamped_after_rows)),
         (not bad_publish_stamps_declare_their_contract_and_refs,
          "a publish stamp does not declare a contract a reader implements or a full ref: "
          + "; ".join(bad_publish_stamps_declare_their_contract_and_refs)),
