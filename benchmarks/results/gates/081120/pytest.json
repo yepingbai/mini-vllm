@@ -8,12 +8,10 @@
  "passed": 0,
  "run_id": "081120",
  "published": {
-  "final_head": "a705d4f1277e0eff20257fc0d32b2346b3e2e893",
-  "final_tree": "a09199c04dbd24d65079db93f6e97ba6910b7ea2",
+  "final_head": "4cf8050ae074b5d31252274999272a5c4cc4edc4",
+  "final_tree": "6d15bd5b1683a947228c3ce3d2e986fa941508f9",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-081120-agent1",
-   "refs/heads/prerelease",
-   "refs/remotes/origin/prerelease"
+   "refs/heads/bench-dev-improved-081120-agent1"
   ],
   "contract": "run-tree-sha/1"
  }
