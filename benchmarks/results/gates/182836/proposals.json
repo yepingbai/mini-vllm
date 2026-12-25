@@ -1,0 +1,77 @@
+{
+  "branch": "bench-dev-improved-182836-agent1",
+  "cycle": "182836",
+  "filed_at": "2026-12-25T18:32:00+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T18:32:00+08:00",
+      "id": "182836-p1",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "写了 schema_version 的行用整数 1",
+      "relation": "benchmarks/ledger/*.json 的 schema_version -> 整数 1",
+      "measured": {
+        "binds": 1809,
+        "breaks": 0,
+        "detail": "上一轮已 arm（_ledger_schema_version_is_the_known_one_unbound），0 破，重复"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T18:32:00+08:00",
+      "id": "182836-p2",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "ledger 的 timed_path_untouched 是布尔值",
+      "relation": "benchmarks/ledger/*.json 的 timed_path_untouched -> JSON bool",
+      "measured": {
+        "binds": 382,
+        "breaks": 1,
+        "detail": "382 行里 381 行是布尔、1 行是 null，故『是布尔值』有 1 破，不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T18:32:00+08:00",
+      "id": "182836-p3",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "提案的 variable 要写一句非空的话",
+      "relation": "gates/*/proposals.json 的 variable -> 非空字符串",
+      "measured": {
+        "binds": 1774,
+        "breaks": 37,
+        "detail": "1774 处 variable 里 21 处空串、16 处 null，档案自己否掉"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T18:32:00+08:00",
+      "id": "182836-p4",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "gate 产物的 why 是字符串",
+      "relation": "gates/*/*.json 的 why -> 字符串",
+      "measured": {
+        "binds": 981,
+        "breaks": 5,
+        "detail": "981 处 why 里 5 处是列表（多原因写成数组），故『是字符串』不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T18:32:00+08:00",
+      "id": "182836-p5",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "写了 claim 的记录要写一句非空的话",
+      "relation": "gates/*/*.json 的 claim -> 非空字符串",
+      "measured": {
+        "binds": 562,
+        "breaks": 0,
+        "detail": "562 处写了 claim（515 份提案、47 处证明/收据字段），全是非空字符串、0 破；该键在 check_release_state.py 里从未被任何臂读过（既有臂读 id、标题、lane、relation、文件、计数与裁决），空串会让这轮留一条什么也没主张的 claim，而档案把它当证据引用"
+      }
+    }
+  ]
+}

@@ -60690,3 +60690,26 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`：`notes`、`agent`、`kind`、`reason`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.298 182836 —— 写了 claim 的记录必须写一句非空的话
+
+- 取锁 18:28:36，分支 `bench-dev-improved-182836-agent1`，基线 `a8a7b678c`。
+- 探测（只读）：`claim` 是记录摆到桌面上的那句断言——提案说它主张量到了什么，timed-path 证明说这条路
+  被主张做什么而不动数字。而 `scripts/check_release_state.py` 里**没有任何臂读这个键**（既有臂读 id、
+  标题、lane、relation、文件、计数与裁决），于是记录可以写 `"claim": ""`，这轮就留下一条什么也没主张的
+  claim，而档案把它当证据引用。
+- 先否掉四条同族口径：`schema_version` 上一轮已 arm（1809 行 0 破，重复）；ledger 的
+  `timed_path_untouched` **382 行里 1 行是 null**，布尔性有 1 破；`variable` 1774 处里
+  **21 处空串、16 处 null**；`why` 981 处里 **5 处把多原因写成列表**。
+- 剩下的 `claim`：562 处写了它（**515 份提案、47 处证明/收据字段**），全部非空字符串，**0 破**。
+- 新臂 `_claim_is_a_stated_sentence_unbound`（插在 `_ledger_schema_version_is_the_known_one_unbound`
+  之前，接线紧随 `bad_ledger_schema_version_is_the_known_one`，消息紧随其元组之后）；读三处：记录本身、
+  它持有的顶层对象、以及它 `proposals[]` 里的每份提案。
+- 判读口径：写了 `claim` 的，值必须是 `strip()` 后非空的字符串；空串、纯空白、`null`、列表都不行；
+  没写这个键的记录不判。
+- 实测：562 处 0 破，publish 之后重跑仍 0 破。
+- 新增用例 11 个全绿（`tests/test_check_release_state_claim.py`）。
+- 施工提交 `f5d200a12`（T+2m14s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`：`schema_version`、`timed_path_untouched`、`variable`、`why`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

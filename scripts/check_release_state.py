@@ -14006,6 +14006,55 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _claim_is_a_stated_sentence_unbound(root) -> list[str]:
+    """A record that states ``claim`` must state it as a non-empty line.
+
+    ``claim`` is the assertion a record puts on the table: a proposal says what
+    it claims to have measured, a timed-path proof says what the path is
+    claimed to do without changing the number.  No arm read it: the arms that
+    walk these records check ids, titles, lanes, relations, files, counts and
+    verdicts, so a record could file ``"claim": ""`` and the round would keep a
+    claim with nothing in it while the archive quoted it as evidence.
+
+    Read one line per record: where ``claim`` is present, as a top-level field,
+    as a field of a top-level object, or on a filed proposal, it is a string
+    that says something after stripping.
+
+    Measured: 562 records state ``claim`` (515 proposals, 47 proof/receipt
+    fields) and all of them are non-empty strings.
+    """
+    def dicts(path, doc):
+        if not isinstance(doc, dict):
+            return
+        yield doc
+        for value in doc.values():
+            if isinstance(value, dict):
+                yield value
+        proposals = doc.get("proposals")
+        if isinstance(proposals, list):
+            for proposal in proposals:
+                if isinstance(proposal, dict):
+                    yield proposal
+
+    bad = []
+    gates = root / "benchmarks" / "results" / "gates"
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for record in dicts(path, doc):
+            if "claim" not in record:
+                continue
+            value = record["claim"]
+            if isinstance(value, str) and value.strip():
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/{path.name} states claim={value!r}, "
+                "which asserts nothing a reader can check"
+            )
+    return bad
+
+
 def _ledger_schema_version_is_the_known_one_unbound(root) -> list[str]:
     """A ledger row that states ``schema_version`` must state the known one.
 
@@ -26370,6 +26419,7 @@ def main() -> int:
     bad_receipt_gist_is_a_stated_line = _receipt_gist_is_a_stated_line_unbound(root)
     bad_proposal_lane_is_a_stated_name = _proposal_lane_is_a_stated_name_unbound(root)
     bad_ledger_schema_version_is_the_known_one = _ledger_schema_version_is_the_known_one_unbound(root)
+    bad_claim_is_a_stated_sentence = _claim_is_a_stated_sentence_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27242,6 +27292,9 @@ def main() -> int:
         (not bad_ledger_schema_version_is_the_known_one,
          "a ledger row states a schema version this reader does not know: "
          + "; ".join(bad_ledger_schema_version_is_the_known_one)),
+        (not bad_claim_is_a_stated_sentence,
+         "a record states a claim that asserts nothing: "
+         + "; ".join(bad_claim_is_a_stated_sentence)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
