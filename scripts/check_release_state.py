@@ -23689,6 +23689,46 @@ def _regenerated_artifacts_include_the_dashboard_bundle_unbound(root) -> list[st
     return bad
 
 
+def _b8_basis_names_a_bundle_the_tree_has_unbound(root) -> list[str]:
+    """A record that cites a B8 basis must cite a bundle the archive holds.
+
+    ``b8_basis`` is the record's own account of where its B8 number came from:
+    a frozen level such as ``v011``, or the cycle that measured it.  Nothing
+    read the field, so a record could name a version bundle that the archive
+    never accepted, and the promise that the quoted tok/s is a measured number
+    would rest on a snapshot nobody can open.
+    Measured: 1654 records state a ``b8_basis``, 1120 of them name at least one
+    version id, and every one of those ids resolves to a bundle under
+    ``benchmarks/results/versions/``.
+    Not judged: the 534 records whose basis names no version id (they cite a
+    cycle or say the number was reused), and non-string bases.
+    """
+    bad = []
+    gates = root / "benchmarks" / "results" / "gates"
+    versions = root / "benchmarks" / "results" / "versions"
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        basis = doc.get("b8_basis")
+        if not isinstance(basis, str):
+            continue
+        named = set()
+        for token in basis.replace(",", " ").split():
+            token = token.strip(".,;:()[]'\"")
+            if len(token) == 4 and token[0] == "v" and token[1:].isdigit():
+                named.add(token)
+        if not named:
+            continue
+        for version in sorted(named):
+            if not (versions / version).is_dir():
+                bad.append(
+                    f"gates/{path.parent.name}/{path.name} cites the B8 basis "
+                    f"{version!r}, which benchmarks/results/versions/ does not hold"
+                )
+    return bad
+
+
 def _regenerated_artifacts_unbound(root) -> list[str]:
     """A record that says publish regenerates files must name files the tree has.
 
@@ -26237,6 +26277,7 @@ def main() -> int:
     bad_pytest_scope_file_agreement = _pytest_scope_file_agreement_unbound(root)
     bad_regenerated_artifacts = _regenerated_artifacts_unbound(root)
     bad_regenerated_artifacts_include_the_dashboard_bundle = _regenerated_artifacts_include_the_dashboard_bundle_unbound(root)
+    bad_b8_basis_resolves = _b8_basis_names_a_bundle_the_tree_has_unbound(root)
     bad_pytest_scope_files = _pytest_scope_files_unbound(root)
     bad_gate_round_design = _gate_round_design_unbound(root)
     bad_row_after_gate_completion = _row_after_gate_completion_unbound(root)
@@ -27376,6 +27417,9 @@ def main() -> int:
         (not bad_regenerated_artifacts_include_the_dashboard_bundle,
          "a record says publish regenerated files but omits the dashboard bundle: "
          + "; ".join(bad_regenerated_artifacts_include_the_dashboard_bundle)),
+        (not bad_b8_basis_resolves,
+         "a record cites a B8 basis the archive does not hold: "
+         + "; ".join(bad_b8_basis_resolves)),
         (not bad_pytest_scope_files,
          "a cited pytest scope names files the tree does not have: "
          + "; ".join(bad_pytest_scope_files)),

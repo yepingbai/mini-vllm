@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-25T13:44:08+0800",
+ "generated_at": "2026-12-25T14:18:16+0800",
  "git": {
-  "branch": "bench-dev-improved-133528-agent1",
-  "head_sha": "a9aa95f9",
-  "head_subject": "bench(133528): ledger + timeout record + runbook 8.289"
+  "branch": "bench-dev-improved-140604-agent1",
+  "head_sha": "e553ea56",
+  "head_subject": "bench(140604): stamp the row before the pages that summarize it"
  },
  "summary": {
-  "cycles": 1815,
+  "cycles": 1816,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21792,6 +21792,18 @@
    "run_id": "133528",
    "created_at": "2026-12-25T13:38:30+08:00",
    "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1816,
+   "run_id": "140604",
+   "created_at": "2026-12-25T14:06:45+08:00",
+   "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,

@@ -60519,3 +60519,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 无 perf 主张，`perf_index: null`；ledger `decision: timeout`，`tl_approval` / `tl_signoff` 均为 `NONE`，
   `proposals_decision.approved: null`。版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
 - 切片无代码变化：448 个文件、7003 个用例全绿。
+
+## 8.290 140604 —— 记录引用的 B8 依据必须指向档案里真有的版本包
+
+- 取锁 14:06:03，分支 `bench-dev-improved-140604-agent1`，基线 `1c9940c87`。
+- 探测（只读）：`b8_basis` 是记录自己交代 B8 那个数从哪来的地方（冻结的 `v011` 一档、或量到它的那一轮）。
+  扫 1654 条写了 `b8_basis` 的记录：1120 条点了版本号，逐个都能在 `benchmarks/results/versions/` 找到对应包，
+  **0 破**。而 `b8_basis` 这个键在 `scripts/check_release_state.py` 里**从未被读过**——于是记录可以引一个
+  档案从未接受过的快照，而「引用的 tok/s 是量出来的」这句话就悬在一条打不开的路径上。
+- 新臂 `_b8_basis_names_a_bundle_the_tree_has_unbound`（插在 `_regenerated_artifacts_unbound` 之前，
+  接线紧随 `bad_regenerated_artifacts_include_the_dashboard_bundle`，消息紧随其元组）。
+- 判读口径：只判点名了版本号的记录；版本包必须是 `versions/` 下的**目录**；同一版本写两遍只判一次；
+  不点名版本号（只引轮次、或说数目沿用）与键不是字符串的记录一律不判。
+- 实测：1654 条 0 破，publish 之后重跑仍 0 破。
+- 新增用例 12 个全绿（`tests/test_check_release_state_b8_basis.py`）。
+- 同轮被否的提案：`transcribed` 布尔形状（383 处 0 破，与 p1 同属字段形状族，一轮只 arm 一个变量）；
+  提案 `lane` 必须是协议表 8 条 lane 之一（1660 条里 1600 条越界，206 种历史写法）；产物 `run_id`
+  等于目录名（2536 处里 52 处是 `comparison.json` 引用的另一次运行 id）。
+- 施工提交 `ecc00ba26`（T+0m37s，在 T+6 盒内）。
+- 切片：448 个文件、7015 个用例（7003 + 12）全绿。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
