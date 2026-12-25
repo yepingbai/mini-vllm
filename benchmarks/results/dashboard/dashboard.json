@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-25T22:02:14+0800",
+ "generated_at": "2026-12-25T22:32:48+0800",
  "git": {
-  "branch": "bench-dev-improved-215215-agent1",
-  "head_sha": "2cbddeeb",
-  "head_subject": "215215: runbook_heading names its own section arm"
+  "branch": "bench-dev-improved-222140-agent1",
+  "head_sha": "d7f5daea",
+  "head_subject": "222140: proposal risk is its own statement arm"
  },
  "summary": {
-  "cycles": 1831,
+  "cycles": 1832,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21983,6 +21983,18 @@
    "n": 1831,
    "run_id": "215215",
    "created_at": "2026-12-25T21:53:47+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1832,
+   "run_id": "222140",
+   "created_at": "2026-12-25T22:22:17+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
