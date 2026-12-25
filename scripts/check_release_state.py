@@ -14006,6 +14006,61 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _deferred_findings_name_what_the_round_deferred_unbound(root) -> list[str]:
+    """A record's ``deferred_findings`` must name what it set aside, once.
+
+    A record lists ``deferred_findings``: the things it found and did not spend
+    the round on.  An entry that is empty, padded with whitespace or wrapped
+    onto a second line names nothing; and the same finding listed twice is one
+    thing set aside, read as two.
+
+    Read one relation per entry: every string entry must be single-line text
+    with nothing to trim, and no string entry may repeat inside its own record.
+
+    Measured: 239 records list deferred findings, holding 1939 string entries,
+    every one of them non-empty single-line text with no leading or trailing
+    whitespace and none of them repeating inside its record.
+
+    Not judged: a record without the key, and an entry stated as a structure
+    (424 of them) -- a structure is read by other arms, while an absent key is
+    silence.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    paths = sorted(gates.glob("*/*.json")) + sorted((Path(root) / "benchmarks" / "ledger").glob("*.json"))
+    for path in paths:
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        if "deferred_findings" not in doc:
+            continue
+        findings = doc.get("deferred_findings")
+        if not isinstance(findings, list):
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        seen: list[str] = []
+        for entry in findings:
+            if not isinstance(entry, str):
+                continue
+            stated = entry.strip()
+            if not stated:
+                bad.append(f"{label}: lists a deferred finding that says nothing")
+                continue
+            if stated != entry:
+                bad.append(f"{label}: lists a deferred finding with whitespace to trim")
+                continue
+            if "\n" in entry:
+                bad.append(f"{label}: lists a deferred finding that wraps onto a second line")
+                continue
+            if stated in seen:
+                bad.append(f"{label}: lists the same deferred finding twice")
+            else:
+                seen.append(stated)
+    return bad
+
+
 def _expected_effect_is_its_own_statement_unbound(root) -> list[str]:
     """A proposal's ``expected_effect`` must be what it predicts, once.
 
@@ -26994,6 +27049,7 @@ def main() -> int:
     bad_risk_is_its_own_statement = _risk_is_its_own_statement_unbound(root)
     bad_scope_sentence_cites_files_the_tree_holds = _scope_sentence_cites_files_the_tree_holds_unbound(root)
     bad_expected_effect_is_its_own_statement = _expected_effect_is_its_own_statement_unbound(root)
+    bad_deferred_findings_name_what_the_round_deferred = _deferred_findings_name_what_the_round_deferred_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27899,6 +27955,9 @@ def main() -> int:
         (not bad_expected_effect_is_its_own_statement,
          "a proposal states an expected effect that is not its own statement: "
          + "; ".join(bad_expected_effect_is_its_own_statement)),
+        (not bad_deferred_findings_name_what_the_round_deferred,
+         "a record lists deferred findings that name nothing or name one twice: "
+         + "; ".join(bad_deferred_findings_name_what_the_round_deferred)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
