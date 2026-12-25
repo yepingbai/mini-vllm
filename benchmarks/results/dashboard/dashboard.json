@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-26T02:29:19+0800",
+ "generated_at": "2026-12-26T02:57:40+0800",
  "git": {
-  "branch": "bench-dev-improved-022051-agent1",
-  "head_sha": "1546f3e5",
-  "head_subject": "022051: verdict_reason arm"
+  "branch": "bench-dev-improved-024903-agent1",
+  "head_sha": "da9c573a",
+  "head_subject": "024903: defect_provenance arm"
  },
  "summary": {
-  "cycles": 1840,
+  "cycles": 1841,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22091,6 +22091,18 @@
    "n": 1840,
    "run_id": "022051",
    "created_at": "2026-12-26T02:21:27+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1841,
+   "run_id": "024903",
+   "created_at": "2026-12-26T02:49:43+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
