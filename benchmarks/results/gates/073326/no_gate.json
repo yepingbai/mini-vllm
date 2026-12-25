@@ -1,0 +1,61 @@
+{
+  "base_sha": "096d23119bb2d0fd4777570e72e3f9e0fc4419f9",
+  "branch": "bench-dev-improved-073326-agent1",
+  "changed_files": [
+    "benchmarks/ledger/073326.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/073326/no_gate.json",
+    "benchmarks/results/gates/073326/proposals.json",
+    "benchmarks/results/gates/073326/proposals_decision.json",
+    "benchmarks/results/gates/073326/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_low_run_bound.py"
+  ],
+  "cycle": "073326",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "低跑计数只读臂：low_run 落在它数的那批跑次里",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "population bound: a record's low_run count sits between zero and the n runs it was counted over, because a count of low runs larger than its population is two numbers from different rows",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "073326-p5",
+    "filed": [
+      "073326-p1",
+      "073326-p2",
+      "073326-p3",
+      "073326-p4",
+      "073326-p5"
+    ],
+    "record": "benchmarks/results/gates/073326/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a dispersion record's low_run count must sit between zero and the n runs it was counted over -- 348 records state both and none leaves the population, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "报出来的低跑次数，不能多于它自己数的那批跑次：348 份 0 破",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/073326/pytest.json",
+    "failed": 0,
+    "files": 480,
+    "passed": 7421
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

@@ -14054,6 +14054,55 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _the_low_run_count_is_within_the_runs_it_counts_unbound(root) -> list[str]:
+    """The number of low runs cannot exceed the number of runs.
+
+    The dispersion records carry ``n``, how many runs went into the spread, and
+    ``low_run``, how many of those runs sat low enough to be called out.  A
+    count of low runs larger than the population it was counted in is not a
+    noisy measurement, it is two numbers from different rows: the reader takes
+    the low-run count as a share of the spread beside it and reads a frequency
+    the run never had.
+
+    Read one statement per record: ``0 <= low_run <= n``.
+
+    Measured: 348 records state both counts and every one of them keeps the
+    low-run count inside its population -- 0 breaks.
+
+    Not judged: a record that states one count without the other, either count
+    that is not a number, and every other field the same records carry.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        stack: list = [doc]
+        while stack:
+            current = stack.pop()
+            if isinstance(current, dict):
+                n = current.get("n")
+                low = current.get("low_run")
+                if (
+                    isinstance(n, (int, float))
+                    and not isinstance(n, bool)
+                    and isinstance(low, (int, float))
+                    and not isinstance(low, bool)
+                ):
+                    if low > n:
+                        bad.append(f"{label}: low_run {low!r} is above the {n!r} runs it counts")
+                    elif low < 0:
+                        bad.append(f"{label}: low_run {low!r} is below zero")
+                stack.extend(current.values())
+            elif isinstance(current, list):
+                stack.extend(current)
+    return bad
+
+
 def _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root) -> list[str]:
     """An end-to-end rate cannot exceed the decode rate it contains.
 
@@ -27840,6 +27889,7 @@ def main() -> int:
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
+    bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -28787,6 +28837,9 @@ def main() -> int:
         (not bad_an_end_to_end_rate_does_not_beat_the_decode_rate,
          "an end-to-end rate is above the decode rate it contains: "
          + "; ".join(bad_an_end_to_end_rate_does_not_beat_the_decode_rate)),
+        (not bad_the_low_run_count_is_within_the_runs_it_counts,
+         "a low-run count is outside the runs it counts: "
+         + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
