@@ -1,0 +1,61 @@
+{
+ "approval": {
+  "approval": "NONE (timeout: nothing buildable, no gate)",
+  "approved_by": "tl",
+  "at": "2026-12-25T08:11:43+08:00",
+  "one_variable": true
+ },
+ "base_sha": "a705d4f1277e0eff20257fc0d32b2346b3e2e893",
+ "branch": "bench-dev-improved-081120-agent1",
+ "changed_files": [
+  "benchmarks/ledger/081120.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/081120/no_gate.json",
+  "benchmarks/results/gates/081120/proposals.json",
+  "benchmarks/results/gates/081120/proposals_decision.json",
+  "benchmarks/results/gates/081120/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "081120",
+ "decision": "rejected",
+ "decision_note": "artifact 层 decision 写 rejected（B1-verdict 只解析 passed|rejected），台账行按 runbook 时间盒记 decision=timeout；本轮没有施工、没有跑门禁。",
+ "failure_reasons": [
+  "timeout"
+ ],
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": true,
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": null,
+  "filed": [
+   "081120-p1",
+   "081120-p2",
+   "081120-p3"
+  ],
+  "record": "benchmarks/results/gates/081120/proposals_decision.json"
+ },
+ "reason": "cycle timeout: T+6min 施工窗口内没有可施工的新只读关系。版本快照面（metrics.csv、ledger.jsonl、manifest.json、trend.json、README.md）逐项比对读取端，全部已有臂；407 条 _..._unbound 臂里只剩 8 条没有专门的测试模块，且都被相邻模块间接覆盖。没有一条能立成新的不变式，因此不施工、不花门禁，按时间盒记 timeout",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "schema_version": 1,
+ "test_suite": {
+  "failed": 0,
+  "files": 0,
+  "passed": 0,
+  "suite_size": 0
+ },
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

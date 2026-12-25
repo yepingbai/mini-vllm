@@ -60267,3 +60267,28 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tl_signoff` 都记 `NONE`（`RELEASE_STANDARD.md` §6.1 的第三种收尾）。
 - `check_release_state.py --ref HEAD` → `problems: []`；`check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1275`（基线 `ddf901bb8` 实测 `1274`，+1 即本轮自身的 A220 filed-approval 建议项）。
 - 无 perf 主张，`perf_index: null`，版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.281 第 081120 轮：版本快照面也没有可施工的缺口，按时间盒记 timeout
+
+- 基线 `a705d4f12`，取锁 `081120`，分支 `bench-dev-improved-081120-agent1`。
+- 探测（只读）：换一个面——不看台账/看板，改看 `versions/vNNN/` 这个已冻结的快照包。
+  逐件比对读取端：`metrics.csv`（3 行 case 对 `manifest.json` 的 `cases`，v011 是
+  15.0944/15.9362/1.0558 等，11 份快照逐格一致）在 `check_release_state.py` 里已有 17 处臂读、
+  `check_evidence.py` 50 处；`ledger.jsonl`（"逐字节拷贝"）在 3801 行已有对拍臂，实测
+  `v011/ledger.jsonl` 与 `benchmarks/ledger/033005.json` 逐字节相等；`manifest.json` 与
+  `trend.json` 的键全被读；`README.md` 的倍数由 manifest 臂读，正文里的
+  42.3/5.5/25.9 tok/s 是另一台机器、另一套口径的探测，归档里没有可比条目。
+- 第二个角：把 407 条 `_..._unbound` 臂与 `tests/` 对名，399 条有专门用例；
+  只剩 8 条（`_results_recommendations_cite_the_measurement`、
+  `_repeat_counts_are_the_runs_the_archive_holds`、
+  `_published_standard_is_the_gate_it_enforces`、`_superlatives_are_the_extremum_they_name`、
+  `_environment_claims_are_the_probe_record`、
+  `_protocol_is_the_parameters_the_run_recorded`、
+  `_raw_files_hold_the_coordinates_they_are_named_by`、
+  `_finish_reasons_are_the_counts_they_describe`），逐个看都是"有臂、无独立模块、行为被相邻
+  模块间接覆盖"，写成"每条臂都有用例"的不变式会在 8 处误报，不成不变式。
+- 因此 T+6min 窗口内没有可落地的施工：`pytest.json` 记 `passed: 0`、`completed: false`
+  （没有候选切片可跑，不虚构一次套件运行），`no_gate.json` 写 `decision: rejected` +
+  `failure_reasons: ["timeout"]`，台账行写 `decision: timeout`、`tl_approval` 与
+  `tl_signoff` 都记 `NONE`（`RELEASE_STANDARD.md` §6.1 的第三种收尾）。
+- 无 perf 主张，`perf_index: null`，版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
