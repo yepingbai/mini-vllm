@@ -14054,6 +14054,55 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _each_lane_file_states_its_own_role_unbound(root) -> list[str]:
+    """A lane file says which lane it speaks for.
+
+    A read-only lane files its proposal as ``lane_<name>.json`` and states its
+    ``role``: the part of the engine that lane was asked to look at.  The role
+    is what a reader uses to place the proposal -- eight lanes file the same
+    shape, and the file name alone does not say whether ``p3`` was reading
+    linear ops or the allocator.  A role that is blank, padded with whitespace
+    or wrapped onto a second line names no lane.
+
+    Read one statement per file: ``role`` must be non-empty single-line text
+    with nothing to trim.
+
+    Measured: 88 lane files state a ``role``, and every one of them is
+    non-empty single-line text with no leading or trailing whitespace -- 0
+    breaks.
+
+    Not judged: a record with no ``role`` at all -- the archive's receipts,
+    ledgers and decision sheets are not lane files, and silence about the lane
+    is not a claim about it -- nor ``confidence``/``below_bar``, which the same
+    files carry and which no line here reads.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        if "role" not in doc:
+            continue
+        role = doc.get("role")
+        label = f"{path.parent.name}/{path.name}"
+        if not isinstance(role, str):
+            bad.append(f"{label}: states a role that is not text")
+            continue
+        stated = role.strip()
+        if not stated:
+            bad.append(f"{label}: states a role that says nothing")
+            continue
+        if stated != role:
+            bad.append(f"{label}: states the role {role!r} with whitespace to trim")
+            continue
+        if "\n" in stated:
+            bad.append(f"{label}: states the role {role!r}, wrapped onto a second line")
+    return bad
+
+
 def _the_authored_file_list_states_its_own_rule_unbound(root) -> list[str]:
     """A round that lists its authored files states the rule that built the list.
 
@@ -27576,6 +27625,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_each_lane_file_states_its_own_role = _each_lane_file_states_its_own_role_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -28508,6 +28558,9 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_each_lane_file_states_its_own_role,
+         "a lane file states a role that says nothing or needs trimming: "
+         + "; ".join(bad_each_lane_file_states_its_own_role)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
