@@ -61323,3 +61323,27 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.323 073326 —— 报出来的低跑次数，不能多于它自己数的那批跑次
+
+- 取锁 07:33:26，分支 `bench-dev-improved-073326-agent1`，基线 `096d23119`。
+- 探测（只读）：离散度记录里有两个数——`n` 是进了这次统计的跑次，`low_run` 是其中低到要被点名的那几次。
+  比自己数过的那批还多的低跑次数不是一次噪声大的测量，而是两个来自不同行的数；读者拿 `low_run` 去比旁边的离散度，
+  读到的频率这批跑次里根本没出现过。**此前没有任何臂读过这两个键**（先 `grep '"low_run"'` 确认 0 引用）。
+- 先否掉四条同轮提案（**本轮重新实测**）：`viable: false` 必须带 `abstain_reason`（72 份里 **8 份**没带，
+  `130743`/`121604`）；`below_bar == (perf_index_max < 1.03)`（222 组里 **44 组**对不上）；`branch_triage.json`
+  里 cluster 的 `n_branches` 等于它自己列的 `subjects` 条数（54 个里 **34 个**对不上）；`wall_s ≥ t_s`
+  （84 行里 **没有一行** 成立，同一段时间的两种口径，方向相反）。
+- 剩下这一条：**348 份记录同时写了这两个数，每一份都把低跑次数关在自己的总体里**，0 破、**不需要任何例外集合**。
+  只写一个数的不判；不是数值的不判。
+- 新臂 `_the_low_run_count_is_within_the_runs_it_counts_unbound`（插在
+  `_an_end_to_end_rate_does_not_beat_the_decode_rate_unbound` 之前，接线紧随
+  `bad_an_end_to_end_rate_does_not_beat_the_decode_rate`，消息紧随其元组之后）。
+- 判读口径：逐个文档深度遍历——同一格里数值 `n` 与 `low_run` 都在时，`low_run` 必须 `≥ 0` 且 `≤ n`
+  （否则按“多过它数的跑次”或“小于零”报出两个数）；任一格不是数值（含布尔）跳过；文档不是对象时不判。
+- 实测：348 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_low_run_bound.py`；先确认该路径不存在）。
+- 施工提交 `fae40d632`（T+2m12s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
