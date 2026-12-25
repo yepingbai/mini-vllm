@@ -60265,4 +60265,5 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （没有候选切片可跑，不虚构一次套件运行），`no_gate.json` 仍写 `decision: rejected` +
   `failure_reasons: ["timeout"]`，台账行写 `decision: timeout`、`tl_approval` 与
   `tl_signoff` 都记 `NONE`（`RELEASE_STANDARD.md` §6.1 的第三种收尾）。
+- `check_release_state.py --ref HEAD` → `problems: []`；`check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1275`（基线 `ddf901bb8` 实测 `1274`，+1 即本轮自身的 A220 filed-approval 建议项）。
 - 无 perf 主张，`perf_index: null`，版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
