@@ -1,61 +1,58 @@
 {
- "approval": {
-  "approval": "NONE (timeout: nothing buildable, no gate)",
-  "approved_by": "tl",
-  "at": "2026-12-25T08:00:35+08:00",
-  "one_variable": true
- },
- "base_sha": "ddf901bb87519f273a21a50d9e8b0ca56af05f87",
- "branch": "bench-dev-improved-075924-agent1",
- "changed_files": [
-  "benchmarks/ledger/075924.json",
-  "benchmarks/results/GATE_REGISTRY.md",
-  "benchmarks/results/PERF_TREND.md",
-  "benchmarks/results/gate_registry.json",
-  "benchmarks/results/gates/075924/no_gate.json",
-  "benchmarks/results/gates/075924/proposals.json",
-  "benchmarks/results/gates/075924/proposals_decision.json",
-  "benchmarks/results/gates/075924/pytest.json",
-  "docs/CYCLE_RUNBOOK.md"
- ],
- "cycle": "075924",
- "decision": "rejected",
- "decision_note": "artifact 层 decision 写 rejected（B1-verdict 只解析 passed|rejected），台账行按 runbook 时间盒记 decision=timeout；本轮没有施工、没有跑门禁。",
- "failure_reasons": [
-  "timeout"
- ],
- "kind": "no_gate",
- "main_touched": false,
- "one_variable": true,
- "passed": false,
- "perf_index": null,
- "proposals": {
-  "approved": null,
-  "filed": [
-   "075924-p1",
-   "075924-p2",
-   "075924-p3"
+  "approval": {
+    "approval": "NONE (timeout: nothing buildable, no gate)",
+    "approved_by": "tl",
+    "at": "2026-12-25T08:00:35+08:00",
+    "one_variable": true
+  },
+  "base_sha": "ddf901bb87519f273a21a50d9e8b0ca56af05f87",
+  "branch": "bench-dev-improved-075924-agent1",
+  "changed_files": [
+    "benchmarks/ledger/075924.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/075924/no_gate.json",
+    "benchmarks/results/gates/075924/proposals.json",
+    "benchmarks/results/gates/075924/proposals_decision.json",
+    "benchmarks/results/gates/075924/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
   ],
-  "record": "benchmarks/results/gates/075924/proposals_decision.json"
- },
- "reason": "cycle timeout: T+6min 施工窗口内没有可施工的新只读关系。取锁后把归档 1805 行台账的 26 个键，以及 summary.csv（19 列）、versions bundle（manifest/trend）、comparison.json、raw jsonl 记录、pytest/proposals/proposals_decision、gate_registry.json、dashboard 逐叶扫了一遍：未被 check_release_state.py 读到的叶只剩自由文本（notes、title、relation、detail、evidence、head_subject）和两个已被别处重算的计数（summary.measured_entries_that_move/true_to_false 归 check_evidence.py 的 A47），没有一条能立成新的不变式，因此不开始施工、不花门禁，按时间盒记 timeout",
- "regenerated_artifacts_by_publish": [
-  "benchmarks/results/GATE_REGISTRY.md",
-  "benchmarks/results/PERF_TREND.md",
-  "benchmarks/results/dashboard/dashboard.json",
-  "benchmarks/results/dashboard/index.html",
-  "benchmarks/results/dashboard/ledger-index.json",
-  "benchmarks/results/dashboard/live-cycles-data.js",
-  "benchmarks/results/dashboard/live.html",
-  "benchmarks/results/gate_registry.json"
- ],
- "schema_version": 1,
- "test_suite": {
-  "failed": 0,
-  "files": 0,
-  "passed": 0,
-  "suite_size": 0
- },
- "timed_path_untouched": true,
- "verdict": "rejected"
+  "cycle": "075924",
+  "decision": "rejected",
+  "decision_note": "artifact 层 decision 写 rejected（B1-verdict 只解析 passed|rejected），台账行按 runbook 时间盒记 decision=timeout；本轮没有施工、没有跑门禁。",
+  "failure_reasons": [
+    "timeout"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": true,
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": null,
+    "filed": [
+      "075924-p1",
+      "075924-p2",
+      "075924-p3"
+    ],
+    "record": "benchmarks/results/gates/075924/proposals_decision.json"
+  },
+  "reason": "cycle timeout: T+6min 施工窗口内没有可施工的新只读关系。取锁后把归档 1805 行台账的 26 个键，以及 summary.csv（19 列）、versions bundle（manifest/trend）、comparison.json、raw jsonl 记录、pytest/proposals/proposals_decision、gate_registry.json、dashboard 逐叶扫了一遍：未被 check_release_state.py 读到的叶只剩自由文本（notes、title、relation、detail、evidence、head_subject）和两个已被别处重算的计数（summary.measured_entries_that_move/true_to_false 归 check_evidence.py 的 A47），没有一条能立成新的不变式，因此不开始施工、不花门禁，按时间盒记 timeout",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "schema_version": 1,
+  "test_suite": {
+    "failed": 0,
+    "files": 0,
+    "passed": 0,
+    "suite_size": 0
+  },
+  "timed_path_untouched": true,
+  "verdict": "rejected"
 }
