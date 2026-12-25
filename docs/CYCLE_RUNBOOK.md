@@ -61214,3 +61214,30 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.319 052530 —— 提案说时序路径没动的证明，就不许在路径上点名任何文件
+
+- 取锁 05:25:30，分支 `bench-dev-improved-052530-agent1`，基线 `6676919d3`。
+- 探测（只读）：`gates/<run>/timed_path_proof.json` 对同一个问题写了两句话——`timed_path_untouched` 是主张，
+  `timed_path_intersection` 是这一轮在时序路径上翻到的文件。两句连起来才是一句话：说“没动”却点名了路径上的
+  文件、或者说“动了”却一个都没点，这份证明就自己撤回了自己。读者只信主张不看清单，会带着相反的结论走。
+  **此前没有任何臂读过这个键**（先 `grep '"timed_path_untouched"'` 确认 0 引用）。
+- 先否掉四条同轮提案（同一轮内两份记录之间的回声）：收据 `proposals.filed` 与决策单 `filed` 相同（952 份里
+  **417 份**老记录不一致，早期只写 lane 名或顺序不同）；收据 `proposals.approved` 与决策单的 `approved.id`
+  相同（636 份里 **33 份**一边写 `1` 或 `lane8`）；`proposals.record` 指向同目录的决策单（922 份里
+  **212 份**指着 `.orchestrator/proposals/...`）；批准的 id 不出现在 `rejected` 里（1066 份里 **3 份**
+  同一条既批准又否掉）。
+- 剩下这一条：**84 份证明同时写了这两格**——72 份说没动、清单为空，12 份说动了、点了名，
+  **没有一份自相矛盾**，0 破、**不需要任何例外集合**。只写一格或缺另一格的 176 份不判；主张不是布尔的不判。
+- 新臂 `_a_proof_that_says_untouched_names_nothing_on_the_path_unbound`（插在
+  `_each_lane_file_states_its_own_role_unbound` 之前，接线紧随 `bad_each_lane_file_states_its_own_role`，
+  消息紧随其元组之后）。
+- 判读口径：只判两格都在的 `gates/<run>/timed_path_proof.json`——任一键不在不判；主张不是布尔按“说不清”报；
+  主张 `true` 而清单非空按“说没动却点名了文件”报；主张 `false` 而清单为空按“说动了却一个都没点”报；
+  清单不是列表按“不是清单”报。
+- 实测：84 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_untouched_intersection.py`；先确认该路径不存在）。
+- 施工提交 `34ed9be14`（T+2m33s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

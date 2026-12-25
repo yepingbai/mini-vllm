@@ -14054,6 +14054,56 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list[str]:
+    """A proof that says the timed path was untouched names nothing on it.
+
+    ``timed_path_proof.json`` makes two statements about the same question:
+    ``timed_path_untouched``, the claim, and ``timed_path_intersection``, the
+    files the round found on the timed path.  Read together they are one
+    sentence, and a proof that says "untouched" while naming a file on the path
+    -- or says "not untouched" while naming none -- retracts itself.  A reader
+    who takes the claim and skips the list walks away with the opposite
+    conclusion.
+
+    Read one relation per proof: a claim of ``True`` must come with an empty
+    intersection, and a claim of ``False`` must come with at least one path.
+
+    Measured: 84 proofs state both fields -- 72 say the path was untouched over
+    an empty intersection, 12 say otherwise over files they name -- and none of
+    the 84 contradicts itself, 0 breaks.
+
+    Not judged: the 176 proofs that state one field without the other (a list
+    with no claim beside it is an inventory, and a claim with no list is a
+    sentence this arm cannot hold to anything), and a claim that is not a
+    boolean.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/timed_path_proof.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        if "timed_path_untouched" not in doc or "timed_path_intersection" not in doc:
+            continue
+        untouched = doc.get("timed_path_untouched")
+        if not isinstance(untouched, bool):
+            continue
+        intersection = doc.get("timed_path_intersection")
+        if not isinstance(intersection, list):
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        if untouched and intersection:
+            bad.append(
+                f"{label}: says the timed path was untouched while naming "
+                f"{len(intersection)} file(s) on it"
+            )
+        elif not untouched and not intersection:
+            bad.append(f"{label}: says the timed path was touched without naming a file on it")
+    return bad
+
+
 def _each_lane_file_states_its_own_role_unbound(root) -> list[str]:
     """A lane file says which lane it speaks for.
 
@@ -27626,6 +27676,7 @@ def main() -> int:
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
     bad_each_lane_file_states_its_own_role = _each_lane_file_states_its_own_role_unbound(root)
+    bad_a_proof_that_says_untouched_names_nothing_on_the_path = _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -28561,6 +28612,9 @@ def main() -> int:
         (not bad_each_lane_file_states_its_own_role,
          "a lane file states a role that says nothing or needs trimming: "
          + "; ".join(bad_each_lane_file_states_its_own_role)),
+        (not bad_a_proof_that_says_untouched_names_nothing_on_the_path,
+         "a timed-path proof contradicts the intersection it names: "
+         + "; ".join(bad_a_proof_that_says_untouched_names_nothing_on_the_path)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
