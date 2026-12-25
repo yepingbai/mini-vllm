@@ -60478,3 +60478,26 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 切片：447 个文件 / `6988 passed in 631.34s`（首跑有 1 红：
   `test_check_release_state_gate_dirs_are_rows_the_ledger_files::test_the_archive_is_green_under_this_arm`
   是因为 `gates/122855/` 先于台账行落地，补齐行后该模块 17 个用例全绿）。
+
+## 8.288 131056 —— 提案标题在轮内必须互不相同
+
+- 取锁 13:10:56，分支 `bench-dev-improved-131056-agent1`，基线 `945f1ad7f`。
+- 探测（只读）：`gates/<id>/proposals.json` 的 `proposals[].title` 是读者唯一能拿来称呼一个假设的名字，
+  决定里 `approved`/`rejected` 也按它说话。扫 384 个「每个提案都写了非空 title」的轮次：**同一轮内
+  0 处标题重复**。而 `title` 这个键在 `scripts/check_release_state.py` 里**从未被读过**——既有臂只读 id、
+  `lane_count`、`measured` 计数和决定的 approved id，于是两条 lane 可以交同一份提案而没人发现。
+- 新臂 `_a_round_files_distinct_proposal_titles_unbound`（插在
+  `_the_two_probe_sheets_describe_the_same_machine_unbound` 之前，接线紧随
+  `bad_probe_sheets_agree`，消息紧随其元组）。
+- 判读口径：同一文件内标题两两不同（`strip()` 后比较，前后空格不算新标题）；非对象提案、
+  缺 title / 空串 / 非字符串一律不判；**不同轮次**之间同名不判（同一假设可以下轮再提）。
+- 实测：384 轮 0 破，publish 之后重跑仍 0 破。
+- 新增用例 15 个全绿（`tests/test_check_release_state_proposal_titles.py`）。第一版有一条断言
+  写成"one title"，而那是消息元组里的措辞、不是臂的返回值（返回值是 `already carries`），改一处即绿。
+- 同轮被否的提案：`relation` 轮内唯一（141 轮 0 破，但和 title 是同一份提案的两个字段，一轮只改一个
+  变量）；产物批准令牌等于决定令牌（140 对里 7 对不同，早期抄了 `APPROVED:032156-p1`）；
+  `lane_count` 数 filed（498 对 0 破，`_decision_lane_count_counts_its_filed_ids_unbound` 已覆盖）。
+- 施工提交 `99c1706fa`（T+1m0s，在 T+6 盒内）。
+- 切片：447 → 448 个文件（新增 1 个测试模块 15 个用例），`6988 + 15 = 7003`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

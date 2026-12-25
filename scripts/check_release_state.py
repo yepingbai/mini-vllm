@@ -15274,6 +15274,55 @@ APPROVAL_STAMP_GRANDFATHERED = frozenset(
 )
 
 
+def _a_round_files_distinct_proposal_titles_unbound(root) -> list[str]:
+    """Two proposals filed in one round must not carry the same title.
+
+    ``proposals.json`` records what each lane proposed, and the title is the
+    only human-readable name a reader has for a hypothesis -- the decision then
+    approves or rejects those ids by it.  Nothing has ever read the titles: an
+    arm reads the ids, the lane count and the measurement counts, so a round
+    could file the same title twice and a reader would count one hypothesis as
+    two lanes, with no way to tell which id the approved sentence describes.
+    Measured: 384 rounds state a non-empty title on every proposal they file,
+    and no round repeats one, 0 breaks.
+
+    Not judged: a round whose proposals are not all objects, a proposal without
+    a title or with one that is not a non-empty string (there is nothing to
+    compare), and the titles of different rounds -- the same hypothesis may be
+    proposed again next cycle.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        filed = doc.get("proposals")
+        if not isinstance(filed, list) or not filed:
+            continue
+        if not all(isinstance(item, dict) for item in filed):
+            continue
+        titles = [item.get("title") for item in filed]
+        if not all(isinstance(t, str) and t.strip() for t in titles):
+            continue
+        seen: dict[str, str] = {}
+        for item, title in zip(filed, titles):
+            name = title.strip()
+            if name in seen:
+                bad.append(
+                    f"gates/{path.parent.name}/proposals.json files {item.get('id')!r} "
+                    f"under the title {name!r}, which {seen[name]!r} already carries"
+                )
+                continue
+            seen[name] = item.get("id")
+    return bad
+
+
 def _the_two_probe_sheets_describe_the_same_machine_unbound(root) -> list[str]:
     """The hardware sheet and the environment sheet must name one box.
 
@@ -26077,6 +26126,7 @@ def main() -> int:
     bad_approval_one_variable = _approval_repeats_the_one_variable_claim_unbound(root)
     bad_approval_follows_filing = _approval_follows_the_proposals_it_signed_unbound(root)
     bad_probe_sheets_agree = _the_two_probe_sheets_describe_the_same_machine_unbound(root)
+    bad_distinct_proposal_titles = _a_round_files_distinct_proposal_titles_unbound(root)
     bad_landed_commit_builds_on_base = _landed_commit_builds_on_the_base_the_round_claims_unbound(root)
     bad_row_branch_denotes_its_round = _row_branch_denotes_its_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
@@ -26993,6 +27043,9 @@ def main() -> int:
         (not bad_probe_sheets_agree,
          "the hardware sheet and the environment sheet describe different boxes: "
          + "; ".join(bad_probe_sheets_agree)),
+        (not bad_distinct_proposal_titles,
+         "a round files two proposals under one title: "
+         + "; ".join(bad_distinct_proposal_titles)),
         (not bad_landed_commit_builds_on_base,
          "a decision lands a commit its claimed base does not build on: "
          + "; ".join(bad_landed_commit_builds_on_base)),
