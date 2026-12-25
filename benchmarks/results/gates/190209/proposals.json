@@ -1,0 +1,49 @@
+{
+  "branch": "bench-dev-improved-190209-agent1",
+  "cycle": "190209",
+  "filed_at": "2026-12-25T19:05:00+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T19:05:00+08:00",
+      "id": "190209-p1",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "pytest 记录的 command 要真的在跑 pytest",
+      "relation": "gates/*/pytest.json 的 command -> 含 pytest 的命令行",
+      "measured": {
+        "binds": 1222,
+        "breaks": 2,
+        "detail": "1222 份写了 command 的记录里 2 份写的是『not run: no file changed this cycle』，正是既有 grandfather 集的 105130/112445；不扩 grandfather 集，故不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T19:05:00+08:00",
+      "id": "190209-p2",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "pytest 的 passed 不低于自己的 baseline",
+      "relation": "gates/*/pytest.json passed -> baseline.passed",
+      "measured": {
+        "binds": 365,
+        "breaks": 0,
+        "detail": "365 份 0 破，但 baseline 一族已有既有臂（PYTEST_BASELINE_GRANDFATHERED 与相关臂），重复"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T19:05:00+08:00",
+      "id": "190209-p3",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "new_tests 数的是它自己相对 baseline 的增长",
+      "relation": "gates/*/pytest.json 的 new_tests -> passed - baseline.passed",
+      "measured": {
+        "binds": 130,
+        "breaks": 0,
+        "detail": "new_tests 是整数且 baseline.passed/passed 也是整数的 130 份记录里，new_tests 全部精确等于 passed - baseline.passed；这个减法此前没有任何臂做过（既有臂只查 suite_size 与各分项、baseline 形状与引用）。另有 274 份把 new_tests 写成新用例 id 列表、1369 份没有 baseline，不判"
+      }
+    }
+  ]
+}

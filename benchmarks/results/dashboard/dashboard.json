@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-25T18:46:16+0800",
+ "generated_at": "2026-12-25T19:11:49+0800",
  "git": {
-  "branch": "bench-dev-improved-182836-agent1",
-  "head_sha": "251ab9c8",
-  "head_subject": "bench(182836): publish the claim arm's evidence and rows"
+  "branch": "bench-dev-improved-190209-agent1",
+  "head_sha": "91372b36",
+  "head_subject": "190209: record the slice (456 files, 7108 passed, 12 new)"
  },
  "summary": {
-  "cycles": 1824,
+  "cycles": 1825,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21899,6 +21899,18 @@
    "n": 1824,
    "run_id": "182836",
    "created_at": "2026-12-25T18:30:00+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1825,
+   "run_id": "190209",
+   "created_at": "2026-12-25T19:04:00+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

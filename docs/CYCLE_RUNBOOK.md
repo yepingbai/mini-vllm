@@ -60713,3 +60713,26 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`：`schema_version`、`timed_path_untouched`、`variable`、`why`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.299 190209 —— 整数 new_tests 必须等于 passed 减 baseline.passed
+
+- 取锁 19:02:09，分支 `bench-dev-improved-190209-agent1`，基线 `d6c6791dc`。
+- 探测（只读）：`new_tests` 是一轮说自己往套件里加了多少用例的那个数，而它其实是记录自己已经持有的两个
+  字段的减法——`passed` 减 `baseline.passed`。手改模板时加了用例却把计数留成 0，同一份记录就用两个数
+  否认了第三个。**此前没有任何臂做过这个减法**（既有臂只查 `suite_size` 与各分项、baseline 形状与引用）。
+- 先否掉两条同族口径：`command` 含 `pytest` 有 **2 份例外**（写的都是 "not run: no file changed this
+  cycle"，正是既有 grandfather 集的 `105130`/`112445`；不扩 grandfather 集，故不成不变式）；
+  `passed` 不低于 `baseline.passed` 虽然 365 份 0 破，但 baseline 一族已有既有臂，重复。
+- 剩下的 `new_tests`：整数且 `passed`/`baseline.passed` 也整数的 **130 份里全部精确相等，0 破**
+  （另有 274 份把 `new_tests` 写成新用例 id 列表、1369 份没有 baseline，不判）。
+- 新臂 `_new_tests_counts_the_growth_over_its_own_baseline_unbound`（插在
+  `_claim_is_a_stated_sentence_unbound` 之前，接线紧随 `bad_claim_is_a_stated_sentence`，
+  消息紧随其元组之后）。
+- 判读口径：只判 `new_tests` 是整数（`True` 不算）、`passed` 是整数、`baseline.passed` 是整数的记录；
+  `new_tests == passed - baseline.passed` 才算对；写成 id 列表、没有 baseline、或 `passed` 不是整数的都不判。
+- 实测：130 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 12 个全绿（`tests/test_check_release_state_new_tests_growth.py`）。
+- 施工提交 `6827a1c6b`（T+2m01s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`：`command` 含 pytest、`passed` 不低于 baseline。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
