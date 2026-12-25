@@ -60430,3 +60430,31 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `check_release_state.py --ref HEAD` → `problems: []`；
   `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1280`（基线 `ccfd07216`
   实测 `1279`，+1 即本轮自身的 A220 filed-approval 建议项）。
+
+## 8.286 101550 —— publish 重建清单可解析，但这条不变式早已有臂
+
+- 取锁 10:15:50，分支 `bench-dev-improved-101550-agent1`，基线 `52aa924aa`。
+- 探测（取锁后，只读）：`no_gate.json` 的 `regenerated_artifacts_by_publish` 是每轮自己声明
+  "publish 这一步重建了哪些文件"。扫 571 个写了非空清单的轮次：**0 条指向树里没有的路径**，
+  **0 个列表内重复**，只有 6 条（`001411`、`010304`、`205219`，均列 `docs/CYCLE_RUNBOOK.md`）
+  落在 `benchmarks/results/*` 与 `benchmarks/ledger/*` 之外。
+- 施工：新增 `_regenerated_artifacts_it_names_exist_unbound`（插在
+  `_the_two_probe_sheets_describe_the_same_machine_unbound` 之前）+ 接线 + 消息元组，
+  并写了 16 个用例的模块 `tests/test_check_release_state_regenerated_artifacts.py`；
+  施工提交 `23f999199`（T+1m4s，在 T+6 盒内）。
+- **撤回**：提交后核对既有臂才发现，同一条不变式早已由 `_regenerated_artifacts_unbound`
+  （`scripts/check_release_state.py:23643`）在读——"每个条目是字符串、能在树里解析、且只出现一次"
+  逐字相同；而且我 `cat >` 的那个模块名本来就在树里（`8b14699b0` 引入），等于覆盖了既有测试模块。
+  于是复原 `scripts/check_release_state.py` 与 `tests/test_check_release_state_regenerated_artifacts.py`
+  到基线内容（复原提交 `bbe8ed56a`，`base..HEAD` 对 `scripts/`、`tests/` 的净 diff 为 0），
+  本轮不落任何代码。
+- 判读口径（新臂若成立应是）：清单里每一项都是非空字符串、在树里是文件、同轮不重复；
+  字段缺失/不是列表/条目不是字符串不判。实测 571 轮 0 破——干净，但已被读着。
+- 同轮被否的提案：失败文案互不相同（416 条里 1 条重复，`a decision rejects a proposal its round
+  never filed` 出现在 27020/27144 两处臂上，历史重复）；runbook 小节编号连续（282 个小节在
+  243→245、245→247、247→249、249→251 四处早期空洞）；重建清单等于规范八件（571 行里 366 行相等、
+  206 行不同，多因多带 `figs/perf_trend.svg`，口径变过，集合相等不成立）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`failure_reasons:
+  ["no_unread_variable"]`，`tl_approval: REJECTED:no-unread-variable`，`tl_signoff: REJECTED`；
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+- 切片：446 个文件 / 6988 个用例（与基线同数，本轮无代码、无用例增加）。

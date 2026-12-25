@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-25T11:30:13+0800",
+ "generated_at": "2026-12-25T11:54:52+0800",
  "git": {
   "branch": "bench-dev-improved-101550-agent1",
-  "head_sha": "23f99919",
-  "head_subject": "check: an artifact a round says publish rebuilt must be a file the tree holds"
+  "head_sha": "bbe8ed56",
+  "head_subject": "revert: the regenerated-artifact arm duplicates _regenerated_artifacts_unbound; restore the module it overwrote"
  },
  "summary": {
   "cycles": 1812,
@@ -21754,7 +21754,7 @@
   {
    "n": 1812,
    "run_id": "101550",
-   "created_at": "2026-12-25T10:17:05+08:00",
+   "created_at": "2026-12-25T11:52:00+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

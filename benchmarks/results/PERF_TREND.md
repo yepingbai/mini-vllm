@@ -1908,7 +1908,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1809 | `085939` | 2026-12-25T09:00:46 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim |
 | 1810 | `092516` | 2026-12-25T09:26:45 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim |
 | 1811 | `095849` | 2026-12-25T09:59:57 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim |
-| 1812 | `101550` | 2026-12-25T10:17:05 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim |
+| 1812 | `101550` | 2026-12-25T11:52:00 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim |
 
 ## 读图规则
 

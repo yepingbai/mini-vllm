@@ -1,29 +1,29 @@
 {
   "base_sha": "52aa924aa7738d79dca9e40f9c073a32beab7531",
   "baseline": {
-    "files": 447,
+    "files": 446,
     "passed": 6988
   },
   "branch": "bench-dev-improved-101550-agent1",
-  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope101550.txt)",
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope095849.txt)",
   "errors": 0,
   "exit_code": 0,
   "failed": 0,
-  "files": 448,
-  "new_tests": 16,
-  "note": "新增 1 个模块 16 个用例：文件数 447 -> 448，用例 6988 + 16 = 7004",
-  "passed": 7004,
-  "predicted": 7004,
+  "files": 446,
+  "new_tests": 0,
+  "note": "本轮无代码落地（提案撤回）：文件数与用例数与本基线相同，446 个文件、6988 个用例",
+  "passed": 6988,
+  "predicted": 6988,
   "published": {
     "contract": "run-tree-sha/1",
-    "final_head": "23f9991998bf9365fc3f245fb5376e065958775b",
-    "final_tree": "3c4e38d1a9d6ebef944807b25d6301d5be6e7d2b",
+    "final_head": "bbe8ed56a6449292b3ff1781698923151b5bad19",
+    "final_tree": "7f4706f58d03cc995682b04e1a9a21372025f05d",
     "refs_containing": [
       "refs/heads/bench-dev-improved-101550-agent1"
     ]
   },
   "run_id": "101550",
-  "scope_file": "/tmp/scope101550.txt",
+  "scope_file": "/tmp/scope095849.txt",
   "skipped": 0,
-  "suite_size": 7004
+  "suite_size": 6988
 }
