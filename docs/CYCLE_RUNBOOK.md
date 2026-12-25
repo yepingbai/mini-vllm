@@ -60540,3 +60540,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 切片：448 个文件、7015 个用例（7003 + 12）全绿。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.291 143506 —— 决定只能否掉本轮自己交上来的提案
+
+- 取锁 14:35:05，分支 `bench-dev-improved-143506-agent1`，基线 `fa4f8b45f`。
+- 探测（只读）：`refuted` 是决定记「哪些假设已被量测关掉」的清单（关系在历史上破了、或早被别的臂读着）。
+  扫 77 份把 `refuted` 与 `filed` 都写成列表的决定：`refuted` 里每个 id 都能在该轮 `filed` 里找到，
+  **0 破**。而 `refuted` 这个键在 `scripts/check_release_state.py` 里**从未被读过**——既有臂只读 `filed`
+  的成员资格、唯一性和批准 id，于是决定可以否掉一个本轮根本没有的提案，而「这条关系量过、已关掉」
+  这句话就指向一条没人写过的提案。
+- 新臂 `_decision_refutes_only_what_it_filed_unbound`（插在 `_decision_lane_count_counts_its_filed_ids_unbound`
+  之前，接线紧随 `bad_decision_lane_count_counts_its_filed_ids` 之前，消息紧随其元组之前）。
+- 判读口径：只判 `refuted` 与 `filed` 都写成列表的决定；空 `refuted` 清单算干净；`refuted` 里的非字符串
+  条目不判；`refuted` 是计数（早期写法）或 `filed` 不是列表的决定不判。
+- 实测：77 份决定 0 破，publish 之后重跑仍 0 破。
+- 新增用例 12 个全绿（`tests/test_check_release_state_refuted_ids.py`）。
+- 同轮被否的提案：`transcribed` 布尔形状（383 处 0 破，与 p1 同属字段形状族，一轮只 arm 一个变量）；
+  `patch_sketch` 必须是字符串（274 处里 7 处 null、1 处列表）；`ceiling_estimate` 必须是字符串
+  （319 处里 3 对象 2 浮点 1 整数）。
+- 施工提交 `8461f189d`（T+0m28s，在 T+6 盒内）。
+- 切片：449 个文件、7027 个用例（7015 + 12）全绿。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

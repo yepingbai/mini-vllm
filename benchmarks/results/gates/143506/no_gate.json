@@ -1,0 +1,57 @@
+{
+  "base_sha": "fa4f8b45f3ca97d04ad9163dcf14d02b42455a80",
+  "branch": "bench-dev-improved-143506-agent1",
+  "changed_files": [
+    "benchmarks/ledger/143506.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/143506/no_gate.json",
+    "benchmarks/results/gates/143506/proposals.json",
+    "benchmarks/results/gates/143506/proposals_decision.json",
+    "benchmarks/results/gates/143506/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_refuted_ids.py"
+  ],
+  "cycle": "143506",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "refuted: every id a decision refutes must be an id its own round filed",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "143506-p1",
+    "filed": [
+      "143506-p1",
+      "143506-p2",
+      "143506-p3",
+      "143506-p4"
+    ],
+    "record": "benchmarks/results/gates/143506/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a decision may only refute proposal ids its own round filed; 77 decisions, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/143506/pytest.json",
+    "failed": 0,
+    "files": 450,
+    "passed": 7027
+  },
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

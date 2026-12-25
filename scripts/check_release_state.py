@@ -14071,6 +14071,45 @@ def _proposal_timed_claim_matches_its_own_files_unbound(root) -> list[str]:
     return bad
 
 
+def _decision_refutes_only_what_it_filed_unbound(root) -> list[str]:
+    """A decision may only refute proposal ids its own round filed.
+
+    ``refuted`` is the decision's list of the hypotheses it closed by
+    measurement: the ids whose relation broke on history or turned out to be
+    already read.  The arms that read a decision check membership of ``filed``,
+    uniqueness and the approval, but none of them ever read ``refuted`` -- so a
+    decision could refute an id its round never filed, and the claim that a
+    measured relation was considered and closed would name a proposal no lane
+    ever wrote.
+
+    Read one relation per decision: every string in ``refuted`` appears in
+    ``filed``.  Only a decision that states both as lists is judged, and an
+    empty ``refuted`` list is clean.
+
+    Measured: 77 decisions state both as lists, and every refuted id is one of
+    the ids that round filed.
+    """
+    bad = []
+    gates = root / "benchmarks" / "results" / "gates"
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        refuted = doc.get("refuted")
+        filed = doc.get("filed")
+        if not isinstance(refuted, list) or not isinstance(filed, list):
+            continue
+        known = {entry for entry in filed if isinstance(entry, str)}
+        for entry in refuted:
+            if not isinstance(entry, str) or entry in known:
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/{path.name} refutes the proposal "
+                f"{entry!r}, which its own filed list does not carry"
+            )
+    return bad
+
+
 def _decision_lane_count_counts_its_filed_ids_unbound(root) -> list[str]:
     """A decision's ``lane_count`` must count the proposals it actually filed.
 
@@ -26138,6 +26177,7 @@ def main() -> int:
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
+    bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
     bad_pytest_file_count_is_a_slice_the_tree_holds = _pytest_file_count_is_a_slice_the_tree_holds_unbound(root)
@@ -27000,6 +27040,9 @@ def main() -> int:
         (not bad_proposal_timed_claim_matches_its_own_files,
          "a proposal's timed-path flag contradicts the files it lists: "
          + "; ".join(bad_proposal_timed_claim_matches_its_own_files)),
+        (not bad_decision_refutes_only_what_it_filed,
+         "a decision refutes a proposal its own round never filed: "
+         + "; ".join(bad_decision_refutes_only_what_it_filed)),
         (not bad_decision_lane_count_counts_its_filed_ids,
          "a decision's lane count does not count the ids it filed: "
          + "; ".join(bad_decision_lane_count_counts_its_filed_ids)),
