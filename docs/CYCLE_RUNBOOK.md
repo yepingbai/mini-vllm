@@ -60358,3 +60358,11 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 切片：444 → 445 个文件（新增 1 个测试模块 15 个用例），`6948 + 15 = 6963`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+- 收尾：`prelease_publish.py --run-id 085939` 在轮次分支上重登记（版本链不变），
+  归档提交 `407e9e1ad`；因 `pytest.json` 的 `published.final_head` 先写了 9 位缩写被臂判为
+  "不是完整对象名"，补一条 `450fa2a11` 写全 40 位后 `problems: []`；三条一起
+  cherry-pick -x 到 `prerelease` 得 `32af17465`、`a4673a7d0`、`1d0235ae1`。
+  在产物归档后的树上全量切片 `6963 passed in 614.08s`，与预测 `6948 + 15 = 6963` 一致。
+  `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1278`（基线 `8915677ac`
+  实测 `1277`，+1 即本轮自身的 A220 filed-approval 建议项）。
