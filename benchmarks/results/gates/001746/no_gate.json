@@ -1,0 +1,61 @@
+{
+  "base_sha": "05bda79751fcf957d1b446e230b635659b064096",
+  "branch": "bench-dev-improved-001746-agent1",
+  "changed_files": [
+    "benchmarks/ledger/001746.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/001746/no_gate.json",
+    "benchmarks/results/gates/001746/proposals.json",
+    "benchmarks/results/gates/001746/proposals_decision.json",
+    "benchmarks/results/gates/001746/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_measurement_names.py"
+  ],
+  "cycle": "001746",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "提案 measurements 只读臂：扁平映射里每个名字必须非空单行、无首尾空白",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "measurements: every name in a flat measurements mapping is non-empty single-line text with nothing to trim",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "001746-p5",
+    "filed": [
+      "001746-p1",
+      "001746-p2",
+      "001746-p3",
+      "001746-p4",
+      "001746-p5"
+    ],
+    "record": "benchmarks/results/gates/001746/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a record's measurements must name every number it reports -- 138 records state a flat mapping and every one of their names is non-empty single-line text with nothing to trim) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "提案的 measurements 给每个数字起了名字：每个名字非空单行、无首尾空白（138 份 0 破）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/001746/pytest.json",
+    "failed": 0,
+    "files": 467,
+    "passed": 7251
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

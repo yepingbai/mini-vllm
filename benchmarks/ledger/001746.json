@@ -1,0 +1,52 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-001746-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-26T00:18:43+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gate_artifact": "benchmarks/results/gates/001746/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "proposal measurements 只读臂：138 份记录把 measurements 写成扁平映射（值全是数字或字符串），每一个名字都是非空单行、无首尾空白，0 破（另有 251 份 dict 含结构化值、138 份清单、67 份整段字符串不判；此前无任何臂读过这个键）；同轮否掉收据 filed 与决策单一致（4 份顺序都不同）、收据 approved 与决策单 id 一致（33 份写 1/lane8）、record 指向同目录决策单（199 份指向 .orchestrator）、批准的 id 不在 rejected 里（3 份既批准又否掉）；只读工具轮，无 perf 主张；新增 13 用例",
+  "perf_index": null,
+  "proposal_id": "001746-p5",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "001746",
+  "schema_version": 1,
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "tl_approval": "APPROVED:001746-p5",
+  "tl_signoff": "REJECTED"
+}

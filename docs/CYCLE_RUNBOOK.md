@@ -60982,3 +60982,27 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.310 001746 —— 提案的 measurements 给每个数字起了名字
+
+- 取锁 00:17:46，分支 `bench-dev-improved-001746-agent1`，基线 `05bda7975`。
+- 探测（只读）：`measurements` 是 lane 量出来的那些数，数字旁边那个名字是读者知道量的是什么的唯一线索。
+  空名、带首尾空白要裁、折成两行的都点不出量的是什么，旁边的数字就读不回来。**此前没有任何臂读过这个键。**
+- 先否掉四条同轮提案（都是同一轮内两份记录之间的回声）：收据 `proposals.filed` 与决策单 `filed` 相同
+  （521 份里 **4 份**老记录连顺序都不同）；收据 `proposals.approved` 与决策单的 `approved.id` 相同
+  （627 份里 **33 份**一边写 `1` 或 `lane8`）；`proposals.record` 指向同目录的决策单（900 份里 **199
+  份**指着 `.orchestrator/proposals/...`）；批准的 id 不出现在 `rejected` 里（301 份里 **3 份**同一条既
+  批准又否掉）。
+- 剩下的 `measurements`：**138 份写成扁平映射（值全是数字或字符串），每一个名字都是非空单行、无首尾空白**，
+  0 破。另有 251 份 dict 里含着结构化值、138 份写成清单、67 份写成整段字符串——结构不是名字，本轮不判。
+- 新臂 `_measurement_names_say_what_was_measured_unbound`（插在
+  `_deferred_findings_name_what_the_round_deferred_unbound` 之前，接线紧随
+  `bad_deferred_findings_name_what_the_round_deferred`，消息紧随其元组之后）。
+- 判读口径：只判把 `measurements` 写成扁平映射的记录——键不在不判；清单、整段字符串、含结构化值的 dict 不判；
+  空名要判；首尾空白按“有空白要裁”报；折行按“折成第二行”报。
+- 实测：138 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_measurement_names.py`）。
+- 施工提交 `e755fdae6`（T+0m44s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
