@@ -15274,51 +15274,6 @@ APPROVAL_STAMP_GRANDFATHERED = frozenset(
 )
 
 
-def _regenerated_artifacts_it_names_exist_unbound(root) -> list[str]:
-    """A round's list of rebuilt artifacts must name files the tree holds.
-
-    ``no_gate.json`` records ``regenerated_artifacts_by_publish``: the files the
-    publish step rebuilt while filing that round.  The field is the only claim a
-    reader has that a board beside the row was produced by that publish, and arms
-    read the field's presence, its list shape and its freshness -- but nothing
-    checked that the paths resolve.  A list naming a board that is not there
-    tells a reader the round refreshed something no one can open, and a repeated
-    entry inflates the count of what it refreshed.
-    Measured: 571 filed rounds state the list, every path resolves in the tree,
-    and no round repeats one, 0 breaks.
-
-    Not judged: a round that does not state the field, a value that is not a
-    list, and an entry that is not a string (there is no path to resolve).
-    """
-    bad: list[str] = []
-    gates = Path(root) / "benchmarks" / "results" / "gates"
-    if not gates.is_dir():
-        return bad
-    for path in sorted(gates.glob("*/no_gate.json")):
-        try:
-            doc = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if not isinstance(doc, dict):
-            continue
-        named = doc.get("regenerated_artifacts_by_publish")
-        if not isinstance(named, list) or not named:
-            continue
-        seen = set()
-        for entry in named:
-            if not isinstance(entry, str) or not entry.strip():
-                continue
-            if entry in seen:
-                bad.append(f"gates/{path.parent.name}/no_gate.json lists {entry!r} "
-                           f"twice among the artifacts publish rebuilt")
-                continue
-            seen.add(entry)
-            if not (Path(root) / entry).is_file():
-                bad.append(f"gates/{path.parent.name}/no_gate.json says publish "
-                           f"rebuilt {entry!r}, which the tree does not hold")
-    return bad
-
-
 def _the_two_probe_sheets_describe_the_same_machine_unbound(root) -> list[str]:
     """The hardware sheet and the environment sheet must name one box.
 
@@ -26122,7 +26077,6 @@ def main() -> int:
     bad_approval_one_variable = _approval_repeats_the_one_variable_claim_unbound(root)
     bad_approval_follows_filing = _approval_follows_the_proposals_it_signed_unbound(root)
     bad_probe_sheets_agree = _the_two_probe_sheets_describe_the_same_machine_unbound(root)
-    bad_regenerated_artifacts_exist = _regenerated_artifacts_it_names_exist_unbound(root)
     bad_landed_commit_builds_on_base = _landed_commit_builds_on_the_base_the_round_claims_unbound(root)
     bad_row_branch_denotes_its_round = _row_branch_denotes_its_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
@@ -27039,9 +26993,6 @@ def main() -> int:
         (not bad_probe_sheets_agree,
          "the hardware sheet and the environment sheet describe different boxes: "
          + "; ".join(bad_probe_sheets_agree)),
-        (not bad_regenerated_artifacts_exist,
-         "a round says publish rebuilt a file the tree does not hold: "
-         + "; ".join(bad_regenerated_artifacts_exist)),
         (not bad_landed_commit_builds_on_base,
          "a decision lands a commit its claimed base does not build on: "
          + "; ".join(bad_landed_commit_builds_on_base)),

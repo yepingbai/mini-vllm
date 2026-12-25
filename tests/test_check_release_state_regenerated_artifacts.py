@@ -1,114 +1,135 @@
-"""Artifacts a round says publish rebuilt must be files the tree holds."""
+"""Tests for the publish-regenerated-artifacts arm."""
+
+from __future__ import annotations
 
 import json
-
+import sys
 from pathlib import Path
 
-from scripts import check_release_state as crs
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def build(tmp_path, rows=None, files=()):
-    """Write one gates/<id>/no_gate.json per row and the named files."""
-    rows = {"000001": ["benchmarks/results/GATE_REGISTRY.md"]} if rows is None else rows
-    gates = tmp_path / "benchmarks" / "results" / "gates"
-    gates.mkdir(parents=True)
-    for rid, named in rows.items():
-        (gates / rid).mkdir()
-        (gates / rid / "no_gate.json").write_text(
-            json.dumps({"regenerated_artifacts_by_publish": named}), encoding="utf-8"
-        )
-    for rel in files:
-        path = tmp_path / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("x", encoding="utf-8")
-    return tmp_path
+from check_release_state import _regenerated_artifacts_unbound as arm  # noqa: E402
 
 
-def arm(root):
-    return crs._regenerated_artifacts_it_names_exist_unbound(root)
+def _record(root: Path, run: str, named=None, name: str = "no_gate.json", **extra) -> None:
+    gate = root / "benchmarks" / "results" / "gates" / run
+    gate.mkdir(parents=True, exist_ok=True)
+    document: dict = {"run_id": run}
+    if named is not None:
+        document["regenerated_artifacts_by_publish"] = named
+    document.update(extra)
+    (gate / name).write_text(json.dumps(document), encoding="utf-8")
 
 
-def test_a_named_file_that_exists_passes(tmp_path):
-    root = build(tmp_path, files=["benchmarks/results/GATE_REGISTRY.md"])
+def _file(root: Path, name: str) -> None:
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("", encoding="utf-8")
+
+
+def test_no_gates_directory_is_silent(tmp_path: Path) -> None:
+    assert arm(tmp_path) == []
+
+
+def test_a_record_without_the_list_is_silent(tmp_path: Path) -> None:
+    _record(tmp_path, "185332")
+    assert arm(tmp_path) == []
+
+
+def test_an_empty_list_is_silent(tmp_path: Path) -> None:
+    _record(tmp_path, "185332", [])
+    assert arm(tmp_path) == []
+
+
+def test_resolving_entries_are_silent(tmp_path: Path) -> None:
+    _file(tmp_path, "benchmarks/results/gate_registry.json")
+    _record(tmp_path, "185332", ["benchmarks/results/gate_registry.json"])
+    assert arm(tmp_path) == []
+
+
+def test_a_gate_json_record_is_read_too(tmp_path: Path) -> None:
+    _file(tmp_path, "benchmarks/results/PERF_TREND.md")
+    _record(tmp_path, "185332", ["benchmarks/results/PERF_TREND.md"], name="gate.json")
+    assert arm(tmp_path) == []
+
+
+def test_a_missing_artifact_is_reported(tmp_path: Path) -> None:
+    _record(tmp_path, "185332", ["benchmarks/results/gate_registry.json"])
+    rows = arm(tmp_path)
+    assert len(rows) == 1
+    assert "gates/185332/no_gate.json" in rows[0]
+    assert "gate_registry.json" in rows[0]
+
+
+def test_a_directory_is_not_a_file(tmp_path: Path) -> None:
+    (tmp_path / "benchmarks" / "results" / "dashboard").mkdir(parents=True)
+    _record(tmp_path, "185332", ["benchmarks/results/dashboard"])
+    assert len(arm(tmp_path)) == 1
+
+
+def test_a_repeated_entry_is_reported(tmp_path: Path) -> None:
+    _file(tmp_path, "benchmarks/results/gate_registry.json")
+    _record(tmp_path, "185332", ["benchmarks/results/gate_registry.json",
+                                 "benchmarks/results/gate_registry.json"])
+    rows = arm(tmp_path)
+    assert len(rows) == 1
+    assert "twice" in rows[0]
+
+
+def test_the_same_path_spelled_differently_is_a_repeat(tmp_path: Path) -> None:
+    _file(tmp_path, "benchmarks/results/gate_registry.json")
+    _record(tmp_path, "185332", ["benchmarks/results/gate_registry.json",
+                                 "./benchmarks/results/gate_registry.json"])
+    assert len(arm(tmp_path)) == 1
+
+
+def test_a_traversal_entry_is_reported(tmp_path: Path) -> None:
+    _record(tmp_path, "185332", ["../outside.json"])
+    rows = arm(tmp_path)
+    assert len(rows) == 1
+    assert "outside the tree" in rows[0]
+
+
+def test_an_absolute_entry_is_reported(tmp_path: Path) -> None:
+    _record(tmp_path, "185332", [str(tmp_path / "benchmarks" / "results" / "x.json")])
+    rows = arm(tmp_path)
+    assert len(rows) == 1
+    assert "outside the tree" in rows[0]
+
+
+def test_a_non_string_entry_is_reported(tmp_path: Path) -> None:
+    _record(tmp_path, "185332", [12])
+    rows = arm(tmp_path)
+    assert len(rows) == 1
+    assert "not a path" in rows[0]
+
+
+def test_a_blank_entry_is_reported(tmp_path: Path) -> None:
+    _record(tmp_path, "185332", ["   "])
+    rows = arm(tmp_path)
+    assert len(rows) == 1
+    assert "not a path" in rows[0]
+
+
+def test_a_malformed_record_is_skipped(tmp_path: Path) -> None:
+    gate = tmp_path / "benchmarks" / "results" / "gates" / "185332"
+    gate.mkdir(parents=True)
+    (gate / "no_gate.json").write_text("not json", encoding="utf-8")
+    assert arm(tmp_path) == []
+
+
+def test_each_run_is_reported_separately(tmp_path: Path) -> None:
+    _record(tmp_path, "185332", ["benchmarks/results/gone.json"])
+    _record(tmp_path, "185333", ["benchmarks/results/also-gone.json"])
+    rows = arm(tmp_path)
+    assert len(rows) == 2
+    assert any("185332" in row for row in rows)
+    assert any("185333" in row for row in rows)
+
+
+def test_the_reader_is_wired_and_the_archive_is_green() -> None:
+    root = Path(__file__).resolve().parents[1]
+    text = (root / "scripts" / "check_release_state.py").read_text(encoding="utf-8")
+    assert "_regenerated_artifacts_unbound(root)" in text
+    assert "bad_regenerated_artifacts" in text
     assert arm(root) == []
-
-
-def test_a_named_file_that_is_missing_breaks(tmp_path):
-    assert "does not hold" in " ".join(arm(build(tmp_path)))
-
-
-def test_the_missing_path_is_quoted(tmp_path):
-    assert "GATE_REGISTRY.md" in " ".join(arm(build(tmp_path)))
-
-
-def test_the_round_is_named(tmp_path):
-    assert "000001" in " ".join(arm(build(tmp_path)))
-
-
-def test_several_rows_are_each_checked(tmp_path):
-    rows = {"000001": ["benchmarks/results/a.md"], "000002": ["benchmarks/results/b.md"]}
-    assert "000002" in " ".join(arm(build(tmp_path, rows=rows)))
-
-
-def test_one_missing_among_several_named_breaks(tmp_path):
-    rows = {"000001": ["benchmarks/results/a.md", "benchmarks/results/b.md"]}
-    root = build(tmp_path, rows=rows, files=["benchmarks/results/a.md"])
-    assert len(arm(root)) == 1
-
-
-def test_a_repeated_entry_breaks(tmp_path):
-    rows = {"000001": ["benchmarks/results/a.md", "benchmarks/results/a.md"]}
-    root = build(tmp_path, rows=rows, files=["benchmarks/results/a.md"])
-    assert "twice" in " ".join(arm(root))
-
-
-def test_the_repeated_entry_appears_once_in_the_report(tmp_path):
-    rows = {"000001": ["benchmarks/results/a.md", "benchmarks/results/a.md"]}
-    root = build(tmp_path, rows=rows, files=["benchmarks/results/a.md"])
-    assert len(arm(root)) == 1
-
-
-def test_an_empty_list_is_not_judged(tmp_path):
-    assert arm(build(tmp_path, rows={"000001": []})) == []
-
-
-def test_a_missing_field_is_not_judged(tmp_path):
-    gates = tmp_path / "benchmarks" / "results" / "gates" / "000001"
-    gates.mkdir(parents=True)
-    (gates / "no_gate.json").write_text(json.dumps({"run_id": "000001"}), encoding="utf-8")
-    assert arm(tmp_path) == []
-
-
-def test_a_value_that_is_not_a_list_is_not_judged(tmp_path):
-    gates = tmp_path / "benchmarks" / "results" / "gates" / "000001"
-    gates.mkdir(parents=True)
-    (gates / "no_gate.json").write_text(
-        json.dumps({"regenerated_artifacts_by_publish": "benchmarks/results/a.md"}),
-        encoding="utf-8",
-    )
-    assert arm(tmp_path) == []
-
-
-def test_an_entry_that_is_not_a_string_is_not_judged(tmp_path):
-    assert arm(build(tmp_path, rows={"000001": [7]})) == []
-
-
-def test_a_blank_entry_is_not_judged(tmp_path):
-    assert arm(build(tmp_path, rows={"000001": ["   "]})) == []
-
-
-def test_an_unreadable_row_is_skipped(tmp_path):
-    gates = tmp_path / "benchmarks" / "results" / "gates" / "000001"
-    gates.mkdir(parents=True)
-    (gates / "no_gate.json").write_text("{not json", encoding="utf-8")
-    assert arm(tmp_path) == []
-
-
-def test_a_tree_without_gates_passes(tmp_path):
-    assert arm(tmp_path) == []
-
-
-def test_the_archive_is_clean():
-    assert crs._regenerated_artifacts_it_names_exist_unbound(ROOT) == []

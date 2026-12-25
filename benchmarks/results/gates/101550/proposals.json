@@ -1,0 +1,63 @@
+{
+  "branch": "bench-dev-improved-101550-agent1",
+  "cycle": "101550",
+  "filed_at": "2026-12-25T11:50:00+08:00",
+  "proposals": [
+    {
+      "id": "101550-p1",
+      "lane": "probe",
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-25T11:50:00+08:00",
+      "title": "一轮说 publish 重建过的文件必须是树里真有的文件",
+      "relation": "no_gate.json 的 regenerated_artifacts_by_publish 每一项 -> 树里是否存在",
+      "measured": {
+        "binds": 571,
+        "breaks": 0,
+        "detail": "571 个写了非空 regenerated_artifacts_by_publish 的轮次里，0 项指向树里没有的路径，0 个列表内重复；其中只有 6 项（001411、010304、205219，均列 docs/CYCLE_RUNBOOK.md）落在 benchmarks/results/* 与 benchmarks/ledger/* 之外。既有臂只读这个字段有没有、是不是列表、戳得新不新，从没验过路径能解析。撤回：施工提交后才发现同一关系早已有臂在读——_regenerated_artifacts_unbound（check_release_state.py:23643）要求每个条目是字符串、在树里可解析、且只出现一次，与本提案的不变式逐字相同；新增臂已撤下，被覆盖的既有测试模块 tests/test_check_release_state_regenerated_artifacts.py 已复原"
+      }
+    },
+    {
+      "id": "101550-p2",
+      "lane": "readonly",
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-25T11:50:00+08:00",
+      "title": "失败文案必须互不相同",
+      "relation": "scripts/check_release_state.py 的 416 条失败文案 -> 文本是否唯一",
+      "measured": {
+        "binds": 416,
+        "breaks": 1,
+        "detail": "416 条文案里 415 条唯一，只有一条（a decision rejects a proposal its round never filed）出现两次，分别在 26970 行 bad_decision_rejections_are_filings_of_its_round 与 27144 行 bad_rejection_names_a_proposal_the_round_filed；1 处历史重复不成不变式"
+      }
+    },
+    {
+      "id": "101550-p3",
+      "lane": "docs",
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-25T11:50:00+08:00",
+      "title": "runbook 小节编号必须连续",
+      "relation": "docs/CYCLE_RUNBOOK.md 的 282 个 ## 8.x 小节序号 -> 是否无缺口",
+      "measured": {
+        "binds": 282,
+        "breaks": 4,
+        "detail": "282 个小节在 243→245、245→247、247→249、249→251 四处跳号；早期轮次手工编号留下的空洞，历史不可追改，故只有『不回头改号』成立，『连续』不成立"
+      }
+    },
+    {
+      "id": "101550-p4",
+      "lane": "board",
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-25T11:50:00+08:00",
+      "title": "每轮重建清单必须是那固定的八件",
+      "relation": "no_gate.json 的 regenerated_artifacts_by_publish -> 规范八件集合",
+      "measured": {
+        "binds": 571,
+        "breaks": 206,
+        "detail": "571 行里 366 行正好等于规范八件，206 行不同，多因多带了 benchmarks/results/figs/perf_trend.svg；历史发布器清单口径变过，集合相等不成不变式（存在性才是）"
+      }
+    }
+  ]
+}

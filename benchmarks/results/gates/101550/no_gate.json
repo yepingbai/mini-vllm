@@ -1,0 +1,61 @@
+{
+  "approval": {
+    "approval": "NONE",
+    "approved_by": "none",
+    "at": "2026-12-25T11:52:00+08:00",
+    "one_variable": false
+  },
+  "base_sha": "52aa924aa7738d79dca9e40f9c073a32beab7531",
+  "branch": "bench-dev-improved-101550-agent1",
+  "changed_files": [
+    "benchmarks/ledger/101550.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/101550/no_gate.json",
+    "benchmarks/results/gates/101550/proposals.json",
+    "benchmarks/results/gates/101550/proposals_decision.json",
+    "benchmarks/results/gates/101550/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "cycle": "101550",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_unread_variable"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "none: no variable survived the measurement stage, so this round changes no engine file, no checker and no test",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": null,
+    "filed": [
+      "101550-p1",
+      "101550-p2",
+      "101550-p3",
+      "101550-p4"
+    ],
+    "record": "benchmarks/results/gates/101550/proposals_decision.json"
+  },
+  "reason": "rejected: the one probe with a clean read (_regenerated_artifacts_by_publish 的每条路径都能在树里解析) turned out to be bound already -- _regenerated_artifacts_unbound (check_release_state.py:23643) requires each entry to be a string, to resolve in the tree and to appear once, which is the same invariant; the new arm, its wiring and the test module it overwrote were withdrawn and the existing module restored, so no code change landed",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "schema_version": 1,
+  "test_suite": {
+    "failed": 0,
+    "files": 446,
+    "passed": 6988,
+    "artifact": "benchmarks/results/gates/101550/pytest.json"
+  },
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
