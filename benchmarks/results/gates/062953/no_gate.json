@@ -1,0 +1,61 @@
+{
+  "base_sha": "78a05e76eb1ce4bb9878900a2884fa52022f15ab",
+  "branch": "bench-dev-improved-062953-agent1",
+  "changed_files": [
+    "benchmarks/ledger/062953.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/062953/no_gate.json",
+    "benchmarks/results/gates/062953/proposals.json",
+    "benchmarks/results/gates/062953/proposals_decision.json",
+    "benchmarks/results/gates/062953/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_lag_bound.py"
+  ],
+  "cycle": "062953",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "迟滞相关只读臂：相关系数不能跑出 [-1, 1]",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "lag bound: every numeric lag1/lag2 a round records sits inside [-1, 1], because a lag correlation is a correlation and an out-of-range value is a different number wearing the name",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "062953-p5",
+    "filed": [
+      "062953-p1",
+      "062953-p2",
+      "062953-p3",
+      "062953-p4",
+      "062953-p5"
+    ],
+    "record": "benchmarks/results/gates/062953/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (every numeric lag1/lag2 a round records must sit inside [-1, 1] -- 701 values across three rounds' documents do, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "迟滞相关就是相关系数，不能跑出 [-1, 1]：701 个值 0 破",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/062953/pytest.json",
+    "failed": 0,
+    "files": 478,
+    "passed": 7395
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
