@@ -1,0 +1,63 @@
+{
+  "branch": "bench-dev-improved-122855-agent1",
+  "cycle": "122855",
+  "filed_at": "2026-12-25T12:33:30+08:00",
+  "proposals": [
+    {
+      "id": "122855-p1",
+      "lane": "approval",
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-25T12:33:30+08:00",
+      "title": "产物里的批准令牌必须是决定里记的那一枚",
+      "relation": "no_gate.json 的 approval.approval -> proposals_decision.json 的 tl_approval",
+      "measured": {
+        "binds": 140,
+        "breaks": 7,
+        "detail": "140 个同时写了 no_gate.approval.approval 与 proposals_decision.tl_approval 的轮次里，133 对相同、7 对不同（034305、041321、043634、045943、052055、054713、060929 都把 APPROVED:032156-p1 抄进自己的产物），历史抄写错误不可追改，故『同一枚批准令牌』不成不变式"
+      }
+    },
+    {
+      "id": "122855-p2",
+      "lane": "probe",
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-25T12:33:30+08:00",
+      "title": "lane_count 必须数它自己 filed 的提案数",
+      "relation": "proposals_decision.json 的 lane_count -> filed 长度",
+      "measured": {
+        "binds": 498,
+        "breaks": 0,
+        "detail": "498 对 lane_count / filed 长度全部相等，0 破——但这条已由 _decision_lane_count_counts_its_filed_ids_unbound（14074 行）读着"
+      }
+    },
+    {
+      "id": "122855-p3",
+      "lane": "probe",
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-25T12:33:30+08:00",
+      "title": "publish 重建清单里的每条路径都要能在树里解析",
+      "relation": "no_gate.json 的 regenerated_artifacts_by_publish 每一项 -> 树里是否存在",
+      "measured": {
+        "binds": 571,
+        "breaks": 0,
+        "detail": "571 个写了 regenerated_artifacts_by_publish 的轮次里每条路径都在树里、无重复——这条也已由 _regenerated_artifacts_unbound（23643 行）读着（上一轮即因此撤回）"
+      }
+    },
+    {
+      "id": "122855-p4",
+      "lane": "readonly",
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-25T12:33:30+08:00",
+      "title": "失败文案必须互不相同",
+      "relation": "scripts/check_release_state.py 的 416 条失败文案 -> 文本是否唯一",
+      "measured": {
+        "binds": 416,
+        "breaks": 1,
+        "detail": "416 条失败文案里 415 条唯一，只有 a decision rejects a proposal its round never filed 在两条臂上复用，1 处历史重复不成不变式"
+      }
+    }
+  ]
+}

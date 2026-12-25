@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-25T11:57:02+0800",
+ "generated_at": "2026-12-25T12:42:40+0800",
  "git": {
-  "branch": "bench-dev-improved-101550-agent1",
-  "head_sha": "44dbec20",
-  "head_subject": "docs(101550): run this round's own scope file"
+  "branch": "bench-dev-improved-122855-agent1",
+  "head_sha": "7f02f78f",
+  "head_subject": "docs(122855): file the timeout round + runbook 8.287"
  },
  "summary": {
-  "cycles": 1812,
+  "cycles": 1813,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21756,6 +21756,18 @@
    "run_id": "101550",
    "created_at": "2026-12-25T11:52:00+08:00",
    "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1813,
+   "run_id": "122855",
+   "created_at": "2026-12-25T12:33:30+08:00",
+   "decision": "timeout",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,

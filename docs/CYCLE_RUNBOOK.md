@@ -60458,3 +60458,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   ["no_unread_variable"]`，`tl_approval: REJECTED:no-unread-variable`，`tl_signoff: REJECTED`；
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
 - 切片：446 个文件 / 6988 个用例（与基线同数，本轮无代码、无用例增加）。
+
+## 8.287 122855 —— T+6 盒里没有可变变量，按 timeout 收尾
+
+- 取锁 12:28:55，分支 `bench-dev-improved-122855-agent1`，基线 `1dd6ba197`。
+- 四条只读量测，全部否掉：
+  - **产物批准令牌必须是决定里那一枚**：140 个同时写了两侧的轮次里 133 对相同、7 对不同
+    （`034305`、`041321`、`043634`、`045943`、`052055`、`054713`、`060929` 都把
+    `APPROVED:032156-p1` 抄进自己的产物），历史抄写错误不可追改，相等不成不变式。
+  - **`lane_count` 数自己 filed 的提案数**：498 对全部相等、0 破，但
+    `_decision_lane_count_counts_its_filed_ids_unbound`（14074 行）早已在读。
+  - **重建清单每条路径可解析**：571 轮 0 破 0 重复，但 `_regenerated_artifacts_unbound`
+    （23643 行）早已在读（上一轮 101550 就是因此撤回）。
+  - **失败文案互不相同**：416 条里 415 条唯一，只有 `a decision rejects a proposal its round
+    never filed` 在两条臂上复用，1 处历史重复。
+- 时间盒：T+6（12:34:55）之内没有任何变量剩下可施工，按 `construction_timeout` 收尾——
+  台账行 `decision: timeout`、产物 `decision: rejected`、两边 `failure_reasons:
+  ["construction_timeout"]`，不烧门禁、不合入、不推进版本链（仍 v011，B8 仍 `78.76`）。
+- 切片：447 个文件 / `6988 passed in 631.34s`（首跑有 1 红：
+  `test_check_release_state_gate_dirs_are_rows_the_ledger_files::test_the_archive_is_green_under_this_arm`
+  是因为 `gates/122855/` 先于台账行落地，补齐行后该模块 17 个用例全绿）。

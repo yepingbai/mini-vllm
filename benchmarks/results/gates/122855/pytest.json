@@ -1,0 +1,29 @@
+{
+  "base_sha": "1dd6ba19758b1044ea334bc2c435d7ce6a969219",
+  "baseline": {
+    "files": 447,
+    "passed": 6988
+  },
+  "branch": "bench-dev-improved-122855-agent1",
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope122855.txt)",
+  "errors": 0,
+  "exit_code": 0,
+  "failed": 0,
+  "files": 447,
+  "new_tests": 0,
+  "note": "本轮无代码落地（T+6 时间盒内没有可变变量通过量测，按 timeout 收尾）：447 个文件、6988 个用例",
+  "passed": 6988,
+  "predicted": 6988,
+  "published": {
+    "contract": "run-tree-sha/1",
+    "final_head": "7f02f78f9d86d21d7e3ddfe5532fd3c76ad2477b",
+    "final_tree": "1a87905f0fe92aacd88df25a458b6a23b9a3f0b1",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-122855-agent1"
+    ]
+  },
+  "run_id": "122855",
+  "scope_file": "/tmp/scope122855.txt",
+  "skipped": 0,
+  "suite_size": 6988
+}
