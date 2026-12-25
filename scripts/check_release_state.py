@@ -14006,6 +14006,48 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _proposal_relation_is_stated_unbound(root) -> list[str]:
+    """A proposal that states ``relation`` must state a non-empty string.
+
+    ``relation`` is the one line of a proposal that says which two things the
+    proposal binds -- the pair a reader audits the round against.  No arm read
+    it: the arms that walk proposals check ids, titles, files, counts, timed
+    claims and the transcribed flag, so a proposal could file
+    ``"relation": ""`` or ``null`` and the reader who opens the round to see
+    what was compared would find the line blank while the archive kept the
+    claim.  The protocol lanes file the key by hand, so a blank one is a
+    transcription slip, not a modelled state.
+
+    A proposal that states no ``relation`` at all is not judged here -- the
+    archive's older rounds filed proposals without the key, and presence is a
+    format question this arm does not settle.
+
+    Measured: 451 proposals state ``relation`` and all of them are non-empty
+    strings; 3217 proposals do not state it and are left alone.
+    """
+    bad = []
+    gates = root / "benchmarks" / "results" / "gates"
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        proposals = doc.get("proposals") if isinstance(doc, dict) else doc
+        if not isinstance(proposals, list):
+            continue
+        for proposal in proposals:
+            if not isinstance(proposal, dict):
+                continue
+            if "relation" not in proposal:
+                continue
+            value = proposal["relation"]
+            if isinstance(value, str) and value.strip():
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/proposals.json proposal "
+                f"{proposal.get('id')!r} states relation={value!r}, "
+                "which names no pair a reader can audit"
+            )
+    return bad
+
+
 def _transcribed_is_a_boolean_unbound(root) -> list[str]:
     """Every record's ``transcribed`` flag must be a JSON boolean.
 
@@ -26212,6 +26254,7 @@ def main() -> int:
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
     bad_transcribed_is_a_boolean = _transcribed_is_a_boolean_unbound(root)
+    bad_proposal_relation_is_stated = _proposal_relation_is_stated_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27075,6 +27118,9 @@ def main() -> int:
         (not bad_transcribed_is_a_boolean,
          "a record states a transcribed flag that is not a boolean: "
          + "; ".join(bad_transcribed_is_a_boolean)),
+        (not bad_proposal_relation_is_stated,
+         "a proposal states a relation that names nothing: "
+         + "; ".join(bad_proposal_relation_is_stated)),
         (not bad_proposal_timed_claim_matches_its_own_files,
          "a proposal's timed-path flag contradicts the files it lists: "
          + "; ".join(bad_proposal_timed_claim_matches_its_own_files)),

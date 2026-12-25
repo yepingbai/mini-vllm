@@ -1,0 +1,63 @@
+{
+  "branch": "bench-dev-improved-160655-agent1",
+  "cycle": "160655",
+  "filed_at": "2026-12-25T16:10:00+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T16:10:00+08:00",
+      "id": "160655-p1",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "提案的 relation 两侧要由箭头连起来",
+      "relation": "gates/*/proposals.json 的 relation 文本 -> 一个箭头连接符",
+      "measured": {
+        "binds": 451,
+        "breaks": 145,
+        "detail": "451 处写了 relation 的提案里有 145 处不含 ->/→（用 ==、⊆、∈ 等），箭头不是口径，故『两侧用箭头连接』不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T16:10:00+08:00",
+      "id": "160655-p2",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "提案的 relation 要含一个连接符",
+      "relation": "gates/*/proposals.json 的 relation 文本 -> 连接符集合",
+      "measured": {
+        "binds": 451,
+        "breaks": 20,
+        "detail": "按 ->,→,==,⊆,∈,>=,<=,!=,<,>,⊂,∩ 全算，仍有 20 处一处连接符都没有（如『gates/*/no_gate.json approval.approved_by』『cycles[].accuracy.{exact,total,passed}』），故『必须含连接符』也不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T16:10:00+08:00",
+      "id": "160655-p3",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "每份提案都要写 relation",
+      "relation": "gates/*/proposals.json proposals[] -> relation 键",
+      "measured": {
+        "binds": 3668,
+        "breaks": 3217,
+        "detail": "3668 份提案里 3217 份根本没有 relation 键（早期轮次不写这个键），故『每份都写』是历史格式差异、不成不变式；只能判写了的那些"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T16:10:00+08:00",
+      "id": "160655-p4",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "写了 relation 的提案要写一句非空的话",
+      "relation": "gates/*/proposals.json 的 relation 值 -> 非空字符串",
+      "measured": {
+        "binds": 451,
+        "breaks": 0,
+        "detail": "451 处写了 relation 的提案全是非空字符串，0 破；该键在 check_release_state.py 里从未被读过（既有臂只读 id、标题、文件、计数、timed 主张与 transcribed），空串或 null 会让来审计这轮的人看到一行空白，而档案把这句话留着。未判：没写这个键的 3217 份提案"
+      }
+    }
+  ]
+}

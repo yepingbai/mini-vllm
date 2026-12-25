@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-25T15:49:30+0800",
+ "generated_at": "2026-12-25T16:43:57+0800",
  "git": {
-  "branch": "bench-dev-improved-154825-agent1",
-  "head_sha": "4a4dbcd8",
-  "head_subject": "bench(154825): ledger + transcribed-flag arm round + runbook 8.293"
+  "branch": "bench-dev-improved-160655-agent1",
+  "head_sha": "bca264a6",
+  "head_subject": "bench(160655): name the slice size the round before it ran in the pytest baseline"
  },
  "summary": {
-  "cycles": 1819,
+  "cycles": 1820,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21839,6 +21839,18 @@
    "n": 1819,
    "run_id": "154825",
    "created_at": "2026-12-25T15:49:00+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1820,
+   "run_id": "160655",
+   "created_at": "2026-12-25T16:09:00+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

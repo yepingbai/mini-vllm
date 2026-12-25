@@ -60602,3 +60602,26 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 切片：450 个文件、7038 个用例（7027 + 11）全绿。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.294 160655 —— 写了 relation 的提案必须写一句非空的话
+
+- 取锁 16:06:55，分支 `bench-dev-improved-160655-agent1`，基线 `340dd8f28`。
+- 探测（只读）：`relation` 是提案里唯一说「这一轮把哪两样东西绑在一起」的那行字，审计这轮的人就照它去
+  对账。而 `scripts/check_release_state.py` 里**没有任何臂读它**——既有臂读提案的 id、标题、文件、
+  计数、timed 主张和 `transcribed`——于是提案可以写 `"relation": ""` 或 `null`，档案把这句话原样留着，
+  来审计的人只看到一行空白。
+- 先否掉三条更严的口径：451 处写了 relation 的提案里 **145 处不含 `->`/`→`**（用 `==`、`⊆`、`∈`），
+  「两侧用箭头连接」不成不变式；把 `->,→,==,⊆,∈,>=,<=,!=,<,>,⊂,∩` 全算上，**仍有 20 处一处连接符都没有**
+  （如 `gates/*/no_gate.json approval.approved_by`、`cycles[].accuracy.{exact,total,passed}`），
+  「必须含连接符」也不成不变式；3668 份提案里 **3217 份根本没有 `relation` 键**（早期轮次不写这个键），
+  「每份都写」是历史格式差异。剩下的只有「写了的要是一句非空的话」：451 处 **0 破**。
+- 新臂 `_proposal_relation_is_stated_unbound`（插在 `_transcribed_is_a_boolean_unbound` 之前，接线紧随
+  `bad_transcribed_is_a_boolean`，消息紧随其元组之后）。
+- 判读口径：只判写了 `relation` 的提案；值是字符串且 `strip()` 后非空才算一句话；空串、纯空白、`null`、
+  列表都不行；没写这个键的提案、不是对象的提案都不判。
+- 实测：451 处 0 破，publish 之后重跑仍 0 破。
+- 新增用例 12 个全绿（`tests/test_check_release_state_proposal_relation.py`）。
+- 施工提交 `cee719fc6`（T+2m47s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`：箭头（145/451）、连接符（20/451）、每份都写（3217/3668）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
