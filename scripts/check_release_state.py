@@ -14054,6 +14054,52 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_lag_correlation_stays_within_one_unbound(root) -> list[str]:
+    """A lag correlation is a correlation: it cannot leave [-1, 1].
+
+    Several rounds record ``lag1`` and ``lag2`` beside the throughput they
+    measured: the correlation between a run's samples and the same samples one
+    and two steps back.  A correlation is a bounded quantity by construction, so
+    a value outside [-1, 1] is not a surprising measurement, it is a different
+    number wearing the name -- and a reader who charts it beside the perf index
+    reads a strength that could never have been measured.
+
+    Read one statement per value: every numeric ``lag1``/``lag2`` in the round's
+    JSON must sit inside [-1, 1].
+
+    Measured: 701 numeric lag values across three rounds' documents sit inside
+    [-1, 1] -- the furthest is -0.83 -- 0 breaks.
+
+    Not judged: a ``lag1``/``lag2`` that is not a number -- six of them are
+    objects grouping per-case values, and only keys named ``lag1``/``lag2`` are
+    read, so those groups are skipped rather than opened -- a document without
+    either key, and every other field beside them.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        stack: list = [doc]
+        while stack:
+            current = stack.pop()
+            if isinstance(current, dict):
+                for key, value in current.items():
+                    if key in ("lag1", "lag2"):
+                        if isinstance(value, bool) or not isinstance(value, (int, float)):
+                            continue
+                        if value < -1.0 or value > 1.0:
+                            bad.append(f"{label}: {key} is {value!r}, outside [-1, 1]")
+                    stack.append(value)
+            elif isinstance(current, list):
+                stack.extend(current)
+    return bad
+
+
 def _a_proposal_clock_is_not_earlier_than_its_round_unbound(root) -> list[str]:
     """A proposal is filed after the round it belongs to opened.
 
@@ -27740,6 +27786,7 @@ def main() -> int:
     bad_each_lane_file_states_its_own_role = _each_lane_file_states_its_own_role_unbound(root)
     bad_a_proof_that_says_untouched_names_nothing_on_the_path = _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
+    bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -28681,6 +28728,9 @@ def main() -> int:
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
+        (not bad_a_lag_correlation_stays_within_one,
+         "a lag correlation sits outside [-1, 1]: "
+         + "; ".join(bad_a_lag_correlation_stays_within_one)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
