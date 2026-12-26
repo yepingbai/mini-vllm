@@ -61959,3 +61959,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   数 8 条样本却只留 3 条轨迹，中位数站在 3 条读数上，能让人复核另外 5 条的那份轨迹却不在。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.357 74 份门禁的 222 个 case 块都量了基线候选两侧（032610，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（329 份 **329 破**）；
+  台账 `reason` 对 `failure_reasons[0]`（928 行 **833 破**）；
+  `provenance.argv` 的 `--out` 的父目录就是本轮 `gates/<id>/`（65 份 **63 破**——档案是 publish 搬进来的）；
+  决策的 `filed` 列表就是同目录 `proposals.json` 的 id 顺序（270 份 **8 破**）。
+- 剩下这一条：**每个 case 块都量了基线与候选两侧**。74 份门禁的 222 个 `metrics.<case>` 块，
+  无一例外都恰好持有 `baseline` 与 `candidate` 两个对象（其余是 `ratio_*` 数字），**0 破**。
+  现成的臂读一个 case 时，读的是**两侧里它要的那些数**（样本数、TTFT 序列、decode 速率的写法），
+  没有一条读**这一块到底量了哪几侧**：只量了候选的块照样归档成普通 case，
+  它旁边的比值缺失，趋势图把它并排摆在量了两侧的门禁旁边，缺的那侧被当成没人需要的值，
+  这份门禁就再也复现不出来。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
