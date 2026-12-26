@@ -14128,6 +14128,72 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_gates_trace_files_the_repetitions_its_comparison_counts_unbound(root) -> list[str]:
+    """A gate's raw trace must file as many repetitions as its comparison counts.
+
+    ``gates/<run>/comparison.json`` states ``samples`` per case and side -- how
+    many repetitions the gate took -- and ``gates/<run>/raw.json`` files one
+    record per repetition under the same case and side.  The arms that read
+    ``raw.json`` judge the records it holds (their cells, their counts, their
+    workload); the arms that read ``samples`` count it against the summaries in
+    the same file.  None reads the two files against each other, so a gate can
+    count eight samples over a raw trace of three records and still archive: the
+    median stands on three readings while the block above it says eight, and the
+    trace that would let a reader check the other five is not there.
+
+    Measured: 70 archived gates hold 420 case-side cells, and every cell files as
+    many raw records as the comparison beside it counts -- 0 breaks.
+
+    Not judged: a gate without both files (or either not an object), a cell whose
+    ``samples`` is not an integer or is a bool, a side the trace does not carry,
+    and a case the trace files as a non-list or as an empty list -- silence is not
+    a short trace.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(gates.iterdir()):
+        if not directory.is_dir():
+            continue
+        comparison = directory / "comparison.json"
+        trace = directory / "raw.json"
+        if not comparison.is_file() or not trace.is_file():
+            continue
+        doc = load(comparison)
+        raw = load(trace)
+        if not isinstance(doc, dict) or not isinstance(raw, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        run = directory.name
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            for side in sorted(block):
+                stat = block[side]
+                if not isinstance(stat, dict):
+                    continue
+                samples = stat.get("samples")
+                if not isinstance(samples, int) or isinstance(samples, bool):
+                    continue
+                side_block = raw.get(side)
+                if not isinstance(side_block, dict):
+                    continue
+                records = side_block.get(case)
+                if not isinstance(records, list) or not records:
+                    continue
+                if len(records) == samples:
+                    continue
+                bad.append(
+                    f"gates/{run}: comparison.json counts {samples} sample(s) for "
+                    f"{case}.{side}, where raw.json files {len(records)} record(s)"
+                )
+    return bad
+
+
 def _a_gate_round_reports_every_case_the_gate_measured_unbound(root) -> list[str]:
     """A gate round must report the cases the gate measured.
 
@@ -29638,6 +29704,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_gates_trace_files_the_repetitions_its_comparison_counts = _a_gates_trace_files_the_repetitions_its_comparison_counts_unbound(root)
     bad_a_gate_round_reports_every_case_the_gate_measured = _a_gate_round_reports_every_case_the_gate_measured_unbound(root)
     bad_a_gate_round_states_the_fields_its_siblings_state = _a_gate_round_states_the_fields_its_siblings_state_unbound(root)
     bad_a_cell_files_as_many_first_token_timings_as_it_counts_samples = _a_cell_files_as_many_first_token_timings_as_it_counts_samples_unbound(root)
@@ -30619,6 +30686,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_gates_trace_files_the_repetitions_its_comparison_counts,
+         "a gate's raw trace files a different number of repetitions than its comparison counts: "
+         + "; ".join(bad_a_gates_trace_files_the_repetitions_its_comparison_counts)),
         (not bad_a_gate_round_reports_every_case_the_gate_measured,
          "a gate round reports cases the gate did not measure: "
          + "; ".join(bad_a_gate_round_reports_every_case_the_gate_measured)),

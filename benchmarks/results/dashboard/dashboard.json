@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-27T02:28:20+0800",
+ "generated_at": "2026-12-27T03:02:19+0800",
  "git": {
-  "branch": "bench-dev-improved-021221-agent1",
-  "head_sha": "7e62e2fb",
-  "head_subject": "check: a gate round reports every case the gate measured (021221)"
+  "branch": "bench-dev-improved-024511-agent1",
+  "head_sha": "25004cf3",
+  "head_subject": "check: a gate's raw trace files the repetitions its comparison counts (024511)"
  },
  "summary": {
-  "cycles": 1881,
+  "cycles": 1882,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22583,6 +22583,18 @@
    "n": 1881,
    "run_id": "021221",
    "created_at": "2026-12-27T02:28:17+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1882,
+   "run_id": "024511",
+   "created_at": "2026-12-27T03:02:16+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
