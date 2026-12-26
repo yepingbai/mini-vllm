@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-27T06:11:22+0800",
+ "generated_at": "2026-12-27T06:47:39+0800",
  "git": {
-  "branch": "bench-dev-improved-055354-agent1",
-  "head_sha": "50f3d620",
-  "head_subject": "check_release_state: a raw side covers the comparison's cases"
+  "branch": "bench-dev-improved-062933-agent1",
+  "head_sha": "f34b453a",
+  "head_subject": "checker: a proposal reds no more records than it binds"
  },
  "summary": {
-  "cycles": 1887,
+  "cycles": 1888,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22655,6 +22655,18 @@
    "n": 1887,
    "run_id": "055354",
    "created_at": "2026-12-27T06:09:16+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1888,
+   "run_id": "062933",
+   "created_at": "2026-12-27T06:45:31+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

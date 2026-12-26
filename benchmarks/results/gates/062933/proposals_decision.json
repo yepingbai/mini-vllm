@@ -1,0 +1,55 @@
+{
+ "approved": {
+  "id": "062933-p5",
+  "landed": {
+   "commit": "f34b453aeaa8bb8554747c4cfe54f56029224d42",
+   "files": [
+    "benchmarks/ledger/062933.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/062933/no_gate.json",
+    "benchmarks/results/gates/062933/proposals.json",
+    "benchmarks/results/gates/062933/proposals_decision.json",
+    "benchmarks/results/gates/062933/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposal_binds.py"
+   ]
+  },
+  "title": "115 份提案的破数不超过各自的绑定数：0 破"
+ },
+ "approved_proposal": "062933-p5",
+ "base_sha": "f7de05dad990c6be73feea11aa7e3d7a41734760",
+ "branch": "bench-dev-improved-062933-agent1",
+ "cycle": "062933",
+ "decided_at": "2026-12-27T06:45:31+08:00",
+ "filed": [
+  "062933-p1",
+  "062933-p2",
+  "062933-p3",
+  "062933-p4",
+  "062933-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "062933-p1",
+   "reason": "74 份里 16 份两侧是同一个 sha，取相等立不住"
+  },
+  {
+   "id": "062933-p2",
+   "reason": "261 对里 37 对差几秒，提案与裁定不是同一刻落的"
+  },
+  {
+   "id": "062933-p3",
+   "reason": "192 份全对，但 new_tests 的增长已有臂（17522、21693 行）读，立不住"
+  },
+  {
+   "id": "062933-p4",
+   "reason": "573 份全对，但 lane_count 已有臂（17909 行）读，立不住"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
