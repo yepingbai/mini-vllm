@@ -61538,3 +61538,32 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `one_variable` 写 `none: no construction happened, so no variable was moved`。
 - `test_suite` 记六个 checker 模块的复跑：**57 passed / 0 failed**（`pytest.json` 随本轮落盘后复跑）。
 - 无 perf 主张，`perf_index: null`，版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.332 130534 —— 写出来的均值，落在它自己那两个端之间：22 个方块 0 破
+
+- 取锁 13:05:34，分支 `bench-dev-improved-130534-agent1`，基线 `e328b725b`。
+- 探测（只读）：`benchmarks/results/` 下的统计方块一路把 `mean` 和自己的 `min`/`max` 并排印出来
+  （校准信封 `envelope`、`post_freeze_same_sha`、估计量对照 `estimator_comparison.*`、
+  逐用例空分布 `per_case_null.{decode_b1,decode_b8,prefill_512}`），**22 个方块三个数齐全**。
+  中心落在两端之间本是算术事实，可档案里从来没有一条臂去核它：一个把中心写歪了的方块
+  （复制了别处的均值、或者换了单位只改了中间那个数）会一路流进门禁与趋势板，
+  而所有读者都当它是量出来的。
+- 先否掉四条同轮提案（**本轮重新实测**）：`no_gate` 的 `changed_files` 列它自己
+  （1856 份里 **126 份**不列）；`filed` 比 `rejected` 多一个（287 份里 **27 份**不成立）；
+  台账 `kind` 与产物名对应（1756 行里 **71 行**的 `kind` 是 `gate_comparison`）；
+  `G2_accuracy` 为真时精度块有 `mode`（124 行里 **49 行**的 `accuracy.mode` 仍空）。
+- 剩下这一条：**22 个方块逐块比对，均值没有一个跑出自己的端点**，0 破、不需要任何例外集合。
+  缺任一键的不判、null 不判、不是数值的不判（布尔不算）、只读 `mean`/`min`/`max` 三个键
+  （旁边的离散度本臂不读）。
+- 新臂 `_a_stated_mean_is_bracketed_by_its_own_extremes_unbound`（插在
+  `_a_ledger_row_is_filed_under_the_run_it_names_unbound` 之前，接线紧随
+  `bad_a_ledger_row_is_filed_under_the_run_it_names`，消息紧随其元组之后）。
+- 判读口径：逐份 `benchmarks/results/**/*.json` 下探字典与列表，凡是同时写着数值
+  `mean`/`min`/`max` 的字典即一个方块，要求 `min <= mean <= max`，否则报出该文件、三个数与
+  「哪一个跑出了端点」。
+- 实测：22 个方块 0 破，publish 之后重跑仍 0 破。
+- 新增用例 14 个全绿（`tests/test_check_release_state_mean_bracket.py`；先确认该路径不存在）。
+- 施工提交 `39bdbe495`（T+2m28s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

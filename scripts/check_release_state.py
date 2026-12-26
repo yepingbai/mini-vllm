@@ -14054,6 +14054,67 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_stated_mean_is_bracketed_by_its_own_extremes_unbound(root) -> list[str]:
+    """A mean cannot fall outside the extremes it is the mean of.
+
+    The archive publishes its statistics as small blocks: ``mean`` beside
+    ``min`` and ``max``, and sometimes a spread.  A mean is the centre of the
+    very values the extremes bracket, so no population -- however skewed, however
+    small -- can put it below its own minimum or above its own maximum.  A block
+    whose mean sits outside its extremes has not measured an unusual
+    distribution, it has published three numbers that cannot all be true of one
+    sample, and every reader that shares the spread out around that centre moves
+    the whole range to the wrong place.
+
+    **No arm read this key before**: ``mean`` has no reference anywhere in this
+    file, so the calibration envelope, the estimator comparison and the per-case
+    null all state a centre nothing checks against the ends printed beside it.
+
+    Read one statement per block: ``mean`` must lie within ``[min, max]``.
+
+    Measured: 22 statistics blocks across the archived ``benchmarks/results``
+    tree state all three numbers, and every one of them keeps its mean inside its
+    own extremes -- 0 breaks.
+
+    Not judged: a block missing any of the three, a value that is not a number
+    (booleans are not numbers), and the spread that sometimes sits beside them,
+    which this line does not read.
+    """
+    bad: list[str] = []
+    results = Path(root) / "benchmarks" / "results"
+    if not results.is_dir():
+        return bad
+    for path in sorted(results.rglob("*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        label = str(path.relative_to(root))
+        stack: list = [doc]
+        while stack:
+            current = stack.pop()
+            if isinstance(current, dict):
+                low = current.get("min")
+                high = current.get("max")
+                middle = current.get("mean")
+                if (
+                    isinstance(low, (int, float))
+                    and not isinstance(low, bool)
+                    and isinstance(high, (int, float))
+                    and not isinstance(high, bool)
+                    and isinstance(middle, (int, float))
+                    and not isinstance(middle, bool)
+                ):
+                    if middle < low or middle > high:
+                        bad.append(
+                            f"{label}: it states mean {middle!r} outside the "
+                            f"extremes [{low!r}, {high!r}] it prints beside it"
+                        )
+                stack.extend(current.values())
+            elif isinstance(current, list):
+                stack.extend(current)
+    return bad
+
+
 def _a_ledger_row_is_filed_under_the_run_it_names_unbound(root) -> list[str]:
     """A row's own ``run_id`` must be the run its file is filed under.
 
@@ -28274,6 +28335,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_stated_mean_is_bracketed_by_its_own_extremes = _a_stated_mean_is_bracketed_by_its_own_extremes_unbound(root)
     bad_a_ledger_row_is_filed_under_the_run_it_names = _a_ledger_row_is_filed_under_the_run_it_names_unbound(root)
     bad_each_side_is_drawn_twice_per_round_it_ran = _each_side_is_drawn_twice_per_round_it_ran_unbound(root)
     bad_a_three_run_spread_is_not_negative = _a_three_run_spread_is_not_negative_unbound(root)
@@ -29231,6 +29293,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_stated_mean_is_bracketed_by_its_own_extremes,
+         "a stated mean falls outside the extremes beside it: "
+         + "; ".join(bad_a_stated_mean_is_bracketed_by_its_own_extremes)),
         (not bad_a_ledger_row_is_filed_under_the_run_it_names,
          "a ledger row is filed under a run it does not name: "
          + "; ".join(bad_a_ledger_row_is_filed_under_the_run_it_names)),

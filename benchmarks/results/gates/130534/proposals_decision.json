@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "130534-p5",
+    "landed": {
+      "commit": "39bdbe4957de65582c69c3d3048c3ae3066a4284",
+      "files": [
+        "benchmarks/ledger/130534.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/130534/no_gate.json",
+        "benchmarks/results/gates/130534/proposals.json",
+        "benchmarks/results/gates/130534/proposals_decision.json",
+        "benchmarks/results/gates/130534/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_mean_bracket.py"
+      ]
+    },
+    "title": "写出来的均值，落在它自己那两个端之间"
+  },
+  "approved_proposal": "130534-p5",
+  "base_sha": "e328b725bdab347350327bbf02d11b9d822ded95",
+  "branch": "bench-dev-improved-130534-agent1",
+  "cycle": "130534",
+  "decided_at": "2026-12-26T13:08:08+08:00",
+  "filed": [
+    "130534-p1",
+    "130534-p2",
+    "130534-p3",
+    "130534-p4",
+    "130534-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "130534-p1",
+      "reason": "1856 份 no_gate.json 里 126 份不列它自己，自我登记不成不变式"
+    },
+    {
+      "id": "130534-p2",
+      "reason": "287 份 decision 里 27 份 filed/rejected 算术不成立"
+    },
+    {
+      "id": "130534-p3",
+      "reason": "1756 行台账里 71 行的 kind 是 gate_comparison，取值不只有两种"
+    },
+    {
+      "id": "130534-p4",
+      "reason": "124 行 G2_accuracy 为真里有 49 行 accuracy.mode 仍是空"
+    }
+  ],
+  "run_id": "130534",
+  "tl_approval": "APPROVED:130534-p5",
+  "tl_signoff": "REJECTED"
+}
