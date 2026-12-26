@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-27T05:32:31+0800",
+ "generated_at": "2026-12-27T06:11:22+0800",
  "git": {
-  "branch": "bench-dev-improved-051451-agent1",
-  "head_sha": "bc43612a",
-  "head_subject": "check_release_state: a raw trace files both sides"
+  "branch": "bench-dev-improved-055354-agent1",
+  "head_sha": "50f3d620",
+  "head_subject": "check_release_state: a raw side covers the comparison's cases"
  },
  "summary": {
-  "cycles": 1886,
+  "cycles": 1887,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22643,6 +22643,18 @@
    "n": 1886,
    "run_id": "051451",
    "created_at": "2026-12-27T05:30:26+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1887,
+   "run_id": "055354",
+   "created_at": "2026-12-27T06:09:16+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
