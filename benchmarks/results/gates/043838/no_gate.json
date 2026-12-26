@@ -1,0 +1,61 @@
+{
+ "base_sha": "4152476dc493345af07cea35c70d053621816b1c",
+ "branch": "bench-dev-improved-043838-agent1",
+ "changed_files": [
+  "benchmarks/ledger/043838.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/043838/no_gate.json",
+  "benchmarks/results/gates/043838/proposals.json",
+  "benchmarks/results/gates/043838/proposals_decision.json",
+  "benchmarks/results/gates/043838/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_case_order.py"
+ ],
+ "cycle": "043838",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "门禁归档 case 的顺序等于它配置的顺序",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a gate must file its case blocks in the order it configured them: the sequence of keys under metrics must equal config.cases in gates/<run>/comparison.json, so a gate can file decode_b8 where the config says decode_b1 -- every page that lays the configured cases beside the published blocks column by column then prints a block's numbers under its neighbour's name, and each value still reads fine alone",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "043838-p5",
+  "filed": [
+   "043838-p1",
+   "043838-p2",
+   "043838-p3",
+   "043838-p4",
+   "043838-p5"
+  ],
+  "record": "benchmarks/results/gates/043838/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (a gate files its cases in the order it configured them -- 74 gates, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "74 份门禁的 case 键序等于 config.cases：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/043838/pytest.json",
+  "failed": 0,
+  "files": 515,
+  "passed": 7934
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
