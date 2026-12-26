@@ -61901,3 +61901,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   没有一条读**这一格到底有没有写速率**：prefill 那格写上个速率、或解码那格写成 `null`，照样进档案。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.353 比较档案里 444 格的 ttft 读数条数等于 samples（003505，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（20 份 **20 破**）；
+  台账 `reason` 对 `failure_reasons[0]`（922 行 **833 破**）；
+  `provenance.argv` 的 `--out` 的父目录就是本轮 `gates/<id>/`（65 份 **62 破**——档案是 publish 搬进来的）；
+  决策的 `filed` 列表就是同目录 `proposals.json` 的 id 顺序（264 份 **8 破**）。
+- 剩下这一条：**每一格的第一 token 读数条数就是它数出来的样本数**。74 份 `comparison.json` 共 444 个
+  `case.side` 格，每格 `samples` 都写 8，`ttft_values` 也恰好 8 条读数，**0 破**。
+  现成的臂里，台账那条读的是 `samples` 对 `primary_tok_s_values`（在台账行上），
+  读 `ttft_values` 的那几条判的是它的中位数和 CV，没有一条读**这一格到底交了几条读数**：
+  数 8 条样本却只交 3 条 ttft，中位数照旧被档案接受，只是它底下站着的样本数说成了 8。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
