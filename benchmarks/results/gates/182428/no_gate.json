@@ -1,0 +1,61 @@
+{
+ "base_sha": "cc8c9f5b4caee340c47a68f6ca5f2750d8326f96",
+ "branch": "bench-dev-improved-182428-agent1",
+ "changed_files": [
+  "benchmarks/ledger/182428.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/182428/no_gate.json",
+  "benchmarks/results/gates/182428/proposals.json",
+  "benchmarks/results/gates/182428/proposals_decision.json",
+  "benchmarks/results/gates/182428/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_accuracy_artifact_pair.py"
+ ],
+ "cycle": "182428",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "精度两份记录同存的只读臂",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a gate that reports accuracy carries the artifact behind it: a comparison whose accuracy block is an object must have accuracy.json beside it, and an accuracy.json must have a comparison that reports accuracy -- the content arms skip a missing sidecar, so nothing else reads the pairing",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "182428-p5",
+  "filed": [
+   "182428-p1",
+   "182428-p2",
+   "182428-p3",
+   "182428-p4",
+   "182428-p5"
+  ],
+  "record": "benchmarks/results/gates/182428/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (a gate that reports accuracy carries the artifact behind it -- 72 pairs, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "报精度的门禁得带着它自己的那份精度件：72 对 0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/182428/pytest.json",
+  "failed": 0,
+  "files": 498,
+  "passed": 7679
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
