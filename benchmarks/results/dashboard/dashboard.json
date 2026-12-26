@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-26T16:57:42+0800",
+ "generated_at": "2026-12-26T17:33:22+0800",
  "git": {
-  "branch": "bench-dev-improved-164603-agent1",
-  "head_sha": "73057788",
-  "head_subject": "check_release_state: a gate asks for no more workers than its box has CPUs"
+  "branch": "bench-dev-improved-172026-agent1",
+  "head_sha": "b9efc293",
+  "head_subject": "check_release_state: a gate's golden set is a file that exists"
  },
  "summary": {
-  "cycles": 1865,
+  "cycles": 1866,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22391,6 +22391,18 @@
    "n": 1865,
    "run_id": "164603",
    "created_at": "2026-12-26T16:49:35+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1866,
+   "run_id": "172026",
+   "created_at": "2026-12-26T17:25:12+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
