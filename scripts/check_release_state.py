@@ -14054,6 +14054,58 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _no_decision_rejects_one_proposal_twice_unbound(root) -> list[str]:
+    """A decision cannot reject the same proposal twice.
+
+    A decision's ``rejected`` list is the record of what the round turned down:
+    each entry names one filed proposal and says why it was not taken.  A
+    proposal exists once, is judged once, and is therefore turned down at most
+    once -- a list that names the same id twice has either lost one rejection
+    or doubled one, and either way the reader who counts rejections to check the
+    round's arithmetic is counting a list that does not describe the round.
+
+    **No arm read this list for repetition**: the arms beside this one ask
+    whether a rejection names a filing of its round, whether it is one the round
+    filed, and whether an approved id appears among the rejected, but none of
+    them reads the list as a set -- so a decision that rejects ``p3`` twice and
+    files five ids still passes every one of them.
+
+    Read one list per decision: the ids in ``rejected`` are distinct.
+
+    Measured: 531 archived decisions list at least one rejected id, and no
+    decision names the same id twice -- 0 breaks.
+
+    Not judged: a decision without ``rejected``, an entry that is not a dict, an
+    id that is not a non-empty string, and the reasons beside each id, which
+    this line does not read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        rejected = doc.get("rejected")
+        if not isinstance(rejected, list):
+            continue
+        seen: set[str] = set()
+        for entry in rejected:
+            if not isinstance(entry, dict):
+                continue
+            identifier = entry.get("id")
+            if not isinstance(identifier, str) or not identifier:
+                continue
+            if identifier in seen:
+                bad.append(
+                    f"{path.parent.name}: it rejects {identifier!r} twice, so the "
+                    f"list counts one proposal's refusal as two"
+                )
+            seen.add(identifier)
+    return bad
+
+
 def _a_stated_mean_is_bracketed_by_its_own_extremes_unbound(root) -> list[str]:
     """A mean cannot fall outside the extremes it is the mean of.
 
@@ -28335,6 +28387,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_no_decision_rejects_one_proposal_twice = _no_decision_rejects_one_proposal_twice_unbound(root)
     bad_a_stated_mean_is_bracketed_by_its_own_extremes = _a_stated_mean_is_bracketed_by_its_own_extremes_unbound(root)
     bad_a_ledger_row_is_filed_under_the_run_it_names = _a_ledger_row_is_filed_under_the_run_it_names_unbound(root)
     bad_each_side_is_drawn_twice_per_round_it_ran = _each_side_is_drawn_twice_per_round_it_ran_unbound(root)
@@ -29293,6 +29346,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_no_decision_rejects_one_proposal_twice,
+         "a decision rejects one proposal more than once: "
+         + "; ".join(bad_no_decision_rejects_one_proposal_twice)),
         (not bad_a_stated_mean_is_bracketed_by_its_own_extremes,
          "a stated mean falls outside the extremes beside it: "
          + "; ".join(bad_a_stated_mean_is_bracketed_by_its_own_extremes)),

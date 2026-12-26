@@ -1,0 +1,23 @@
+{
+  "baseline": {
+    "files": 488,
+    "passed": 7529
+  },
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope133734.txt)",
+  "cycle": "133734",
+  "failed": 0,
+  "files": 489,
+  "new_tests": 15,
+  "passed": 7544,
+  "published": {
+    "contract": "run-tree-sha/1",
+    "final_head": "e8684f7d16093c84e10924270a06c40c00f1eb1c",
+    "final_tree": "cf5df7c2812eb6f1d26d3870e84a2336ec8e3fcd",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-133734-agent1"
+    ]
+  },
+  "recorded_at": "2026-12-26T13:48:32+08:00",
+  "scope": "the 488 files the previous round ran plus tests/test_check_release_state_reject_twice.py",
+  "suite_size": 7544
+}
