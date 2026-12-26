@@ -14128,6 +14128,62 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_raw_sample_measures_a_positive_clock_unbound(root) -> list[str]:
+    """A repetition in a raw trace must have taken a positive amount of time.
+
+    ``gates/<run>/raw.json`` archives, per repetition, ``wall_s`` -- the clock
+    the request ran on.  Every arm that reads the clock uses it as a guard: the
+    arm that re-derives ``out_tok_s`` divides by it only when it is above zero,
+    and the arm that fits the p99 inside the clock skips a row whose clock is
+    not positive.  So a repetition that reports the request ran for zero seconds
+    (or a negative one) is silently dropped by every reader instead of flagged,
+    and its rate and latency columns sit in the trace unjudged.
+
+    Read one relation per sample: ``wall_s`` is a number above zero.  A request
+    that has emitted a token took time to do it, so a clock at or below zero is
+    not a fast round -- it is a row that says nothing was measured.
+
+    Measured: 3360 archived samples state a clock, and all 3360 of them are
+    above zero -- 0 breaks.
+
+    Not judged: a sample without ``wall_s`` and a clock that is not a number (a
+    boolean is not a clock).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/raw.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        name = f"gates/{path.parent.name}/raw.json"
+        for side in sorted(doc):
+            block = doc[side]
+            if not isinstance(block, dict):
+                continue
+            for case in sorted(block):
+                samples = block[case]
+                if not isinstance(samples, list):
+                    continue
+                for index, sample in enumerate(samples):
+                    if not isinstance(sample, dict):
+                        continue
+                    clock = sample.get("wall_s")
+                    if not isinstance(clock, (int, float)) or isinstance(clock, bool):
+                        continue
+                    if float(clock) > 0.0:
+                        continue
+                    bad.append(
+                        f"{name} {side}.{case}[{index}]: it states wall_s={clock!r}, "
+                        "so the repetition did not measure any time"
+                    )
+    return bad
+
+
 def _a_raw_sample_per_token_latency_fits_inside_its_request_unbound(root) -> list[str]:
     """A per-token latency cannot outlast the request it was measured inside.
 
@@ -30120,6 +30176,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_raw_sample_measures_a_positive_clock = _a_raw_sample_measures_a_positive_clock_unbound(root)
     bad_a_raw_sample_per_token_latency_fits_inside_its_request = _a_raw_sample_per_token_latency_fits_inside_its_request_unbound(root)
     bad_a_proposal_cannot_break_more_records_than_it_binds = _a_proposal_cannot_break_more_records_than_it_binds_unbound(root)
     bad_a_raw_side_measures_the_cases_the_comparison_states = _a_raw_side_measures_the_cases_the_comparison_states_unbound(root)
@@ -31109,6 +31166,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_raw_sample_measures_a_positive_clock,
+         "a raw sample states a clock that is not positive: "
+         + "; ".join(bad_a_raw_sample_measures_a_positive_clock)),
         (not bad_a_raw_sample_per_token_latency_fits_inside_its_request,
          "a raw sample takes longer per token than its request: "
          + "; ".join(bad_a_raw_sample_per_token_latency_fits_inside_its_request)),
