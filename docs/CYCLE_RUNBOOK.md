@@ -61521,3 +61521,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.331 121123 —— 时间盒用尽：四条候选关系全否，本轮未立臂
+
+- 取锁 12:11:23，分支 `bench-dev-improved-121123-agent1`，基线 `a8f584fb5`。
+- 本轮把整个 T+6 施工盒用在只读探测上，**没有一条候选关系活下来**，因此没有施工提交、
+  没有烧门禁、没有合入：
+  - `quote` 逐字出现在 `CYCLE_RUNBOOK.md` 里：126 处引用里 **117 处**是代码片段，引用不成不变式；
+  - `site` 写成 `path:line`：全档案只有 **8 处** `site`，其中 **7 处**含范围或函数名；
+  - `filed` 比 `rejected` 多一个：287 份 decision 里 **27 份**不成立（早期轮次 8 报 8 拒）；
+  - `kind` 为 `no_gate` 的行不写 `rounds`：**338 份**仍写着 `rounds: 0`；
+  - `kind` 与产物名对应（`no_gate` ⇔ `no_gate.json`）：1756 行里 **71 行**的 `kind` 是
+    `gate_comparison`，配的是 `comparison.json`。
+- 收尾按 `RELEASE_STANDARD.md` §6.1 的表走：ledger 行写 `decision: timeout`，
+  `no_gate.json` 仍写 `decision: rejected` + `failure_reasons: ["construction_timeout"]`，
+  `one_variable` 写 `none: no construction happened, so no variable was moved`。
+- `test_suite` 记六个 checker 模块的复跑：**57 passed / 0 failed**（`pytest.json` 随本轮落盘后复跑）。
+- 无 perf 主张，`perf_index: null`，版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

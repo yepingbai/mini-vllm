@@ -1,0 +1,44 @@
+{
+  "approved": {
+    "id": "121123-p5",
+    "landed": {
+      "commit": null,
+      "files": []
+    },
+    "title": "none: the construction box expired while the relations were still being probed"
+  },
+  "approved_proposal": "121123-p5",
+  "base_sha": "a8f584fb5392f6df0e113f5dba4e4f598840a370",
+  "branch": "bench-dev-improved-121123-agent1",
+  "cycle": "121123",
+  "decided_at": "2026-12-26T12:11:56+08:00",
+  "filed": [
+    "121123-p1",
+    "121123-p2",
+    "121123-p3",
+    "121123-p4",
+    "121123-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "121123-p1",
+      "reason": "126 处 quote 里 117 处是代码片段，引用不成不变式"
+    },
+    {
+      "id": "121123-p2",
+      "reason": "只有 8 处 site，7 处不是 path:line 形式"
+    },
+    {
+      "id": "121123-p3",
+      "reason": "287 份 decision 里 27 份 filed/rejected 算术不成立"
+    },
+    {
+      "id": "121123-p4",
+      "reason": "kind 为 no_gate 的行仍有 338 份写着 rounds=0，rounds 为 null 不成不变式"
+    }
+  ],
+  "run_id": "121123",
+  "tl_approval": "APPROVED:121123-p5",
+  "tl_signoff": "REJECTED"
+}

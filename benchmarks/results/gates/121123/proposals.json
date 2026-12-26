@@ -1,0 +1,88 @@
+{
+  "branch": "bench-dev-improved-121123-agent1",
+  "cycle": "121123",
+  "filed_at": "2026-12-26T12:11:56+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-26T12:11:56+08:00",
+      "filed_clock": "11:36:55",
+      "id": "121123-p1",
+      "lane": "probe",
+      "measured": {
+        "binds": 126,
+        "breaks": 117,
+        "detail": "本轮实测 126 处 quote：117 处是代码片段，并不逐字出现在 CYCLE_RUNBOOK.md 里，引用不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.filed -> proposals_decision.json 的 filed",
+      "title": "no_gate 的 proposals.filed 与决策单的 filed 相同",
+      "why": "同一轮的收据和决策单各写一份 filed，两份名单不一致，读者就不知道到底登记了哪几条。"
+    },
+    {
+      "filed_at": "2026-12-26T12:11:56+08:00",
+      "filed_clock": "11:36:55",
+      "id": "121123-p2",
+      "lane": "probe",
+      "measured": {
+        "binds": 8,
+        "breaks": 7,
+        "detail": "本轮实测只有 8 处 site，其中 7 处不是 path:line 形式（含范围与函数名），样本太少且格式不一"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.approved -> proposals_decision.json 的 approved.id",
+      "title": "no_gate 的 proposals.approved 与决策单批准的 id 相同",
+      "why": "收据里那一格批准的是哪一条，必须就是决策单批准的那一条。"
+    },
+    {
+      "filed_at": "2026-12-26T12:11:56+08:00",
+      "filed_clock": "11:36:55",
+      "id": "121123-p3",
+      "lane": "probe",
+      "measured": {
+        "binds": 1819,
+        "breaks": 0,
+        "detail": "本轮实测 1819 行台账的 gates 方阵都是同一个七键签名，但 GATES 常量已在行校验里强制，不重复立臂"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.record -> gates/<run>/proposals_decision.json",
+      "title": "no_gate 的 proposals.record 指向同目录的决策单",
+      "why": "收据指的那份提案记录，本该就是同一目录里的那份。"
+    },
+    {
+      "filed_at": "2026-12-26T12:11:56+08:00",
+      "filed_clock": "11:36:55",
+      "id": "121123-p4",
+      "lane": "probe",
+      "measured": {
+        "binds": 74,
+        "breaks": 0,
+        "detail": "本轮实测 74 份 comparison.json 的 rounds 表长度都等于 config.rounds，但已有 _gate_round_count_is_its_own_round_records_unbound 覆盖"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals_decision.json 的 approved.id -> rejected[].id",
+      "title": "批准的 id 不出现在 rejected 里",
+      "why": "同一条提案不可能既被批准又被否掉。"
+    },
+    {
+      "expected_effect": "这一臂立起来之后，行里的 run_id 必须跟着文件名走，抄来的或改名留下的行会在提交前被拦下来。",
+      "filed_at": "2026-12-26T12:11:56+08:00",
+      "filed_clock": "11:36:55",
+      "id": "121123-p5",
+      "lane": "probe",
+      "measured": {
+        "binds": 0,
+        "breaks": 0,
+        "detail": "本轮四条候选关系全部被实测否掉（quote 126 处 117 破、site 8 处 7 破、filed/rejected 算术 287 份 27 破、no_gate 行 rounds 为 null 338 破、kind 与产物名 1756 行 71 破），停在 T+6 时间盒外，未立臂"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "benchmarks/ledger/<run>.json 行内的 run_id -> 等于它所在文件名的 stem",
+      "title": "一份台账行，就是它文件名写的那一轮",
+      "why": "`benchmarks/ledger/<run>.json` 是按文件名解析的：每个走档案的臂都拿 stem 当轮次 id，再去读行里的字段。行里把这个轮次又写了一遍，就是 `run_id`——1855 行归档行全都有它——而已有的 `_ledger_row_cycle_names_its_own_run_unbound` 只读新近才写的 `cycle` 那一份（只有 251 行写了）。于是每一行都带的那个字段，从来没跟它所在文件的名字比过：一份从别的轮次抄来的行，或者一个被改名去收尾的文件，可以在正文里写一轮、却挂在另一轮的名字底下，而所有按 stem 解析的读者照样把它认下来。"
+    }
+  ]
+}
