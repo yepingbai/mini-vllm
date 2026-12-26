@@ -1,0 +1,55 @@
+{
+ "approved": {
+  "id": "032610-p5",
+  "landed": {
+   "commit": "0c7819d7851a9f33af5ff62ebaa3a7c94398d3b2",
+   "files": [
+    "benchmarks/ledger/032610.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/032610/no_gate.json",
+    "benchmarks/results/gates/032610/proposals.json",
+    "benchmarks/results/gates/032610/proposals_decision.json",
+    "benchmarks/results/gates/032610/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_case_both_sides.py"
+   ]
+  },
+  "title": "74 份门禁的 222 个 case 块都量了两侧：0 破"
+ },
+ "approved_proposal": "032610-p5",
+ "base_sha": "3a1701a5c32c1fb7aa919d6258c2c571b042b221",
+ "branch": "bench-dev-improved-032610-agent1",
+ "cycle": "032610",
+ "decided_at": "2026-12-27T03:42:21+08:00",
+ "filed": [
+  "032610-p1",
+  "032610-p2",
+  "032610-p3",
+  "032610-p4",
+  "032610-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "032610-p1",
+   "reason": "329 份里 329 份对不上，老 schema 的词表不是这两个词"
+  },
+  {
+   "id": "032610-p2",
+   "reason": "928 行里 833 行不同，reason 是折叠过的类别"
+  },
+  {
+   "id": "032610-p3",
+   "reason": "65 份里 63 份写到名为 gate<id> 的临时目录，档案是 publish 搬进来的"
+  },
+  {
+   "id": "032610-p4",
+   "reason": "270 份里 8 份的列表顺序与提案文件不同，filed 是裁定时的登记序"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
