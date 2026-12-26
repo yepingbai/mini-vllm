@@ -61728,3 +61728,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.339 要几个工人就得有几核（164603，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（20 份 **20 破**，老 schema 的词表不是这两个词）；
+  台账 `reason` 对 `failure_reasons[0]`（813 行 **738 破**，`reason` 是折叠过的类别）；
+  `lane_count` 对提案里不同 lane 的个数（246 轮 **167 破**，它数的是提交编号）；
+  `provenance.argv` 的 `--out` 落在本轮 `gates/<id>/` 目录（65 份 **63 破**，多数直接写到 `/tmp/gate<id>`，档案是 publish 搬进来的）。
+- 剩下这一条：**每个门禁要的工人数都不超过它自己写的核数**，`config.threads` 对同份 `provenance.cpu_count` 逐份比，
+  65 份同时写着两个数的存档门禁 0 破、不需要任何例外（都是 32 核上要 8 个工人）。
+  缺 `provenance`/`config`、任一侧不是整数（布尔不是数）的不判。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。

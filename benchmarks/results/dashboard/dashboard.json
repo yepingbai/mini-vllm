@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-26T16:30:25+0800",
+ "generated_at": "2026-12-26T16:57:42+0800",
  "git": {
-  "branch": "bench-dev-improved-161802-agent1",
-  "head_sha": "d041fc1b",
-  "head_subject": "wip(checker): a case files as many readings as it says it took (read-only arm)"
+  "branch": "bench-dev-improved-164603-agent1",
+  "head_sha": "73057788",
+  "head_subject": "check_release_state: a gate asks for no more workers than its box has CPUs"
  },
  "summary": {
-  "cycles": 1864,
+  "cycles": 1865,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22379,6 +22379,18 @@
    "n": 1864,
    "run_id": "161802",
    "created_at": "2026-12-26T16:20:05+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1865,
+   "run_id": "164603",
+   "created_at": "2026-12-26T16:49:35+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
