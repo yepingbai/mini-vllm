@@ -1,0 +1,82 @@
+{
+ "branch": "bench-dev-improved-070620-agent1",
+ "cycle": "070620",
+ "filed_at": "2026-12-27T07:22:03+08:00",
+ "proposals": [
+  {
+   "binds": 2240,
+   "breaks": 890,
+   "detail": "本轮实测 2240 个同时带 tpot_p50_ms 与 itl_p50_ms 的样本，890 个的每 token 时延比 token 间隔还短，立不住",
+   "filed_at": "2026-12-27T07:22:03+08:00",
+   "filed_clock": "07:22:03",
+   "id": "070620-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "2240 个里 890 个比 token 间隔还短，整请求的中位数可以低于解码期间隔",
+   "rel": "raw.json 的 tpot_p50_ms -> 同一样本的 itl_p50_ms",
+   "title": "每 token 时延不短于 token 间隔",
+   "why": "一个 token 的时间含着头一个 token 的等待。"
+  },
+  {
+   "binds": 2240,
+   "breaks": 0,
+   "detail": "本轮实测 2240 个样本的 itl_p99_ms 与 itl_p50_ms，全对，但 10384 行已有臂读这对分位",
+   "filed_at": "2026-12-27T07:22:03+08:00",
+   "filed_clock": "07:22:03",
+   "id": "070620-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "2240 个全对，但轨迹分位的次序已有臂（10384 行）读，立不住",
+   "rel": "raw.json 的 itl_p99_ms -> 同一样本的 itl_p50_ms",
+   "title": "轨迹的 p99 不低于自己的 p50",
+   "why": "同一个样本的高分位不会低于中位。"
+  },
+  {
+   "binds": 2240,
+   "breaks": 0,
+   "detail": "本轮实测 2240 个样本的 out_tok_s 与 decode_tok_s，全对，但 10437 行已有臂读这个次序",
+   "filed_at": "2026-12-27T07:22:03+08:00",
+   "filed_clock": "07:22:03",
+   "id": "070620-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "2240 个全对，但端到端速率不高于解码速率已有臂（10437 行）读，立不住",
+   "rel": "raw.json 的 out_tok_s -> 同一样本的 decode_tok_s",
+   "title": "端到端速率不高于解码速率",
+   "why": "整段含预填充，摊到每秒只会更少。"
+  },
+  {
+   "binds": 444,
+   "breaks": 0,
+   "detail": "本轮实测 444 个比较档案案例块的 primary_tok_s_values 条数与 samples，全对，但 15485 行已有臂读它",
+   "filed_at": "2026-12-27T07:22:03+08:00",
+   "filed_clock": "07:22:03",
+   "id": "070620-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "444 个全对，但样本条数就是序列长度已有臂（15485 行）读，立不住",
+   "rel": "comparison.json 的 primary_tok_s_values 条数 -> samples",
+   "title": "主速率的序列长度就是样本条数",
+   "why": "一次重复一个读数。"
+  },
+  {
+   "binds": 2240,
+   "breaks": 0,
+   "detail": "本轮实测 2240 个同时带 tpot_p50_ms 与 e2e_p50_ms 的样本，每 token 时延都不超过整请求，0 破",
+   "filed_at": "2026-12-27T07:22:03+08:00",
+   "filed_clock": "07:22:03",
+   "id": "070620-p5",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "2240 个样本每 token 时延都在自己的整请求之内，0 破",
+   "rel": "raw.json 的 tpot_p50_ms -> 同一样本的 e2e_p50_ms",
+   "title": "2240 个轨迹样本的每 token 时延不超过它所在的整请求：0 破",
+   "why": "一个 token 只是整请求的一部分。"
+  }
+ ]
+}
