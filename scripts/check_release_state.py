@@ -14128,6 +14128,69 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_case_measures_both_sides_the_same_number_of_times_unbound(root) -> list[str]:
+    """A case must take as many samples on one side as on the other.
+
+    ``gates/<run>/comparison.json`` files one block per case, and each side of
+    that block states the ``samples`` its median was taken over.  The arms that
+    read a side count its readings against the count it states, its CV against
+    the readings' spread and its count against ``config.min_samples``; not one
+    reads the two counts against each other.  So a case can put a median over
+    eight candidate readings beside a median over three baseline ones: the ratio
+    then compares two intervals of different confidence, the CVs printed beside
+    them are not on the same footing, and every arm that reads either side alone
+    stays green.
+
+    Read one count relation per case, only where both sides state a count: the
+    ``samples`` under ``baseline`` equals the ``samples`` under ``candidate``.
+
+    Measured: 74 archived gates file 222 case blocks whose two sides both state
+    an integer ``samples``, and every block takes the same number on both sides
+    -- 0 disagreements.
+
+    Not judged: a case block that is not an object, a side that is not an
+    object, a side without an integer ``samples`` (the older schema), and a
+    count below 1 -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        run = path.parent.name
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            counts = []
+            for side in ("baseline", "candidate"):
+                stat = block.get(side)
+                if not isinstance(stat, dict):
+                    break
+                count = stat.get("samples")
+                if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+                    break
+                counts.append(count)
+            if len(counts) != 2:
+                continue
+            baseline, candidate = counts
+            if baseline != candidate:
+                bad.append(
+                    f"comparison.json: {run} takes {case} over {baseline} baseline "
+                    f"sample(s) and {candidate} candidate sample(s)"
+                )
+    return bad
+
+
 def _a_case_block_measures_both_sides_unbound(root) -> list[str]:
     """A gate's case block must measure both sides of the comparison.
 
@@ -29759,6 +29822,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_case_measures_both_sides_the_same_number_of_times = _a_case_measures_both_sides_the_same_number_of_times_unbound(root)
     bad_a_case_block_measures_both_sides = _a_case_block_measures_both_sides_unbound(root)
     bad_a_gates_trace_files_the_repetitions_its_comparison_counts = _a_gates_trace_files_the_repetitions_its_comparison_counts_unbound(root)
     bad_a_gate_round_reports_every_case_the_gate_measured = _a_gate_round_reports_every_case_the_gate_measured_unbound(root)
@@ -30742,6 +30806,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_case_measures_both_sides_the_same_number_of_times,
+         "a comparison case takes a different number of samples on each side: "
+         + "; ".join(bad_a_case_measures_both_sides_the_same_number_of_times)),
         (not bad_a_case_block_measures_both_sides,
          "a comparison case measures a side set other than both sides: "
          + "; ".join(bad_a_case_block_measures_both_sides)),
