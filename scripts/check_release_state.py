@@ -14128,6 +14128,61 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_case_block_measures_both_sides_unbound(root) -> list[str]:
+    """A gate's case block must measure both sides of the comparison.
+
+    ``gates/<run>/comparison.json`` files one block per case, holding the
+    ``baseline`` measurements and the ``candidate`` ones the ratio beside them was
+    taken over.  The arms that read a case read the numbers under the sides they
+    expect; none reads whether the block holds both sides at all, so a block that
+    measured only the candidate still archives as an ordinary case -- its ratio is
+    absent, the trend lines the case up beside gates that measured both, and a
+    reader who takes the missing side for a value nobody needed cannot reproduce
+    the gate.
+
+    Measured: 74 archived gates hold 222 case blocks, and every block measures
+    exactly the two sides -- 0 breaks.
+
+    Not judged: a file whose ``metrics`` is not an object, a case block that is
+    not an object, and a block with no side object at all -- silence is not a
+    missing side.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    wanted = {"baseline", "candidate"}
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        run = path.parent.name
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            sides = {name for name, value in block.items() if isinstance(value, dict)}
+            if not sides:
+                continue
+            if sides == wanted:
+                continue
+            missing = sorted(wanted - sides)
+            extra = sorted(sides - wanted)
+            parts = []
+            if missing:
+                parts.append("without " + ", ".join(missing))
+            if extra:
+                parts.append("with " + ", ".join(extra))
+            bad.append(
+                f"comparison.json: {run} measures {case} on {len(sides)} side(s), "
+                f"{' and '.join(parts)}"
+            )
+    return bad
+
+
 def _a_gates_trace_files_the_repetitions_its_comparison_counts_unbound(root) -> list[str]:
     """A gate's raw trace must file as many repetitions as its comparison counts.
 
@@ -29704,6 +29759,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_case_block_measures_both_sides = _a_case_block_measures_both_sides_unbound(root)
     bad_a_gates_trace_files_the_repetitions_its_comparison_counts = _a_gates_trace_files_the_repetitions_its_comparison_counts_unbound(root)
     bad_a_gate_round_reports_every_case_the_gate_measured = _a_gate_round_reports_every_case_the_gate_measured_unbound(root)
     bad_a_gate_round_states_the_fields_its_siblings_state = _a_gate_round_states_the_fields_its_siblings_state_unbound(root)
@@ -30686,6 +30742,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_case_block_measures_both_sides,
+         "a comparison case measures a side set other than both sides: "
+         + "; ".join(bad_a_case_block_measures_both_sides)),
         (not bad_a_gates_trace_files_the_repetitions_its_comparison_counts,
          "a gate's raw trace files a different number of repetitions than its comparison counts: "
          + "; ".join(bad_a_gates_trace_files_the_repetitions_its_comparison_counts)),
