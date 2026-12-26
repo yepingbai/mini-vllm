@@ -1,0 +1,23 @@
+{
+  "baseline": {
+    "files": 484,
+    "passed": 7474
+  },
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope101552.txt)",
+  "cycle": "101552",
+  "failed": 0,
+  "files": 485,
+  "new_tests": 13,
+  "passed": 7487,
+  "recorded_at": "2026-12-26T10:27:57+08:00",
+  "scope": "the 484 files the previous round ran plus tests/test_check_release_state_med3_spread.py",
+  "suite_size": 7487,
+  "published": {
+    "final_head": "6f1b1445bd42202c91d9f6e949409e6d680824c5",
+    "final_tree": "2fccce91b81e065537015932667e41e10f121003",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-101552-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

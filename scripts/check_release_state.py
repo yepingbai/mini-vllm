@@ -14054,6 +14054,53 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_three_run_spread_is_not_negative_unbound(root) -> list[str]:
+    """A spread of three runs cannot come out below zero.
+
+    The dispersion records carry ``med3_sd``, the spread of a three-run median
+    kept beside the sample spread.  A spread is a magnitude: it is how far the
+    runs sit from their centre, so no population of runs, however tightly they
+    agree, can put it below zero.  A record with a negative spread has not
+    measured unusual agreement, it has published a number that cannot be one --
+    the reader that shares it out as a distance now subtracts where it meant to
+    add.
+
+    Read one statement per record: ``med3_sd`` must not be below zero.
+
+    Measured: 348 records state the three-run spread and none of them is
+    negative -- 0 breaks.
+
+    Not judged: a record that states no three-run spread, a value that is not a
+    number, and the relation between this spread and ``sample_sd`` beside it --
+    that comparison is not a bound (11 of the 348 records have the three-run
+    spread the wider of the two) and this line does not read it.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        stack: list = [doc]
+        while stack:
+            current = stack.pop()
+            if isinstance(current, dict):
+                spread = current.get("med3_sd")
+                if (
+                    isinstance(spread, (int, float))
+                    and not isinstance(spread, bool)
+                    and spread < 0.0
+                ):
+                    bad.append(f"{label}: med3_sd {spread!r} is below zero")
+                stack.extend(current.values())
+            elif isinstance(current, list):
+                stack.extend(current)
+    return bad
+
+
 def _no_two_rows_in_one_ranking_hold_the_same_rank_unbound(root) -> list[str]:
     """Two rows cannot occupy the same place in one ranking.
 
@@ -28113,6 +28160,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_three_run_spread_is_not_negative = _a_three_run_spread_is_not_negative_unbound(root)
     bad_no_two_rows_in_one_ranking_hold_the_same_rank = _no_two_rows_in_one_ranking_hold_the_same_rank_unbound(root)
     bad_a_study_that_draws_more_does_not_cost_less = _a_study_that_draws_more_does_not_cost_less_unbound(root)
     bad_the_unlanded_commits_are_within_the_commits_ahead = _the_unlanded_commits_are_within_the_commits_ahead_unbound(root)
@@ -29067,6 +29115,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_three_run_spread_is_not_negative,
+         "a three-run spread is below zero: "
+         + "; ".join(bad_a_three_run_spread_is_not_negative)),
         (not bad_no_two_rows_in_one_ranking_hold_the_same_rank,
          "two rows in one ranking hold the same rank: "
          + "; ".join(bad_no_two_rows_in_one_ranking_hold_the_same_rank)),

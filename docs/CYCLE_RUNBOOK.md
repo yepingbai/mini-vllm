@@ -61443,3 +61443,26 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.328 101552 —— 三次取中的离散度，不可能落在零以下
+
+- 取锁 10:15:52，分支 `bench-dev-improved-101552-agent1`，基线 `eb1b861dc`。
+- 探测（只读）：离散度记录里另有一个 `med3_sd`：三次取中的离散度，摆在采样离散度旁边。离散度是一个幅度——
+  跑次离它们中心的距离，所以无论那几次跑得多齐，它都不可能低于零。写着负离散度的记录不是量到了异常的整齐，
+  而是发了一个不可能是这个量的数：把离散度当距离分摊出去的读者，会在本该相加的地方做减法。
+  **此前没有任何臂读过这个键**（先 `grep '"med3_sd"'` 确认 0 引用）。
+- 先否掉四条同轮提案（**本轮重新实测**）：`med3_sd ≤ sample_sd`（348 份里 **11 份**三次取中更宽，两者之间不是界）；
+  `unlanded_commits == ahead`（438 行里 **149 行**不等）；`confidence ≥ 0.8`（16 个数值里 **7 个**低于 0.8）；
+  名次必须从 1 起且连续（48 份写 `rank` 的文档里 **1 份**从 2 起，`121851`，关系是顺序不是计数器）。
+- 剩下这一条：**348 份记录写了这个离散度，没有一份是负数**，0 破、不需要任何例外集合。
+  不写的不判；不是数值的不判（布尔不算）；`med3_sd` 与 `sample_sd` 的比较本臂不读。
+- 新臂 `_a_three_run_spread_is_not_negative_unbound`（插在
+  `_no_two_rows_in_one_ranking_hold_the_same_rank_unbound` 之前，接线紧随
+  `bad_no_two_rows_in_one_ranking_hold_the_same_rank`，消息紧随其元组之后）。
+- 判读口径：逐份文档深度遍历——同一格数值 `med3_sd` 小于 0 就报出该值与所在文件。
+- 实测：348 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_med3_spread.py`；先确认该路径不存在）。
+- 施工提交 `6f1b1445b`（T+2m39s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-26T09:54:57+0800",
+ "generated_at": "2026-12-26T10:28:01+0800",
  "git": {
-  "branch": "bench-dev-improved-094247-agent1",
-  "head_sha": "0b41a1f9",
-  "head_subject": "wip(checker): two rows cannot hold the same rank in one ranking (read-only arm)"
+  "branch": "bench-dev-improved-101552-agent1",
+  "head_sha": "6f1b1445",
+  "head_subject": "wip(checker): a three-run spread is not negative (read-only arm)"
  },
  "summary": {
-  "cycles": 1853,
+  "cycles": 1854,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22247,6 +22247,18 @@
    "n": 1853,
    "run_id": "094247",
    "created_at": "2026-12-26T09:45:49+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1854,
+   "run_id": "101552",
+   "created_at": "2026-12-26T10:18:46+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
