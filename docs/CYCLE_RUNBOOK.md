@@ -61397,3 +61397,27 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.326 090959 —— 多买几支采样，不能反而更便宜
+
+- 取锁 09:09:59，分支 `bench-dev-improved-090959-agent1`，基线 `0a8e7ae49`。
+- 探测（只读）：设计前沿的记录里给一份研究标了价——`draws` 是它要跑的采样数，`cost_s` 是跑完这些采样的估算代价。
+  采样更多的研究严格地做更多的事，所以价格不可能更低（量测里没有批发折扣）；两份记录若在采样数下降时价格反而上升，
+  就是两套定价规则、或其中一个计数根本不是价格算自的那个，此后拿两份价格做的比较都会把更便宜的排在更贵的之上。
+  **此前没有任何臂读过这个键**（先 `grep '"cost_s"'` 确认 0 引用）。
+- 先否掉四条同轮提案（**本轮重新实测**）：`unlanded_commits == ahead`（438 行里 **149 行**不等）；
+  `confidence ≥ 0.8`（16 个数值里 **7 个**低于 0.8，0.42/0.62 等，自报置信度没有下限）；
+  带 `id` 的提案必须写 `single_variable`（1311 行里 **63 行**留空，留空是允许的）；
+  `red_first` 必须写出 `tests/` 路径（484 处里 **285 处**没写，红测描述不要求点路径）。
+- 剩下这一条：**9 份文档里 160 份记录同时写了这两个数，10240 对采样数不等的记录全部与价格同向，0 破、不需要任何例外集合**。
+  只写一个的不判；不是数值的不判（布尔不算）；采样数相同的两两不判（价格还可能因 bar/pool 不同）；`bar`/`pool` 本臂不读。
+- 新臂 `_a_study_that_draws_more_does_not_cost_less_unbound`（插在
+  `_the_unlanded_commits_are_within_the_commits_ahead_unbound` 之前，接线紧随
+  `bad_the_unlanded_commits_are_within_the_commits_ahead`，消息紧随其元组之后）。
+- 判读口径：逐份文档收集同时带整数 `draws` 与数值 `cost_s` 的记录，两两比较；采样数少的一侧价格更大（留 `1e-9` 容差）即报出。
+- 实测：10240 对 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_cost_draws.py`；先确认该路径不存在）。
+- 施工提交 `265288bda`（T+2m33s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
