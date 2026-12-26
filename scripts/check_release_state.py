@@ -14065,6 +14065,74 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list[str]:
+    """A comparison case must state its decode rate the way its siblings do.
+
+    ``gates/<run>/comparison.json`` files one metric object per case and side,
+    and each states ``decode_tok_s`` -- either a rate, or ``null`` for a case
+    that measured no decode phase (the single-token prefill case).  The arms
+    that read ``decode_tok_s`` compare it to another number; none reads whether
+    the case states one at all.  So a run whose prefill case files a decode rate
+    -- or whose decode case files ``null`` -- still publishes a comparison the
+    archive accepts, and a rate read off a case that never ran a decode phase
+    sits beside rates other runs measured.
+
+    Measured: 444 archived cells across 74 comparisons, and each of the three
+    cases states its rate one way -- 148 cells of ``prefill_512`` state none and
+    the 296 decode cells state a rate, 0 breaks.
+
+    Not judged: a file whose ``metrics`` is not an object, a case block or a
+    side cell that is not an object, and a cell that does not write
+    ``decode_tok_s`` at all -- silence is not a statement about the phase.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    seen: dict[str, dict[bool, list[str]]] = {}
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        run = path.parent.name
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            for side in sorted(block):
+                stat = block[side]
+                if not isinstance(stat, dict):
+                    continue
+                if "decode_tok_s" not in stat:
+                    continue
+                states = seen.setdefault(case, {})
+                states.setdefault(stat.get("decode_tok_s") is not None, []).append(
+                    f"{run}/{side}"
+                )
+    for case in sorted(seen):
+        states = seen[case]
+        if len(states) <= 1:
+            continue
+        major = max(states, key=lambda state: len(states[state]))
+        minor = [state for state in states if state != major]
+        cells = sorted(cell for state in minor for cell in states[state])
+        bad.append(
+            f"comparison.json: {len(cells)} cell(s) ({', '.join(cells[:3])}) state "
+            f"decode_tok_s as {_decode_rate_word(minor)}, where "
+            f"{len(states[major])} cells of {case} state it as "
+            f"{'a rate' if major else 'nothing'}"
+        )
+    return bad
+
+
+def _decode_rate_word(states: list[bool]) -> str:
+    """Name the decode-rate statements a cell or a handful of cells make."""
+    return ", ".join(sorted("a rate" if state else "nothing" for state in states))
+
+
 def _a_raw_record_reads_the_cells_every_other_record_reads_unbound(root) -> list[str]:
     """A raw record must measure the same cells as every other record.
 
@@ -29395,6 +29463,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_case_states_its_decode_rate_the_way_its_siblings_do = _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root)
     bad_a_raw_record_reads_the_cells_every_other_record_reads = _a_raw_record_reads_the_cells_every_other_record_reads_unbound(root)
     bad_a_raw_case_is_read_as_often_in_every_record = _a_raw_case_is_read_as_often_in_every_record_unbound(root)
     bad_an_accuracy_case_carries_the_fields_its_siblings_carry = _an_accuracy_case_carries_the_fields_its_siblings_carry_unbound(root)
@@ -30372,6 +30441,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_case_states_its_decode_rate_the_way_its_siblings_do,
+         "a comparison case states its decode rate unlike its siblings: "
+         + "; ".join(bad_a_case_states_its_decode_rate_the_way_its_siblings_do)),
         (not bad_a_raw_record_reads_the_cells_every_other_record_reads,
          "a raw record does not read the cells the other records read: "
          + "; ".join(bad_a_raw_record_reads_the_cells_every_other_record_reads)),
