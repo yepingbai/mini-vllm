@@ -61775,3 +61775,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   都在、2 个都没有；反方向（有件而 comparison 不报）也是 0 破。内容臂遇到缺一份的都跳过，所以这条配对没人读。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.343 精度件里一个用例只报一次（185513，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（20 份 **20 破**）；
+  台账 `reason` 对 `failure_reasons[0]`（813 行 **738 破**）；
+  `provenance.argv` 的 `--out` 落在本轮 `gates/<id>/` 目录（65 份 **63 破**，多数写到 `/tmp/gate<id>`）；
+  `primary_tok_s` 等于同侧 `primary_tok_s_values` 的均值（444 侧 **444 破**——存档发的是那串读数的中位数）。
+- 剩下这一条：**一份精度件里同一个用例只能报一次**。132 份 `accuracy.json` 的 `cases[].id`
+  每份都只出现一次，132 份 **0 破**；`exact/total` 只数条数、token 流的臂只逐条比对，重复落盘没人读。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
