@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-141002-r2-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-26T14:13:00+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/141002-r2/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "钟点与落款对齐的只读臂：gates/*/proposals.json 每条提案的 filed_clock 必须等于它自己 filed_at 的时分秒，70 条两半都写着的提案 0 破（缺半/解析不出不判，121123 开轮盖章那轮记在 PROPOSAL_CLOCK_STAMP_GRANDFATHERED 里搁置）；同轮否掉 no_gate.test_suite.passed 与 pytest.json.passed 相同（1419 份里 5 份不等）、test_suite.files 与报告相同（257 份 0 破但已有逐字段臂）、决策 decided_at 不早于提案 filed_at（176 份 0 破但已有臂）、台账 gate_artifact 在档案里（1764 行里 2 行 /tmp，已在 GATE_ARTIFACT_GRANDFATHERED）；只读工具轮，无 perf 主张；新增 15 用例",
+ "perf_index": null,
+ "proposal_id": "141002-r2-p5",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "141002-r2",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:141002-r2-p5",
+ "tl_signoff": "REJECTED"
+}
