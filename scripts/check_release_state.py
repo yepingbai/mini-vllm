@@ -14128,6 +14128,59 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_raw_file_measures_both_sides_unbound(root) -> list[str]:
+    """A gate's raw trace must hold both sides it compared.
+
+    ``gates/<run>/raw.json`` is the per-repetition evidence under the
+    comparison: its two top-level keys are the ``baseline`` runs and the
+    ``candidate`` ones.  The arms that read it walk the sides they expect inside
+    a file and skip a side that is not there, so a trace that archived only the
+    candidate still reads clean: every number in the comparison that is defended
+    by a repetition now has no baseline repetition under it, and the gate cannot
+    be re-derived from the evidence it shipped.
+
+    Read one identity per archived trace: the top-level keys are exactly
+    ``baseline`` and ``candidate``.  Both directions are reported, naming the
+    sides missing and the sides nobody compares.
+
+    Measured: 70 archived ``raw.json`` files hold exactly those two sides -- 0
+    breaks.
+
+    Not judged: a file that does not load, is not a mapping, or holds no
+    side-shaped key at all (an empty or foreign document is not a trace that
+    dropped a side).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    wanted = {"baseline", "candidate"}
+    for path in sorted(gates.glob("*/raw.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict) or not doc:
+            continue
+        sides = {str(name) for name in doc}
+        if not sides & wanted:
+            continue
+        if sides == wanted:
+            continue
+        missing = sorted(wanted - sides)
+        extra = sorted(sides - wanted)
+        parts = []
+        if missing:
+            parts.append("without " + ", ".join(missing))
+        if extra:
+            parts.append("with " + ", ".join(extra))
+        bad.append(
+            f"raw.json: {path.parent.name} files {len(sides)} side(s), "
+            f"{' and '.join(parts)}"
+        )
+    return bad
+
+
 def _a_gate_files_its_cases_in_the_order_it_configured_them_unbound(root) -> list[str]:
     """A gate must file its case blocks in the order it configured the cases.
 
@@ -29879,6 +29932,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_raw_file_measures_both_sides = _a_raw_file_measures_both_sides_unbound(root)
     bad_a_gate_files_its_cases_in_the_order_it_configured_them = _a_gate_files_its_cases_in_the_order_it_configured_them_unbound(root)
     bad_a_case_measures_both_sides_the_same_number_of_times = _a_case_measures_both_sides_the_same_number_of_times_unbound(root)
     bad_a_case_block_measures_both_sides = _a_case_block_measures_both_sides_unbound(root)
@@ -30864,6 +30918,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_raw_file_measures_both_sides,
+         "a raw trace files a side set other than both sides: "
+         + "; ".join(bad_a_raw_file_measures_both_sides)),
         (not bad_a_gate_files_its_cases_in_the_order_it_configured_them,
          "a comparison files its case blocks in an order its config does not name: "
          + "; ".join(bad_a_gate_files_its_cases_in_the_order_it_configured_them)),
