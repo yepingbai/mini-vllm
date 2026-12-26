@@ -36,14 +36,11 @@
   },
   "reason": "construction_timeout: the lock was taken at 12:11:23 and the T+6min construction box (12:17:23) expired while five candidate relations were still being probed -- quote-in-runbook (117 of 126 breaks), site as path:line (7 of 8), filed/rejected arithmetic (27 of 287), a no_gate row carrying no rounds (338 breaks) and kind vs artifact name (71 of 1756) all refuted -- so no arm was armed, no gate was burned and nothing was merged",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "runbook_heading": "时间盒用尽：四条候选关系全否，本轮未立臂",
   "schema_version": 1,
