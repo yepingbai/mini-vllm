@@ -1,0 +1,61 @@
+{
+ "base_sha": "71bcb47ea0e1508915e598d9c17c932d977b039a",
+ "branch": "bench-dev-improved-221900-agent1",
+ "changed_files": [
+  "benchmarks/ledger/221900.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/221900/no_gate.json",
+  "benchmarks/results/gates/221900/proposals.json",
+  "benchmarks/results/gates/221900/proposals_decision.json",
+  "benchmarks/results/gates/221900/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_accuracy_case_fields.py"
+ ],
+ "cycle": "221900",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "accuracy.json 同档用例字段齐整",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "an accuracy case must be written as whole as the cases beside it: the entries filed under cases in gates/<run>/accuracy.json must carry the same set of fields, so one case written without its golden tokens cannot drop out of a sweep whose total still counts it -- each existing arm reads one field of a case on its own, and each stays silent when that field is absent",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "221900-p5",
+  "filed": [
+   "221900-p1",
+   "221900-p2",
+   "221900-p3",
+   "221900-p4",
+   "221900-p5"
+  ],
+  "record": "benchmarks/results/gates/221900/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (an accuracy case carries the fields its siblings carry -- 132 artifacts, 1584 cases, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "精度档案里一条用例的字段和它同档的一样全：1584 条 0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/221900/pytest.json",
+  "failed": 0,
+  "files": 505,
+  "passed": 7784
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

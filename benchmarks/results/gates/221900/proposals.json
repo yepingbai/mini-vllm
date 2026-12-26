@@ -1,0 +1,82 @@
+{
+ "branch": "bench-dev-improved-221900-agent1",
+ "cycle": "221900",
+ "filed_at": "2026-12-26T22:32:26+08:00",
+ "proposals": [
+  {
+   "binds": 20,
+   "breaks": 20,
+   "detail": "本轮实测 20 份 tl_signoff 与 decision，20 份对不上，立不住",
+   "filed_at": "2026-12-26T22:32:26+08:00",
+   "filed_clock": "22:32:26",
+   "id": "221900-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词",
+   "rel": "proposals_decision.json 的 tl_signoff -> decision",
+   "title": "TL 的落款与裁定同词",
+   "why": "两边说的是同一个结论。"
+  },
+  {
+   "binds": 920,
+   "breaks": 833,
+   "detail": "本轮实测 920 行台账 reason 与 failure_reasons[0]，833 行不同，立不住",
+   "filed_at": "2026-12-26T22:32:26+08:00",
+   "filed_clock": "22:32:26",
+   "id": "221900-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "920 行里 833 行不同，reason 是折叠过的类别",
+   "rel": "ledger 的 reason -> failure_reasons[0]",
+   "title": "台账的 reason 是失败原因里的第一条",
+   "why": "一条理由就是列表的头一条。"
+  },
+  {
+   "binds": 65,
+   "breaks": 62,
+   "detail": "本轮实测 65 份带 --out 的门禁命令，62 份把记录写到 /tmp/gate<id> 之类的临时路径，立不住",
+   "filed_at": "2026-12-26T22:32:26+08:00",
+   "filed_clock": "22:32:26",
+   "id": "221900-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "65 份里 62 份写到名为 gate<id> 的临时目录，档案是 publish 搬进来的",
+   "rel": "provenance.argv 的 --out -> 所在 gates/<run_id>/ 目录",
+   "title": "门禁的命令把自己的记录写进自己的档案目录",
+   "why": "记录就该是那条命令写下的文件。"
+  },
+  {
+   "binds": 262,
+   "breaks": 8,
+   "detail": "本轮实测 262 份决策的 filed 列表与同目录 proposals 的 id 顺序，8 份不同，立不住",
+   "filed_at": "2026-12-26T22:32:26+08:00",
+   "filed_clock": "22:32:26",
+   "id": "221900-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "262 份里 8 份的列表顺序与提案文件不同，filed 是裁定时的登记序",
+   "rel": "proposals_decision.json 的 filed -> 同目录 proposals.json 的 id 顺序",
+   "title": "决策登记的提案顺序就是提案文件的顺序",
+   "why": "登记就是照抄那份清单。"
+  },
+  {
+   "binds": 1584,
+   "breaks": 0,
+   "detail": "本轮实测 132 份 accuracy.json 的 1584 条用例，同一份档案里的用例字段集合处处相同（都是那 6 个字段），0 破",
+   "filed_at": "2026-12-26T22:32:26+08:00",
+   "filed_clock": "22:32:26",
+   "id": "221900-p5",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "3360 条样本 0 破，关系成立",
+   "rel": "accuracy.json 一条用例的字段集合 -> 同档其余用例",
+   "title": "精度档案里一条用例的字段和它同档的一样全：1584 条 0 破",
+   "why": "同一份档里的一条用例该和它的兄弟记一样全。"
+  }
+ ]
+}
