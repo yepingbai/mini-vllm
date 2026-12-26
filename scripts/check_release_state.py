@@ -14065,6 +14065,59 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _an_accuracy_artifact_fits_the_gate_it_timed_unbound(root) -> list[str]:
+    """An accuracy artifact's own clock must fit inside the gate that owns it.
+
+    ``comparison.json`` records one ``duration_s`` for the whole gate, and the
+    standalone ``accuracy.json`` beside it records the seconds its own pass took.
+    ``_gate_accuracy_duration_unbound`` reads the clock embedded in the
+    comparison, which is a copy taken at publish time, so the artifact file's
+    own number was never read against anything -- the sidecar can claim an
+    accuracy pass longer than the gate it sits in while the embedded copy stays
+    comfortably inside, and every reader of the pair still agrees.
+
+    Measured: 72 archived gates record both numbers and all 72 fit -- the
+    artifact's pass is 4.8% to 6.2% of the gate (12.45 s of 200.76 s in 075232,
+    the largest share), so the relation holds with a wide margin rather than by
+    a hair.
+
+    Not judged: a gate with no comparison, no ``accuracy.json`` beside it, or
+    either side where the number is absent, a boolean, or not a real number --
+    silence is not a violation.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        total = doc.get("duration_s")
+        if isinstance(total, bool) or not isinstance(total, (int, float)):
+            continue
+        artifact = path.parent / "accuracy.json"
+        if not artifact.is_file():
+            continue
+        try:
+            sidecar = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(sidecar, dict):
+            continue
+        certified = sidecar.get("duration_s")
+        if isinstance(certified, bool) or not isinstance(certified, (int, float)):
+            continue
+        if float(certified) <= float(total):
+            continue
+        bad.append(
+            f"gates/{path.parent.name}: the gate reports {float(total)}s, but the "
+            f"accuracy artifact beside it says its own pass took "
+            f"{float(certified)}s, longer than the gate that contains it"
+        )
+    return bad
+
+
 def _an_accuracy_artifact_files_each_case_id_once_unbound(root) -> list[str]:
     """An accuracy artifact must not file two case records under one id.
 
@@ -28934,6 +28987,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_an_accuracy_artifact_fits_the_gate_it_timed = _an_accuracy_artifact_fits_the_gate_it_timed_unbound(root)
     bad_an_accuracy_artifact_files_each_case_id_once = _an_accuracy_artifact_files_each_case_id_once_unbound(root)
     bad_a_gate_that_reports_accuracy_carries_its_own_artifact = _a_gate_that_reports_accuracy_carries_its_own_artifact_unbound(root)
     bad_the_gate_script_digest_is_the_script_its_tree_holds = _the_gate_script_digest_is_the_script_its_tree_holds_unbound(root)
@@ -29903,6 +29957,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_an_accuracy_artifact_fits_the_gate_it_timed,
+         "an accuracy artifact's pass is longer than the gate that owns it: "
+         + "; ".join(bad_an_accuracy_artifact_fits_the_gate_it_timed)),
         (not bad_an_accuracy_artifact_files_each_case_id_once,
          "an accuracy artifact files one case under one id more than once: "
          + "; ".join(bad_an_accuracy_artifact_files_each_case_id_once)),
