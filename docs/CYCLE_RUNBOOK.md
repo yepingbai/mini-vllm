@@ -61466,3 +61466,31 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.329 105909 —— 每一侧都按它跑的轮数各抽两次
+
+- 取锁 10:59:09，分支 `bench-dev-improved-105909-agent1`，基线 `8ffd3d315`。
+- 探测（只读）：每份 `comparison.json` 都在 `config.order` 里写着它跑的调度——归档各闸一律是
+  "warm engines, ABBA x rounds, two passes"——旁边是 `config.rounds` 与 `config.reps`。ABBA 的两趟
+  意味着每一轮各走两侧两次，所以每一侧被抽 `2 x rounds x reps` 次，而每个用例侧的 `samples` 就是这个数。
+  已有的臂只说各侧彼此一致、各用例一致，以及序列长度等于 `samples` 写的数，没有一条把这个次数系到它
+  自称跑过的轮数上。
+- 先否掉四条同轮提案（**本轮重新实测**）：ttft 中位等于自己序列的中位（444 个侧 0 破，但已有
+  `_gate_ttft_is_the_middle_of_the_archived_samples_unbound` 覆盖）；`config.cases` 与 `metrics` 键
+  逐一对应（74 份 0 破，已有 `_gate_metrics_cover_the_cases_it_was_configured_for_unbound` 覆盖）；
+  `depends_on` 自指（503 处里只有 **13 行**，样本太少）；`change_scope` 空表（419 份里 **36 份**是空表，
+  留空允许）。
+- 剩下这一条：**74 份归档闸共 444 个用例侧计数，全部正好是它轮数乘以 reps 的两倍**，0 破、不需要任何例外集合。
+  没有整数 `rounds` / `reps` 的不判；没有整数 `samples` 的不判；`order` 字符串只当作定下这个二倍的调度来读，
+  不去解析它。
+- 新臂 `_each_side_is_drawn_twice_per_round_it_ran_unbound`（插在
+  `_a_three_run_spread_is_not_negative_unbound` 之前，接线紧随 `bad_a_three_run_spread_is_not_negative`，
+  消息紧随其元组之后）。
+- 判读口径：逐份 `gates/*/comparison.json`，按 `config.rounds`、`config.reps` 算出应有次数，与每个用例侧的
+  `samples` 比对，不等就报出该侧、轮数、reps 与应有次数。
+- 实测：444 个用例侧 0 破，publish 之后重跑仍 0 破。
+- 新增用例 14 个全绿（`tests/test_check_release_state_sample_product.py`；先确认该路径不存在）。
+- 施工提交 `ff7a66dc3`（T+3m55s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
