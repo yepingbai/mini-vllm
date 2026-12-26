@@ -61944,3 +61944,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   某轮只报解码用例，照样作为普通条目进档案，汇总它的人拿到的比值静悄悄少一个用例。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.356 70 份门禁的 420 格原始轨迹条数等于 samples（024511，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（20 份 **20 破**）；
+  台账 `reason` 对 `failure_reasons[0]`（922 行 **833 破**）；
+  `provenance.argv` 的 `--out` 的父目录就是本轮 `gates/<id>/`（65 份 **62 破**——档案是 publish 搬进来的）；
+  决策的 `filed` 列表就是同目录 `proposals.json` 的 id 顺序（264 份 **8 破**）。
+- 剩下这一条：**原始轨迹的条数等于比较档案数的样本数**。70 份同时有 `comparison.json` 与
+  `raw.json` 的门禁，420 个 `case.side` 格里 `raw.json` 的记录条数都等于同目录 `comparison.json`
+  的 `samples`（8 条），**0 破**。
+  现成的臂读 `raw.json` 时判的是**格里有几条、读哪些格、每条量什么**（都在同一份文件里），
+  读 `samples` 时判的是**它和同文件的摘要**对不对；没有一条把**两份文件**对起来：
+  数 8 条样本却只留 3 条轨迹，中位数站在 3 条读数上，能让人复核另外 5 条的那份轨迹却不在。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
