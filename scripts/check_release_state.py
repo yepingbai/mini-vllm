@@ -14065,6 +14065,56 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_gate_that_reports_accuracy_carries_its_own_artifact_unbound(root) -> list[str]:
+    """A gate that reports accuracy must carry the accuracy artifact beside it.
+
+    ``gates/<run>/`` publishes two accuracy records: the block embedded in
+    ``comparison.json`` and the standalone ``accuracy.json`` the archive is
+    rebuilt from.  Every content arm that compares the pair skips a gate whose
+    sidecar is missing (silence is not disagreement), so a gate could embed a
+    fresh-looking 12/12 with no artifact behind it -- or keep an artifact beside a
+    comparison that reports no accuracy at all -- and each content arm would pass
+    over it.
+
+    Read two directions per gate directory that holds a ``comparison.json``: a
+    comparison whose ``accuracy`` is an object must have an ``accuracy.json``
+    beside it, and an ``accuracy.json`` must have a comparison that reports an
+    accuracy block.
+
+    Measured: 72 archived gates carry both halves and 2 carry neither; 0 breaks
+    in either direction.
+
+    Not judged: the 2 gates with no accuracy at all (nothing is claimed), a
+    comparison that is not an object, and a gate directory with no
+    ``comparison.json`` (the archive's own structure arm reads that).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        accuracy = doc.get("accuracy")
+        sidecar = path.parent / "accuracy.json"
+        if isinstance(accuracy, dict):
+            if not sidecar.is_file():
+                bad.append(
+                    f"gates/{path.parent.name}/comparison.json reports accuracy, but the "
+                    f"archive holds no accuracy.json beside it"
+                )
+        elif sidecar.is_file():
+            bad.append(
+                f"gates/{path.parent.name}/accuracy.json records an accuracy run its own "
+                f"comparison.json does not report"
+            )
+    return bad
+
+
 def _the_gate_script_digest_is_the_script_its_tree_holds_unbound(root) -> list[str]:
     """The digest a gate stamps for its own script must be that script's bytes.
 
@@ -28837,6 +28887,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_gate_that_reports_accuracy_carries_its_own_artifact = _a_gate_that_reports_accuracy_carries_its_own_artifact_unbound(root)
     bad_the_gate_script_digest_is_the_script_its_tree_holds = _the_gate_script_digest_is_the_script_its_tree_holds_unbound(root)
     bad_the_golden_set_a_gate_names_is_a_file_in_the_tree = _the_golden_set_a_gate_names_is_a_file_in_the_tree_unbound(root)
     bad_the_workers_a_gate_asks_for_fit_the_box_it_states = _the_workers_a_gate_asks_for_fit_the_box_it_states_unbound(root)
@@ -29804,6 +29855,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_gate_that_reports_accuracy_carries_its_own_artifact,
+         "a gate reports accuracy without the artifact that backs it: "
+         + "; ".join(bad_a_gate_that_reports_accuracy_carries_its_own_artifact)),
         (not bad_the_gate_script_digest_is_the_script_its_tree_holds,
          "a gate stamps a script digest its own commit does not hold: "
          + "; ".join(bad_the_gate_script_digest_is_the_script_its_tree_holds)),
