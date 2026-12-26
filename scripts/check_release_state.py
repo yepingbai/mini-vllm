@@ -14054,6 +14054,70 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _each_side_is_drawn_twice_per_round_it_ran_unbound(root) -> list[str]:
+    """A gate's sample count follows from the schedule it records.
+
+    Every ``comparison.json`` records in ``config.order`` the schedule it ran --
+    each archived gate states "warm engines, ABBA x rounds, two passes" -- and
+    beside it ``config.rounds`` and ``config.reps``.  Two passes over an ABBA
+    schedule means each round visits both sides twice, so each side is drawn
+    ``2 x rounds x reps`` times, and ``samples`` on each case side is that count.
+    ``_gate_measures_every_case_the_same_number_of_times_unbound`` says the sides
+    agree with each other and that the number is the same for every case;
+    ``_gate_primary_tok_s_is_the_middle_of_its_own_series_unbound`` says the
+    series is as long as ``samples`` states.  Neither ties the count to the
+    rounds the gate says it ran, so a row can publish four rounds and eight
+    samples over two -- or over twenty -- and every field reads fine alone.
+
+    Read one statement per case side: ``samples`` must equal ``2 x rounds x
+    reps``.
+
+    Measured: 444 case-side counts across the 74 archived gates, and every one of
+    them is exactly twice its rounds times its reps -- 0 breaks.
+
+    Not judged: a gate with no integer ``rounds`` or ``reps``, a case side with
+    no integer ``samples``, and the order string itself, which is read as the
+    schedule that fixes the factor of two rather than parsed.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        metrics = doc.get("metrics")
+        if not isinstance(config, dict) or not isinstance(metrics, dict):
+            continue
+        rounds = config.get("rounds")
+        reps = config.get("reps")
+        if isinstance(rounds, bool) or not isinstance(rounds, int):
+            continue
+        if isinstance(reps, bool) or not isinstance(reps, int):
+            continue
+        expected = 2 * rounds * reps
+        name = f"gates/{path.parent.name}"
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                stat = block.get(side)
+                if not isinstance(stat, dict):
+                    continue
+                samples = stat.get("samples")
+                if isinstance(samples, bool) or not isinstance(samples, int):
+                    continue
+                if samples != expected:
+                    bad.append(
+                        f"{name} {case}.{side}: it counts {samples} samples over "
+                        f"{rounds} rounds of {reps} reps, which is {expected} draws"
+                    )
+    return bad
+
+
 def _a_three_run_spread_is_not_negative_unbound(root) -> list[str]:
     """A spread of three runs cannot come out below zero.
 
@@ -28160,6 +28224,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_each_side_is_drawn_twice_per_round_it_ran = _each_side_is_drawn_twice_per_round_it_ran_unbound(root)
     bad_a_three_run_spread_is_not_negative = _a_three_run_spread_is_not_negative_unbound(root)
     bad_no_two_rows_in_one_ranking_hold_the_same_rank = _no_two_rows_in_one_ranking_hold_the_same_rank_unbound(root)
     bad_a_study_that_draws_more_does_not_cost_less = _a_study_that_draws_more_does_not_cost_less_unbound(root)
@@ -29115,6 +29180,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_each_side_is_drawn_twice_per_round_it_ran,
+         "a case side is not drawn twice per round it ran: "
+         + "; ".join(bad_each_side_is_drawn_twice_per_round_it_ran)),
         (not bad_a_three_run_spread_is_not_negative,
          "a three-run spread is below zero: "
          + "; ".join(bad_a_three_run_spread_is_not_negative)),
