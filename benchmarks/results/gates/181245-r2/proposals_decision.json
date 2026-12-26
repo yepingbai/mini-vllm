@@ -1,0 +1,38 @@
+{
+  "run_id": "181245-r2",
+  "tl": "agent1",
+  "tl_approval": "APPROVED:artifact-suite-counts",
+  "approved_scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_counts.py"
+  ],
+  "approved": {
+    "id": "artifact-suite-counts",
+    "landed": {
+      "commit": "bcf2b17c"
+    }
+  },
+  "rejected": [
+    {
+      "id": "coerce-booleans",
+      "reason": "101 artifacts carry a did-it-pass boolean; coercing True to 1 invents a 3788-case mismatch"
+    },
+    {
+      "id": "require-counts",
+      "reason": "33 artifacts cite a suite and state no count; the field is younger than the archive"
+    },
+    {
+      "id": "strict-equality",
+      "reason": "an absent key is an absence; the findings are wrong values, not missing ones"
+    }
+  ],
+  "rejected_scope": [
+    {
+      "id": "perf-gate",
+      "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+    }
+  ],
+  "one_variable": "an artifact's quoted suite counts are compared with the pytest.json it cites: 1050 artifacts quote an integer and 1047 agree on every key, three grandfathers quote passed=0 beside a suite that passed hundreds (001511, 010139, 214206); boolean flags and absent keys stay unjudged",
+  "gate": null,
+  "protocol_note": "Tooling round: one checker function, three grandfathered run ids, one problems-tuple entry, one test module (14 cases); no engine file, no gate file, no golden case. Construction bcf2b17c at 18:13:23 inside the box (start 18:12:45, T+6 18:18:45). No perf claim, so no gate run."
+}

@@ -1,0 +1,75 @@
+{
+ "cycle": "033711",
+ "lane_count": 8,
+ "filed": [
+  "033711-p1",
+  "033711-p2",
+  "033711-p3",
+  "033711-p4",
+  "033711-p5",
+  "033711-p6",
+  "033711-p7",
+  "033711-p8"
+ ],
+ "approval": "APPROVED:033711-p6",
+ "approved": {
+  "id": "033711-p6",
+  "approval": "APPROVED:033711-p6",
+  "what": "scripts/prelease_publish.py documents --check as \"只校验、不写入\" and every artifact writer honours it: the run-tree stamp, the versions freeze, the registry update, the trend and the dashboard are each skipped or redirected to a dry run under args.check (:1653, :1671, :1698, :1722, :1728). The git block was the single exception -- it was gated on `if args.commit:` alone (:1827), so `prelease_publish.py --check --commit [--push]` executed `git add -A benchmarks`, `git commit -m \"bench: publish artifacts for <id>\"` and `git push origin prerelease` (:1841-1846) and exited 0: the mode that promises a preview published to the shared branch. The fix is the one-token guard `if args.commit and not args.check:` plus the summary line at :1800, which printed \"commit    : 已提交\" for a run that had just been told not to write; it now says \"未提交（由本轮 git add -A 负责）\". Nothing else moves: the refusal block above it keeps its precedence, the non-derived-path sweep that makes the block reachable only on a dirty-yet-not-stale tree is untouched, and the three legitimate shapes -- `--run-id <id>`, `--check` alone, `--commit` alone -- were re-executed against a fake git and behave exactly as before.",
+  "reachability": "The block is reachable exactly when the pre-commit sweep accepts the dirty tree, i.e. when every changed path is an artifact path, and stale_derived_paths() (:379-386) covers only live/dashboard/registry/trend plus figures. A dirty versions/ bundle or a dirty gate record is derived-but-not-stale, passes the sweep, and reached the old block. Measured against the real script with a fake git on PATH: `--check --commit --push` -> rc 0 with [add, commit, push]; `--check` alone -> 0 writes; `--commit` -> add+commit only; `--check` + stale -> rc 1, 0 writes; `--check --commit` + non-derived dirty path -> rc 3, 0 writes.",
+  "why": "TL 逐条核对八条车道自报的 perf_index_max：p1 1.0055（整条调度/主机面全删的上界，车道自身算术 1.000368）、p2 1.0043（把 56 次 per-layer int32->int64 索引转换提到每步一次，上界被已计价的 1.0088 写入块钳住）、p3 1.0079（GEMM 已到裸 torch.mm 的 96.5-97%，整条 GEMM 闭包只值 prefill 的 1.0238）、p4 1.0201（把 1847 次分配全部释放的上界，仍在 A/A 空带 0.9695-1.0290 之内，可动部分 1.00000006）、p5 1.00032（整条贪心采样面 34.5 us/步，差 250 倍）、p6/p7/p8 无 perf 维度（1.0）。八条没有一条能诚实地烧门禁：单例要 1.092727，最高的真实候选是 p3 的 1.0079，最高的上界 p2/p4 都是「删掉必要读/全部释放」的不可能量，按附录「有量测上限就放弃烧门禁」不烧。三个 perf-neutral 候选里选 p6：(1) 它是 fail-open 的发布工具缺陷——`--check` 文档写着「只校验、不写入」却会 git add/commit/push 并 exit 0，与上一轮修的 A40、更早的 A43 同属「自称不做却做了 / 自称做了却不报」这一类，而它比审计器那类更贵：审计器误报 PASS 只污染账目，`--check --commit` 直接把未经门禁的提交推到共享 prerelease 分支上；(2) 它能在施工窗口内用红先绿后当场证伪/证实——两个新测试在补丁前观测到假 git 收到 [add, commit, push]，补丁后 0 次写入，不需要跑基准；(3) p7（A215/A218 的 except OSError 仍未闭合，无效 UTF-8 的 README 会让审计在 192/305 臂处抛异常、丢掉已记的两枚 ERROR 与之后 113 条臂）严重度同样高，但它需要改的是我这轮收尾必须调用两次的审计器本体，且 r7 已证明它是「子集闭合不足以救场」的更大变量（dashboard.html 一族仍会崩），留作下一轮独占窗口；p8（README 5219->5236）是 A119 已在报的文档真值项，改两行、零可测收益，排在 p6/p7 之后。"
+ },
+ "rejected": [
+  {
+   "id": "033711-p1",
+   "perf_index_max": 1.0055,
+   "filed_perf_index_max": 1.0055,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "033711-p2",
+   "perf_index_max": 1.0043,
+   "filed_perf_index_max": 1.0043,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "033711-p3",
+   "perf_index_max": 1.0079,
+   "filed_perf_index_max": 1.0079,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "033711-p4",
+   "perf_index_max": 1.0201,
+   "filed_perf_index_max": 1.0201,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "033711-p5",
+   "perf_index_max": 1.0055,
+   "filed_perf_index_max": 1.0055,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "033711-p7",
+   "perf_index_max": 1.0,
+   "filed_perf_index_max": 1.0,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "033711-p8",
+   "perf_index_max": 1.0,
+   "filed_perf_index_max": 1.0,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  }
+ ],
+ "gate_burned": false,
+ "gate_burned_reason": "every lane self-prices under 1.03 (highest real candidate p3 1.0079, highest ceilings p2/p4 are delete-a-required-read and delete-all-allocations at 1.0043/1.0201, and p4's 1.0201 sits inside the measured A/A null band 0.9695-1.0290); the appendix forbids burning a gate whose own ceiling is under the bar, and the approved proposal is perf-neutral by construction (no engine path is read or timed).",
+ "timebox": {
+  "lock_acquired": "2026-12-17T19:37:11Z",
+  "deadline": "2026-12-17T19:43:11Z",
+  "construction_commit": "2026-12-17T19:44:08Z",
+  "overrun_s": 57,
+  "outcome": "construction_timeout: the p6 guard and its two tests were committed 57 s after the T+6min box, so the round is filed as timeout per step 7. The commit stays on the branch. What ate the box: the eighth lane returned at 03:41:03 local, leaving 128 s for patch+red-first+commit, and the first red-first run (25.9 s, 1 failed 39 passed) exposed that the shipped patch broke an existing source-order pin (tests/test_prelease_refusal_before_commit.py:144 anchored on the literal `if args.commit:`, which is the very guard the fix changes) -- repairing the pin and re-running the pair cost two more ~25 s suites and pushed the commit past the deadline."
+ }
+}

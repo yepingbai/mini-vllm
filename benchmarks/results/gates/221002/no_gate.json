@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "the timeline strip's chips and the links they carry are recomputed from the ledger",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 82.34,
+ "base_sha": "37c1b94",
+ "branch": "bench-dev-improved-221002-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_index_timeline.py",
+  "benchmarks/results/gates/221002/proposals_decision.json",
+  "benchmarks/results/gates/221002/pytest.json",
+  "benchmarks/results/gates/221002/no_gate.json",
+  ".orchestrator/proposals/221002/",
+  "benchmarks/ledger/221002.json"
+ ],
+ "cycle": "221002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Not a perf round: whether index.html's timeline strip is a projection of the ledger. A29 bound the cycles table and A28 the heat axis; the strip between them went unread, although each chip is a link whose href names the detail row the panel header promises to jump to, and whose text and tooltip restate the run_id, the decision label and the perf_index at 3dp. A35 walks the strip in reversed order, requires one chip per row, and binds the class, the href, the id that href names inside the page, both text runs and the tip. Honest boundary: only the existence of the target is checked -- that the target row holds the cycle's numbers is A29/A30/A31's job. Measured after publish, on 428 rows: 1 strip, 428 chips, 2568 values re-derived, 2568 matched, 0 findings. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+ "one_variable": "whether the strip's chips are one pass over the ledger in the writer's order, with every label and every hop re-derived, or trusted as a rendered strip the reader can only click through -- six tests, no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "221002-index-timeline",
+  "approved_round": "release-safety",
+  "filed": [
+   "221002-index-timeline"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/221002/proposals_decision.json"
+ },
+ "reason": "each chip asserts which cycle it is and where it goes; a stale cycle or a broken hop was invisible to every arm, and the page still renders as a timeline. A35 re-derives both. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/221002/pytest.json",
+  "baseline": 1568,
+  "delta": 6,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-221002-agent1 with the timeline arm in place (1574 = 1568 baseline + 6 new tests).",
+  "passed": 1574,
+  "raw": "1574 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/221002/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

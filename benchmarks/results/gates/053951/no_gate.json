@@ -1,0 +1,117 @@
+{
+ "cycle": "053951",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-053951-agent1",
+ "base_sha": "5059921",
+ "approved_proposal": "release-engineering-053951",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "One shared integrity rule for the append-only ledger: new scripts/ledger_integrity.load_entries() (readable UTF-8 JSON object with a non-empty string run_id, else raise naming the path) replaces the silent `continue` in benchmarks/make_dashboard.py, benchmarks/make_trend.py and scripts/gate_registry.py, and scripts/check_release_state.py reports the same failure instead of tracing back. No threshold, no gate semantics, no timed path, no mini_vllm/ edit, no artifact bytes change on an intact tree.",
+ "changed_files": [
+  "scripts/ledger_integrity.py",
+  "benchmarks/make_dashboard.py",
+  "benchmarks/make_trend.py",
+  "scripts/gate_registry.py",
+  "scripts/check_release_state.py",
+  "tests/test_ledger_integrity.py",
+  "benchmarks/results/gates/053951/no_gate.json",
+  "benchmarks/results/gates/053951/pytest.json",
+  "benchmarks/ledger/053951.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff 5059921 -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines): all six touched files are report/publish tooling or tests",
+  "the three readers only change how an unreadable row is handled; on a healthy ledger load_entries returns exactly the dicts the old loops built (plus _path), which test_registry_artifacts_are_byte_identical_on_the_intact_tree pins against the committed gate_registry.json/GATE_REGISTRY.md",
+  "prelease_publish.read_ledger() delegates to make_dashboard.load_cycles() (:295-297) and version_snapshot.snapshot() calls load_cycles() (:453), so both inherit the rule with no edit -- the publish aborts before any artifact or vNNN bundle is written",
+  "the gate was not invoked on this cycle, so no timing was burned; perf_index is recorded 1.0 because nothing was measured"
+ ],
+ "reason": "Every derived artifact in this repo -- PERF_TREND.md, the dashboard, the sparkline, gate_registry.json, GATE_REGISTRY.md and every frozen versions/vNNN bundle -- is rebuilt from benchmarks/ledger/*.json, and the ledger is append-only. All three readers nonetheless swallowed a row they could not parse and carried on: make_trend.py:30, make_dashboard.py:160 and gate_registry.py:147 each `continue`d, so one truncated, hand-edited or half-written row silently removed that cycle from every artifact with exit 0 and no message. Reproduced on copies of the base commit with benchmarks/ledger/172002.json (an ACCEPTED row) truncated from 10265 to 5132 bytes: unpatched `make_trend.py` exits 0 and reports 124 cycles for 125 rows, `gate_registry.py` exits 0 and prints '124 entries', and prelease_publish.py --check never names the row. The compounding case is the dangerous one: with a pending accepted row 999001 present as well, unpatched `version_snapshot.py --backfill` exits 0 and MINTS v009 (8 -> 9 versions) while the archive contains an unreadable row -- i.e. it freezes a new immutable snapshot on top of a corrupt catalogue, which is exactly the failure mode the previous cycle's manifest refusal was supposed to prevent from the other side. Patched, every one of those commands exits non-zero and names the offending path, and no vNNN is created (8 -> 8).",
+ "defect_provenance": [
+  "benchmarks/make_trend.py:30 swallowed json.JSONDecodeError with `continue`, so a broken row simply did not exist for the trend/sparkline",
+  "benchmarks/make_dashboard.py:160 swallowed (JSONDecodeError, OSError) AND a non-dict body, so the dashboard, the live boards and prelease_publish.read_ledger (which delegates to it) all inherited the omission",
+  "scripts/gate_registry.py:147 swallowed the same two errors and then fell back to `path.stem` as the run id, which also hid a row whose run_id was missing",
+  "scripts/version_snapshot.py:453 reads through the same load_cycles(), so a corrupt row could not block a publish -- the trap measured above (v009 minted on a 126-row archive with one corrupt row)",
+  "scripts/record_ledger.py:287 writes the row with a plain write_text, so the corrupt state is reachable from a crash or ENOSPC during the cycle that creates it (recorded residual, not fixed here)"
+ ],
+ "correctness_evidence": {
+  "bite": "Truncating the accepted row 172002 to 5132 bytes in a copy: unpatched make_trend.py exits 0 and prints 124 cycles (125 rows on disk), unpatched gate_registry.py exits 0 with '124 entries', and the missing cycle is 172002 -- the accepted v008 baseline that the whole B8 history is anchored on. With a pending accepted row 999001 also present, unpatched version_snapshot.py --backfill exits 0 and creates versions/v009.",
+  "before_after": "before: exit 0 from every reader, artifacts rewritten with the cycle missing (124 of 125), and v009 minted on the corrupt archive. after: exit 1 from make_trend.py, gate_registry.py and prelease_publish.py --check, each naming .../benchmarks/ledger/172002.json; version_snapshot --backfill exits 1 with the same message and versions/ still holds exactly v001..v008.",
+  "no_false_refusal": "The intact archive is accepted whole (125 rows, every run_id a non-empty string), gate_registry's rendered artifacts are byte-identical to the committed benchmarks/results/gate_registry.json and GATE_REGISTRY.md, and the publish chain on the real tree reproduces the same dashboards it did before the change.",
+  "negative_control": "tests/test_ledger_integrity.py against the base readers with the new module kept: 3 failed, 8 passed -- the 3 failures are exactly the propagation tests (all three readers refuse the same bad row, prelease aborts before version_snapshot, version_snapshot writes no bundle); the 8 that pass are the rule's own unit tests plus the intact-tree byte pins. With the module absent (true base tree) the module fails at import, i.e. 11 errors.",
+  "suite": "python -m pytest tests/ -q -p no:cacheprovider -> 738 passed, 1 warning in 20.42s (baseline 727 at 5059921, delta +11)"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "738 passed, 1 warning in 20.42s",
+  "passed": 738,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 727,
+  "delta": 11
+ },
+ "proposals": [
+  {
+   "id": "release-engineering-053951",
+   "lane": "release-engineering",
+   "verdict": "approved",
+   "gist": "One shared ledger-integrity rule replaced the silent `continue` in make_trend/make_dashboard/gate_registry; prelease_publish and version_snapshot inherit it through load_cycles(). Truncating accepted row 172002: unpatched exits 0 with 124 cycles/124 entries for 125 rows, and with a pending accepted row it mints v009 on the corrupt archive; patched exits 1 naming the row and writes no bundle. 727 -> 738, negative control 3 failed / 8 passed (module absent: 11 errors), intact artifacts byte-identical."
+  },
+  {
+   "id": "verification-053951",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "make_report.main publishes without provenance: no hw.json -> exit 0, RESULTS.md with a false 'S0 未运行'; hw.json without env.json -> '0.0% of peak compute' / '0 KB per-token KV' / '0.00 GB'. Reachable when a real bench_cpu S0 probe raises (exit 0, no hw.json written). Fail-closed patch + 6 tests proved: 727 -> 733, negative control 5 failed / 1 passed, committed RESULTS.md and figs byte-identical on the intact tree. Next cycle's default; patch at /tmp/zv-053951/053951-verification-provenance-refusal.patch."
+  },
+  {
+   "id": "runtime-threads-053951",
+   "lane": "runtime-threads",
+   "verdict": "deferred",
+   "gist": "prelease_publish --check policed only 6 of the derived files: the two figs and PERF_TREND.md were outside stale_derived_paths(), and make_trend is skipped under --check, so a 7-byte garbage perf_abs.svg and a garbage PERF_TREND.md both exited 0 'up to date'. Patch adds stale_figure_paths()/stale_trend_paths() (checked 6 -> 9 files), 727 -> 734, negative control 7 errors, intact tree byte-identical. Also splits the ownership half: the committed SVGs are the dashboard's candidate-only render and lack the baseline series RELEASE_STANDARD 4.6 promises, which cannot flip in a read-only round."
+  },
+  {
+   "id": "prefill-sched-053951",
+   "lane": "prefill-sched",
+   "verdict": "hold",
+   "gist": "Decision-ready G0 package for the non-finite sampling path: isfinite guards on temperature/top_p/repetition_penalty plus int guards on max_tokens/min_tokens/top_k, and the sampler's existing non-finite branch falls back to a uniform row instead of handing multinomial an all-zero row. Measured: NaN temperature before -> RuntimeError with 3 blocks leaked and the engine fatal for every later request; after -> ValueError at construction, 64->64 blocks, async engine not fatal, next request returns [41,32]. NaN logits with legal params -> [123,52,115]. Suite 727 -> 770 with the package, unpatched test file 27 failed / 16 passed. Needs G0/G5; the one landable piece is a 4-pin tests-only file."
+  },
+  {
+   "id": "decode-sampling-053951",
+   "lane": "decode-sampling",
+   "verdict": "hold",
+   "gist": "Provable api_server defect: _apply_chat_template classifies a template failure by exception type, not stage, so a valid enable_thinking=False plus a bad tools= kwarg silently retries with thinking ON (prompt_tokens 13 -> 9, output 'thinking...') and a doubly-broken template falls back to a hand-built 'user: hi\\nassistant: ' transcript. Fix (+41 in mini_vllm/server/api_server.py) makes it fail fast; that file is inside the frozen package, so hold with the patch staged. Ruled out clean: 20k id sequences stream == decode(all_ids), 3k special-token sequences, 4k stop fuzz."
+  },
+  {
+   "id": "gemm-linear-053951",
+   "lane": "gemm-linear",
+   "verdict": "hold",
+   "gist": "Decision-ready G0 package: phase-1 shape/dtype/finiteness/coverage validation before any copy_, with the shard dimension derived from the bound weight_loader (no duplicated sharding math) and the tied pair keyed by storage. Proven: 4 malformed variants refused with 0/19 parameter byte-images changed; production scale 227/227 params sha256-identical after a refusal; intact 0.6B generates the same ids as unpatched. Suite 727 -> 744; inverted pins 10 failed / 3 passed unpatched, 13 passed patched. Cost: +10-20% load time metadata-only, +3.4x with finiteness. Landable today: a 4-test atomicity module that is green on both trees."
+  },
+  {
+   "id": "attn-kv-053951",
+   "lane": "attn-kv",
+   "verdict": "hold",
+   "gist": "Clean negative on prefix caching: KV reuse is bit-correct for sequential repeats, unaligned prefixes, three requests sharing one prefix, concurrent same-prompt batches, a copy-on-write window (short request admitted while the long one still decodes, 4 blocks/16 tokens shared with the owner live), and preemption at bs=1/bs=3 -- ids identical to cold and KV rows bit-equal. Why: can_allocate never shares the last block, hash_blocks publishes only fully-computed blocks before num_cached_tokens advances, and decode allocates before writing past a boundary. 6 characterization pins, 727 -> 733; sabotage shows only the KV-row test catches a reversed block order."
+  },
+  {
+   "id": "memory-capacity-053951",
+   "lane": "memory-capacity",
+   "verdict": "hold",
+   "gist": "tensor_parallel_size > 1 is fail-closed, not exploitable: ModelRunner(tp=2) raises NotImplementedError before init_parallel_state with the torch.empty spy at 0 calls, so no pool is ever planned with per-rank heads. Built by hand the arithmetic is provably inconsistent -- pool view (8,16,4,16) vs attention [N,8,16]: store_kvcache raises loudly, but _naive_decode silently returns (1,8,16) through a GQA factor of 2. Landable today: 14 pure-arithmetic tests pinning per-token 229,376 B, block 58,720,256 B, mirror 293,601,280 B and per_rank*tp == num_kv_heads for tp in {1,2,4,8}, killed by floor->ceil (3 failed) and by dropping the divide guard (4 failed). 727 -> 741. Refusals leak nothing: 20 over-capacity requests leave free blocks 16 -> 16."
+  }
+ ],
+ "deferred_findings": [
+  "verification-053951 (NEXT CYCLE DEFAULT): benchmarks/make_report.py publishes without hw.json/env.json -- false 'S0 未运行', and with hw.json present but env.json missing '0.0% of peak compute' / '0 KB per-token KV'. Reachable through a bench_cpu S0 probe crash (exit 0, no hw.json). Fix + 6 tests proved (727 -> 733, negative control 5 failed / 1 passed), patch /tmp/zv-053951/053951-verification-provenance-refusal.patch.",
+  "runtime-threads-053951: --check must police figs/perf_trend.svg, figs/perf_abs.svg and PERF_TREND.md (checked 6 -> 9) -- today a 7-byte garbage figure exits 0 'up to date'. Separately, figure ownership (make_dashboard stops writing the two SVGs) has to flip the check's expectation in the same commit, so it needs its own round. Still unpoliced after that: benchmarks/results/RESULTS.md + figs/s1-s3 (make_report) and versions/index.json + vNNN/* (version_snapshot, only dry-run).",
+  "G0/G5 batch (highest severity in the queue): non-finite sampling parameters make the engine permanently fatal and leak a KV block per retry, and a sampler row that is all-NaN kills co-batched greedy requests. Package ready at /tmp/zs-053951/staged/prefill-sched.patch (sampling_params guards + sampler uniform fallback + 43 tests, 727 -> 770).",
+  "G0/G5: loader phase-1 validation (broadcast, silent truncation, int8 cast without dequantising, non-atomic partial mutation) -- patch /tmp/zg-053951/loader.patched.py, 227/227 params preserved on refusal, 727 -> 744 with inverted pins; conflict to resolve: the banked test_linear_bias_loading.py expects a missing plain parameter to be a warning, which the coverage rule must either invert or keep as a documented exception.",
+  "G0/G5: api_server._apply_chat_template fails by exception type instead of stage, silently dropping enable_thinking (thinking-on prompt, 13 -> 9 tokens) or falling back to a hand-built transcript; fix +64 tests staged at /tmp/zq-053951/staged/api_server_chat_template_failfast.patch.",
+  "residual: record_ledger.py:287 still writes the row non-atomically, so a crash can create exactly the corrupt row this cycle now refuses -- the failure is loud instead of silent, but it is not prevented; a tmp+rename write is the natural next item.",
+  "residual: check_release_state.py reports an integrity problem (exit 1 with its JSON) rather than aborting, by design; the three artifact writers abort.",
+  "unmeasured: a corrupt row is now loud, but nothing verifies the ledger's append-only history on a shallow clone or a rewritten branch (prelease_publish only diffs tracked rows)."
+ ],
+ "main_touched": false
+}

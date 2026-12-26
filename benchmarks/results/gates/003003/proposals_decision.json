@@ -1,0 +1,56 @@
+{
+ "approved_proposal": "the latency the ratio divides must be the median of the sample stored beside it",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "fe8ff21",
+ "branch": "bench-dev-improved-003003-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "README.md",
+  "tests/test_check_evidence_ttft_p50_median.py",
+  "benchmarks/results/gates/003003/proposals_decision.json",
+  "benchmarks/results/gates/003003/pytest.json",
+  "benchmarks/results/gates/003003/no_gate.json",
+  ".orchestrator/proposals/003003/",
+  "benchmarks/ledger/003003.json"
+ ],
+ "cycle": "003003",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: every comparison's latency is the median of its own sample -- 414 case arms, 414 holding, 0 not.",
+ "one_variable": "whether comparison.json ttft_p50_ms equals the median of ttft_values for each case and arm: comparison.json keeps the ttft sample and the single scalar the whole downstream chain consumes (case_ratio for prefill_512, the ledger row, the frozen bundle), and while the spread arm reads the sample, nothing re-derives the scalar from it -- A11 replays the medians of ttft_values to reproduce a ledger row's perf_index but never compares the replay to the stored scalar field, so a hand-edited or stale ttft_p50_ms states a latency its own samples do not support while every checker stays green. The arm requires the median; 414 case arms read, 414 are the median, 0 are not; 8 tests; no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "003003-ttft-p50-median",
+  "approved_round": "release-safety",
+  "filed": [
+   "003003-ttft-p50-median"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "the primary statistic on the throughput side: landed in 002006 as A128; this cycle checks the mirror scalar on the latency side.",
+   "comparison.json against no_gate.json: measured, the 69 dirs carrying a comparison.json carry no no_gate.json, so that pair never exists in the archive.",
+   "comparison.json's perf_index: not stored there at all (record_ledger derives it), so there is no self-asserted product to re-multiply.",
+   "a cycle's new_tests against its own changed_files: landed in 000001 as A127.",
+   "a bundle's stored ratio and the cumulative chain: landed in 233001 (A125) and 234001 (A126).",
+   "row created_at against the clock time in its run_id: measured in 001001, two midnight-crossing rows make it false.",
+   "the bundle manifest files inventory: already owned by A13_bundle_files."
+  ],
+  "record": "benchmarks/results/gates/003003/proposals_decision.json"
+ },
+ "reason": "whether comparison.json ttft_p50_ms equals the median of ttft_values for each case and arm: comparison.json keeps the ttft sample and the single scalar the whole downstream chain consumes (case_ratio for prefill_512, the ledger row, the frozen bundle), and while the spread arm reads the sample, nothing re-derives the scalar from it -- A11 replays the medians of ttft_values to reproduce a ledger row's perf_index but never compares the replay to the stored scalar field, so a hand-edited or stale ttft_p50_ms states a latency its own samples do not support while every checker stays green. The arm requires the median; 414 case arms read, 414 are the median, 0 are not; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/003003/pytest.json",
+  "baseline": 2248,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-003003-agent1 with the ttft-p50 arm in place (2256 = 2248 baseline, which already carries A77-A128, + 8 new tests).",
+  "passed": 2256,
+  "raw": "2256 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched scripts/check_evidence.py and one new test file; the only other edit is one README number, which A119 requires to follow the collected count. git status --porcelain otherwise shows this cycle's gate artifacts, the ledger row and the gitignored proposal dir. No engine, gate, golden case or benchmark harness file was written.",
+ "timed_path_untouched": true
+}

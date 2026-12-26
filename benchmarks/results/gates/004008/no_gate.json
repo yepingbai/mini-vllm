@@ -1,0 +1,76 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "perf-index-1-03-is-necessary-not-sufficient",
+ "b8_basis": "not measured this cycle. 78.76 is row 033005's candidate decode_b8, and in that row the baseline side was 80.30 (ratio 0.9808); the accepted row cleared the bar on prefill TTFT. No engine, gate or golden file changed here.",
+ "b8_tok_s": 78.76,
+ "base_sha": "518fc254",
+ "baseline": null,
+ "branch": "bench-dev-improved-004008-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/004008.json",
+  "benchmarks/results/gates/004008/no_gate.json",
+  "benchmarks/results/gates/004008/pytest.json",
+  "benchmarks/results/gates/004008/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "004008",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "docs-only variable; no timed path touched, so no gate was burned. Full-suite pytest.json is reused from this session's green run.",
+ "one_variable": true,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "perf-index-1-03-is-necessary-not-sufficient",
+  "filed": [
+   "perf-index-1-03-is-necessary-not-sufficient",
+   "perf-index-1-03-is-necessary-not-sufficient-w2",
+   "perf-index-1-03-is-necessary-not-sufficient-w3",
+   "perf-index-1-03-is-necessary-not-sufficient-w4",
+   "perf-index-1-03-is-necessary-not-sufficient-w5",
+   "perf-index-1-03-is-necessary-not-sufficient-w6",
+   "perf-index-1-03-is-necessary-not-sufficient-w7",
+   "perf-index-1-03-is-necessary-not-sufficient-w8"
+  ],
+  "record": "benchmarks/results/gates/004008/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: clearing perf_index 1.03 is necessary but not sufficient, because 28 ledger rows clear the bar while only 11 were accepted - 15 rejected and 2 inconclusive - and all 17 of the non-accepted rows already had accuracy.passed true. What stopped them lives outside perf_index: CV breaches against the 0.08 limit and per-case regressions against CASE_FLOORS 0.98/0.98/0.95, with 8 rows stopped by CV alone and 8 carrying a decode or prefill regression reason. The necessary half is clean: the 11 accepted rows have perf_index at least 1.0352, so no accepted row sits below the bar. The practical consequence is that a cycle reporting only perf_index reports one of four tests, and a high value on unstable samples such as 011837 at 1.1006 is a credibility failure rather than a win.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/004008/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --name-only 518fc254..HEAD touches only docs/CYCLE_RUNBOOK.md; no mini_vllm/, scripts/, tests/ or benchmarks/golden/ file is in the diff.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:perf-index-1-03-is-necessary-not-sufficient",
+ "tl_approved": true,
+ "tl_proposal_id": "perf-index-1-03-is-necessary-not-sufficient",
+ "tl_signoff": "SIGNED:perf-index-1-03-is-necessary-not-sufficient"
+}

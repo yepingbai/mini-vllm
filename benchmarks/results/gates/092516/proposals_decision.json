@@ -1,0 +1,51 @@
+{
+  "approved": {
+    "id": "092516-p1",
+    "landed": {
+      "commit": "0b6199986",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_seeded_page_stamps.py",
+        "docs/CYCLE_RUNBOOK.md",
+        "benchmarks/ledger/092516.json",
+        "benchmarks/results/gates/092516/no_gate.json",
+        "benchmarks/results/gates/092516/proposals.json",
+        "benchmarks/results/gates/092516/proposals_decision.json",
+        "benchmarks/results/gates/092516/pytest.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json"
+      ]
+    },
+    "title": "自带快照的页必须在它所汇总的行之后打戳"
+  },
+  "approved_proposal": "092516-p1",
+  "base_sha": "09e814cb7adedf874fefe4af123b54518dbf6db1",
+  "branch": "bench-dev-improved-092516-agent1",
+  "cycle": "092516",
+  "decided_at": "2026-12-25T09:26:45+08:00",
+  "filed": [
+    "092516-p1",
+    "092516-p2",
+    "092516-p3",
+    "092516-p4"
+  ],
+  "lane_count": 4,
+  "rejected": [
+    {
+      "id": "092516-p2",
+      "reason": "同一事实已有臂在读（编号无缺口那条），且 id 对齐 532/572 不成立，不构成不变式"
+    },
+    {
+      "id": "092516-p3",
+      "reason": "实测 190 处不符，并行分支各自起跑，命题不成立"
+    },
+    {
+      "id": "092516-p4",
+      "reason": "实测 2168 处不符，历史轮次写法不一，命题不成立"
+    }
+  ],
+  "run_id": "092516",
+  "tl_approval": "APPROVED:092516-p1",
+  "tl_signoff": "APPROVED:092516-p1"
+}

@@ -1,0 +1,57 @@
+{
+ "schema_version": 1,
+ "run_id": "222029",
+ "created_at": "2026-12-02T22:27:18+0800",
+ "branch": "bench-dev-improved-222029-agent1",
+ "proposal_id": "g222029",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:g222029",
+ "tl_signoff": "",
+ "decision": "rejected",
+ "reason": "client max_tokens larger than the remaining context was answered 200 with a silent truncation and finish_reason=length; both request paths now refuse it with 400 naming the real budget, while an unspecified default and a legitimate budget exhaustion keep their unchanged 200. Six new tests red on base, green on candidate; suite 1297 (1291 at v010 + 6); accuracy 12/12. No timing claimed: the timed engine, layers, bench driver and gate harness are byte-identical to the base.",
+ "notes": "no_gate sentinel: server admission fix (HTTP 400 for an impossible client max_tokens), no timing claimed, gate deliberately not run because mini_vllm/engine, the layers, benchmarks/bench_gate.py and scripts/run_gate.py are byte-identical to 689433c. Suite 1297 passed (1291 at v010 + 6 new tests); accuracy 12/12 exact, token_agreement 1.0000, invalid 0. Construction e5c6f39 at T+5:26, inside the rule-7 budget. Round shape: 3 of 8 lanes proposed (g222029 approved; e222029 and h222029 deferred) and 5 abstained with measurements -- prefill has no bit-exact lever left (b: the RoPE cat->out= rewrite is bit-exact but +28 ms per 28 layers warmed; cos/sin hoist 2.8 ms; q/k/v and gate/up already fused), the decode residual is 18.4 ms/step of ~200 small ops with no dominant term (c), the 2.384 GB decode read is already one pass at 47.1/48.2 GB/s with no narrowable head (d), and the carried _require_full_shard finding is void (f: no such helper exists; the real defect is a partial checkpoint shard into a finer world, relerr 1.471 on one rank). CORRECTION to cycle 220932's note: the 215701 decode_b8 deficit is NOT measurement instability -- lane a re-read the archived samples and the per-round ABBA pair ratios are 0.9637/0.9586/0.9596/0.9809 (median 0.9617), i.e. order-robust, and the CV failure was a sampling artefact on ttft while the throughput ratio was tight. The earlier 'host drift' reading is withdrawn; the 24-thread prefill widening plausibly carries a real ~2.4-3.8% decode_b8 cost. CODE NOT MERGED: correctness rounds have no merge path under the scheduled-cycle contract (perf_index >= 1.03 required), so this fix joins 220932's on its branch.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/222029/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": 0
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": true,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "changed_files": [
+  "mini_vllm/server/api_server.py",
+  "tests/test_max_tokens_unhonourable.py",
+  "benchmarks/results/gates/222029/no_gate.json",
+  "benchmarks/results/gates/222029/accuracy.json",
+  "benchmarks/results/gates/222029/pytest.json",
+  "benchmarks/ledger/222029.json"
+ ]
+}

@@ -1,0 +1,88 @@
+{
+  "branch": "bench-dev-improved-161802-agent1",
+  "cycle": "161802",
+  "filed_at": "2026-12-26T16:20:00+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-26T16:20:00+08:00",
+      "filed_clock": "16:20:00",
+      "id": "161802-p1",
+      "lane": "probe",
+      "measured": {
+        "binds": 20,
+        "breaks": 20,
+        "detail": "本轮实测 20 份 tl_signoff 与 decision 都写的决策单，20 份都对不上（老 schema 的词表不是这两个词），立不住"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals_decision.json 的 tl_signoff -> decision",
+      "title": "TL 的落款与裁定同词",
+      "why": "两边说的是同一个结论。"
+    },
+    {
+      "filed_at": "2026-12-26T16:20:00+08:00",
+      "filed_clock": "16:20:00",
+      "id": "161802-p2",
+      "lane": "probe",
+      "measured": {
+        "binds": 813,
+        "breaks": 738,
+        "detail": "本轮实测 813 行台账 reason 与 failure_reasons[0]，738 行不同（reason 是折叠过的类别，列表是原文），立不住"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "ledger 的 reason -> failure_reasons[0]",
+      "title": "台账的 reason 是失败原因里的第一条",
+      "why": "一条理由就是列表的头一条。"
+    },
+    {
+      "filed_at": "2026-12-26T16:20:00+08:00",
+      "filed_clock": "16:20:00",
+      "id": "161802-p3",
+      "lane": "probe",
+      "measured": {
+        "binds": 246,
+        "breaks": 167,
+        "detail": "本轮实测 246 轮 lane_count 对提案里不同 lane 的个数，167 轮不等（lane_count 数的是提交编号），立不住"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "decision 的 lane_count -> proposals 里不同 lane 的个数",
+      "title": "lane_count 是去重后的 lane 个数",
+      "why": "lane 数就是提交的通道数。"
+    },
+    {
+      "filed_at": "2026-12-26T16:20:00+08:00",
+      "filed_clock": "16:20:00",
+      "id": "161802-p4",
+      "lane": "probe",
+      "measured": {
+        "binds": 562,
+        "breaks": 440,
+        "detail": "本轮实测 562 轮 no_gate.changed_files 对 decision.landed.files，440 轮不同（老轮没有 landed 块），立不住"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "no_gate.changed_files -> decision.landed.files",
+      "title": "收据的改动清单就是裁定落下的清单",
+      "why": "裁定记的就是这一轮改了哪些文件。"
+    },
+    {
+      "expected_effect": "这一臂立起来之后，样本数不能比它存的读数多，虚报样本量撑起来的置信度会在提交前被拦下来。",
+      "filed_at": "2026-12-26T16:20:00+08:00",
+      "filed_clock": "16:20:00",
+      "id": "161802-p5",
+      "lane": "probe",
+      "measured": {
+        "binds": 444,
+        "breaks": 0,
+        "detail": "本轮实测 444 个存档的用例侧（74 门禁 × 3 用例 × 2 侧）都写着整数 samples 并且两条列表都在，逐侧比两个长度，444 个都正好存了它说的那么多条，0 破；没有整数 samples 的、列表缺一条或不是列表的不判"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "metrics.<case>.<side> 的 samples -> 同侧 primary_tok_s_values 与 ttft_values 的长度",
+      "title": "每个用例报几个样本就得存几条读数",
+      "why": "门禁的每个用例每一侧都在 samples 里写着这一趟采了几个样本，再把读数存进 primary_tok_s_values 与 ttft_values。已有臂读的是这些读数说的别的：发布的速率对它们的中位数、离散度对它们的均值、样本数对 config.min_samples；没有一条把样本数和它旁边那两条列表的长度对上。所以一个用例可以写 samples: 8 却只存三条读数——中位数和 CV 是拿三个数算的，记录却顶着八份的把握。"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+ "schema_version": 1,
+ "run_id": "145117",
+ "branch": "bench-dev-improved-145117-agent1",
+ "base_sha": "ccc34b76be1e23a46d445b901ef913aa69a2396d",
+ "code_commit": "ccc34b76be1e23a46d445b901ef913aa69a2396d",
+ "claim": "No timed-path file differs from the base commit: this round changed no code, so there was nothing to measure and no gate was run",
+ "changed_files": [],
+ "diffstat": {},
+ "gate_timed_roots": [
+  "mini_vllm",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "benchmarks/golden"
+ ],
+ "timed_roots_touched": [],
+ "runtime_imports_scanner": false,
+ "bench_gate_imports_scanner": false,
+ "run_gate_imports_scanner": false,
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [],
+ "admission_cost_us": 0,
+ "note": "git diff --stat ccc34b76..HEAD over the timed roots is empty: the round never committed to mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden/. Two lanes came within one measurement of needing a code change - g4's mkldnn prepacked head GEMM (11% faster, not bit-equal) and g1's panel-count A/B - and both were refused on measurement, so the round lands as a record."
+}

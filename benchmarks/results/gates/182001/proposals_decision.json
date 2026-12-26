@@ -1,0 +1,50 @@
+{
+ "cycle": "182001",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-182001-agent1",
+ "base_sha": "d37fc24",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a ledger row's run id must be its own file name and appear only once",
+ "one_variable": "whether every benchmarks/ledger/*.json row's run_id equals its own file name and is unique across the archive: the arm reads each row, requires a JSON object whose run_id is the file stem, and requires no two files to claim one run; 496 ledger files, 992 identity checks, 0 drift as committed; 7 tests; no measurement",
+ "reason": "whether every benchmarks/ledger/*.json row's run_id equals its own file name and is unique across the archive: the arm reads each row, requires a JSON object whose run_id is the file stem, and requires no two files to claim one run; 496 ledger files, 992 identity checks, 0 drift as committed; 7 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "182001-ledger-identities"
+  ],
+  "approved": "182001-ledger-identities",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "summary.csv vs the per-rep medians in benchmarks/results/raw/*.jsonl: still REFUSED (148 of 266 cells disagree, S1/B1/T8 ttft_p50 430.82 vs raw median 326.58); the CSV's aggregation must be read out of bench_cpu.py first.",
+   "root README.md's '504 tests' vs the 1985-test suite: real drift and cheap to arm, but only one variable may be built per round and the ledger identity join is the defect class that actually breaks a tally."
+  ],
+  "record": "benchmarks/results/gates/182001/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger_identities.py",
+  "benchmarks/results/gates/182001/proposals_decision.json",
+  "benchmarks/results/gates/182001/pytest.json",
+  "benchmarks/results/gates/182001/no_gate.json",
+  ".orchestrator/proposals/182001/",
+  "benchmarks/ledger/182001.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/182001/pytest.json",
+  "baseline": 1985,
+  "passed": 1992,
+  "failed": 0,
+  "delta": 7,
+  "raw": "1992 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-182001-agent1 with the ledger-identities arm in place (1992 = 1985 baseline, which already carries A77-A94, + 7 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. benchmarks/ledger/*.json was read, never written by the arm.",
+ "note": "release-safety lane: every ledger row is named after the run it records and no run is claimed twice -- 0 drift across 495 files."
+}

@@ -1,0 +1,50 @@
+{
+ "branch": "bench-dev-improved-070901-agent1",
+ "cycle": "070901",
+ "filed_at": "2026-12-24T07:12:59+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T07:12:59+08:00",
+   "id": "070901-p1",
+   "lane": "release",
+   "measured": {
+    "binds": 43,
+    "breaks": 0,
+    "detail": "页面 53 处引用共 43 个不同 run id，43 个都能被 ledger 行或 gate 包解释；把小数 `0.017459`/`0.016332` 与日期戳 `20261130-004831`、分支戳 `attn-kv-20261130-113000` 排除后 0 缺失"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "RELEASE_STANDARD.md 里作为整 token 出现的 6 位 run id -> benchmarks/ledger/<id>.json 或 benchmarks/results/gates/<id>/",
+   "title": "发布标准引的每个 run 都必须是档案里存着的 run"
+  },
+  {
+   "filed_at": "2026-12-24T07:12:59+08:00",
+   "id": "070901-p2",
+   "lane": "release",
+   "measured": {
+    "binds": 6,
+    "breaks": 0,
+    "detail": "§4.4 6 行阈值对应的 config 键都在归档里出现，绑得到但已被 `_gate_config_bar_unbound` 覆盖，重复立臂无增量"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "STANDARD §4.4 表行名 -> 归档 comparison.json 的 config 键",
+   "title": "发布标准 §4.4 阈值表每行必须能在 comparison.json 的 config 块里找到同名字段"
+  },
+  {
+   "filed_at": "2026-12-24T07:12:59+08:00",
+   "id": "070901-p3",
+   "lane": "methodology",
+   "measured": {
+    "binds": 178,
+    "breaks": 0,
+    "detail": "178 条小节里的数字与 ledger 一致，0 反例；但 runbook 追加式、历史小节不可改，立臂等于把整页历史钉死，收益低"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "runbook 结果小节的数字 -> ledger 行字段",
+   "title": "runbook 每条结果小节引的 4 轮中位数必须与 ledger 的 perf_index 一致"
+  }
+ ],
+ "run_id": "070901"
+}

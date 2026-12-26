@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "224613-p1",
+  "title": "pytest 记录的 exit_code 必须等于它自己数出来的成败",
+  "landed": {
+   "commit": "66a0db232",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_exit_code.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "base_sha": "bc0f60bc00052bdfd5261247320f104a03767ce4",
+ "branch": "bench-dev-improved-224613-agent1",
+ "cycle": "224613",
+ "decided_at": "2026-12-24T22:49:10+08:00",
+ "filed": [
+  "224613-p1",
+  "224613-p2",
+  "224613-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "224613-p2",
+   "reason": "正数耗时没有对角可比，自明不构成关系"
+  },
+  {
+   "id": "224613-p3",
+   "reason": "2 处例外正是既有 PYTEST_SCOPE_GRANDFATHERED 的 105130/112445，已被读过"
+  }
+ ],
+ "run_id": "224613",
+ "tl_approval": "APPROVED:224613-p1",
+ "tl_signoff": "APPROVED"
+}

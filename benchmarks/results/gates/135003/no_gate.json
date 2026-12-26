@@ -1,0 +1,57 @@
+{
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "version-snapshot-six-files-dashboard-growth",
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "b8_tok_s": 78.76,
+ "base_sha": "e9e76687aca24d5406a4b6fa549d294b84712124",
+ "baseline": null,
+ "branch": "bench-dev-improved-135003-agent1",
+ "candidate": null,
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/135003/no_gate.json",
+  "benchmarks/results/gates/135003/proposals.json",
+  "benchmarks/results/gates/135003/proposals_decision.json",
+  "benchmarks/results/gates/135003/pytest.json",
+  ".orchestrator/proposals/135003/proposals.json",
+  ".orchestrator/proposals/135003/agent1.json"
+ ],
+ "config": null,
+ "cycle": "135003",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+ ],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "release-safety record: §7.112 记录 11 个版本快照的固定 6 文件构成与体积增长（总量近 25 倍，dashboard.html 占九成二）；未构建性能变量，故不开门禁",
+ "one_variable": "",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": 8,
+ "reason": "release-safety record: no perf lane is open",
+ "rounds": 0,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/135003/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "suite_size": 4490
+ },
+ "timed_path_proof": "benchmarks/results/gates/094002-r3/proposals_decision.json",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:version-snapshot-six-files-dashboard-growth",
+ "tl_approved": true,
+ "tl_proposal_id": "version-snapshot-six-files-dashboard-growth",
+ "tl_signoff": "SIGNED:135003"
+}

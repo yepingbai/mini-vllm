@@ -1,0 +1,121 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "044611",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-044611-agent1",
+ "base_sha": "c9111a4daff8a0db7d39dbb5a0c0a62f774038c4",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）。本轮唯一变量是发布前 `--check` 里 dashboard JSON 解析的异常安全：`stale_dashboard_paths` 让两侧都走 `_masked_json`，而入参解析是裸 `json.loads`，一份坏掉的已提交 dashboard.json 会让 `JSONDecodeError` 从 `stale_dashboard_paths` 直接逃出、报错不点名文件，并让后面的 registry/trend 两项检查根本不跑；合法但非对象的 JSON（`[]`）在 `data.pop` / `.get` 上抛 `TypeError`/`AttributeError`，任何 `except ValueError` 都接不住。现在解析失败抛 `MaskedJsonError(ValueError)` 并带原因，调用点记一条 `<path> (unreadable: …)` 进 `stale` 再 continue；`committed_provenance` 的非对象记录按「没有 provenance」处理，文件本身仍由调用点报过期。改动是 `scripts/` 与 `tests/`，两者都不在计时路径上；没有构建任何可测吞吐变量，`--check` 的耗时本轮没有测量。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:044611-lane8-unreadable-dashboard-json",
+ "tl_signoff": "SIGNED:044611",
+ "tl_approved": true,
+ "tl_proposal_id": "044611-lane8-unreadable-dashboard-json",
+ "approved_proposal": {
+  "id": "044611-lane8-unreadable-dashboard-json",
+  "lane": "lane8",
+  "title": "Wrap the unguarded json.loads at scripts/prelease_publish.py:221 so a corrupt committed dashboard.json reports a path instead of aborting the whole --check",
+  "verdict": null
+ },
+ "one_variable": "发布前 `prelease_publish.py --check` 里 dashboard JSON 解析的异常安全：坏掉或合法但非对象的 `benchmarks/results/dashboard/dashboard.json` 变成一条点名路径的 `<path> (unreadable: …)` `stale` 记录，而不是从 `stale_dashboard_paths` 抛出的裸 `JSONDecodeError`/`AttributeError`；成功路径（掩码、规范化、逐字节比较）不变。没有构建任何性能变量。",
+ "change_scope": [
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_masked_json_corrupt.py"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/044611.json",
+  "benchmarks/results/gates/044611/no_gate.json",
+  "benchmarks/results/gates/044611/proposals.json",
+  "benchmarks/results/gates/044611/proposals_decision.json",
+  "benchmarks/results/gates/044611/pytest.json",
+  "benchmarks/results/gates/044611/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_masked_json_corrupt.py"
+ ],
+ "proposals": {
+  "filed": 8,
+  "filed_lanes": [
+   "lane1",
+   "lane2",
+   "lane3",
+   "lane4",
+   "lane5",
+   "lane6",
+   "lane7",
+   "lane8"
+  ],
+  "not_filed": [],
+  "lane_count": 8,
+  "approved": "044611-lane8-unreadable-dashboard-json",
+  "record": "benchmarks/results/gates/044611/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：没有构建性能变量，改动只在发布前 `--check` 的失败路径与测试，被测的推理路径一个字符都没变。"
+ },
+ "model": null,
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/044611/timed_path_proof.json",
+ "authored_files": [
+  "benchmarks/ledger/044611.json",
+  "benchmarks/results/gates/044611/no_gate.json",
+  "benchmarks/results/gates/044611/proposals.json",
+  "benchmarks/results/gates/044611/proposals_decision.json",
+  "benchmarks/results/gates/044611/pytest.json",
+  "benchmarks/results/gates/044611/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_masked_json_corrupt.py"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/044611/pytest.json"
+ ],
+ "changed_files_rule": "changed_files = authored_files ∪ regenerated_artifacts_by_publish；publish 只重盖投影，不新增账本行",
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "2f28fa32a5cade1fdc637cb8549ca123ce243a7b",
+  "passed": 4702,
+  "failed": 0,
+  "duration_s": 1109.05,
+  "artifact": "benchmarks/results/gates/044611/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "runbook_section": "§7.337",
+ "runbook_heading": "cycle 044611 — `--check` 遇到坏 `dashboard.json` 死在字符偏移上；本轮让它点名文件、把结论留在 `stale` 里继续往下查",
+ "probe_dir": "/data/home/lucasbai/dsh_output/044611",
+ "notes": [
+  "8 个车道全部落盘，批准恰好 1 条（lane8）；没有迟到件——最后一份提案 mtime 04:52:49，早于裁决 04:55:37、也早于 B1 04:55:09。",
+  "全量套件 4702 passed, 1 xfailed, 1 warning in 1109.05s (0:18:29)（干净 B1 树，FULL_SUITE_EXIT=0）。",
+  "RED 一条（TL 亲手重跑）：把 `git show c9111a4d:scripts/prelease_publish.py` 与同一份测试放进 /tmp/044611-red（其余条目软链回仓库，工作树零改动），得到 `12 failed, 2 passed in 0.38s`；三类形态：`AttributeError: module 'scripts.prelease_publish' has no attribute 'MaskedJsonError'`、从 `stale_dashboard_paths` 逃出的 `json.decoder.JSONDecodeError: Expecting property name`、以及 `scripts/prelease_publish.py:232` 的 `AttributeError: 'list' object has no attribute 'get'`。修复后同一文件 14 passed。",
+  "写测试时才发现第二个洞：`committed_provenance`（原 `:246`）把 `.get(\"git\")` 挂在 `json.loads(...)` 上，`[]` 一样当场炸——只包 `:221` 仍是假修复，因此裁决条件第 6 条把这一处纳入同一变量。",
+  "裁决记录初稿把两条 lane 的 id 写错：lane1 记成 `…-preempt-duplicate-resident`（落盘是 `…-preempt-stale-resident-ref`），lane7 更重——记成 `…-g5-review-reader-side-rule` / REJECT，而 lane7 落盘的是 `…-docstring-callsite-census`、自报 APPROVE（G5 读者侧只是它的 notes 小节）。组台账时按 id 取裁决才暴露（KeyError），已按落盘 proposal.json 改正并加结构守卫；裁决普查因此从错的 (4 defer / 3 reject / 1 honest empty) 更正为 (5 / 2 / 1)——lane7 的 docstring 修正并入队列 #2，计 DEFER。",
+  "本轮唯一一处顺序不规则，照实写：裁决记录 `tl/decision.json` 的落盘时间 04:55:37 比 B1 提交 04:55:09 晚 28 s，且它的 9 条条件里第 6 条（把 `committed_provenance` 的 `[]` 洞纳入范围）与第 9 条（'53 passed at construction time'）只有在补丁与测试跑完之后才写得出来——所以这份裁决是「批准唯一变量 + 实现中发现第二处同类洞后就地扩到同一变量」的事后记录，不是先于代码的预登记。初稿里的 04:56:30 是手敲值、对不上任何时钟，已改成该文件自己的 mtime 并留下 `decided_at_note`；不为了让先后好看而改时间戳。",
+  "队列计数二次更正（lane8）：全文件 12 处 `json.loads`，8 处在 try 内、4 处在外（`:221`/`:225`/`:692`/`:776`），但只有 `:221` 可由坏文件触达；上一轮笔记说 `:692` 在 `:847-851` 的保护内，实为 `record_style` 由 `render_stamped:806` 调用、那个 try 到 `:806` 才开始；`:776` 由 `render_stamped:832` 的 `except` 保护。",
+  "`--check` 的耗时本轮没有测量。lane1 的 `waiting == [0, 0]`、lane2 的 `(64,8,128)`/`(1,16,128)`、lane3 的 1/8/1 逐位相同、lane4 的 24 线程与 004224 读数、lane5 的 5 条路径、lane6 的 `:418`/`:701`、lane7 的 1060/1166 普查都只用于「是否值得开工」的判断，一律未重跑，也未写入本行。"
+ ],
+ "created_at": "2026-12-12T05:18:10+0800"
+}

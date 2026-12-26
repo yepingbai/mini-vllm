@@ -1,0 +1,38 @@
+{
+ "run_id": "004636",
+ "cycle": "004636",
+ "branch": "bench-dev-improved-004636-agent1",
+ "base_sha": "7e6f472e1d03850652528f2deb8dc0e8dcbab98f",
+ "filed": [
+  "004636-p1",
+  "004636-p2",
+  "004636-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "004636-p1",
+  "title": "登记的上限必须容得下它自己跑过的每一条 trace（max_model_len 装 prompt+output，max_num_seqs 装 batch）",
+  "landed": {
+   "commit": "d919f6a3",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_filed_limits.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "004636-p2",
+   "reason": "读法被自己的测量否掉：32 条里 2 条不符（S8_B8 要 4352、S8_B32 要 17408，登记是 4096）——引擎的 batched-token 预算是每 step 的调度预算，不是「一个批的 prompt+output 总量」，所以这条读法把两个不同的量当成一个；若改写为「每 step 最多 4096」就落在已落地的 S10/steps 读法之外而无法从 summary 验证，不占名额"
+  },
+  {
+   "id": "004636-p3",
+   "reason": "读法被自己的测量否掉：8 个格子里只有 1 个的条数等于登记的 reps=2（其余 4 格 1 条、1 格 6 条、1 格 10 条、1 格 12 条，因为 S1 的扫描格共享同一 (batch,prompt,output)，不同线程数各自成文件，而 S8/S9 只跑一遍）；「reps 是每格条数」不成立，且「每格跑了多少遍」已由 191214 那条读法占着名额，不重复"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:004636-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-24T00:47:40+08:00"
+}

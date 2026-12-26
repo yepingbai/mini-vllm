@@ -1,0 +1,26 @@
+{
+ "cycle": "093152",
+ "tl_approval": "APPROVED:q1pin",
+ "approved": {
+  "id": "q1pin",
+  "title": "pin_close_line counts bracket depth (skipping comments and quoted strings); pin_members refuses a grouped member; one fixture covering a bare nested closer, an unbalanced comment paren and a stray comment quote",
+  "landed": {
+   "files": [
+    "scripts/record_ledger.py",
+    "tests/test_record_ledger_pin_hint.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "q3outdir",
+   "why": "reproduced and real, but one supplement per round; the fix (warn on, or suppress the hint for, an --out-dir outside benchmarks/ledger) is a wording policy a supplement should not set"
+  },
+  {
+   "id": "q1clock-perf",
+   "why": "filed NO CANDIDATE: GEMM already runs at 101% of the filed M=8 ceiling and no non-GEMM block is within the 8.3 ms price of a 1.03 index on b8 alone"
+  }
+ ],
+ "note": "No gate spent; no timed-path file changed. 188 passed across the 17 affected test files in 7.18s."
+}

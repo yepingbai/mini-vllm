@@ -1,0 +1,32 @@
+{
+ "run_id": "185739",
+ "agent": "agent1",
+ "base_sha": "a171e0b29f169f4ecec2f66703bfa909bede2a13",
+ "proposals": [
+  {
+   "id": "185739-reader-every-case-same-population",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate must summarize each of its cases over the same repetitions",
+   "why": "nothing compares a case's sample count with another case's, so a round can measure one case once and the others eight times and still publish a geometric mean of ratios of different precision",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_measures_every_case_the_same_number_of_times.py"
+   ]
+  },
+  {
+   "id": "185739-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "185739-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

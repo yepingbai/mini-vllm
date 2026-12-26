@@ -1,0 +1,33 @@
+{
+ "id": "143347-r3",
+ "lane": "elementwise-fusion",
+ "kind": "no_admissible",
+ "variable": null,
+ "bit_exact": "yes",
+ "measurements": {
+  "calls_per_step": 197,
+  "isolated_ms": [
+   7.66,
+   8.35
+  ],
+  "index_if_zero": [
+   1.0834,
+   1.0916
+  ],
+  "ceiling_index": 1.026,
+  "norm_rope_equal": "200/200",
+  "residual_norm_equal": "200/200",
+  "archived_norm_rope_index": [
+   1.019,
+   1.026
+  ]
+ },
+ "bound": "There are 197 elementwise calls per step and they cost 7.66-8.35 ms in isolation, so removing every one of them is perf_index 1.0834-1.0916 - below the 1.0927 single-case bar before any correctness question is asked. The two fusions that survive bit-exactness are both already spent: residual+norm is fused today at layernorm.py:44-55, and norm+RoPE was landed in-engine at index 1.019-1.026 (round 192001, prefill TTFT -11%), so the admissible ceiling here is ~1.026.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "Both fusions verified torch.equal true 200/200 before being refused on arithmetic, which is the useful part: the ceiling is a number, not a doubt. Note r1's 7257 calls/step and this lane's 197 elementwise calls are not in conflict - r1 counts every op the profiler sees, r3 counts the elementwise class.",
+ "evidence": [
+  "mini_vllm/layers/layernorm.py:44",
+  "mini_vllm/layers/rotary.py",
+  "benchmarks/ledger/192001.json:11"
+ ]
+}

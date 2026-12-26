@@ -1,0 +1,16 @@
+{
+ "command": "python -m pytest tests/ -q",
+ "passed": 992,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "summary": "992 passed, 1 warning in 33.83s",
+ "base_passed": 989,
+ "new_tests": 3,
+ "new_test_file": "tests/test_kv_mirror_budget.py (6 -> 9 collected; the three new tests are section 5, 'the pool is charged before the mirror is sized')",
+ "red_before": "With the base allocator (git show a0b9237:mini_vllm/engine/model_runner.py) and the final test file: `python -m pytest tests/test_kv_mirror_budget.py -k 'headroom or byte_identical or shrinks' -q` -> 2 failed, 1 passed. `AssertionError: pool+mirror 1233125376 B = 1.148x available 1073741824 B (mirror 293601280 B of 134217728 B left)` / `assert (939524096 + 293601280) <= 1073741824`; and `assert 8 < 8` for the 600 MiB headroom case. Patched tree: 3 passed, whole file 9 passed.",
+ "mutants": "M1 clamp deleted -> red test fails again (1.148x). M2 pool not charged (leftover = available instead of available - _kv_pool_bytes) -> red test fails. M3 slack divisor 4 -> 2 -> the tight-headroom test fails (8 rows where 4 are affordable). All three restored and diff-verified before the suite run.",
+ "flake_note": "Green at the finished state (992 passed, 33.83 s, exit 0) and green before the artifact directory existed (992 passed, 33.18 s). One caveat worth carrying forward: tests/test_check_evidence*.py scan the REAL archive, so any run while this gate directory is half-written reports 9 failures with A0-no-evidence for cycle 180643 (measured twice, 983 passed / 9 failed). They clear as soon as no_gate.json and pytest.json both exist; that is an archive-state property, not a code regression.",
+ "note": "No gate was run (kind=no_gate). The golden sweep was still executed as the arithmetic-neutrality check: 12/12 exact, token_agreement 1.0000 (benchmarks/results/gates/180643/accuracy.json).",
+ "recorded_at": "2026-12-01T18:22:59+08:00"
+}

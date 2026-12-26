@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "211007",
+  "created_at": "2026-12-07T21:10:47+0800",
+  "branch": "bench-dev-improved-211007-agent1",
+  "proposal_id": "version-bundle-file-semantics",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:version-bundle-file-semantics",
+  "tl_signoff": "SIGNED:version-bundle-file-semantics",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: versions/vNNN holds six files (version_snapshot.py:63) and the bundle README plus docs/ never state the reading rules: ledger.jsonl is a byte copy of benchmarks/ledger/<run_id>.json (shutil.copyfile at :574), so all 11 bundles hold exactly ONE pretty-printed object across 204-343 lines -- wc -l and line-by-line json parsing are both wrong, only a whole-file json.load works and cmp against the source row is identical; manifest.cycle is the ledger row ordinal (v011 -> 316), accuracy is the string '12/12', agent is '' in all 11. perf_index is the geometric mean of the three case ratios (RELEASE_STANDARD.md:300), so an accepted version can regress on B8: v011 ships perf_index 1.0995 with decode_b8 ratio 0.9808 (78.76 vs 80.30), carried by prefill 1.2837; 3 of 11 accepted versions (v002, v005, v011) have a B8 ratio below 1. metrics.csv has seven columns and its prefill row is ms/lower_is_better. Nothing measured: release-engineering record, perf_index 1.0.",
+  "notes": "accepted release-engineering record, no perf variable: versions/vNNN holds six files (version_snapshot.py:63) and the bundle README plus docs/ never state the reading rules: ledger.jsonl is a byte copy of benchmarks/ledger/<run_id>.json (shutil.copyfile at :574), so all 11 bundles hold exactly ONE pretty-printed object across 204-343 lines -- wc -l and line-by-line json parsing are both wrong, only a whole-file json.load works and cmp against the source row is identical; manifest.cycle is the ledger row ordinal (v011 -> 316), accuracy is the string '12/12', agent is '' in all 11. perf_index is the geometric mean of the three case ratios (RELEASE_STANDARD.md:300), so an accepted version can regress on B8: v011 ships perf_index 1.0995 with decode_b8 ratio 0.9808 (78.76 vs 80.30), carried by prefill 1.2837; 3 of 11 accepted versions (v002, v005, v011) have a B8 ratio below 1. metrics.csv has seven columns and its prefill row is ms/lower_is_better. Nothing measured: release-engineering record, perf_index 1.0.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/211007/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

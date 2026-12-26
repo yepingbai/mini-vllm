@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "decode 注意力的三条读路径捷径（零拷贝分页视图、批内合并 SDPA、长度全等省掩码）与最笨写法逐位等价",
+  "id": "decode-attention-read-path-shortcuts",
+  "measured": "[4,5] 块表的 _cache_view 与 _gather_cached 逐位相同且共享 storage；[4,7] 与 [-1,5] 返回 None 回落 gather；批 [5,5,5] 与 [3,5,7] 的合并 SDPA 与逐条循环最大差均为 0.0；无掩码与全 True 掩码最大差 0.0；镜像路径与分页路径逐位相同",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.154",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "_cache_view 靠形状判断是否零拷贝",
+  "id": "decode-attention-read-path-shortcuts-w2",
+  "measured": "块表 [4,5] 与非连续的 [4,7] 形状完全一样，前者返回视图、后者返回 None；判据是逐个 block_id == first + i（:194-198）",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "批内合并会把短序列算错，必须逐条循环",
+  "id": "decode-attention-read-path-shortcuts-w3",
+  "measured": "长度 [3,5,7] 的混合批与逐条循环输出逐位相等，最大差 0.0；短行由 arange(max_len) < context_lens 的 key 掩码挡住（:333-336）",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "长度全等时省掉掩码会改变数值",
+  "id": "decode-attention-read-path-shortcuts-w4",
+  "measured": "[5,5,5] 批显式喂全 True 的 [3,1,1,5] 掩码重算，与无掩码结果逐位相等，最大差 0.0",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "块表尾部的 -1 会让 _cache_view 放弃零拷贝",
+  "id": "decode-attention-read-path-shortcuts-w5",
+  "measured": "length=6 的 [4,5,-1] 只取前 2 个块，尾部 -1 不参与判定，仍返回视图；只有已用块里出现 -1（如 [-1,5]）才回落",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "镜像行序与批序不一致时读路径会静默出错",
+  "id": "decode-attention-read-path-shortcuts-w6",
+  "measured": "mirror_rows=[2,0,1] 的结果等于按 (2,0,1) 重排块表的分页结果，逐位相同；[0,1,2] 与不传 mirror_rows 也逐位相同",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "镜像缺一个准入条件就会崩或读到脏行",
+  "id": "decode-attention-read-path-shortcuts-w7",
+  "measured": "空张量、mirror_index 为 None、行数不足、列数不足四种情形全部回落分页路径，输出形状仍为 [3,4,8]，无异常",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "step memo 对批 1 与批大于 1 缓存同一组键",
+  "id": "decode-attention-read-path-shortcuts-w8",
+  "measured": "批 1 只有 block_ids 与 len0 两个键，批 3 是 lens、max_len、uniform 三个键；两种情况下第二次调用都命中不再做 tolist/item",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

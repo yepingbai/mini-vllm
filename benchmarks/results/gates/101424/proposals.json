@@ -1,0 +1,47 @@
+{
+  "run_id": "101424",
+  "cycle": "101424",
+  "branch": "bench-dev-improved-101424-agent1",
+  "filed_at": "2026-12-23T10:16:35+08:00",
+  "proposals": [
+    {
+      "id": "101424-p1",
+      "lane": "correctness",
+      "title": "分支清单的 has_code 必须是它自己列出的 code_files",
+      "relation": "entry.has_code == bool(entry.code_files)",
+      "measured": {
+        "binds": 355,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T10:16:35+08:00"
+    },
+    {
+      "id": "101424-p2",
+      "lane": "correctness",
+      "title": "分支清单的 unlanded_commits 必须是 unfiled subjects 的件数",
+      "relation": "entry.unlanded_commits == len(entry.subjects)",
+      "measured": {
+        "binds": 355,
+        "breaks": 98
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T10:16:35+08:00"
+    },
+    {
+      "id": "101424-p3",
+      "lane": "tooling",
+      "title": "分支清单的 ahead 必须是未落地提交数",
+      "relation": "entry.ahead == entry.unlanded_commits",
+      "measured": {
+        "binds": 355,
+        "breaks": 122
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T10:16:35+08:00"
+    }
+  ]
+}

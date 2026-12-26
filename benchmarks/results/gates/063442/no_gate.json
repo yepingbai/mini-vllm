@@ -1,0 +1,43 @@
+{
+ "approved_proposal": "063442-dead-import",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "537c2e0f",
+ "branch": "bench-dev-improved-063442-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "scripts/version_snapshot.py",
+  "tests/test_check_evidence_dead_import.py",
+  "benchmarks/ledger/063442.json",
+  "benchmarks/results/gates/063442/no_gate.json",
+  "benchmarks/results/gates/063442/proposals_decision.json",
+  "benchmarks/results/gates/063442/pytest.json"
+ ],
+ "cycle": "063442",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A294, which parses every script under scripts/ and reports an imported name the module body never reads, so a stale dependency cannot stay loaded (and fail on a host without it) after the code that used it is gone; the rule found one real offender (scripts/version_snapshot.py still imported git_meta) and that import is dropped; 114 imports across 10 scripts are clean and no timed path is touched",
+ "one_variable": "dead-import",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/063442/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/063442/pytest.json",
+  "baseline": 4209,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A294",
+  "passed": true,
+  "raw": "4223 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

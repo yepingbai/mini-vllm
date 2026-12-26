@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-194631-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-25T19:49:50+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gate_artifact": "benchmarks/results/gates/194631/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "lane hypothesis 只读臂：529 份写 hypothesis 的全部非空，登记两条以上断言的 66 轮无一重复（此前无任何臂读过这个键，它只出现在按 lane 拆开的旧记录里）；同轮否掉 perf_index 等于 b8/b8_baseline（16 份全不等，比值另有一层口径）、accuracy.exact 等于 total（32 份 0 破但 acc 一族已有四臂）、accuracy.total 等于 12（把标准抄成臂）、one_variable 是布尔（350 份写成字符串）；只读工具轮，无 perf 主张；新增 13 用例",
+  "perf_index": null,
+  "proposal_id": "194631-p5",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "194631",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:194631-p5",
+  "tl_signoff": "REJECTED"
+}

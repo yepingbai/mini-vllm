@@ -1,0 +1,32 @@
+{
+  "run_id": "074340",
+  "agent": "agent1",
+  "base_sha": "bb294747e4a644479f682e0633d1f4db8c08b157",
+  "proposals": [
+    {
+      "id": "074340-reader-suite-restated",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a round must restate the suite counts its own report records",
+      "why": "each ledger row restates four counts from the pytest report it filed, and no arm compares them with the report, so a row could state 2582 passed beside a report that says 2493 and every later suite total would rest on a figure no run produced",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_round_restates_the_suite_its_artifact_records.py"
+      ]
+    },
+    {
+      "id": "074340-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "074340-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

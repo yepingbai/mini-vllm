@@ -1,0 +1,32 @@
+{
+ "run_id": "175838",
+ "agent": "agent1",
+ "base_sha": "f9a368f0d3a460952c543bec15323ed268deef21",
+ "proposals": [
+  {
+   "id": "175838-reader-gate-metrics-cases",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate's measured cases must be the cases it configured",
+   "why": "comparison.json records the cases it asked for in config.cases and files one metrics block per measured case, and no arm ties the two halves; a gate that measured an unconfigured case or dropped a configured one still reads clean",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_metrics_cover_the_cases_it_was_configured_for.py"
+   ]
+  },
+  {
+   "id": "175838-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "175838-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

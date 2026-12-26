@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "run_id": "021810",
+  "created_at": "2026-12-20T02:19:02+0800",
+  "branch": "bench-dev-improved-021810-agent1",
+  "proposal_id": "proposal-record-name",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:proposal-record-name",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "reason": "tooling-only round: a reader arm cannot move perf_index, and the perf route is documented exhausted",
+  "notes": "Suite 1179 = 1164 + 15 new cases; timed roots untouched. Tenth reader arm: a round's record must name the round it lives in.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/021810/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "perf route documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+    "a reader arm cannot move perf_index; this round adds no timed change"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "cycle": "021810",
+  "base_sha": "b847d239",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_record_name.py",
+    "benchmarks/results/gates/021810/proposals.json",
+    "benchmarks/results/gates/021810/proposals_decision.json",
+    "benchmarks/results/gates/021810/no_gate.json",
+    "benchmarks/results/gates/021810/pytest.json",
+    "benchmarks/ledger/021810.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "a tenth reader arm: every record file inside a gate run directory that states a run_id must state its own directory's id. No timed file is read or written.",
+  "test_suite": {
+    "artifact": "/tmp/scope021810.txt",
+    "command": "python -m pytest -q @/tmp/scope021810.txt",
+    "passed": 1179,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 1164
+  }
+}

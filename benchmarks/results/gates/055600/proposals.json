@@ -1,0 +1,37 @@
+{
+ "run_id": "055600",
+ "cycle": "055600",
+ "proposals": [
+  {
+   "id": "055600-p1",
+   "lane": "readonly-verifier",
+   "title": "the base a round branched from must be a commit the archive holds",
+   "why": "ledger rows stamp base_sha as the reference point of every comparison, and no arm resolved it; 258 rows measured, all open, so the pointer is currently honest but unwatched",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_base_sha_is_a_commit_the_archive_holds.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "055600-p2",
+   "lane": "perf",
+   "title": "widen the fused attention tile to 64 keys",
+   "why": "prefill_512 is the weakest case; a wider tile cuts passes over K",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "055600-p3",
+   "lane": "bench",
+   "title": "carry the per-repetition first-token series in raw.json",
+   "why": "ttft spread is judged but its samples are not archived per repetition",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

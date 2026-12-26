@@ -1,0 +1,44 @@
+{
+ "schema_version": 1,
+ "cycle": "100024",
+ "measured": false,
+ "measured_this_round": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/100024.json",
+  "benchmarks/results/gates/100024/no_gate.json",
+  "benchmarks/results/gates/100024/proposals.json",
+  "benchmarks/results/gates/100024/proposals_decision.json",
+  "benchmarks/results/gates/100024/pytest.json",
+  "benchmarks/results/gates/100024/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/engine/scheduler.py",
+  "tests/test_scheduler_preempt_detach.py"
+ ],
+ "timed_path_intersection": [],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> 121851 -> 134302 -> 145004 -> 154705 -> 163707 -> 171344 -> 181235 -> 191000 -> 194332 -> 203845 -> 211602 -> 215620 -> 223042 -> 230802 -> 234634 -> 002315 -> 005918 -> 020039 -> 023757 -> 033606 -> 041015 -> 044611 -> 052914 -> 062311 -> 071059 -> 083443 -> 091810 -> 100024",
+  "what_changed_is_not_on_the_timed_path": "本轮唯一改到的 `mini_vllm/` 文件是 `mini_vllm/engine/scheduler.py`（+12，两行成员判断及其注释），它**不在** `timed_path_files` 列出的五个计时文件里——门禁不 import `Scheduler` 单独计时，它只计时 `LLMEngine.step()` 的端到端吞吐；而 `preempt()` 在门禁几何下从未被调用（`preempt_reachability.log`：三个 case 跑完 `preempt_calls=0`；负控 16 blocks 时 `preempt_calls=1`）。同一文件的先例是 cycle 174001（`_requeue_unaccounted`），那一轮也是 `timed_path_untouched true` + `perf_index 1.0`。另外 `benchmarks/bench_gate.py`、`benchmarks/golden/`、`scripts/run_gate.py` 的 diff 为空。",
+  "licence_is_not_a_speed_claim": "不跑门禁的许可来自「本轮没有构建任何性能变量 + 该函数在门禁几何下不可达」，不是「这段代码不可能变快」。两行成员判断的代价本轮没有测量，不写数字。",
+  "counting_method": "`changed_files_this_cycle` = 本轮全部改动文件（authored ∪ publish 重生成），与 no_gate.json:changed_files 同一集合；`timed_path_intersection` 是它与 `timed_path_files` 的交集，本轮为空，如实列出。"
+ },
+ "reachability_probe": {
+  "script": "/data/home/lucasbai/dsh_output/100024/preempt_reachability.py",
+  "log": "/data/home/lucasbai/dsh_output/100024/preempt_reachability.log",
+  "method": "import benchmarks/bench_gate.py itself, wrap Scheduler.preempt with a counter, run the three measured cases at 256 blocks, then a negative control at 16 blocks",
+  "gate_geometry_preempt_calls": 0,
+  "negative_control_preempt_calls": 1,
+  "negative_control_output_tokens": 128,
+  "queues_empty_after_both_runs": true
+ },
+ "note": "no gate was run this round; the B8 figure is the last published median, not a measurement. The change detaches a preempted sequence before requeueing it, and preempt() is never called in the gate geometry (measured, not argued), so the licence for not gating is that no performance variable was constructed -- not that the change cannot be faster."
+}

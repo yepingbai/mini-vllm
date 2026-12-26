@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "cycle": "232842",
+  "passed": 4794,
+  "failed": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "raw": "4794 passed, 1 xfailed, 1 warning in 1155.31s (0:19:15)",
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /data/home/lucasbai/dsh_output/232842/full_suite.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+  "head": "2d249f3d93f715af49cd059b1a70802f0e765545",
+  "run_head": "2d249f3d93f715af49cd059b1a70802f0e765545",
+  "note": "实测：`4794 passed, 1 xfailed, 1 warning in 1155.31s (0:19:15)`，`FULL_SUITE_EXIT=0`，只跑了一遍、没有红遍、没有重跑、没删或 skip 任何节点。跑在干净提交树上：B1 `2d249f3d` 在 23:46:59 提交，起跑前 `git status --porcelain` 为空；`gates/232842/` 与 runbook 的 §7.359 都是这一遍跑完之后才写的，所以这一遍不会踩到「gates 目录已存在、账本行还没有」的真实档案不一致。不传 `--timeout`、不经管道（管道会把退出码变成 `tail` 的）、`env -u MINI_VLLM_PREFILL_THREADS` 让线程池走默认值。用例总数比上一轮（224001-r3，4786 passed + 1 xfailed）多 8 条：本轮新增的 `tests/test_version_snapshot_contract_presence.py` 有 8 个用例，没有删节点、没有改既有断言。",
+  "flake": {
+    "runs_this_cycle": 1,
+    "result": "green on the single run; no flaky node observed, no rerun needed"
+  },
+  "doc_reading_tests": null,
+  "doc_reading_tests_note": "这一栏沿用前几轮的写法留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮没有改 `docs/` 里被文档读取测试钉住的契约（只追加了一节），也没有动那 6 个文档读取测试文件；全量套件里已经包含它们，全绿。",
+  "created_at": "2026-12-13T00:06:28+0800",
+  "published": {
+    "final_head": "2d249f3d93f715af49cd059b1a70802f0e765545",
+    "final_tree": "04fdcfd1fdff0eb996dad57394bbddbabbb2a25c",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-232842-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

@@ -1,0 +1,48 @@
+{
+ "cycle": "023001",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-023001-agent1",
+ "base_sha": "dcc0f02",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the pytest.json an artifact cites must be a file that artifact says it changed",
+ "one_variable": "whether the pytest.json an artifact names in test_suite.artifact is declared in that same artifact's changed_files, either as the file itself or through a listed directory that contains it -- five tests covering a direct declaration, a directory declaration, an undeclared file, an artifact naming no suite artifact and a similar-but-different directory, no measurement.",
+ "reason": "whether the pytest.json an artifact names in test_suite.artifact is declared in that same artifact's changed_files -- five tests covering a direct declaration, a directory declaration, an undeclared file, an artifact naming no suite artifact and a similar-but-different directory. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "023001-suite-artifact-declared"
+  ],
+  "approved": "023001-suite-artifact-declared",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/023001/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_suite_artifact_declared.py",
+  "benchmarks/results/gates/023001/proposals_decision.json",
+  "benchmarks/results/gates/023001/pytest.json",
+  "benchmarks/results/gates/023001/no_gate.json",
+  ".orchestrator/proposals/023001/",
+  "benchmarks/ledger/023001.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/023001/pytest.json",
+  "baseline": 1673,
+  "passed": 1678,
+  "failed": 0,
+  "delta": 5,
+  "raw": "1678 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-023001-agent1 with the suite-artifact arm in place (1678 = 1673 baseline + 5 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/023001/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: an artifact cites the pytest.json its suite numbers were read from in test_suite.artifact, and separately enumerates what the cycle touched in changed_files. A19 reads the list to prove the landed files are listed, A50 to prove the listed paths exist, A48 to compare the numbers inside the cited file -- nothing connected the citation to the list, so the file carrying the numbers the release gate reads could be the one file missing from the cycle's own account of what it wrote. The arm resolves the citation and accepts a declaration of the file or of a directory that contains it. Read back against the archive after publish, at 453 rows: 207 artifacts name a suite artifact, 207 citations resolved, 204 declared, 3 advisory misses (015003, 120335, 121236). Also measured and rejected this cycle: recomputing perf_index from the artifact's own primary_tok_s ratios (only 69 artifacts carry the per-case block and recomputation differs by ~1e-5 in 54 of them, because run_gate aggregates before rounding -- no exact predicate, so an arm would either be blind or would accuse the archive's honest arithmetic), and pairing the artifact's accuracy block with the shipped accuracy.json (126 pairs, 16 differ, every one a legacy artifact that omits passed while the shipped file says true -- unstated, not contradicted). ledger-perf-index 392/391; ledger-decision 331/326; changed-files 315 artifacts / 2394 paths / 2352 present; suite-arithmetic 241 artifacts / 464 values / 459 matched; registry-projection 1361/1361. check_evidence RESULT: PASS, 0 errors, 77 warnings (74 before this arm; the 3 new ones are the undeclared citations it now names). Honest boundary: the arm proves the citation is declared, not that the cited file is the one whose numbers the artifact records (A48 binds that pair only when the counts disagree), and it cannot see a declaration made through a glob or a path written with a different separator on another platform. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

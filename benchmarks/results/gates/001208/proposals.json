@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-001208-agent1",
+ "cycle": "001208",
+ "filed_at": "2026-12-25T00:12:40+08:00",
+ "proposals": [
+  {
+   "id": "001208-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "title": "门禁内嵌的 accuracy 用例必须是 golden 集自己的题",
+   "relation": "comparison.json accuracy.cases[].{id,prompt,expected_token_ids} -> benchmarks/golden/golden.json accuracy_cases",
+   "measured": {
+    "binds": 72,
+    "breaks": 0,
+    "detail": "72 个 comparison.json 内嵌 12 例，id/prompt/expected_token_ids 全部是 golden 的原样；既有的 golden 对照臂只 glob gates/*/accuracy.json"
+   },
+   "filed_at": "2026-12-25T00:12:40+08:00"
+  },
+  {
+   "id": "001208-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "title": "决策里的 base_sha 必须等于归档记录里的 base_sha",
+   "relation": "proposals_decision.json base_sha -> no_gate.json base_sha",
+   "measured": {
+    "binds": 114,
+    "breaks": 0,
+    "detail": "114 份全部一致；但 _decision_base_sha_is_the_base_its_row_registers_unbound 与 14217 行已在读同一族关系，重复，否"
+   },
+   "filed_at": "2026-12-25T00:12:40+08:00"
+  },
+  {
+   "id": "001208-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "title": "approval.approved_by 必须是 tl",
+   "relation": "no_gate.json approval.approved_by -> \"tl\"",
+   "measured": {
+    "binds": 114,
+    "breaks": 0,
+    "detail": "114 份全部写 tl，是常量关系，与 230304-p2 同类被否证形态，留作后续"
+   },
+   "filed_at": "2026-12-25T00:12:40+08:00"
+  }
+ ]
+}

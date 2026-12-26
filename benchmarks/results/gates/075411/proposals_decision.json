@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "075411-p1",
+  "landed": {
+   "commit": "24b033d5",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_prompt_flags.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "循环指令交给脚本的旗标必须是脚本认得的旗标"
+ },
+ "base_sha": "09a442a21d2b8718bd59d34fb5e2f8ccd8de850b",
+ "branch": "bench-dev-improved-075411-agent1",
+ "cycle": "075411",
+ "decided_at": "2026-12-24T07:59:08+08:00",
+ "filed": [
+  "075411-p1",
+  "075411-p2",
+  "075411-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "075411-p2",
+   "reason": "关系成立但已被 `_gate_config_bar_unbound` 覆盖，同一变量重复立臂没有增量"
+  },
+  {
+   "id": "075411-p3",
+   "reason": "180 条小节 0 反例，绑定面虽宽但 runbook 追加式不可改，立臂只是把历史钉死；p1 绑的是「指令与 argparse」这条会真的让一轮失败的关系"
+  }
+ ],
+ "run_id": "075411",
+ "tl_approval": "APPROVED:075411-p1",
+ "tl_signoff": "APPROVED"
+}

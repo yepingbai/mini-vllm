@@ -1,0 +1,77 @@
+{
+ "schema_version": 1,
+ "run_id": "174613",
+ "created_at": "2026-12-21T17:46:34+0800",
+ "branch": "bench-dev-improved-174613-agent1",
+ "proposal_id": "174613-reader-resource-domain",
+ "agent": "agent1",
+ "tl_approval": "173411-reader-gate-row-series",
+ "tl_signoff": "agent1",
+ "decision": "rejected",
+ "reason": "no perf claim: one read-only reader arm (a raw sample's resource readings must lie in their own domain), timed path untouched",
+ "notes": "",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/174613/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_unread_variable"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "5d5ea3155fa926f647bf658a90dc687ebaae1699",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_raw_sample_resource_readings_are_in_their_domain.py",
+  "benchmarks/results/gates/174613/proposals.json",
+  "benchmarks/results/gates/174613/proposals_decision.json",
+  "benchmarks/results/gates/174613/no_gate.json",
+  "benchmarks/results/gates/174613/pytest.json",
+  "benchmarks/ledger/174613.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "a hundred-and-forty-ninth reader arm: a raw sample's peak_rss_mb must be positive and its cpu_util must lie inside (0, 1] (3360 samples, 70 archived raw files). No timed file is read or written.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/174613/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope174613.txt)",
+  "passed": 3389,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": {
+   "passed": 3368,
+   "failed": 0
+  }
+ },
+ "cycle": "174613"
+}

@@ -1,0 +1,62 @@
+{
+ "run_id": "174108",
+ "agent": "agent1",
+ "base_sha": "a2616e8e11226e451aa9742e4dad6d08bab77a6d",
+ "proposals": [
+  {
+   "id": "gate-accuracy-duration-174108",
+   "lane": "read-only-checker",
+   "claim": "a gate's accuracy pass fits inside the duration the gate reports",
+   "measured": {
+    "gates_recording_both_durations": 72,
+    "accuracy_pass_within_the_total": 72,
+    "violations": 0,
+    "largest_accuracy_share_of_the_total": 0.062,
+    "tightest_gate": "061001: 10.47 s of 193.07 s"
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_accuracy_duration.py"
+   ],
+   "note": "no timed file is written; the arm reads comparison.json duration_s against accuracy.duration_s"
+  },
+  {
+   "id": "gate-duration-equals-row-174108",
+   "lane": "read-only-checker",
+   "claim": "a gate's duration_s equals its ledger row's gate_duration_s",
+   "measured": {
+    "pairs": 74,
+    "mismatches": 0
+   },
+   "outcome": "rejected",
+   "why": "the row's gate_duration_s is copied from the gate when the row is written, so the pair restates one number rather than measuring twice",
+   "files": []
+  },
+  {
+   "id": "rounds-sum-to-gate-duration-174108",
+   "lane": "read-only-checker",
+   "claim": "the four round records add up to the gate's duration",
+   "measured": {
+    "rounds_records": 296,
+    "rounds_storing_a_duration": 0
+   },
+   "outcome": "rejected",
+   "why": "no round record stores a duration_s, so there is nothing to add up -- the relation has no population",
+   "files": []
+  },
+  {
+   "id": "gate-script-digest-174108",
+   "lane": "read-only-checker",
+   "claim": "the digest a gate records for the script that produced it is the tree's copy",
+   "measured": {
+    "gates_recording_a_digest": 65,
+    "equal_to_the_tree": 3,
+    "differ": 62
+   },
+   "outcome": "rejected",
+   "why": "run_gate.py changes every round, so an archived digest names the version that ran, not the tree -- 62 of 65 differ and the relation would red on real history",
+   "files": []
+  }
+ ]
+}

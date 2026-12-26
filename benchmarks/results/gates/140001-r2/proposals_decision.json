@@ -1,0 +1,39 @@
+{
+ "run_id": "140001-r2",
+ "cycle": "140001-r2",
+ "branch": "bench-dev-improved-140001-r2-agent1",
+ "base_sha": "b43de8b",
+ "lane_count": 1,
+ "filed": [
+  "140001-r2-accuracy-ground-truth"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "140001-r2-accuracy-ground-truth",
+  "kind": "release-safety",
+  "single_variable": "whether each gate's accuracy verdict was measured against the committed golden -- the artifact's golden_sha256 must be the hash of benchmarks/golden/golden.json, the model it ran must be the golden's model, and every case it names must keep the golden's prompt and expected token ids; 122 accuracy files and 3172 claims, 7 tests covering a matching artifact, another golden digest, another model digest, unfrozen expected ids, an unfrozen prompt, a case the golden does not define and a missing golden, no measurement",
+  "why": "accuracy.json carries three claims about the ground truth: a golden_sha256 digest, the model_sha256 it ran, and a row per case with that case's prompt and expected token ids. A67 recounts the summary from those rows and A62 compares a ledger claim with the summary, so both trust the rows' expectations. Nothing asked whether the expectation is the golden's, which the standard forbids editing -- a run certified against a privately regenerated expectation would look perfect from the summary down.",
+  "tl_approval": "approved as the cycle's single construction; the 12/12 gate is a hard merge condition and its ground truth had no witness against the file the archive froze.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_accuracy_ground_truth.py"
+   ],
+   "commit": "1ed4acbe1d9e997e36348440372866c296fb7ac7",
+   "tests_added": 7,
+   "predicate": "each accuracy.json's golden_sha256 must be the sha256 of benchmarks/golden/golden.json, its model_sha256 the golden's model, and each case row's prompt/expected_token_ids the golden's; a disagreement is advisory",
+   "archive": "122 accuracy files read, 3172 claims compared, 0 contradicted"
+  }
+ },
+ "carried": {
+  "one-direction": "the arm compares the artifact with the golden on disk; it cannot tell which one is right if the golden itself was regenerated, it only shows the two are not the same.",
+  "token-agreement": "token_agreement stays unread; it is a per-token ratio this arm does not re-derive.",
+  "unknown-case": "a case the golden does not define is skipped rather than guessed.",
+  "commit-reachability": "A56 reads the spelling only; cherry-picks rewrite the SHA, so reachability stays unwitnessed."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

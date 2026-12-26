@@ -1,0 +1,25 @@
+{
+ "schema_version": 1,
+ "run_id": "163001",
+ "created_at": "2026-11-30T16:37:41+08:00",
+ "command": "python -m pytest -q  (run on the landed prerelease tip e5f870d)",
+ "passed": 431,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "duration_s": 39.48,
+ "baseline_before_this_cycle": 428,
+ "baseline_state": "GREEN: commit 4c14fa0 ships 428 passed / 0 failed. This run started at loadavg 41.4/31.5/36.5 -- the noisiest of any recent cycle, because eight specialist lanes were running -- so the 39.48 s wall clock is roughly 2.5x the idle figure and is not a statement about test speed.",
+ "new_tests_this_cycle": [
+  "tests/test_seq_block_size.py::test_second_engine_with_a_different_block_size_fails_loudly",
+  "tests/test_seq_block_size.py::test_block_size_guard_does_not_fire_on_a_normal_engine",
+  "tests/test_detokenizer_rewrite_resync.py::test_rewrite_at_position_zero_does_not_drop_the_first_character"
+ ],
+ "bite": "Two independent mutants, each killed by exactly the new test and nothing else. (1) detokenizer: flipping `common = 0` to `common = 1` in mini_vllm/utils/detokenizer.py:_emit gives 1 failed / 15 passed with deltas == [' ', '', ' again'] and `assert '.' in ''` -- the first character of the first commit is dropped. (2) engine guard: deleting the `self.check_block_size_agrees()` call from ModelRunner.run gives 1 failed / 5 passed with `ValueError: max() arg is an empty sequence` at model_runner.py:238, i.e. without the guard the divergent-engine case dies in slot arithmetic with no diagnosis, which is exactly what the loud check replaces. Both restored to 431 passed.",
+ "per_file": {
+  "tests/test_seq_block_size.py": "6 tests, 0.09 s. The two new cases build ModelRunner stubs via __new__ with self.block_size 4 then 8 against a process-global Sequence.block_size of 8 (no model, no weights, no forward): the first stub's run([], True) must raise RuntimeError naming both integers, and a stub whose two values agree must run clean.",
+  "tests/test_detokenizer_rewrite_resync.py": "4 tests, 0.04 s. The new case uses a tokenizer whose decode joins PIECES {0:' ',1:'.',2:' again'} and then rewrites ' .' -> '.', so the very first commit's common prefix is 0 while a naive resync still assumes a 1-character boundary; it asserts '.' is present in deltas[1], the stream is ' . again', and detokenizer.emitted matches the full decode.",
+  "rest of suite": "425 pre-existing tests passed unchanged. No existing test was modified, skipped or weakened; the other edits are three doc count strings."
+ },
+ "warning": "One StarletteDeprecationWarning from fastapi.testclient (httpx2), pre-existing."
+}

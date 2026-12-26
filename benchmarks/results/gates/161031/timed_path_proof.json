@@ -1,0 +1,67 @@
+{
+ "schema_version": 1,
+ "cycle": "161031",
+ "timed_path_untouched": true,
+ "timed_tuple": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "timed_tuple_source": "docs/CYCLE_RUNBOOK.md 记的 tuple（benchmarks/bench_gate.py + 两个 engine 文件 + layers/ + models/）",
+ "changed_paths": [
+  "mini_vllm/engine/block_manager.py",
+  "mini_vllm/engine/scheduler.py",
+  "tests/test_scheduler.py"
+ ],
+ "changed_paths_vs_timed_tuple": [],
+ "authored_plus_regenerated": [
+  "benchmarks/ledger/161031.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/161031/no_gate.json",
+  "benchmarks/results/gates/161031/proposals.json",
+  "benchmarks/results/gates/161031/proposals_decision.json",
+  "benchmarks/results/gates/161031/pytest.json",
+  "benchmarks/results/gates/161031/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/engine/block_manager.py",
+  "mini_vllm/engine/scheduler.py",
+  "tests/test_scheduler.py"
+ ],
+ "authored_plus_regenerated_vs_timed_tuple": [],
+ "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+ "bench_gate_sha_frozen": true,
+ "guard_check": {
+  "method": "对 authored ∪ regenerated 的每个路径做前缀匹配：路径 == tuple 项 或 以 `mini_vllm/layers/`、`mini_vllm/models/` 这类目录项开头即算命中",
+  "hits": [],
+  "numstat_files": [
+   "mini_vllm/engine/block_manager.py",
+   "mini_vllm/engine/scheduler.py",
+   "tests/test_scheduler.py"
+  ],
+  "note": "本轮改的是 `mini_vllm/engine/scheduler.py` 与 `mini_vllm/engine/block_manager.py`——engine 目录下**不在**计时 tuple 里的两个文件——加 `tests/`；publish 会重写 10 个 benchmarks/results 派生件；`benchmarks/bench_gate.py` 只被读取用于校验 sha，未写。"
+ },
+ "numstat": [
+  "10\t0\tmini_vllm/engine/block_manager.py",
+  "50\t2\tmini_vllm/engine/scheduler.py",
+  "123\t0\ttests/test_scheduler.py"
+ ],
+ "files_changed": 3,
+ "insertions": 183,
+ "deletions": 2,
+ "b1": "a0096a02ecea23791b56574d0711c0406cc982bf",
+ "b1_clock": "16:39:06",
+ "gate_would_be_blind": {
+  "why": "守卫只在「`running` 与 `waiting` 同时非空、且连续 prefill-only 步数到上界」时才可能触发；门禁的 `case_specs()` 三个 case 一次性提交、最大 prompt 512 < `max_num_batched_tokens` 2048，prompt 永不被分块 ⇒ prefill 段每次都走完 prompt ⇒ 计数恒清零 ⇒ 守卫不可达。",
+  "source": "benchmarks/bench_gate.py:224-227（max_num_seqs=16 / max_num_batched_tokens=2048 / num_kvcache_blocks=256）与 :233-246（case_specs）"
+ }
+}

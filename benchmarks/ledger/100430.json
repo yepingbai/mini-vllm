@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-100430-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T10:11:00+0800",
+  "decision": "timeout",
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "gate_artifact": "benchmarks/results/gates/100430/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "Timeout cycle: measurements only, no construction commit. Archive unchanged at 720 rows, 377 warnings, 0 errors; the suite is unchanged at 4363 passed.",
+  "perf_index": 1.0,
+  "proposal_id": "",
+  "provenance": null,
+  "reason": "construction timeout: no proposal approved and no code written. Seven candidate lanes were measured and refused -- anchored scans without (?m) (45/6, only 2 over text), named-group replacements (0), reverse with a negated key (21/0), captured subprocess without text=True (4, all deliberate), literal zip truncation (0), dict subscript with a missing literal key (0), and prose symbols the repo no longer defines (179/54, mostly JSON keys and vllm methods).",
+  "rounds": null,
+  "run_id": "100430",
+  "schema_version": 1,
+  "tl_approval": "NO_LANE_SURVIVED",
+  "tl_signoff": "agent1 (TL)"
+}

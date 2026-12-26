@@ -1,0 +1,21 @@
+{
+ "passed": 1076,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1068,
+ "summary": "1076 passed, 1 warning in 39.35s",
+ "raw": "1076 passed, 1 warning in 39.35s",
+ "command": "python3 -m pytest tests/ -q",
+ "new_tests": [
+  "tests/test_prelease_publish_push_guard.py::test_prerelease_is_allowed",
+  "tests/test_prelease_publish_push_guard.py::test_cycle_branch_is_refused",
+  "tests/test_prelease_publish_push_guard.py::test_refusal_names_the_branch",
+  "tests/test_prelease_publish_push_guard.py::test_detached_head_is_refused",
+  "tests/test_prelease_publish_push_guard.py::test_empty_branch_is_treated_as_detached",
+  "tests/test_prelease_publish_push_guard.py::test_head_literal_is_treated_as_detached",
+  "tests/test_prelease_publish_push_guard.py::test_refusal_tells_the_operator_what_to_do",
+  "tests/test_prelease_publish_push_guard.py::test_only_exact_prerelease_passes"
+ ],
+ "note": "Full suite on the patched prerelease tree: 1076 passed, 0 failed, 0 errors -- the base commit's 1068 plus eight new cases in tests/test_prelease_publish_push_guard.py. Red-first: on the unpatched source the same file gives '7 failed / 1 passed' (the helper did not exist; the prerelease control passed), and the landed tree gives 8 passed. The adjacent publish set gives 66 passed in 7.32s. The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+}

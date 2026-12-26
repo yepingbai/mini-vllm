@@ -1,0 +1,36 @@
+{
+ "approved_proposal": "153804-k5-samp-logprobs-typed-400",
+ "b8_basis": "unchanged and unmeasured this round: 78.7643590802359 tok/s is the frozen accepted level at benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (v011 = run 033005). No gate was run, so this is a carried version number, not a measurement of this branch. perf_index is null rather than 1.0 because null states 未测量 while 1.0 would claim parity nobody measured.",
+ "b8_tok_s": 78.7643590802359,
+ "base_sha": "62e027b5647f536c0835fa6ad0bcbb3cd4781968",
+ "branch": "bench-dev-improved-153804-agent1",
+ "changed_file_sha256": {
+  "mini_vllm/server/api_server.py": "73df79cd1051be15a9e5a617d31ca7d21b5cd0d99082e495aa39ea6b9c64ad58",
+  "mini_vllm/server/protocol.py": "cfd368b92e86c4658394a2ca4ce7e42bb4f6bb6e5da2192455917f8e2a93ac62",
+  "tests/test_api_server_echo_refused.py": "d3fa20e7462577890a1caa239e33bea9c512bc8d0f6040f05782fec456ded403"
+ },
+ "changed_files": [
+  "mini_vllm/server/api_server.py",
+  "mini_vllm/server/protocol.py",
+  "tests/test_api_server_echo_refused.py"
+ ],
+ "created_at": "2026-12-16T15:55:00+08:00",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Recorded in the 115807/121604/123423/124836/130743/132118/133217/134905/141730/144746/145812 pre-schema no_gate shape (schema_version 1, no cycle key, no test_suite key) because no gate and no full-suite run were performed: with cycle absent the A3/A5/A7 era checks stay off, so the record cannot claim a pytest.json or a test_suite count it does not have. Red-first: the flipped pin is the proof. On the committed tree tests/test_api_server_echo_refused.py::test_logprobs_is_out_of_scope_and_stays_null asserted 200 plus choices[0].logprobs is None; the new tests assert 400 for logprobs=3 and for logprobs=0 and 200 for an absent key, and they fail on the parent commit (the field was an unknown extra, so nothing refused it) and pass after the two declarations and the one helper. Suite cost measured: the api surface (echo/logit_bias/suffix/tools refusals, test_api_server.py, stream-usage-null, error-envelope, router-envelope, public-paths) is green. No line number moved between the parent commit and the previous filing, because 62e027b5's only source diff was caption text in benchmarks/make_trend.py. Anti-duplication: the unmerged twin 623f98f5 (branch bench-dev-improved-050157-agent1) must NOT be cherry-picked -- it adds a single _reject_unsupported_options that also refuses echo (already guarded at :641), and it annotates int|None/bool|None so a junk value 422s instead of being refused; it also carries a rejected gate (gates/050157, perf_index 0.994, decode_b1 0.971). No gates/*/gate.json candidate_changed_files names protocol.py or api_server.py in this shape since e611d943. The declarations use Any on purpose, following tool_choice: Any = None at protocol.py:99, so pydantic cannot coerce '2' to 2 or a bool to an int and turn a typed refusal into a 422.",
+ "one_variable": "One request-contract variable: logprobs/top_logprobs go from silently-dropped unknown extras to declared fields that a request asking for them is refused for. mini_vllm/server/protocol.py gains logprobs: Any = None on both request models and top_logprobs: Any = None on the chat model; mini_vllm/server/api_server.py gains _refuse_unsupported_logprobs beside the four existing helpers and calls it as the last of the guards at the top of both handlers; the hard-coded \"logprobs\": None payloads at :756 and :822 (was :718 and :784 before this commit's 39-line insert) are untouched, as is every other option's behaviour.",
+ "passed": false,
+ "perf_index": null,
+ "proposal_id": "153804-k5-samp-logprobs-typed-400",
+ "proposals_record": "benchmarks/results/gates/153804/proposals.json",
+ "reason": "no_gate: zero-tok/s request-contract repair. ``logprobs``/``top_logprobs`` were absorbed by ``extra=allow`` and dropped: the caller asked for the next-token distribution, and the response said 200 with ``choices[i].logprobs`` hard-coded to None on both the non-streaming path (api_server.py:718 before this commit, :756 after) and the SSE delta (:784 before, :822 after), so a scoring client was told 'no probabilities available' for exactly the tokens it named. Measured before the fix by the pin this commit flips (tests/test_api_server_echo_refused.py, formerly test_logprobs_is_out_of_scope_and_stays_null): logprobs=3 returned 200 and choices[0].logprobs is None; after it the same call returns 400 with 'logprobs' in the error message, logprobs=0 (which on completions is OpenAI's 'the chosen token's own logprob', i.e. a real request) also returns 400, and an absent logprobs still returns the byte-identical 200. This is the fifth and last documented-unsupported request option to get the same treatment, after echo (7687bb54), suffix (e1df4c25), tools (81ad9aad) and logit_bias (e611d943, same day, same 'declared only to be refused' shape); the policy objection recorded in ledger 161533 ('README:382 says unsupported, so a 400 would be new policy and breaks clients that always send the key') is answered by that quartet rather than by a new argument, and README.md:386's 'not supported' line stays true. The guard is deliberately asymmetric because the two endpoints' defaults are not the same contract: completions uses ``is not None`` (a 0 is a request) while chat uses truthiness (False is the documented default an SDK may send merely because the parameter was touched). No perf lane this round produced a candidate above the bar, so no gate was spent: k2's KV read ceiling is 1.0291 against the 1.0927 product needed, k4 found no allocation candidate and 0/8 same-code A/A draws reached 1.03 (mean 1.0094, sd 1.91pp, per-case b8 sd 5.07pp), k1's preemptions defect is latent on every gate-shaped row, and k3's panel dispatch is already 1.4-2.8x faster than its fallback at M=8.",
+ "run_id": "153804",
+ "schema_version": 1,
+ "timed_path_proof": "benchmarks/bench_gate.py:66 imports only ``LLMEngine`` and ``SamplingParams`` from mini_vllm (AST check: the single mini_vllm ImportFrom is line 66, names ['LLMEngine', 'SamplingParams']) and never imports mini_vllm.server.api_server or mini_vllm.server.protocol; the new guard runs inside the FastAPI create_completion / create_chat_completion handlers, which only execute for an HTTP client. The gate therefore executes zero statements of this diff: protocol.py's two declarations are pydantic field definitions on the server's request models and api_server.py's helper is called from the two route handlers only. No file under benchmarks/ or scripts/ is touched, and no threshold, golden case or 评测口径 changes.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:153804-k5-samp-logprobs-typed-400",
+ "tl_record": ".orchestrator/tl/153804.json",
+ "tl_signoff": "APPROVED"
+}

@@ -1,0 +1,38 @@
+{
+ "run_id": "163226",
+ "cycle": "163226",
+ "branch": "bench-dev-improved-163226-agent1",
+ "base_sha": "a6b16f7f22009582ff2c903393520087f80e95fe",
+ "filed": [
+  "163226-p1",
+  "163226-p2",
+  "163226-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "163226-p1",
+  "title": "RESULTS.md 环境段印的每个事实，必须是 env.json 记的那一项",
+  "landed": {
+   "commit": "78340e59",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_results_environment.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "163226-p2",
+   "reason": "48 格都成立、0 破例，但它和已合入的 S2 表臂是同一页同一张 CSV 的同一种读法，只是换了一张表；一轮只做一个变量，重复同一关系不占本轮名额"
+  },
+  {
+   "id": "163226-p3",
+   "reason": "32 条绑定 0 破例，但它读的正是已合入的 `_results_row_is_a_run_the_raw_archive_holds_unbound` 建立的那条「行 ↔ raw 文件」对应，换读计数属于同一张面的第二种读法，留作后续候选"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:163226-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T16:34:23+08:00"
+}

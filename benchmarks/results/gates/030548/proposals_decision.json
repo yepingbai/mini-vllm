@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "030548-sources-tail-live-claim",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "dee46965",
+ "branch": "bench-dev-improved-030548-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_NULL_RECALIBRATION.md",
+  "benchmarks/ledger/030548.json",
+  "benchmarks/results/gates/030548/no_gate.json",
+  "benchmarks/results/gates/030548/proposals_decision.json",
+  "benchmarks/results/gates/030548/pytest.json",
+  ".orchestrator/proposals/030548/"
+ ],
+ "cycle": "030548",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a live claim about a construct the reader is told to re-read must still be true). ANALYSIS_NULL_RECALIBRATION.md asserted the tail of SOURCES in 112156/null_recalibration.py in the present tense twice: §9.4 said the last two rows were `(\"114004\",\"draw-9\",False), (\"122008\",\"draw-10\",True)` and §10.5 said the tail `现在是` `(\"122008\",\"draw-10\",True), (\"123009\",\"draw-11\",True)`. Executing that literal gives 15 entries ending at `(\"125002\",\"draw-12\",True), (\"130001\",\"draw-13\",True)` -- and the doc's own §11 (draw-12) and §12 (draw-13) are the sections that appended them, so the doc contradicted itself four sections later. Both sentences now name the tail as of their section and the current tail, and say the printed reproduction command now replays draw-12/draw-13 as well, so the §9/§10 tables are explicitly 11-draw readings. No new total is frozen in the prose. No ledger row or archived artifact edited. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "one_variable": "sources-tail-live-claim",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/030548/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. benchmarks/results/gates/112156/null_recalibration.py:22 opens `SOURCES = [`; executing that block yields 15 entries and the last two are (:\"125002\",\"draw-12\",True) and (\"130001\",\"draw-13\",True). docs/ANALYSIS_NULL_RECALIBRATION.md §9.4 stated the tail as draw-9/draw-10 and §10.5 stated that the tail `现在是` draw-10/draw-11. Each was true when written, but both are phrased as current state and the document's own §11 and §12 are exactly the sections that appended the draw-12 and draw-13 rows, so the two sentences had been falsified by the same file four sections later: `python benchmarks/results/gates/112156/null_recalibration.py` now reads 15 draws, not the 11 the §9/§10 tables were derived from. Both sentences now say when they were true (写这一节时 / 写 §10 时), name the rows that are actually last, and state that a re-run now includes draw-12/draw-13 so the §9/§10 numbers stay scoped to 11 draws. No total is added to the prose, no table re-derived, no archive rewritten, no sha pinned. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/030548/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat dee46965..HEAD lists docs/ANALYSIS_NULL_RECALIBRATION.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

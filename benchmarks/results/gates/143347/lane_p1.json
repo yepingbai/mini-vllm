@@ -1,0 +1,36 @@
+{
+ "id": "143347-r1",
+ "lane": "b8-per-segment-bandwidth-census",
+ "kind": "no_admissible",
+ "variable": null,
+ "bit_exact": "no",
+ "measurements": {
+  "step_ms": 105.95,
+  "weight_stream_ms": 76.1,
+  "gemm_ms": 55.71,
+  "gemm_gb_per_s": 31.6,
+  "lm_head_ms": 20.06,
+  "lm_head_gb_per_s": 31.0,
+  "weight_share_of_step": 0.718,
+  "kv_read_mb": 266,
+  "kv_read_gb_per_s": 34.7,
+  "kv_scatter_ms": 3.43,
+  "kv_scatter_gb_per_s": 0.5,
+  "elementwise_ms": 2.49,
+  "mlp_act_ms": 1.08,
+  "sampling_ms": 0.52,
+  "unattributed_ms": 14.52,
+  "op_calls_per_step": 7257,
+  "per_call_us": 2.0,
+  "tiny_ops_per_layer": 230
+ },
+ "bound": "Priced per segment against bytes the profiler attributes to each op: weight streaming is 76.1 ms of a 105.95 ms bare b8 step (71.8%), split gemm 55.71 ms at 31.6 GB/s and lm_head 20.06 ms at 31.0 GB/s, so the two byte-carrying segments are the wall and every sub-wall segment moves almost no DRAM bytes - KV scatter 3.43 ms at 0.5 GB/s, elementwise 2.49 ms, mlp act 1.08 ms, sampling 0.52 ms. The only remaining time is 14.52 ms of unattributed glue over 7257 op calls (2.0 us each), which is a dispatch count rather than a byte count: no byte-level variable exists, and the only way to buy time there is to fuse the ~230 tiny ops per layer, which this round does not name as a construction.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "The round's instrument: a per-segment bandwidth census rather than a single roofline, so every millisecond is charged to either bytes or calls. It refutes the round's own thesis (that b8 still had a byte segment worth attacking) and produces the 7257-call dispatch count that r3 and r6 then price from two other directions. Caveat recorded: the 266 MB KV-read attribution is 7.2x the 36.93 MB that r4 derives from the layout arithmetic, so that one segment is a model artifact (bytes inferred from the time, not measured) and r4's launch-bound reading is the honest one.",
+ "evidence": [
+  "mini_vllm/layers/linear.py:99",
+  "mini_vllm/layers/embed_head.py:64",
+  "mini_vllm/layers/layernorm.py:44",
+  "docs/CYCLE_RUNBOOK.md:46457"
+ ]
+}

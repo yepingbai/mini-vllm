@@ -1,0 +1,43 @@
+{
+ "approved_proposal": "133752-doc-cycle-id-citations",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "951427ab",
+ "branch": "bench-dev-improved-133752-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_JUDGE_REPLAY.md",
+  "docs/ANALYSIS_NULL_RECALIBRATION.md",
+  "docs/BRANCH_TRIAGE.md",
+  "benchmarks/ledger/133752.json",
+  "benchmarks/results/gates/133752/no_gate.json",
+  "benchmarks/results/gates/133752/proposals_decision.json",
+  "benchmarks/results/gates/133752/pytest.json",
+  ".orchestrator/proposals/133752/"
+ ],
+ "cycle": "133752",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair: three documents cited cycle stamps the archive does not hold -- `172115` is run id 20261130-172115 (ledger row 172002), `033022` is run id 20261203-033022 (ledger row 033005), and `195706` is in neither the ledger, the branch list nor any gate artifact, so it now points at `192001`, the gate dir that holds candidate_dispatch_merge.patch. A310 re-reads 88 documents and 508 citations with 0 nothing holds, and the archive advisories fall 385 -> 383. No timed path is touched, perf_index pinned to 1.0",
+ "one_variable": "doc-cycle-id-citations",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/133752/proposals.json"
+ },
+ "reason": "release-safety repair: no inference path is touched, only three citations inside docs/*.md are repointed at the rows that hold the claims; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/133752/pytest.json",
+  "baseline": 4447,
+  "delta": 0,
+  "failed": 0,
+  "note": "no test is added or removed; the repair is doc-only",
+  "passed": true,
+  "raw": "4447 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 951427ab..HEAD lists docs/ANALYSIS_JUDGE_REPLAY.md, docs/ANALYSIS_NULL_RECALIBRATION.md, docs/BRANCH_TRIAGE.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified, no script and no test changes, and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

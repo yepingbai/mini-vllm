@@ -1,0 +1,51 @@
+{
+  "cycle": "182001-r4",
+  "run_id": "182001-r4",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-182001-r4-agent1",
+  "base_sha": "f9938371",
+  "approved_proposal": "record-identifier-spread",
+  "tl_approval": "APPROVED:record-identifier-spread",
+  "tl_signoff": "SIGNED:182001-r4",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_record_identifier.py",
+    "benchmarks/ledger/182001-r4.json",
+    "benchmarks/results/gates/182001-r4/proposals.json",
+    "benchmarks/results/gates/182001-r4/proposals_decision.json",
+    "benchmarks/results/gates/182001-r4/no_gate.json",
+    "benchmarks/results/gates/182001-r4/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/182001-r4/pytest.json",
+    "command": "python -m pytest -q <50 files>",
+    "passed": 676,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 664
+  },
+  "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "a run's identifier is bound in all five record shapes, not just the gate artifact: the suite and both proposal files add 1253 stamped records (249 suites, 237 proposal files, 767 decision files), all denoting their own directory, three numerically; 1288 records without the key stay unjudged",
+  "reason": "tooling, zero tok/s. The identifier binding added two rounds ago read only the gate artifact; the suite and both proposal files stamp the same key and were unread, so a record copied into a neighbour's directory could still answer as that neighbour.",
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "notes": "no gate: no perf claim, so run_gate.py was not invoked and B8 was not timed. Suite 676 = 664 (181245-r2 post-publish) + 12 new cases; timed roots untouched."
+}

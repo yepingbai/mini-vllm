@@ -1,0 +1,77 @@
+{
+ "schema_version": 2,
+ "cycle": "233002",
+ "run_id": "233002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-233002-agent1",
+ "base_sha": "f991c0b3d365780000fd38f402862a41361428fd",
+ "candidate_sha": "8ca45db24753c2e5343a0ad58156ae4d6753e657",
+ "approved_proposal": "d233002",
+ "tl_approval": "APPROVED:d233002",
+ "approval_note": "d233002 was approved because it is a silent-corruption class defect carried for two cycles and it was the top item on the queue: at world size 4 a checkpoint already sharded into 2 pieces loads a legal-looking but foreign window of the parameter on ranks 0-1 at exit code 0 (relative error ~1.3-1.6 on the affected projections), while ranks 2-3 die inside the narrow. The lane corrected the carried plan in one important way -- the earlier note said the guard should accept span == 1 or span == world, but these loaders narrow their own rank's window out of ONE full tensor, so a pre-sharded checkpoint cannot be consumed at any world size: at span == world rank 0 loads its own correct window and every other rank crashes inside the narrow. The guard therefore accepts only span == 1, and the round states that as the on-disk contract.",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "min_perf_index": 1.03,
+ "b8_tok_s": 77.2714,
+ "b8_basis": "unchanged; accepted v010 level = ledger/212458.json metrics.decode_b8.candidate.primary_tok_s 77.27144111523819. No timing is claimed and the gate was deliberately not run: the added check executes only inside load_model (through _admit -> _require_exact_shape), i.e. during checkpoint load, which the gate never times -- bench_gate.py builds the engine, warms it up and then measures decode/prefill steps. The timed loop is byte-identical, so a 4-round gate would record its own noise (same reasoning as gate 045005, perf_index 0.994729 on the sibling out-of-path api-045005). What IS certified instead is that the guard cannot misfire on the real checkpoint: check_accuracy.py on /data/home/lucasbai/models/Qwen3-0.6B is 12/12 exact with token_agreement 1.0000, which requires the real unsharded checkpoint to load bit-identically through the new shape check.",
+ "one_variable": "the tensor-parallel span contract of the loader: the checkpoint tensor's pre-narrow shape and the parameter's shape must imply that the checkpoint holds the whole parameter (span == 1). span is computed on the single differing dimension as world * dst_dim / checkpoint_dim. Anything else means the file was sharded for another world size and is refused by name instead of being narrowed into a foreign window.",
+ "changed_files": [
+  "mini_vllm/utils/loader.py",
+  "tests/test_loader_tp_span.py",
+  "benchmarks/results/gates/233002/no_gate.json",
+  "benchmarks/results/gates/233002/accuracy.json",
+  "benchmarks/results/gates/233002/pytest.json"
+ ],
+ "rule7": {
+  "t0": "23:30:02",
+  "deadline_commit": "23:36:02",
+  "construction_commit_at": "23:34:22",
+  "overrun_s": 0,
+  "note": "Committed at T+4:20, inside the T+6min budget, with all eight lanes reporting inside the 150 s verdict window. The time went to re-deriving the design rather than to waiting: the lane's own analysis invalidated the carried 'accept span == 1 or world' rule and the first test file encoded the wrong geometry, so both the guard and the tests were rewritten once before the commit."
+ },
+ "proposals": {
+  "a233002": "ABSTAIN decode attention: 1.03 would need a >=41.6% cut in a phase that is only ~7% of the step; best conceivable halving is 1.036, inside gate noise",
+  "b233002": "ABSTAIN prefill N-panel: perf_index is the geometric mean of the three cases, so a prefill-only ratio r gives r^(1/3) and the bar needs prefill_512 >= 1.0927 (~92.7 ms of a ~1085 ms TTFT); gate 124848's lever tops out at 1.0583 = index 1.019",
+  "c233002": "PROPOSE /v1/detokenize: -1 and 2**70 return 500 server_error (OverflowError escapes the tokenizer) and ids >= vocab_size return 200 with empty text; bound them with the existing _first_invalid_token_id helpers. Deferred, not rejected on merit",
+  "d233002": "PROPOSE (approved) loader tp-span: refuse a shard window that belongs to another rank",
+  "e233002": "PROPOSE async /metrics never refreshes on the abort path, so a cancelled request reports a live decode loop forever; the fix and its regression test are both missing from the tree (an orphaned .pyc survives). Deferred",
+  "f233002": "PROPOSE additive decode-TTFT corroboration rule in run_gate.decide(): 0/4 accepted rows and 0/52 archived artifacts flip, the 8 pinned scenarios have no ttft_p50_ms at all so their reasons stay byte-identical. Deferred",
+  "g233002": "ABSTAIN memory/KV capacity: every bound re-derived and already exact (block sizing, batched-token cap, block-table width, rope table, prefill logits buffer)",
+  "h233002": "no report"
+ },
+ "accuracy": {
+  "artifact": "benchmarks/results/gates/233002/accuracy.json"
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/233002/pytest.json"
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The added check lives in mini_vllm/utils/loader.py and is reached only from _admit -> _require_exact_shape, i.e. inside load_model, which runs before the engine's first step and is not timed by bench_gate.py. Nothing in the decode or prefill loop reads the new helpers: _tp_span/_require_tp_span have exactly one call site (the shape-equal branch of _require_exact_shape), and the only new import is get_tp_size, a module-level integer read.",
+ "reason": "A checkpoint already sharded for a smaller world size loaded a legal-looking but foreign window of the parameter on the low ranks at exit code 0, while the remaining ranks died inside the narrow. At W=4 with a C=2 shard the silent ranks held relative error 1.265/1.417 (column) and 1.347/1.739 (row) of the true weight -- silent cross-rank weight corruption, and the most likely way a user produces it is by accident. The fix cross-checks the shapes from before the narrow, where the ratio is still visible: span = world * dst_dim / checkpoint_dim on the single differing dimension; 1 is the normal unsharded checkpoint, world is indistinguishable from a small full parameter, and an integer strictly between them is refused by name. Non-integral ratios, ambiguous dimensions and world<=1 stay silent, so nothing legitimate is newly refused. perf_index is recorded at parity and the gate was not run because the measured loop is byte-identical; accuracy 12/12 exact proves the real checkpoint still loads bit-identically through the check.",
+ "defect_provenance": "Carried for two cycles (231008-d, 232002-d). Proven on THIS round's tree rather than assumed: reverted loader.py, W=4, C=2, ranks 0-3 -> ranks 0/1 return normally with a foreign window, ranks 2/3 raise inside narrow. The lane also corrected two traps in the carried plan, both now pinned by tests: the span must be read off the destination shard VIEW, not the fused parameter (otherwise every legal packed projection at tp>1 is falsely refused), and the check must be silent when the ratio is non-integral or the shapes cannot answer.",
+ "correctness_evidence": {
+  "red_on_base": "3 of the 9 new tests fail with loader.py reverted (the silent-load ranks load instead of raising); the other 6 pin that unsharded, packed-at-tp4, replicated and tp=1 loads are untouched",
+  "green_on_candidate": "9/9 new tests, 25/25 in the four existing loader test files",
+  "accuracy": "12/12 exact, token_agreement 1.0000, invalid_token_ids 0 on Qwen3-0.6B -- the real unsharded checkpoint loads bit-identically through the new check",
+  "residual": "DISCLOSED, pre-existing and not introduced: a tp=world pre-sharded file handed to the wrong rank still loads (rank 0 reading rank 3's shard reproduces relative error 3.097 at exit code 0 on BASE as well as on the candidate). Shape alone cannot see file identity; closing it needs a per-rank filename or a shard manifest, which is a separate change.",
+  "suite": "1300 passed, 1 warning -- 1291 at v010 plus the 9 new tests"
+ },
+ "main_touched": false,
+ "deferred_findings": {
+  "f233002": "additive decode-TTFT corroboration rule in run_gate.decide(): 0/4 accepted rows and 0/52 archived artifacts flip, and the 8 pinned scenarios carry no ttft_p50_ms at all, so their reasons stay byte-identical. Purely additive, no threshold moves.",
+  "c233002": "/v1/detokenize passes token ids straight to the tokenizer: -1 and 2**70 return 500 server_error, and ids >= vocab_size return 200 with empty text. Bound them with the existing _first_invalid_token_id helpers, as the completions door already does.",
+  "h233002": "chat messages are rebuilt as {role, content}, dropping tool_calls / tool_call_id / name that the schema declares; the verified form is one _message_dict helper above _apply_chat_template at api_server.py:138.",
+  "e233002": "async /metrics is refreshed only after a step, so a request cancelled mid-stream leaves running>0 and kv usage frozen forever; the fix and its regression test are both missing from the tree (an orphaned .pyc survives)."
+ },
+ "other_lane_results": {
+  "a233002": "ABSTAIN decode attention: 1.03 needs a >=41.6% cut of a phase that is ~7% of the step; the best conceivable halving is 1.036, inside gate noise",
+  "b233002": "ABSTAIN prefill N-panel: perf_index is the geometric mean of the three cases, so a prefill-only lever needs prefill_512 >= 1.0927 and gate 124848 tops out at 1.0583 = index 1.019",
+  "g233002": "ABSTAIN memory/KV capacity: every bound re-derived and already exact"
+ },
+ "candidate_changed_files": [
+  "mini_vllm/utils/loader.py",
+  "tests/test_loader_tp_span.py"
+ ]
+}

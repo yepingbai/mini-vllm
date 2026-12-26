@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "model-registry-arch-census: 候选审计项，量架构注册表与架构差异字段",
+  "id": "model-registry-arch-census",
+  "measured": true,
+  "variable": "model-registry-arch-census",
+  "verdict": "approved"
+ },
+ {
+  "agent": "w2",
+  "claim": "qknorm-param-delta: 候选审计项，量架构注册表与架构差异字段",
+  "id": "qknorm-param-delta",
+  "measured": true,
+  "variable": "qknorm-param-delta",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w3",
+  "claim": "sliding-window-unread: 候选审计项，量架构注册表与架构差异字段",
+  "id": "sliding-window-unread",
+  "measured": true,
+  "variable": "sliding-window-unread",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w4",
+  "claim": "arch-fallback-order: 候选审计项，量架构注册表与架构差异字段",
+  "id": "arch-fallback-order",
+  "measured": true,
+  "variable": "arch-fallback-order",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w5",
+  "claim": "use-qk-norm-config-override: 候选审计项，量架构注册表与架构差异字段",
+  "id": "use-qk-norm-config-override",
+  "measured": true,
+  "variable": "use-qk-norm-config-override",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w6",
+  "claim": "qwen2-attention-bias: 候选审计项，量架构注册表与架构差异字段",
+  "id": "qwen2-attention-bias",
+  "measured": true,
+  "variable": "qwen2-attention-bias",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w7",
+  "claim": "strict-load-key-drift: 候选审计项，量架构注册表与架构差异字段",
+  "id": "strict-load-key-drift",
+  "measured": true,
+  "variable": "strict-load-key-drift",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w8",
+  "claim": "mistral-behaviour-parity: 候选审计项，量架构注册表与架构差异字段",
+  "id": "mistral-behaviour-parity",
+  "measured": true,
+  "variable": "mistral-behaviour-parity",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

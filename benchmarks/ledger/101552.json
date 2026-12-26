@@ -1,0 +1,52 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-101552-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-26T10:18:46+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gate_artifact": "benchmarks/results/gates/101552/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "离散度非负只读臂：348 份记录写了 med3_sd，没有一份是负数，0 破、不需要例外集合（不写的不判、不是数值的不判，与 sample_sd 的比较不读，此前无任何臂读过这个键）；同轮否掉 med3_sd <= sample_sd（348 份里 11 份三次取中更宽）、unlanded_commits == ahead（438 行里 149 行不等）、confidence >= 0.8（16 个里 7 个低于 0.8）、名次必须从 1 起且连续（48 份里 1 份从 2 起，121851）；只读工具轮，无 perf 主张；新增 13 用例",
+  "perf_index": null,
+  "proposal_id": "101552-p5",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "101552",
+  "schema_version": 1,
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "tl_approval": "APPROVED:101552-p5",
+  "tl_signoff": "REJECTED"
+}

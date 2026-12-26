@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "012114",
+  "created_at": "2026-12-14T02:08:55+0800",
+  "branch": "bench-dev-improved-012114-agent1",
+  "proposal_id": "p-012114-lane-h",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:p-012114-lane-h",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "No constructible single variable clears 1.03: the best measurable lever is 1.0229-1.0257 (b8 panels, rows==8 guard) and every other ceiling sits between 1.0044 and 1.026, all inside the A/A null band 0.9694-1.0290 and >=5 pp below the 1.0794 burn line. Approved lane H only: correct the published record (0/2100 is decode_b1 under prefix caching, not b8's layer-step count) and pin it with four tests. No gate burned, no timing ran, perf_index is the no_gate sentinel 1.0.",
+  "notes": "Docs-only round: mini_vllm/, benchmarks/bench_gate.py and scripts/run_gate.py untouched (timed_path_untouched true). Suite 4951 passed, 1 xfailed in 1244.78s on the code-only tree 2aad5492; 89 doc-reading tests re-run after the docs edit (89 passed). Follow-up probe prefix_on_tables_probe.json recorded the failing block tables the first probe dropped: [0,1,2,3,4] then [0,1,2,5,6] and [0,1,2,7,8] with 0/28 hits, so every step of runs 2-5 falls back; 476 gathers/round = 420 decode + 56 prefill.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/012114/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

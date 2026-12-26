@@ -1,0 +1,46 @@
+{
+  "approved": {
+    "id": "190209-p3",
+    "landed": {
+      "commit": "6827a1c6b",
+      "files": [
+        "benchmarks/ledger/190209.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/190209/no_gate.json",
+        "benchmarks/results/gates/190209/proposals.json",
+        "benchmarks/results/gates/190209/proposals_decision.json",
+        "benchmarks/results/gates/190209/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_new_tests_growth.py"
+      ]
+    },
+    "title": "new_tests 数的是它自己相对 baseline 的增长"
+  },
+  "approved_proposal": "190209-p3",
+  "base_sha": "d6c6791dc7ec24393933c523d594103be5a4fa7c",
+  "branch": "bench-dev-improved-190209-agent1",
+  "cycle": "190209",
+  "decided_at": "2026-12-25T19:05:00+08:00",
+  "filed": [
+    "190209-p1",
+    "190209-p2",
+    "190209-p3"
+  ],
+  "lane_count": 3,
+  "rejected": [
+    {
+      "id": "190209-p1",
+      "reason": "2 处例外正是既有 grandfather 集，不扩"
+    },
+    {
+      "id": "190209-p2",
+      "reason": "baseline 一族已有既有臂，重复"
+    }
+  ],
+  "run_id": "190209",
+  "tl_approval": "APPROVED:190209-p3",
+  "tl_signoff": "REJECTED"
+}

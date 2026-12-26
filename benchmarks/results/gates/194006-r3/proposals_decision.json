@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "194006-r3",
+  "id": "protocol-contract-finish-reason-usage",
+  "note": "release-safety 记录：成功路径请求契约实测"
+ },
+ "filed": [
+  "protocol-contract-finish-reason-usage",
+  "protocol-contract-finish-reason-usage-w2",
+  "protocol-contract-finish-reason-usage-w3",
+  "protocol-contract-finish-reason-usage-w4",
+  "protocol-contract-finish-reason-usage-w5",
+  "protocol-contract-finish-reason-usage-w6",
+  "protocol-contract-finish-reason-usage-w7",
+  "protocol-contract-finish-reason-usage-w8"
+ ],
+ "record": "benchmarks/results/gates/194006-r3/proposals.json",
+ "refuted": [
+  "protocol-contract-finish-reason-usage-w2",
+  "protocol-contract-finish-reason-usage-w3",
+  "protocol-contract-finish-reason-usage-w4",
+  "protocol-contract-finish-reason-usage-w5",
+  "protocol-contract-finish-reason-usage-w6",
+  "protocol-contract-finish-reason-usage-w7",
+  "protocol-contract-finish-reason-usage-w8"
+ ]
+}

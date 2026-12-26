@@ -1,0 +1,84 @@
+{
+  "run_id": "042113",
+  "base_sha": "d42e66bf",
+  "branch": "bench-dev-improved-042113-agent1",
+  "agent": "agent1",
+  "one_variable": "a seventeenth reader arm: a version bundle's trend points must chain by multiplying only the accepted rounds, and its header must be that chain's end. No timed file is read or written.",
+  "proposals": [
+    {
+      "id": "proposal-trend-chain",
+      "claim": "a version bundle's trend chain is the product of the rounds it lists",
+      "scope": {
+        "files": [
+          "scripts/check_release_state.py",
+          "tests/test_check_release_state_trend_chain.py",
+          "benchmarks/results/gates/042113/proposals.json",
+          "benchmarks/results/gates/042113/proposals_decision.json",
+          "benchmarks/results/gates/042113/no_gate.json",
+          "benchmarks/results/gates/042113/pytest.json",
+          "benchmarks/ledger/042113.json",
+          "docs/CYCLE_RUNBOOK.md"
+        ]
+      },
+      "measurement": {
+        "bundles": 11,
+        "points_with_index_and_cumulative": 697,
+        "point_disagreements": 0,
+        "header_disagreements": 0
+      },
+      "decision": "approved",
+      "landed": {
+        "commit": "420627e4",
+        "files": [
+          "scripts/check_release_state.py",
+          "tests/test_check_release_state_trend_chain.py",
+          "benchmarks/results/gates/042113/proposals.json",
+          "benchmarks/results/gates/042113/proposals_decision.json",
+          "benchmarks/results/gates/042113/no_gate.json",
+          "benchmarks/results/gates/042113/pytest.json",
+          "benchmarks/ledger/042113.json",
+          "docs/CYCLE_RUNBOOK.md"
+        ]
+      },
+      "why": "the snapshot's own chain is written once and compared with nothing, so a point can skip or double-count a round"
+    },
+    {
+      "id": "v1",
+      "claim": "judge only the header cumulative against the chain end",
+      "outcome": "rejected",
+      "measured": {
+        "bundles": 11,
+        "header_disagreements": 0,
+        "why": "already true in all 11 bundles, and it leaves the 697 point-level values unjudged"
+      }
+    },
+    {
+      "id": "v2",
+      "claim": "judge that every point's cumulative strictly increases",
+      "outcome": "rejected",
+      "measured": {
+        "points_with_cumulative": 903,
+        "equal_to_previous": 837,
+        "why": "a round that was not accepted carries the product forward, so non-increase is the common honest case"
+      }
+    },
+    {
+      "id": "v3",
+      "claim": "judge that each point's cumulative equals its own version's manifest cumulative",
+      "outcome": "rejected",
+      "measured": {
+        "points_with_cumulative": 903,
+        "bundles": 11,
+        "why": "only the last point of a bundle can equal that bundle's manifest, so the rule would misread 892 honest points"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "claim": "raise B8 decode throughput",
+      "outcome": "rejected",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}

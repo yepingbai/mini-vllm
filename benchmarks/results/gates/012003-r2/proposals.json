@@ -1,0 +1,37 @@
+{
+ "run_id": "012003-r2",
+ "branch": "bench-dev-improved-012003-r2-agent1",
+ "proposals": [
+  {
+   "id": "012003-r2-reader-samples-meet-the-floor",
+   "lane": "lane1-readonly-reader",
+   "title": "a gate cannot archive fewer samples than its config's floor",
+   "why": "config.min_samples is read only to check it was declared beside burn_in and cooldown; nothing compared it with the samples actually archived. A gate can declare that its ratios are medians of at least two readings and then archive one, and every arm stays green while a single reading is published as a median. 65 archived configs declare the floor, all 2, and none is violated.",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_samples_meet_the_floor_config_declares.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "012003-r2-perf-attention-tile",
+   "lane": "lane2-perf",
+   "title": "widen the fused attention tile to the full decode batch",
+   "why": "decode_b8 is the largest term of the index; the tile is the one timed change left.",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "012003-r2-bench-ttft-series",
+   "lane": "lane3-bench",
+   "title": "carry the per-repetition first-token series into the gate artifact",
+   "why": "ttft_values is already archived; collapsing it into a p50 discards what the gate paid for.",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "run_id": "225641",
+ "tl": "agent1",
+ "approved": {
+  "id": "225641-reader-version-accepted-round",
+  "landed": {
+   "commit": "cc16b808d32b6a672c3fc75c38ed35f4cf0afbff",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_bundle_is_an_accepted_round.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "225641-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a block-size change cannot share the cycle"
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "090003",
+  "id": "module-graph-census",
+  "note": "engine is 34 modules / 5983 lines with 4 empty package markers; 75 of 433 test files import it, 0 of 10 scripts do, and 7 modules have no direct test importer (5 of them reached indirectly, __main__ is entry-only)"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "b4a07b6fa5b0e6875c3182c9973b774fe59e52b5",
+ "branch": "bench-dev-improved-090003-agent1",
+ "cycle": "090003",
+ "decision": "rejected",
+ "filed": [
+  "module-graph-census",
+  "module-graph-census-w2",
+  "module-graph-census-w3",
+  "module-graph-census-w4",
+  "module-graph-census-w5",
+  "module-graph-census-w6",
+  "module-graph-census-w7",
+  "module-graph-census-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/090003/proposals.json",
+ "run_id": "090003"
+}

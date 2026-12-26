@@ -1,0 +1,7 @@
+{
+ "passed": 995,
+ "failed": 0,
+ "raw": "995 passed, 1 warning",
+ "baseline": 989,
+ "note": "full suite on branch bench-dev-improved-221308-agent1 (code commit 81c1e76) with the new tests/test_version_snapshot_gap_preflight.py (6 tests; 3 of them red on the pristine 6365f7f script). Baseline 989 = the same archive on base 6365f7f without this cycle's 6 new tests. The 995 number is the full-suite green measured on this tree with the cycle's artifacts in place (benchmarks/ledger/221308.json, benchmarks/results/gates/221308/no_gate.json, this file). Before this file existed the same tree measured 9 failed / 986 passed - not a regression but an artifact-sequencing transient: check_evidence's A0 arm fails any gates/<id>/ directory holding neither a gate nor a no_gate record, and A7 fails any record claiming test_suite with no pytest.json on disk, so the two archive-scanning modules (test_check_evidence.py, test_check_evidence_ledger.py x6, test_check_evidence_scan_scope.py = 9 tests) are red in the window between 'record written' and 'pytest.json written'. Immediately after this file lands those 9 tests pass and the suite is green at 995; measured-now both ways on the same tree."
+}

@@ -1,0 +1,84 @@
+{
+ "run_id": "164738",
+ "cycle": "164738",
+ "branch": "bench-dev-improved-164738-agent1",
+ "base_sha": "ec28dd31026e23317faa80bd08517d034c40cd75",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON. Five perf lanes are closed by arithmetic rather than by restatement: the host tail is 0.62 ms of a 102.70 ms step (index 1.00202 single case, 1.00404 both, and the only deletable piece is 3.13 us/step), decode attention including KV is 7.56 ms of the step (1.02582, and the one-case bar 1.09273 is higher than the case's entire attainable 1.07946), the prefill GEMM deficit is 8.46% of TTFT against a bar of 8.48% (r_pre 1.09237 -> index 1.02989, and only 1.0281 at the best measured efficiency), the head-major KV mirror ceiling is 1.80 ms/step (1.01185, with the probes disagreeing in sign) and the whole output path is 0.109 ms/step (1.00071) -- and the gate never even detokenizes. None of the five can reach 1.03 or the 1.0423 four-round MDE, so no gate is run and no microbenchmark is repeated for them. Five of the eight lanes then converged on the fail-open family in scripts/check_evidence.py and the round picked its largest member by measured silent surface (A25, 15953 cells, sole cell-level reader) rather than the previous round's first pick A29 (6136 cells on an artifact with four readers). Two lanes independently confirmed the publish guard's regex gap and, by checking all 191 affected directories, that it is dead code on the current archive. TL approved correctness-a25-live-cycles-unreadable only.",
+ "lanes": [
+  {
+   "id": "scheduler-a29-unreadable-emit",
+   "role": "scheduler / host tail (decode step plan)",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "The decode step's host-side plan is at its floor: the whole scheduler+block-manager+metadata tail re-measured at 0.62 ms of a 102.70 ms step, and the only deletable piece -- the duplicated `_needs_new_block` predicate in mini_vllm/scheduler.py:154-163 vs mini_vllm/block_manager.py:191-198 -- is 3.13 us/step. The lane's correctness find was A29 (`check_index_table`, scripts/check_evidence.py:3435 at base): it declares A29-index-table-unreadable and never emits it on the read paths.",
+   "arithmetic": "0.62/102.70 = 0.00604 -> r=1.00607; one decode case 1.00607^(1/3)=1.00202, both decode cases 1.00607^(2/3)=1.00404. The deletable 0.14 ms is r=1.00137 (index 1.00046/1.00091). The predicate fold is 1.00003 on a step. A29's silent surface is 6136 cells of one 1227-row table.",
+   "recommendation": "defer: the perf side is closed by arithmetic and A29 is a real member of the family, but its artifact (the board's index table) is read by four arms (A29/A30/A31/A32), so one reader fixed still leaves it fail-open through three siblings -- a batch round that must first decide ownership, not this round's single variable."
+  },
+  {
+   "id": "attention-a30-index-range-unreadable-arm",
+   "role": "attention / KV cache (decode b8)",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "Decode attention is mask-free, contiguous and single-pass; the whole attention+KV block is 7.56 ms of the 102.70 ms b8 step, entirely accounted for by the 262.4 MB/step KV read at the measured 34.7 GB/s. Deleting all of it is the case's ceiling, and the in-scope exact-bytes variant (per-row context_lens instead of the block table's span) saves 0.00 ms because all 8 b8 sequences share the same length. The lane's correctness find was A30's declared A30-index-range-unreadable on the same index table (3681 cells).",
+   "arithmetic": "262.4 MB / 34.7 GB/s = 7.56 ms; 102.70/(102.70-7.56) = 1.07946 on b8 -> index 1.07946^(1/3) = 1.02582. The one-case bar is 1.03^3 = 1.09273, i.e. higher than the case's entire attainable 1.07946.",
+   "recommendation": "defer: A30's own risk note asks for a schema-era condition before promoting the rows-empty branch, which is a second variable on top of the same-writer batch problem."
+  },
+  {
+   "id": "linear-a31-unreadable-fail-open",
+   "role": "linear / GEMM (b1 GEMV, b8 M=8, prefill)",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "b1 is at 0.997x of a 55.08 GB/s bandwidth roof (2.3839 GB = 1.7616 GB body + 0.6223 GB head, so there is nothing left but the roof); the b8 body runs at 93.1% of a 139.2 GFLOP/s M=8 platform; prefill's GEMM share is 88.08% of TTFT with only a 9.6% efficiency deficit left, and the best measured 96.9% efficiency is worth r_pre 1.0281. The lane's correctness find was A31's declared A31-index-range-unreadable (3681 cells).",
+   "arithmetic": "0.8808 * 0.096 = 8.46% of TTFT -> r_pre = 1/(1-0.0846) = 1.09237 -> index 1.09237^(1/3) = 1.02989, short of the 1.03 bar by 0.00011 (the bar needs 8.48%); at the measured 96.9%: 0.8808*0.031 = 2.73% -> r_pre 1.0281 -> index 1.00926.",
+   "recommendation": "defer: the same four-reader batch problem, and the proposal routes the listdir path through the same ERROR code, which contradicts the rule that another arm's input is count-only."
+  },
+  {
+   "id": "memory-a29-index-table-fail-open",
+   "role": "memory layout / KV mirror",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "The head-major KV mirror (mini_vllm/model_runner.py:319-328 with mini_vllm/attention.py:335-339 and :348) has a ceiling of 1.80 ms/step, 1.75% of the step, and the three probes disagree in sign: an L3-resident replay favours head-major by 1.19x while the full-size replay measures 0.80x. The ship-mirror lever was already measured and closed at index 1.0278. The lane independently arrived at A29 (6136 cells) as the family's largest surface after A25.",
+   "arithmetic": "1.80/102.70 = 0.01753 -> r = 1.01784; one decode case 1.00591, both decode cases 1.01185.",
+   "recommendation": "defer: same artifact, same four readers, same batch round."
+  },
+  {
+   "id": "tokenizer-a29-a30-unreadable-fail-open",
+   "role": "sampling / output path",
+   "verdict": "rejected (not one variable)",
+   "viable": false,
+   "finding": "The gate never detokenizes -- benchmarks/bench_gate.py:149 and :159 drive add_request+step and read only token_id -- so the whole output path (update() plus the detokenizer it feeds) is invisible to the three cases. Measured anyway: update() costs 0.0099 ms/step at b1 and 0.0745 ms/step at b8, the entire output path 0.109 ms/step. Its proposal folded A29 and A30 into one change.",
+   "arithmetic": "0.109/102.70 = 0.00106 -> r = 1.00106; both decode cases 1.00071, one case 1.00035 -- 33x short of the 1.03 bar.",
+   "recommendation": "reject as filed: two arms in one change is two variables, and the artifact belongs to the same four-reader batch."
+  },
+  {
+   "id": "benchmarks-regate-name-grammar-failopen",
+   "role": "methodology / publish guard",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "scripts/prelease_publish.py:87 RUN_DIR_RE = re.compile(r\"\\d{6}|\\d{8}-\\d{6}\") cannot match '<id>-rN' re-gate directories, so unrecorded_gate_dir() (:1313-1345, regex applied at :1334) silently continues past 191 of 1191 gate directories (16.0%: 144 '-r2', 39 '-r3', 8 '-r4'). Widening the regex raises 0 refusals because all 191 already have ledger rows -- a change no test on real data can distinguish from a no-op.",
+   "arithmetic": "191/1191 = 16.03% of gate directories are invisible to the guard; 0 live instances today.",
+   "recommendation": "defer: a real guard gap but a different variable (the publish guard), needing its own red-first fixture where an unrecorded <id>-r2 directory must be reported."
+  },
+  {
+   "id": "correctness-a25-live-cycles-unreadable",
+   "role": "evidence integrity / A25 fail-open",
+   "verdict": "approved",
+   "viable": true,
+   "finding": "check_live_cycles_data (scripts/check_evidence.py:2901 at base) declares A25-live-cycles-unreadable and never emits it: five read-failure paths bump live_counts[3] and return, so the count only ever reaches the trailing 'live-cycles-data: ... N unreadable' print, never the findings list; the ledger-directory listdir failure does not even bump the count; and a non-object row inside `cycles` is skipped with `continue`, so a bundle of nothing but junk rows reports no finding at all while its row order (the bundle's identity) is already off by one. Measured on the clean tree: 15953 cells (1227 cycles x 13 + 2) versus A29's 6136 and A30/A31's 3681 each -- 2.6x to 4.3x -- and A25 is the sole cell-level reader of its artifact.",
+   "arithmetic": "15953/6136 = 2.60x; 15953/3681 = 4.33x. No perf arithmetic: the round measures nothing (no_gate).",
+   "recommendation": "approve: emit the declared code on every path whose subject is this arm's own bundle, naming which shape failed; count a ledger-directory listdir failure once and never report it (another arm's input); count a bundle with non-object rows once and stop rather than compare against shifted anchors; keep an absent bundle silent and uncounted. Two files (scripts/check_evidence.py, tests/test_check_evidence_live_cycles_data.py), red-first 7 failed / 6 passed on base -> 14 passed patched, six-site mutation matrix, zero change on the real tree."
+  },
+  {
+   "id": "release-a29-index-table-unreadable-failopen",
+   "role": "release / publish guard",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "Independently confirmed the publish guard's RUN_DIR_RE gap (:87, 191/1191) and, more usefully, checked all 191 by hand: every one already has a ledger row, so the guard is fail-open only in principle today. Its correctness proposal was A29 on the index table (6136 cells).",
+   "arithmetic": "191/1191 = 16.03%; 0 live instances, 0 refusals raised by the widening.",
+   "recommendation": "defer: the same artifact batch problem, and its own arithmetic shows the guard change is a no-op on the current archive."
+  }
+ ]
+}

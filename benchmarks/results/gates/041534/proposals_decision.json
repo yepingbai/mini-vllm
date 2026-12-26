@@ -1,0 +1,11 @@
+{
+  "approved": {
+    "cycle": "041534",
+    "id": "decode-sampling-20261210-201500",
+    "note": "文档记录：0.6B 采样栈契约（schema 校验、top_k/top_p/惩罚保留集、种子可复现、detokenizer 停止窗口与 min_tokens），81 条只读观测"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 6,
+  "deferred": 1
+}

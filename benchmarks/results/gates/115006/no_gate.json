@@ -1,0 +1,89 @@
+{
+  "schema_version": 2,
+  "kind": "no_gate",
+  "run_id": "115006",
+  "created_at": "2026-11-30T12:07:24+0800",
+  "base_sha": "62fa7c0",
+  "note": "No gate run: no perf variable was approved. 8 lanes returned 5 abstain / 3 non-perf proposals; TL approved exactly one - tests/test_linear_layout.py (correctness). The other two (gate estimator unit; doc wording) change the evaluation unit and are deferred to their own cycles. Every admissible single-variable ceiling measured this cycle is 1.019-1.040 against a 1.0927 single-case requirement.",
+  "lane_summary": {
+    "scheduler_dispatch": {
+      "verdict": "abstain",
+      "measured": "b1: 8365 aten events/step, bmm 84.70 ms of 111.33 ms aten self-time (76.1%); small-op surface (mul/add/to/as_strided/view/transpose/slice/copy_/empty_strided/pow/mean/sum/div/silu) 15.50 ms = 13.9% of the step (8.86 ms at the gate's 63.7 ms). b8: 8395 events, small-op surface 36.14 ms = 15.1% (16.7 ms at 110.9 ms)",
+      "why_abstain": "-4.85 ms/step at 2-3 us per dispatch needs 1600-2400 of ~3000 python-level dispatches deleted (53-80%); the 2900 non-bmm dispatches ARE the elementwise/view/norm/rope/silu arithmetic. 053005 deleted 280/step and lost 0.8%; 063006 cut KV-store dispatches 2.65x and read 0.997",
+      "structural_block": "torch.compile graph-breaks >=28x/step: block_tables[0].tolist() and context_lens[0].item() inside every layer call (attention.py:206-207), int(slot_mapping.min()) at :63; the repo's scoped @maybe_compile surface covers ~900 dispatches = index ~1.017 and is gated off on CPU by platform.compile_enabled()",
+      "engine_check": "schedule_ms 0.011/0.017 and postprocess_ms 0.022/0.040; forward_ms is 1.000 of step time - the residual is not scheduling"
+    },
+    "attention_kv": {
+      "verdict": "propose (not adopted)",
+      "proposal": "115006-attn-b8-dense-kv-read: per-sequence dense decode mirror read as one contiguous row view instead of k_cache[block_tables] gather",
+      "measured": "b8 per layer A(shipped) 571.0 us = gather 396.3 + SDPA 174.7 vs V(dense row view) 200.7 us = view 16.1 + SDPA 184.6 -> V/A = 0.352, reproduced 0.35-0.41; 6/6 pairs bitwise identical (max|diff| 0.0), so zero logit drift",
+      "adopted_index_correction": "the proposal projected index 1.045-1.066 from a 41.3 ms 'b8 step'; 41.3 ms is the b1 LINEAR budget, the b8 step is 110.9 ms. Redone: 12.2 ms attention+KV -> 4.3-7.9 ms saved -> b8 103.0-106.6 ms -> r_b8 1.040-1.077 -> index 1.017-1.025",
+      "hard_ceiling": "delete ALL 12.2 ms of b8 attention+KV for free: 98.7 ms, r_b8 1.1236, index 1.0397",
+      "paged_zero_copy_unreachable": "b8 block tables are 2 seq-major runs per step ([5+4i..8+4i]+[37+i]) and 0/22 steps are a single ascending run even with a sorted free list, because may_append gives each sequence a fresh block at token 129; exact-token gather (no padding) reaches only 0.78-0.83x = index ~1.01-1.02",
+      "b1_correction": "with the gate's --no-prefix-cache, b1 _cache_view hits 812/812 (0 misses): the 33-37 MB/step gather fallback (0.59-0.76 ms) belongs to the prefix-caching-on configuration, not to the gate. This corrects the 110009 note",
+      "key_mask": "dead in the gate (all 8 prompts are 128 tokens so all(length==max_len) is True at attention.py:230); deleting it is a correctness cleanup worth 0.0 ms, not an optimization"
+    },
+    "gemm_linear": {
+      "verdict": "abstain",
+      "measured": "full 2.3839 GB weight pass, identical panel-bmm code: rows=1 45.1 ms (0.815-0.886 of the concurrent stream, 52.9 GB/s) vs rows=8 73.4 ms (0.501-0.571, 33.1 GB/s) - rows8/rows1 = 1.49-1.63x time for identical bytes",
+      "diagnosis": "the 33-35.6 GB/s at b8 is M=8 sgemm inefficiency inside torch, not layout: panel 8->4, oneDNN on, and transposed W@x^T all land within +/-3% (b8 null sd is 5.07pp)",
+      "ceilings": "b8 linear at the 62.7 GB/s wall: 38.02 ms -> b8 76.81 ms -> r_b8 1.4438 -> index 1.1302; at the rate the SAME code reaches at rows=1: 41.32 ms -> index 1.1144; single-case break-even needs only +15.0% linear bandwidth (62.70 ms, 38.02 GB/s) but only a repack/blocked kernel supplies it and that needs +1.76-2.38 GB",
+      "in_situ_share": "qkv 22.3%, gate_up 35.3%, o_proj 10.7%, down 14.4%, head 17.2% of b8 linear time"
+    },
+    "memory_allocator": {
+      "verdict": "abstain",
+      "measured": "exactly 2.3839 GB of weights read per decode step (1.7616 body + 0.6223 head), zero duplicate reads; shipped linear is at 0.934-0.956 of the contemporaneous pure-read wall",
+      "thp_today": "faithful 074008 re-run: 2 MB-backed weights stream 1.021x faster than 4K (79.01 -> 77.00 ms min), AnonHugePages 0 -> 2272 MiB; under load the same A/B gives +0.4% (1.0041). The recorded b8 +6.4% does not reproduce, and THP is not in the baseline (AnonHugePages 0 kB, no madvise in mini_vllm/)",
+      "ceilings": "b1: even at the 62.7 GB/s wall the step falls 3.78 ms = 1.058 (needs 5.84 ms). three-case route impossible: prefill needs -3% = 41.6 ms but its whole weight-read budget at the wall is 38.0 ms and it already runs at 440 GFLOPS = the 8-thread sgemm peak (444-476)",
+      "first_touch": "a fresh 2.3839 GB mapping costs 187-665 ms to fault, always inside build_engine()/warm(), never inside run_case()"
+    },
+    "sampling_head": {
+      "verdict": "abstain (proposal rejected on arithmetic)",
+      "proposal": "row1-panels-16: 16 column panels for the 622 MB LM head when rows==1 (today _BMM_PANELS_LARGE=4 applies for all rows<=8)",
+      "measured": "bit-exact at every shape (torch.equal vs F.linear, maxdiff 0.0, rows 1/2/8, panels 4/8/16); fair interleaved in-process paired A/B on the real engine: head 16.47 -> 13.05 ms median, delta 3.42 ms, b1 step 79.74 -> 76.17 ms, ratio_med 1.0470 (p25 1.0560)",
+      "why_rejected": "head at rows==1 is already at 64.6 GB/s vs the 63.1 GB/s read-only wall for its 0.6223 GB (9.63 ms floor), so b1 is capped at 1.089 while a single-case pass needs 1.0927; b8 ratio is exactly 1.000 (4 panels remains best at rows=8: 17.77 vs 30.89 ms at 16) and prefill is 1.0025",
+      "body_half": "body shapes at rows==1, panels {8,16,24,32}: 8 panels is already 8 work items = 8 threads; summed per layer 0.311 -> 0.307 ms, x28 = 0.11 ms. Body half is worthless - do not re-propose it",
+      "corrected_prior": "an earlier contended window suggested a 4.9-5.6 ms head delta; under fair interleaving it is 3.4 ms. Index 1.019, not 1.029"
+    },
+    "measurement_methodology": {
+      "verdict": "propose (deferred: changes the evaluation unit, needs its own ratification + A/A re-baseline)",
+      "audit": "rounds=4 = 2 passes x 2 rounds, ABBA/BAAB within round, opposite process start order across passes, 2 warm engines per pass, --burn-in 1 discarded pass; CV is computed on pooled per-sample levels of ONE side (n=2R=8), not on the estimator being decided",
+      "statistics": "sd(index) = 1.73pp of which decode_b8 contributes 96.1%. Shipped pooled-median estimator: null mean 1.0062 sd 2.604pp -> P(pass|0%) = 0.185, P(pass|+3%) = 0.594, 80% power needs +4.63%. Per-round paired ratio: null mean 1.0050 sd 1.897pp (27% cut, zero extra wall clock) -> P(pass|0%) = 0.098",
+      "cv_guard": "pooled b8 CV hit 8.62%/8.99% in gate_aa4 on identical code both sides (2 of 8 side-CVs fail on CV alone); the CV of per-round paired ratios in the same gates is max 4.92%, so 0/12 case-runs breach 0.08. ~25% of null gates and ~25% of genuine wins are rejected by a metric that measures the drift ABBA already cancels",
+      "rounds_are_useless": "b8 per-round sd 5.44pp = 3.32 within-round + 4.11 run-level; R=8 -> 4.28pp, R=16 -> 4.19pp. Doubling rounds buys ~3% for 2x gate time",
+      "b1_role_bias": "b1 rho > 1 in 4/4 same-commit gates (mean 1.0221, t=4.8) with no order structure; it is worth +0.73% of index for free and 'fixing' it correctly makes the gate harder"
+    },
+    "release_docs": {
+      "verdict": "propose (partially adopted in this cycle's doc edit)",
+      "correction_of_62fa7c0": "the 114011 paragraph said fp32 layout drift has 'no wall, only risk'; that invites a reader to skip a proposal. RELEASE_STANDARD.md:108 also governs fp32, so the correct statement is 'the gate cannot see sub-argmax drift; unobservable is not permission', registered as risk and backstopped after the fact by 12/12",
+      "arithmetic_fixes_applied": "1.03^1.5 = 1.045335 -> -4.34% (was 1.0457 / -4.4%); the '11 consecutive rejected' span is 100041-114011, not 100041-112001; 074008 (index 1.023987) was the highest measured single round and had been missing from the doc",
+      "citation_fix": "the 12x16 frozen-set facts live in benchmarks/golden/golden.json (generation.git_commit=882232a) and check_accuracy.py:122-138; :156-161 is only the pass/fail branch",
+      "defects_open": "nan_or_inf (RELEASE_STANDARD.md:105) has no implementation and sampler.py:84-85 silently nan_to_num-repairs; 'two runs identical' (RELEASE_STANDARD.md:106) is never executed; '4 independent processes per variant' (:134) contradicts the warm-engine design; 'every round geomean > 1.0' (:200) is only the median in code; G7's 24h soak (:274) has no harness; 35/35 rejected cycles have no closed-door registry in docs"
+    },
+    "correctness": {
+      "verdict": "propose (APPROVED and landed)",
+      "deliverable": "tests/test_linear_layout.py - 14 tests, 1.73 s standalone (13 non-head in 0.35 s), full suite 242 -> 256 passed in 5.30 s, peak RSS 1.18 GB",
+      "coverage": "five real weight shapes at rows 1/8 with torch.equal + a bmm-batch assertion that proves the panel branch ran; rows 5/6/7 bounded at 1e-3 (smallest golden top1-top2 margin 4.38e-3, so margin/2 = 2.19e-3 > 1e-3); rows 512 fall-through with torch.equal and no bmm call; forced 4-panel branch via monkeypatched _LARGE_WEIGHT_ELEMS (no 64M-element tensor)",
+      "proof_it_bites": "mutation test in a /tmp copy: corrupting the panel column order in out.transpose(0,1).reshape(...) or skipping the panel branch each fail 10 of 14 - it cannot pass by silently falling through",
+      "margin_measurement": "HF fp32 greedy reproduces 192/192 golden tokens; minimum top-1 minus top-2 logit margin over those 192 decisions is 4.384e-3 (p05 0.0987, median 1.5055)"
+    }
+  },
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "passed": false,
+  "accuracy": {},
+  "failure_reasons": [
+    "no approved perf variable: 5/8 abstain, 3 propose non-perf (layout test approved; estimator + docs deferred) - every admissible single-variable ceiling measured this cycle is 1.019-1.040 and a single-case pass needs 1.0927",
+    "b8 attention+KV has an absolute ceiling of index 1.0397 even if the entire 12.2 ms were removed for free (110.9 -> 98.7 ms), so the densest remaining b8 route cannot reach 1.03 by construction",
+    "the one bit-exact b1 win found (LM head 16 panels at rows==1) is already at the 63.1 GB/s read wall and worth 3.4 ms = b1 +4.7% = index 1.019"
+  ],
+  "aa_calibration_reference": "benchmarks/results/gates/aa_calibration/summary.json (null envelope 0.9695-1.0290 from 4 identical-code runs)",
+  "reference_numbers": {
+    "decode_b1_tok_s": 16.266,
+    "decode_b8_tok_s": 72.15,
+    "prefill_512_ttft_ms": 1336.43,
+    "source": "benchmarks/results/versions/v007/manifest.json (last released manifest; no gate ran this cycle)"
+  }
+}

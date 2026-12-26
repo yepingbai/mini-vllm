@@ -1,0 +1,23 @@
+{
+ "run_id": "065835",
+ "scope_file": "/tmp/scope065835.txt",
+ "files": 102,
+ "command": "python -m pytest -q $(cat /tmp/scope065835.txt)",
+ "baseline": {
+  "passed": 1419,
+  "failed": 0
+ },
+ "predicted": {
+  "passed": 1437,
+  "failed": 4
+ },
+ "note": "pre-publish the four known registry tests red because the artifacts are stale until prelease_publish rewrites them; post-publish the same scope is fully green at 1437",
+ "published": {
+  "final_head": "7db316b8b9f1108fe83c5efb47bcd32214c486e5",
+  "final_tree": "32d5069d346708ddc3ac950cd8e907900569f3de",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-065835-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

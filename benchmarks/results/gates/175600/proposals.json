@@ -1,0 +1,82 @@
+{
+ "branch": "bench-dev-improved-175600-agent1",
+ "cycle": "175600",
+ "filed_at": "2026-12-26T17:58:45+08:00",
+ "proposals": [
+  {
+   "binds": 20,
+   "breaks": 20,
+   "detail": "本轮实测 20 份 tl_signoff 与 decision 都写的决策单，20 份都对不上（老 schema 的词表不是这两个词），立不住",
+   "filed_at": "2026-12-26T17:58:45+08:00",
+   "filed_clock": "17:58:45",
+   "id": "175600-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词",
+   "rel": "proposals_decision.json 的 tl_signoff -> decision",
+   "title": "TL 的落款与裁定同词",
+   "why": "两边说的是同一个结论。"
+  },
+  {
+   "binds": 813,
+   "breaks": 738,
+   "detail": "本轮实测 813 行台账 reason 与 failure_reasons[0]，738 行不同（reason 是折叠过的类别），立不住",
+   "filed_at": "2026-12-26T17:58:45+08:00",
+   "filed_clock": "17:58:45",
+   "id": "175600-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "813 行里 738 行不同，reason 是折叠过的类别",
+   "rel": "ledger 的 reason -> failure_reasons[0]",
+   "title": "台账的 reason 是失败原因里的第一条",
+   "why": "一条理由就是列表的头一条。"
+  },
+  {
+   "binds": 65,
+   "breaks": 63,
+   "detail": "本轮实测 65 份带 --out 的命令，63 份把记录写到 /tmp/gate<id> 之类的临时路径，立不住",
+   "filed_at": "2026-12-26T17:58:45+08:00",
+   "filed_clock": "17:58:45",
+   "id": "175600-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "65 份里 63 份写到 /tmp 临时路径，档案是 publish 搬进来的",
+   "rel": "provenance.argv 的 --out -> 所在 gates/<run_id>/ 目录",
+   "title": "门禁的命令把自己的记录写进自己的档案目录",
+   "why": "记录就该是那条命令写下的文件。"
+  },
+  {
+   "binds": 444,
+   "breaks": 444,
+   "detail": "本轮实测 444 个存档的用例侧，published primary_tok_s 没一个是同侧 primary_tok_s_values 的均值（差在小数点后二三位），它是中位数，立不住",
+   "filed_at": "2026-12-26T17:58:45+08:00",
+   "filed_clock": "17:58:45",
+   "id": "175600-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "444 侧里 444 侧都不等于均值，它发布的是中位数",
+   "rel": "metrics.<case>.<side>.primary_tok_s -> 同侧 primary_tok_s_values 的均值",
+   "title": "发布的吞吐是它自己那串读数的均值",
+   "why": "一串读数的中心就该是它们的平均。"
+  },
+  {
+   "binds": 65,
+   "breaks": 0,
+   "detail": "本轮实测 65 份存档门禁同时写着 candidate.sha 与 gate_script_sha256，65 个提交本仓库都有，逐份比 scripts/run_gate.py 在那提交处的字节，65 份摘要都对得上，0 破、不需要例外；缺 candidate/provenance、摘要不是字符串、提交在本 clone 里没有的不判",
+   "expected_effect": "这一臂立起来之后，记录上的脚本摘要必须就是它自己那棵树里的脚本，盖一份、跑另一份的门禁会在提交前被拦下来，别人照提交能复现出同一个测量路径。",
+   "filed_at": "2026-12-26T17:58:45+08:00",
+   "filed_clock": "17:58:45",
+   "id": "175600-p5",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "rel": "provenance.gate_script_sha256 -> candidate.sha 处的 scripts/run_gate.py 的 sha256",
+   "title": "门禁给自己的脚本盖的章得是那棵树里的那个脚本：65 门 0 破",
+   "why": "provenance 里盖着 gate_script_sha256，是这一趟跑的那份 scripts/run_gate.py 的摘要，candidate.sha 是它跑的那棵树。旁边的臂只把这个摘要当 64 位小写十六进制读，没人把摘要对那棵树里的脚本比，所以门禁可以盖一份脚本的章、跑另一棵树，当事人照提交复现不出这个测量路径。"
+  }
+ ]
+}

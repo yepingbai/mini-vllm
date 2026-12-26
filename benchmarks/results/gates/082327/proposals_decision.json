@@ -1,0 +1,20 @@
+{
+ "approved": {
+  "cycle": "082327",
+  "id": "ENVELOPE-ROUTER-404-405-082327",
+  "note": "release-safety 修复：错误信封的 exception_handler 从 fastapi 子类改挂到 starlette 基类，并透传 exc.headers；路由层 404/405（含 OPTIONS/HEAD 与 doc 路由）由 {\"detail\": ...} 变回项目统一 {\"error\": {...}} 且保留 Allow；+16/−5 行 + 9 条新测试",
+  "landed": {
+   "files": [
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server_router_envelope.py"
+   ]
+  }
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "approved_count": 1,
+ "deferred": 3,
+ "refuted": 3,
+ "recorded": 1,
+ "note_extra": "1 approved + 3 deferred + 3 refuted + 1 recorded = 8 filed（与 proposals.json 的 8 条逐条对账）。deferred 三条都是 ready 但本轮不批准的变量：config 钳位告警（w5）、record_ledger 提案绑定校验（w6）、PERF_TREND 的「8 版」字面量（w7，重提旧账）。refuted 三条是三条车道的干净负结果（sampling/memory/scheduler），各自带可复现的反证。recorded 一条是 w8 对 072805 的独立复核，它同时给出 §7.311.J 的五处订正，已记入 runbook §7.312.J。"
+}

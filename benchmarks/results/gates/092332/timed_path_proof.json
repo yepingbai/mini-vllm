@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "cycle": "092332",
+  "measured": false,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused the last published B8 median (v011 candidate 78.7643590802359); no gate was run this round",
+  "timed_path_files": [
+    "benchmarks/bench_gate.py",
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/engine/async_engine.py",
+    "mini_vllm/layers/",
+    "mini_vllm/models/"
+  ],
+  "changed_files_this_cycle": [
+    "benchmarks/ledger/092332.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/092332/no_gate.json",
+    "benchmarks/results/gates/092332/proposals.json",
+    "benchmarks/results/gates/092332/proposals_decision.json",
+    "benchmarks/results/gates/092332/pytest.json",
+    "benchmarks/results/gates/092332/timed_path_proof.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/record_ledger.py",
+    "tests/test_record_ledger_proposal_binding.py"
+  ],
+  "timed_path_intersection": [],
+  "timed_path_check": {
+    "bench_gate_imports": [
+      "__future__",
+      "argparse",
+      "hashlib",
+      "json",
+      "math",
+      "os",
+      "statistics",
+      "subprocess",
+      "sys",
+      "time",
+      "pathlib",
+      "torch",
+      "transformers",
+      "mini_vllm"
+    ],
+    "bench_gate_entry_imports": [
+      "from mini_vllm import LLMEngine, SamplingParams"
+    ],
+    "forbidden_module_occurrences": {
+      "http": 0,
+      "uvicorn": 0,
+      "fastapi": 0,
+      "api_server": 0,
+      "socket": 0,
+      "starlette": 0
+    },
+    "forbidden_module_note": "bench_gate.py 只 import argparse/hashlib/json/math/os/statistics/subprocess/sys/time/pathlib/torch/transformers 与 mini_vllm 的 LLMEngine/SamplingParams；http/uvicorn/fastapi/api_server/socket/starlette 的计数全部为 0。",
+    "server_package_not_on_timed_path": "mini_vllm/server/__init__.py 不被 mini_vllm/__init__.py 导入，bench_gate.py 只 import mini_vllm 顶层；本轮改的是 scripts/record_ledger.py（离线写账本工具）与 tests/，两者都不被 bench_gate.py 或 mini_vllm 运行时导入，计时路径上不可达",
+    "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523"
+  },
+  "accuracy": {
+    "expected": 12,
+    "passed": null,
+    "note": "本轮未跑准确率评测：变量是离线账本写入工具的输入校验，不在计时/生成路径上"
+  },
+  "why_no_gate": "本轮是 release-safety 的工具链修复（record_ledger 的提案绑定校验），没有构建可跑门禁的性能变量；16 条编号性能车道全部关闭"
+}

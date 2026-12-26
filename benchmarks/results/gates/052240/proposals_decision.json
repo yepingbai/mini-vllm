@@ -1,0 +1,46 @@
+{
+ "schema_version": 1,
+ "cycle": "052240",
+ "kind": "proposals_decision",
+ "run_id": "052240",
+ "approved_proposal": "",
+ "approved": null,
+ "filed": [
+  "052240-l1",
+  "052240-l3",
+  "052240-l6"
+ ],
+ "rejected": [
+  "052240-l2",
+  "052240-l4",
+  "052240-l5",
+  "052240-l7",
+  "052240-l8"
+ ],
+ "closed": [],
+ "lane_count": 3,
+ "tl_approval": "NONE",
+ "tl_signoff": "NONE (timeout: the construction timebox expired before any commit, so no candidate was built and no gate was run)",
+ "tl_judgement": {
+  "l1 (pad12)": "the strongest measured direction of the round: uniform pad 12 beats 050019's pad 4/pad 8 combination by 1.013 median on the whole 2.27 GiB working set (6/6 reps > 1.0, A/A null control bounds placement noise at +-2%), worth 0.75-1.2 ms, i.e. index ~1.033. Not built: timebox.",
+  "l3 (padded stride)": "re-files the rejected mechanism; its value is the alias model (occupancy rule columns/set = 64/((pad*4) mod 64), and why the head's knee is 2/set), which explains 050019's ordering exactly and says pad 4 is at the knee but not the optimum.",
+  "l6 (KV gather)": "the only proposal that attacks the b1 side with a real op substitution: 2.88-2.95 ms paired over two independent 131-pair runs on a ~67 ms step, bit-identical row selection, zero memory, and b8 cannot regress because the mirror path skips this gather. Its end-to-end logits equality was cut by the timebox, so it is filed as unproven at the top level.",
+  "l2": "decisive negative: at M=1 the activation is L1-resident and each weight line is touched once, so padding has no b1 upside at all -- the 0.0008 gap cannot be closed from the b1 side by pad.",
+  "l5": "head-only ceiling is 4.22 ms (index 1.0150); reaching 8.62 ms through the head alone needs 120.5 GiB/s, 2.3x the measured wall. Head is a contributor, never a round.",
+  "l4": "door closed with code: the one-time 690 MB build happens in warm() before the ready handshake and again in burn-in, so hoisting it is worth exactly 0.0 ms.",
+  "l7": "ground state clean, archive reproduces, check_evidence 0 errors.",
+  "l8": "ruling adopted: a retuned pad is a lawful but capped re-filing (8.82 ms vs a 8.95 ms requirement at this run's own b1*pre); a two-part change is inadmissible."
+ },
+ "base_sha": "1c7b0ef526e5f013fcdf63144fa50a45e5c2fae5",
+ "branch": "bench-dev-improved-052240-agent1",
+ "proposals": {
+  "filed": [
+   "052240-l1",
+   "052240-l3",
+   "052240-l6"
+  ],
+  "approved": 0,
+  "record": "benchmarks/results/gates/052240/proposals_decision.json",
+  "details": "benchmarks/results/gates/052240/proposals.json"
+ }
+}

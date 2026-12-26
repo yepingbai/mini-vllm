@@ -1,0 +1,5 @@
+{
+ "note": "本轮改的是 KV mirror 规划里「重建发生在哪一趟」：`_rebuild_mirror_row` 的写入从 reserve 循环挪到提交之前的第二趟，成功路径上重建的行、次数与数值完全相同（lane p7 用 torch.equal 在整块 mirror 上验过，plan/row_of/filled/last_use/step 也逐字段相同），所以计时路径执行的是同一批算子。没有计时结论（正确性修复，perf 中性），未跑门禁；B8 复用上次公开中位数 78.76 tok/s",
+ "measured": false,
+ "b8_tok_s": 78.76
+}

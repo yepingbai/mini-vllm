@@ -1,0 +1,84 @@
+{
+ "schema_version": 1,
+ "cycle": "054855",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-054855-agent1",
+ "base_sha": "5603f907c58f8dc8fc4d18c46844ff001fd3f5cd",
+ "lane_count": 8,
+ "filed": [
+  {
+   "id": "054855-y1",
+   "lane": "y1-scheduling",
+   "file": "benchmarks/results/gates/054855/lane_p1.json",
+   "verdict": "closed",
+   "ceiling_estimate": "1.00080 (99.69 / (99.69 - 0.0797)): deleting 100% of the measured host path on the stepped path buys 0.080%, i.e. 0.0797 ms of the 8.46 ms required -- 106x short. Required: 8.49% of the step (8.46/99.69) to lift perf_index by 1.03 on this one case.",
+   "risk": "Low for the closure claim itself (read-only probe, no engine run, no repo edit). Residual risks: (1) the probe replicates prepare_decode/prepare_sample's host work instead of importing ModelRunner (importing it would load the 0.6B model and disturb the box), so a future refactor that adds a new per-step Python loop would not be caught by this record -- re-derive from source if the stepped path changes; (2) numbers were taken with torch.set_num_threads(1) on an otherwise idle box, so absolute values are the floor for a single-threaded host path and could be ~2x higher under 8-thread contention, still 50x+ short of 8.46 ms; (3) the long-context arms (>=4096) showed run-to-run noise up to ~9x on the penalty arm when the KV pool was underfunded (256/2048 blocks), which is why only the funded-pool (4096 blocks) sweep is reported; the gate point (256 blocks, 8x128) is unaffected.",
+   "transcribed": false
+  },
+  {
+   "id": "054855-y2",
+   "lane": "y2-attention",
+   "file": "benchmarks/results/gates/054855/lane_p2.json",
+   "verdict": "closed",
+   "ceiling_estimate": "Required cut: 99.69 -> 8.46 ms/step = 91.23 ms/step (91.5% of the step). Legal attention-read budget: 3.56 ms/step measured here (4.50 established) = 3.9% (4.9%) of the required cut; a free SDPA gives 99.69/96.13 = 1.0370 (1.0473 with the established 4.50). Adding the illegal mirror-write deletion (2.643) still only gives 93.49 ms/step = 1.0663 < 1.0927. Best legal end-to-end index is 1.0155 (established) vs bar 1.0927: short by ~5.8x in log distance, and the entire attention path is short by ~1.9x even at zero SDPA cost.",
+   "risk": "Low/informational: nothing proposed, nothing edited. Residual risk is only that the 3.56 ms/step figure here (127.0 us/layer) is lower than the established 4.50 ms/step (160.8 us/layer); using the LARGER established cost makes the ceiling only more generous (b8 1.0473) and still misses 1.0927.",
+   "transcribed": false
+  },
+  {
+   "id": "054855-y3",
+   "lane": "y3-linear",
+   "file": "benchmarks/results/gates/054855/lane_p3.json",
+   "verdict": "closed",
+   "ceiling_estimate": "Bar: 8.46 ms off 56.0 ms => 47.54 ms for 2383.9 MB => 50.1 GB/s aggregate at 200.7 GFLOP/s (still 9.54 GFLOP). Measured M=8 kernel rates: 205 GFLOP/s only when the operand is 16.8 MB and L3-resident; 188-190 at 33.6 MB; 153 at 67.1 MB (just over the 64 MiB L3); 142-148 at 134-268 MB; in-situ shipped block 170 GFLOP/s (9.54/0.056). Since the 2.3839 GB working set cannot be made L3-resident by any bit-exact layout, the achievable ceiling is the L3-busting rate: 2.3839 GB at 45-51 GB/s (the M=8 zero-DRAM control) = 46.8-53.0 ms, i.e. 3.0 ms at best and most likely 0 ms; that is index 99.69/96.7 = 1.0309 raw -> cbrt = 1.0102, 2.8x short of 8.46 ms. The only world that clears the bar is the impossible one where all 9.54 GFLOP run at the 205 GFLOP/s L3-resident rate (46.5 ms, 9.5 ms saved) while streaming 2.38 GB from DRAM - measured fact says the two are mutually exclusive on this host.",
+   "risk": "Read-only lane: nothing to land, no correctness or numerics exposure. The only risk is re-opening a measured door with a stale denominator, so the evidence below is all same-process micro-measurement plus the round's established in-situ numbers, never mixed into one interval.",
+   "transcribed": false
+  },
+  {
+   "id": "054855-y4",
+   "lane": "y4-memory",
+   "file": "benchmarks/results/gates/054855/lane_p4.json",
+   "verdict": "closed",
+   "ceiling_estimate": "1.0306 (delete the entire copy+allocation family incl. the mandatory KV write); the three priced candidates together are 1.0164 at most. Bar requires 1.1000 at 9.2727%.",
+   "risk": "None taken: read-only lane, no repo edit. Residual risk is only that the microbenchmarks are quieter than the gate run (load ~2/32 cores, warm caches), so absolute per-call numbers are ~3x faster than the profiler's for index_copy_ (9.8 us vs 33 us); this bias does not change the ranking or the verdict, since every candidate is priced at or below its profiled upper bound.",
+   "transcribed": false
+  },
+  {
+   "id": "054855-y5",
+   "lane": "y5-sampling",
+   "file": "benchmarks/results/gates/054855/lane_p5.json",
+   "verdict": "closed",
+   "ceiling_estimate": "1.00000 (0% of the 9.2727% bar; no step-time lever in this lane)",
+   "risk": "Residual, not a defect: no unit test pushes two equal FINITE maxima through greedy selection (only the degenerate all -inf row is pinned, tests/test_sampler_greedy_degenerate_row_bans.py:28-37; the single tied-max literal in tests/test_sampling.py:142 is a repetition-penalty case). A silent change of the finite tie rule (e.g. logits.max -> topk) would therefore be pinned by nothing except a golden token becoming a tie, which the frozen data does not contain. No fix proposed: golden data and thresholds are out of scope by instruction, and measured reachability is nil (min gated margin 4.3869e-03 = 1840x the largest observed path difference).",
+   "transcribed": false
+  },
+  {
+   "id": "054855-y6",
+   "lane": "y6-evidence",
+   "file": "benchmarks/results/gates/054855/lane_p6.json",
+   "verdict": "PROPOSABLE",
+   "ceiling_estimate": "What this patch does prove: for every entry in a real baseline file, either the validator can order the entry's cycle against `frozen_at` on one clock and it is at or below, or the run reports `Z1-baseline-freeze` as a NEW error and exits 1. No baseline entry can be accepted by accident, and the Z1 finding cannot itself be grandfathered. That closes holes (2) and (3) completely, because both are pure accept-path holes, and it is enforced by the code rather than by the `_doc` convention.\nWhat it does NOT do:\n - It does not touch hole (1). `A113_BASIS` at :11584 still reads 503 of 782 (artifact, cited-row) pairs; the 279 unread are citations whose cited row has `metrics: null` (271 x `benchmarks/ledger/025001.json`, 8 x `benchmarks/ledger/170725.json`), 271 of them with `|delta| = 0.0044 <= A121_TOL 0.0051`. Widening the reader still opens 272 ERRORs (proven false positives among the 8), so hole (1) needs a per-row-metrics decision, not a freeze-boundary one; touching it here would make this patch two variables.\n - It does not make the archive date-addressable. Cycle ids repeat daily (`053123` exists on many days), the only per-dir date is the mtime, and mtime is already observed to be next-day across midnight (`235932` ran Dec 1 23:59, dir mtime Dec 2 00:14). So a genuine \"entries must predate a calendar date\" gate needs a per-dir date source (ledger timestamp or a date field in `no_gate.json`, which today holds only `cycle`); that is the natural next patch, not this one.\n - It cannot detect a baseline entry that is legitimately old but was *added* after the freeze with a backdated cycle id. Nothing in the file records insertion time, so no validator can; that is a review/commit-history property, and the `_doc` already says so.\nResidual risk after the patch is therefore not \"silently accepted entry\" but \"loud, unhelpful error for an ISO-form baseline that somebody writes by hand\" - which is the failure direction we want, and is one line of message away from being obvious.",
+   "risk": "1. FAIL-CLOSED IS A BEHAVIOUR CHANGE FOR MIXED CLOCKS. Any baseline file that declares an ISO `frozen_at` while listing `HHMMSS` cycle keys now errors instead of being silently accepted. The shipped `scripts/evidence_baseline.json` has `known: []`, and no file in the repo or in `benchmarks/results/gates` declares a freeze at all, so nothing existing changes - confirmed by R7 (identical output over 1221 dirs). A downstream user with such a file gets a loud, actionable message; before, they got a silently disabled guard. Accepted deliberately: a baseline entry is a claim the validator must prove.\n2. EMPTY/`null` FREEZE NOW BLOCKS GRANDFATHERING ENTIRELY. `docs/CYCLE_RUNBOOK.md:302-316` documents the opposite (\"`frozen` 为空/`None` 时这个冻结判断是关的，也就是说'往空基线里加条目'在机制上并不被阻止\"). That paragraph becomes wrong the moment this lands. It must be updated in the same commit (one sentence: with no declared freeze no entry is provable, so the first entry requires setting `frozen_at` first), otherwise the runbook teaches a workflow that now exits 1. This is a doc-only edit and is left out of this patch to keep the variable single, but it is a merge-blocker for the commit, not for the patch.\n3. TESTS THAT PIN THE CONTRACT. `tests/test_check_evidence_ledger.py:530` declares `frozen_at: \"2099-01-01T00:00:00+0800\"` with the `HHMMSS` key `990294:A11-index-not-reproduced` and asserts only `main(...) == 1`, so it still passes (the mixed pair now raises Z1 in addition), but its docstring sentence \"a normal dated entry still baselines as before\" becomes stale - the entry no longer baselines, the guard fires. Fixing the fixture to `\"235959\"` (or dropping the ISO stamp) keeps the test's intent and should ride along with this patch; it is the same file's documented behaviour, not a new variable.\n4. SELF-SCAN META COUNTS MOVE. Adding ~40 lines changes the validator's counts of its own source (8 counters, listed in R7, all still 0 violations). If any test or doc pins those literal numbers it will need the same numeric bump; the three directly relevant test files do not.\n5. NO NEW IMPORT, NO NEW FILE, NO CLI CHANGE. `datetime` is already imported at :46; `baseline_clock`/`baseline_is_older` are module-level peers of `load_baseline`; nothing writes outside stdout. Line numbers cited by other checks shift by ~40 after `:30930`; `A54`/`A116` only require the cited line to be <= the file's length, so they are unaffected (verified by the whole-archive run, which includes them).\n6. PYTHON VERSION. `datetime.datetime.fromisoformat` needs 3.7+; the repo's CI runs 3.11+ (`str.removeprefix`-era code is already used). The `Z` suffix is normalised to `+00:00` explicitly, which older 3.7-3.10 parsers require.\n7. OPEN: THE POST-PATCH SUITE IS 106 PASSED / 8 FAILED, ALL 8 IN THE 'REAL ARCHIVE' FAMILY. Every one of them is a `tests/test_check_evidence_ledger.py` test whose subject is a scan of the real gate archive; the same 8 pass on the unpatched tree, and the patched whole-archive run (R7) is output-identical to unpatched, so a patch-caused regression is not a coherent explanation - the shim moves the module's `__file__` to /tmp, and those tests resolve the archive from it. This must be confirmed with one run where the patched file sits at a repo-shaped path (the symlink farm `/tmp/y6-meth/repo` does exactly that) before the commit is called green; if any failure survives that run, it is a real regression and the patch must not land as-is.",
+   "transcribed": false
+  },
+  {
+   "id": "054855-y7",
+   "lane": "y7-correctness",
+   "file": "benchmarks/results/gates/054855/lane_p7.json",
+   "verdict": "test-only fix (assertion, not behaviour). `_assert_pristine` pins the state of a virgin runner, which correct code cannot leave behind once the runner starts dirty; replace it with an entry-state snapshot. Production is already correct, so this round buys precision, not bits: perf_index_max 1.000.",
+   "ceiling_estimate": "perf_index_max 1.000 -- test-only, nothing on a timed path; the whole file runs in 0.15 s. There is no measurable variable here, only an assertion that stops lying.",
+   "risk": "LOW. The only way the new assertion goes red is a real regression (a bail dropping committed bindings, i.e. the mirror falling back to a permanent gather) or a deliberate behaviour change (release moved after the bails, which would keep finished sequences' rows bound). Both deserve a red test rather than a silently-unpinnable constant. No production file changes, so no gate is exposed to this patch; the existing 8 cases stay green.",
+   "transcribed": false
+  },
+  {
+   "id": "054855-y8",
+   "lane": "y8-docs",
+   "file": "benchmarks/results/gates/054855/lane_p8.json",
+   "verdict": "Claim is ADMISSIBLE (a live count of a command the reader can run, not a historical anecdote), but the proposed bump is the wrong edit: 772 was a true measured snapshot at round #773 (PERF_TREND #773 records the same `ls benchmarks/ledger/*.json | wc -l` returning 772), and the only reason it is now false is that the ledger archive is append-only. A bump to 1297 is already falsified by the next ledger write (~1 file / 1.5 min at current cycle rate: 1296 last round -> 1297 now). Recommend the one-phrase dating fix that keeps 772 and drops the present tense.",
+   "ceiling_estimate": "1 replacement, 1 line, 4 -> 13 characters; 0 new lint arms, 0 other files, 0 archive edits. Benefit ceiling is permanent (the sentence can no longer rot) vs a literal bump whose correctness ceiling is one ledger write, ~90 s.",
+   "risk": "(1) The page no longer prints today's archive size; a reviewer who wanted a current number will not get it here — the alternative one-token edit `772 -> 1297` is true only until the next ledger write (measured half-life ~1.5 min), which is why it is not recommended. (2) `轮` vs file count: `ls benchmarks/ledger/*.json | wc -l` = 1297 but only 1296 are round-named; the 1297th, `20261130-004831.json`, is a date-form version ledger (run_id 20261130-004831, proposal P-0001, accepted; listed among the seven rounds-less versions at :300). This ambiguity is harmless under the dated form (at #773 the same command printed 772) but is a real objection to any bump. (3) Read-only lane: this lane records the edit, it does not land it.",
+   "transcribed": false
+  }
+ ],
+ "approved": "054855-y6",
+ "record": "8 份只读提案全部归档，TL 只批准 `054855-y6`。理由：它是唯一一个「缺陷已在原地复现、修法只用一处语义替换、且改完后对现有归档逐字节无影响」的提案——`scripts/evidence_baseline.json` 的 `frozen_at` 是 `null`，`load_baseline` 在 `scripts/check_evidence.py:30930` 把它字符串化成 `'None'`（真值），于是 `if frozen` 放行，而 `'<HHMMSS>' > 'None'` 恒为 False（`'0' < 'N'`），冻结守卫的循环体从不执行；即便把 `frozen_at` 写成 ISO，`'053123' > '2026-12-01T00:00:00+0800'` 也只是因为 `'0' < '2'` 而成立，两种时钟被词法比较混为一谈；再加上 `bad` 由 `known` 做减法，一条 `<cycle>:Z1-baseline-freeze` 能把同一条目自己抬出来的 Z1 吸收掉，等于给该 cycle关掉了守卫。三条都是**接受路径**上的洞，方向只能往 fail-closed 走。y1–y5 全部闭合：步进主机尾巴实测 0.0797 ms/步（上界 1.00080，占一步的 0.080%，离 8.46 ms 差 106 倍）、合法注意力读预算 3.56–4.50 ms/步（删光 SDPA 也只 1.0370–1.0473，连非法的镜像写一起删才 1.0663，仍低于 1.0927）、M=8 decode GEMM 的零 DRAM 上限 205 GFLOP/s 而门要 200.7 GFLOP/s + 50.1 GB/s 同时成立、拷贝与分配全家上界 1.0306（三个可落地候选合起来只有 1.0164）、采样路径全在 M=1 而计时 case 是 M=8（上界 1.00000）。y7 只改断言（`_assert_pristine` 钉的是「处女 runner」而不是「bail 未改动」，所以正确代码在脏起点上反而不满足它，而全量清空五个字段的回归恰好落在那些常量上），本轮不选它是因为优先级低于证据链自身的洞。y8 的 `RELEASE_STANDARD.md:430` 正解是给 772 这句加时间限定（`今天数` → `修这条时（PERF_TREND.md #773）数`），而不是把数字追成 1297——ledger 只追加，任何字面量在下一个 ledger 写入前就过期（本轮实测 1296→1297 只隔 1.5 分钟）。"
+}

@@ -1,0 +1,76 @@
+{
+ "schema_version": 1,
+ "run_id": "165005",
+ "created_at": "2026-12-20T16:55:51+0800",
+ "branch": "bench-dev-improved-165005-agent1",
+ "proposal_id": "gate-golden-set-165005",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:gate-golden-set-165005",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+ "notes": "fifty-sixth reader arm binds the golden set to the tree: comparison.json's accuracy block records golden_sha256, the digest of the expected outputs a gate was scored against, so editing benchmarks/golden/golden.json after a gate ran leaves a 12/12 that describes answers nothing scored. 72 archives record a digest and all 72 are the bytes of the one golden file (654aaf2a...). Suite 1859 tests (+15; pre-publish 1858 green with the receiptless census case red until this row lands). Three sibling relations were measured and refused: a pytest artifact filing its scope under its own run id (2 of 32 name another round's file), a no_gate artifact listing its refusals (1350 of 1368 record none), and a published slice being green (160143 published with failed 1).",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/165005/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_unread_variable"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "d8312d2097ec20ad49cc8196106cf5ba15bcb80d",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_golden_set.py",
+  "benchmarks/results/gates/165005/proposals.json",
+  "benchmarks/results/gates/165005/proposals_decision.json",
+  "benchmarks/results/gates/165005/no_gate.json",
+  "benchmarks/results/gates/165005/pytest.json",
+  "benchmarks/ledger/165005.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/165005/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope165005.txt)",
+  "passed": 1859,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": {
+   "passed": 1844,
+   "failed": 0
+  }
+ },
+ "one_variable": "a fifty-sixth reader arm: a gate must certify the golden set the tree actually holds. No timed file is read or written."
+}

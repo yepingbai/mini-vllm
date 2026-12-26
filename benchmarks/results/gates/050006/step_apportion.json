@@ -1,0 +1,72 @@
+{
+ "cycle": "050006",
+ "kind": "instrument_probe",
+ "title": "Where the batch-1 step goes, on the gate's own engine config: the engine adds 0.1 ms and the forward is 65.3 ms.",
+ "method": "step_split.py / step_split2.py build the exact engine benchmarks/bench_gate.py builds (max_model_len 2048, max_num_seqs 16, max_num_batched_tokens 2048, kvcache_block_size 32, num_kvcache_blocks 256, enforce_eager, prefix caching on) and drive the golden decode_b1 prompt ids through engine.step(). run_model and run are wrapped with perf_counter, so mini_vllm is unmodified and no profiler is involved (cProfile was shown 3.55x wrong at 044001).",
+ "runs": [
+  {
+   "cfg": "gate defaults",
+   "step_median_ms": 65.9,
+   "run_median_ms": 65.8,
+   "fwd_median_ms": 65.3,
+   "engine_overhead_ms": 0.1,
+   "decode_tok_s": 12.35,
+   "loadavg": [
+    "4.62",
+    "5.19",
+    "5.39"
+   ]
+  },
+  {
+   "cfg": "enable_prefix_caching=false",
+   "step_median_ms": 60.7,
+   "fwd_median_ms": 60.1,
+   "decode_tok_s": 11.87,
+   "loadavg": [
+    "5.44",
+    "5.32",
+    "5.42"
+   ]
+  },
+  {
+   "cfg": "reference: LLM.generate path (043003/044001 probe)",
+   "step_median_ms": 50.8,
+   "decode_tok_s": 18.3,
+   "note": "different construction path, same tree, same 8 threads, same 128-token prompt length"
+  }
+ ],
+ "findings": [
+  {
+   "id": "F1",
+   "claim": "there is no engine-side per-step bookkeeping to reclaim",
+   "data": {
+    "step_ms": 65.9,
+    "runner_run_ms": 65.8,
+    "forward_ms": 65.3
+   },
+   "verdict": "engine.step() - runner.run = 0.1 ms over 48 steps. Scheduling, prepare_decode, sampling and the output plumbing together cost a tenth of a millisecond, so 042106's 'per-step request bookkeeping' hypothesis and the counters pre-registered to chase it are both dead. 100% of the b1 step is run_model."
+  },
+  {
+   "id": "F2",
+   "claim": "the dense KV mirror costs 5.2 ms of the b1 step and buys nothing there",
+   "data": {
+    "mirror_on_fwd_ms": 65.3,
+    "mirror_off_fwd_ms": 60.1,
+    "delta_ms": 5.2
+   },
+   "verdict": "Turning prefix caching -- hence the dense mirror -- off drops the b1 forward from 65.3 to 60.1 ms. The mirror exists to let batched decode skip the paged gather, and `_naive_decode`'s batch==1 branch reads `_cache_view(k_cache, ...)` directly, so at b1 the mirror is written and never read: pure waste worth ~8% of the step. NOT built this round (see risk)."
+  },
+  {
+   "id": "F3",
+   "claim": "a second, larger term is construction-path dependent",
+   "data": {
+    "gate_engine_fwd_ms": 60.1,
+    "llm_forward_ms": 50.8,
+    "gap_ms": 9.3
+   },
+   "verdict": "Even with the mirror off, the gate's engine forward is 60.1 ms where the LLM construction path reports 50.8 ms for the same model, threads and prompt length. The gap is not scheduling (F1) and not the mirror (F2), so it is a config/state difference between the two constructions -- largest remaining suspects are num_kvcache_blocks=256 (about 1.17 GB of equally-live cache pages) and block_size=32. This is the 042106 'residual' relocated into run_model; it is worth ~15% of b1 if it can be removed."
+  }
+ ],
+ "risk_that_blocked_the_build": "Suppressing mirror writes at b1 is not safe as a one-line change: a sequence decoded at batch 1 and batched later would then find stale mirror rows, and the batched `_naive_decode` branch reads the mirror without re-checking freshness. A correct version must either re-sync the mirror when a step's batch grows, or key the plan on the batch the sequence will see; that is a design decision, not a two-minute edit, and a wrong version silently produces plausible but incorrect tokens. Recorded as a build for the next round with that constraint stated up front.",
+ "implication": "b1 has real headroom after all: 5.2 ms is provably wasted and the remaining 9.3 ms is measurable but unattributed. Both are inside run_model, not the engine, which reverses 044001's 'b1 is purely at the DRAM roofline' -- 65.3 ms for 2.38 GB is 36.4 GB/s, well under the 47 GB/s the LLM path already achieves on the same weights."
+}

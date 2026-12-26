@@ -1,0 +1,23 @@
+{
+ "steps": 15,
+ "b1_step_ms": 55.9,
+ "forward_ms": 55.87,
+ "instrumented_total_ms": 52.39,
+ "unaccounted_ms": 3.48,
+ "parts_ms": {
+  "linear_small": 28.15,
+  "head": 10.76,
+  "attention": 5.39,
+  "rmsnorm": 4.87,
+  "rope": 2.51,
+  "silu_mul": 0.71
+ },
+ "calls_per_step": {
+  "rmsnorm": 113.0,
+  "linear_small": 112.0,
+  "rope": 28.0,
+  "attention": 28.0,
+  "silu_mul": 28.0,
+  "head": 1.0
+ }
+}

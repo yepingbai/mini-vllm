@@ -1,0 +1,38 @@
+{
+  "approved": {
+    "id": "172458-p1",
+    "landed": {
+      "commit": "44360db45",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_no_gate_metrics.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    },
+    "title": "no_gate 台账行不许带测量块"
+  },
+  "base_sha": "fb66de2cd8eecb26ab818a66f046c6d55acf04aa",
+  "branch": "bench-dev-improved-172458-agent1",
+  "cycle": "172458",
+  "decided_at": "2026-12-24T17:25:25+08:00",
+  "filed": [
+    "172458-p1",
+    "172458-p2",
+    "172458-p3"
+  ],
+  "lane_count": 3,
+  "one_variable": true,
+  "rejected": [
+    {
+      "id": "172458-p2",
+      "reason": "既有臂 _landed_files_are_declared_by_the_round_unbound 已读同一 variable 的另一侧"
+    },
+    {
+      "id": "172458-p3",
+      "reason": "accepted 仅 11 行，样本不足以立臂"
+    }
+  ],
+  "run_id": "172458",
+  "tl_approval": "APPROVED:172458-p1",
+  "tl_signoff": "APPROVED"
+}

@@ -1,0 +1,27 @@
+{
+  "run_id": "111720",
+  "scope_file": "/tmp/scope111720.txt",
+  "files": 189,
+  "command": "python -m pytest $(cat /tmp/scope111720.txt) -q",
+  "baseline": {
+    "passed": 2781
+  },
+  "predicted": {
+    "passed": 2799
+  },
+  "passed": 2799,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "pre-publish: previous slice (188 files, 2781) plus the new module (+18).",
+  "published": {
+    "final_head": "72ed6647d91fda0b32f6d1924670a1e3d059a18d",
+    "final_tree": "3b331a7b2b6159af0458d1d14f1ab5397aed1562",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-111720-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

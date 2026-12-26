@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "一次门禁会写三套环境指纹（run_gate 的 provenance、顶层 loadavg、bench_gate 的 env_payload），从没验证过哪一套真的进了归档。",
+  "id": "env-fingerprint-survival",
+  "measured": "69 份 comparison.json 里：顶层 loadavg 69、provenance 60（argv/gate_script_sha256/python_version/torch_version/platform/cpu_count 各 60）、provenance.env_start/env_end 只 12、bench_gate.env_payload 全 7 键 0、config.omp/mkl/interop 0、config.threads 69；956 行台账里 17 行提到 env_start；65 份 raw.json 里 0 份含 bench 的 env。",
+  "variable": "文档：§7.127 环境指纹存活率普查",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "顶层 loadavg 能不能单独证明窗口期负载。",
+  "id": "env-fingerprint-survival-w2",
+  "measured": "不能：`:721` 只在全部轮次之后采一次，是结尾值；start 在 :598，只写进 provenance，而 4/5 的记录没有 provenance。",
+  "variable": "文档：§7.127（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "bench_gate 的 loadavg 成对采样有没有用。",
+  "id": "env-fingerprint-survival-w3",
+  "measured": "没用：bench_gate.py:268-269 两行写在同一个 dict 字面量里，两次读 /proc/loadavg 间隔微秒级，几乎恒等，且整块从不进归档。",
+  "variable": "文档：§7.127（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "哪些字段是彻底死掉的。",
+  "id": "env-fingerprint-survival-w4",
+  "measured": "bench_gate.env_payload 的 7 个键（0/69、0/65）与 config.omp/mkl/interop（0/69）；子进程退出后那份输出就没了。",
+  "variable": "文档：§7.127（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "provenance 本身可不可靠。",
+  "id": "env-fingerprint-survival-w5",
+  "measured": "可靠：60 份里 6 个字段 100% 齐全，argv 可反查命令行、gate_script_sha256 能定位门槛脚本版本；9 份老 schema 没有它。",
+  "variable": "文档：§7.127（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "RELEASE_STANDARD 的'开始/结束 loadavg'要求兑现了多少。",
+  "id": "env-fingerprint-survival-w6",
+  "measured": "落到 provenance.env_start/env_end 上，只有 12/60 份 gate 记录有，不到五分之一。",
+  "variable": "文档：§7.127（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "这些环境字段有没有读方。",
+  "id": "env-fingerprint-survival-w7",
+  "measured": "没有：scripts/ 与 tests/ 里 0 个读 provenance.env_start 的地方，归档字段目前只给人看。",
+  "variable": "文档：§7.127（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "threads 这类关键参数会不会也因为两套写成而不一致。",
+  "id": "env-fingerprint-survival-w8",
+  "measured": "不会：bench_gate.py:70 的 THREADS = ARGS.threads，run_gate 在 :472/:766 显式传 --threads，config.threads 69/69 与实际一致。",
+  "variable": "文档：§7.127（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

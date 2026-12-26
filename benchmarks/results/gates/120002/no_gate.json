@@ -1,0 +1,47 @@
+{
+ "cycle": "120002",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-120002-agent1",
+ "base_sha": "1ea88b5",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a suite artifact's new-test list must name files in the tree",
+ "one_variable": "whether every file a cycle's pytest.json lists under new_tests still exists in the tree -- six tests covering a missing file, a present file, a path with no node id, entries that spell no path, a non-list new_tests and a tree without a gates directory, no measurement.",
+ "reason": "whether every file a cycle's pytest.json lists under new_tests still exists in the tree -- six tests covering a missing file, a present file, a path with no node id, entries that spell no path, a non-list new_tests and a tree without a gates directory, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "120002-new-test-files-exist"
+  ],
+  "approved": "120002-new-test-files-exist",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/120002/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_new_test_files.py",
+  "benchmarks/results/gates/120002/proposals_decision.json",
+  "benchmarks/results/gates/120002/pytest.json",
+  "benchmarks/results/gates/120002/no_gate.json",
+  ".orchestrator/proposals/120002/",
+  "benchmarks/ledger/120002.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/120002/pytest.json",
+  "baseline": 1695,
+  "passed": 1701,
+  "failed": 0,
+  "delta": 6,
+  "raw": "1701 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-120002-agent1 with the new-test-file arm in place (1701 = 1695 baseline + 6 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/120002/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started."
+}

@@ -1,0 +1,65 @@
+{
+ "run_id": "135321",
+ "agent": "agent1",
+ "base_sha": "98fe3db5fd6e1a63c6f8c9486e3d32428df9f089",
+ "proposals": [
+  {
+   "id": "gate-round-index-135321",
+   "lane": "read-only-checker",
+   "claim": "a round's recorded perf_index is the cube root of its own three case ratios, so the four-round median is a median of measurements",
+   "measured": {
+    "archived_comparison_files": 74,
+    "round_records_with_all_three_cases": 296,
+    "rounds_whose_index_its_ratios_do_not_produce": 0,
+    "largest_relative_gap": 0.0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_index.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/gates/*/comparison.json"
+  },
+  {
+   "id": "round-start-order-alternates",
+   "lane": "read-only-checker",
+   "claim": "a gate alternates its per-round start order so first-mover bias cancels",
+   "measured": {
+    "files": 74,
+    "files_that_alternate_every_round": 0,
+    "start_order_tally": {
+     "baseline-first": 148,
+     "candidate-first": 148
+    }
+   },
+   "outcome": "rejected",
+   "note": "0 of 74 alternate round by round, so the archive never encoded alternation as a rule; the tally is exactly balanced instead, and an arm would demand a shape the engine has never produced"
+  },
+  {
+   "id": "metrics-ratio-is-round-median",
+   "lane": "read-only-checker",
+   "claim": "the metrics ratio a gate reports equals the median of its per-round ratios",
+   "measured": {
+    "pairs": 148,
+    "mismatches": 148
+   },
+   "outcome": "rejected",
+   "note": "the reported ratio is pooled over samples while the round value is a per-round ratio, so all 148 pairs differ; equality is not the relation"
+  },
+  {
+   "id": "round-order-vocabulary",
+   "lane": "read-only-checker",
+   "claim": "a round's order label is one of the two orders the engine runs",
+   "measured": {
+    "round_records": 296,
+    "values": [
+     "ABBA",
+     "BAAB"
+    ],
+    "files": 74
+   },
+   "outcome": "rejected",
+   "note": "clean, but it pins a two-word label the config already states, and the estimate does not depend on which of the two a round used"
+  }
+ ]
+}

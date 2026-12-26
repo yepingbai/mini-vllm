@@ -1,0 +1,8 @@
+{
+  "cmd": "python -m pytest -q",
+  "summary": "468 passed, 1 warning in 14.17s",
+  "passed": 468,
+  "failed": 0,
+  "duration_s": 14.17,
+  "note": "corrected: this file said 472 passed, which mixed in 4 pins added to the suite after this cycle ran. 468 is the count recorded by the run itself (test_suite.duration_s 14.17 s matches)."
+}

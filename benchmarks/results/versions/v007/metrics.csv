@@ -1,0 +1,4 @@
+case,label,unit,baseline,candidate,ratio_vs_baseline,note
+decode_b1,B1 decode,tok/s,15.2293,16.2659,1.0681,higher_is_better
+decode_b8,B8 decode,tok/s,70.1832,72.1503,1.0280,higher_is_better
+prefill_512,prefill 512 TTFT,ms,1350.1885,1336.4278,1.0103,lower_is_better

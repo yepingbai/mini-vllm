@@ -1,0 +1,28 @@
+{
+ "run_id": "011019",
+ "branch": "bench-dev-improved-011019-agent1",
+ "proposals": [
+  {
+   "id": "011019-reader-round-index-arithmetic",
+   "lane": "lane1-readonly-reader",
+   "outcome": "rejected",
+   "title": "a round's perf_index is the cube root of its own ratios",
+   "why": "Already armed: line 2407 recomputes each round's geometric mean. Measured anyway -- 296 rounds across 74 gates, zero deviation -- so there is nothing left to add.",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "011019-reader-dirty-twin",
+   "lane": "lane1-readonly-reader",
+   "outcome": "rejected",
+   "title": "the accuracy run's dirty flag matches the perf block's",
+   "why": "Measured 72 gates: 32 disagree, and they are honest -- a gate may time a clean tree and then score the model on a dirty one. Arming it would mean grandfathering 32 of 72 gates, which makes the rule say nothing.",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  }
+ ]
+}

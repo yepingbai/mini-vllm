@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "run_id": "165036",
+ "created_at": "2026-12-19T16:51:58+0800",
+ "branch": "bench-dev-improved-165036-agent1",
+ "proposal_id": "errata-reader",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:errata-reader",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling, zero tok/s. The ledger's errata field is its correction of record (3 rows, 4 entries) and no reader opened it; the round reads target/claim/defect structurally and resolves any cited runbook section in both heading schemes, judging no wording.",
+ "notes": "Round started from a question about the field rather than a lever: `errata` is where a published row says 'this sentence was false' without rewriting it (append-only), three rows carry it in four entries, and both checkers are silent on it. Read structurally: target/claim/defect as non-empty text, truthy supersedes_not_rewrites, cited runbook section must exist as a heading under either scheme. The wording rule was tried first and dropped -- 122003's first entry refutes by file count and grep result and never says 'false', so demanding the word would red a real correction, the same false-positive shape the neighbouring readers had to back out of. Nothing judges whether a correction is right; that stays the author's claim. Same close shape as the last five rounds: artifact complete before the full-suite run (7.553.1), no gate, construction f5d21c7e at 16:51:51 inside the box.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/165036/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "165036",
+ "base_sha": "4e673a97",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_errata.py",
+  "benchmarks/ledger/165036.json",
+  "benchmarks/results/gates/165036/proposals.json",
+  "benchmarks/results/gates/165036/proposals_decision.json",
+  "benchmarks/results/gates/165036/no_gate.json",
+  "benchmarks/results/gates/165036/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/165036/pytest.json",
+  "command": "python -m pytest -q <41 files>",
+  "passed": 562,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 549
+ },
+ "one_variable": "the ledger's errata field is read structurally instead of not at all: 4 entries in 3 rows, cited runbook sections resolved against both heading schemes, and the defect's wording left to its author"
+}

@@ -1,0 +1,37 @@
+{
+ "cycle": "203003",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-203003-agent1",
+ "base_sha": "4fdfe10",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the proposal a gate dir reports approved must be the one it filed and the one its ledger row files",
+ "one_variable": "whether the proposal a gate dir reports approved is the proposal its own filing record lists and the proposal its ledger row files: the arm reads benchmarks/results/gates/<cycle>/proposals_decision.json's proposals.filed / proposals.approved and requires approved to be one of filed and to equal benchmarks/ledger/<cycle>.json's proposal_id, skipping dirs in the older format that state no approved id; A10 walks a row to the artifact path and A6 checks the paths resolve, but nothing re-reads the identity the artifact commits to, so a dir could credit one proposal while its row files another; 34 claims, 34 matching, 0 drift; 8 tests; no measurement",
+ "reason": "whether the proposal a gate dir reports approved is the proposal its own filing record lists and the proposal its ledger row files: the arm reads benchmarks/results/gates/<cycle>/proposals_decision.json's proposals.filed / proposals.approved and requires approved to be one of filed and to equal benchmarks/ledger/<cycle>.json's proposal_id, skipping dirs in the older format that state no approved id; A10 walks a row to the artifact path and A6 checks the paths resolve, but nothing re-reads the identity the artifact commits to, so a dir could credit one proposal while its row files another; 34 claims, 34 matching, 0 drift; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_proposal_decision_binding.py",
+  "benchmarks/results/gates/203003/proposals_decision.json",
+  "benchmarks/results/gates/203003/pytest.json",
+  "benchmarks/results/gates/203003/no_gate.json",
+  ".orchestrator/proposals/203003/",
+  "benchmarks/ledger/203003.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/203003/pytest.json",
+  "baseline": 2079,
+  "passed": 2087,
+  "failed": 0,
+  "delta": 8,
+  "raw": "2087 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-203003-agent1 with the proposal-decision-binding arm in place (2087 = 2079 baseline, which already carries A77-A107, + 8 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. Every gate dir and ledger row the arm reads was left untouched.",
+ "note": "release-safety lane: every recent gate dir's approved proposal still matches its own filed list and its ledger row's proposal_id -- 34 claims, 34 matching, 0 drift."
+}

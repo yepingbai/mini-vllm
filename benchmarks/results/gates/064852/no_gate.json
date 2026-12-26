@@ -1,0 +1,43 @@
+{
+ "approved_proposal": "064852-assert-guard",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "70584ede",
+ "branch": "bench-dev-improved-064852-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "scripts/run_gate.py",
+  "tests/test_check_evidence_assert_guard.py",
+  "benchmarks/ledger/064852.json",
+  "benchmarks/results/gates/064852/no_gate.json",
+  "benchmarks/results/gates/064852/proposals_decision.json",
+  "benchmarks/results/gates/064852/pytest.json"
+ ],
+ "cycle": "064852",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A295, which rejects assert as a guard anywhere under scripts/, because -O erases an assert and leaves the guard silently absent; the two remaining asserts were the pipe checks in scripts/run_gate.py, which now raise RuntimeError instead, so a gate started with PYTHONOPTIMIZE set fails loudly instead of writing to a missing pipe; no timed path is touched",
+ "one_variable": "assert-guard",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/064852/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/064852/pytest.json",
+  "baseline": 4223,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A295",
+  "passed": true,
+  "raw": "4237 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

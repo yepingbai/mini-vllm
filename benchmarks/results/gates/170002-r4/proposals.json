@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "CI 两条 workflow 一共 198 行，scripts/ 下 10 个脚本只有 run_gate.py 会被 CI 跑到",
+  "id": "ci-workflow-script-coverage",
+  "measured": "作为 §7.131 主结论",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.131 文本（只读归档，不改评测口径）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "perf-gate.yml 的 rounds 默认 2，本地与 run_gate.py 默认都是 4，是 9 个设置里唯一漂移",
+  "id": "ci-workflow-script-coverage-w2",
+  "measured": "作为 §7.131 门禁参数对比",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.131 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "ci.yml 的 harness 用 256/16/32/max-tokens 8 的极小几何，与门禁 2048/32/256 完全不同",
+  "id": "ci-workflow-script-coverage-w3",
+  "measured": "作为 §7.131 几何对照",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.131 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "ci-harness-claims 校验 ci.yml 的 25 条断言全部成立，workflow-gate-settings 读 9 个设置 1 个漂移",
+  "id": "ci-workflow-script-coverage-w4",
+  "measured": "作为 §7.131 机器校验边界",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.131 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "ci.yml 矩阵覆盖 py3.10/3.11/3.12，perf-gate.yml 不指定 Python 版本",
+  "id": "ci-workflow-script-coverage-w5",
+  "measured": "作为 §7.131 运行环境行",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.131 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "ci.yml:65 跑 pytest -v --durations=10，perf-gate.yml:44 跑 pytest -q，本地门禁是第三套",
+  "id": "ci-workflow-script-coverage-w6",
+  "measured": "作为 §7.131 单测行",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.131 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "CI 绿不代表 395 条证据告警基线与 ledger 行被检查过，这些脚本都不在 CI 里",
+  "id": "ci-workflow-script-coverage-w7",
+  "measured": "作为 §7.131 差异结论",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.131 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "perf-gate.yml 需要自托管 runner，无 runner 时 job 排队而非失败",
+  "id": "ci-workflow-script-coverage-w8",
+  "measured": "作为 §7.131 第 3 条 caveat",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.131 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

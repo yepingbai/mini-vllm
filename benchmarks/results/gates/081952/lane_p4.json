@@ -1,0 +1,25 @@
+{
+ "id": "081952-y4",
+ "lane": "y4-published-sha-reachability",
+ "verdict": "PROPOSABLE (deferred)",
+ "hypothesis": "`landed.commit` records the cycle-branch sha, and the branch is cherry-picked onto prerelease, so the recorded sha is never reachable from the publish ref: 080507's artifacts cite 6d4254a8, prerelease carries 4642fef8, and `git branch --contains 6d4254a8` names only the local cycle branch.",
+ "single_variable": "Would be: one guard or rewrite in scripts/prelease_publish.py tying a recorded sha to the publish ref.",
+ "files": [
+  "scripts/prelease_publish.py"
+ ],
+ "expected_effect": "A reader following a recorded sha lands on the shipped change instead of nothing.",
+ "risk": "Medium: the two-commit pattern (code commit, then artifacts citing it) must keep working, and the publisher runs before the cherry-pick.",
+ "test_plan": "Fixture: an unreachable recorded sha is refused or rewritten to the cherry-picked equivalent; the reachable case passes.",
+ "ceiling_estimate": "perf_index_max 1.000 (publisher only).",
+ "measurements": {
+  "recorded": "6d4254a8",
+  "on_prerelease": "4642fef8"
+ },
+ "evidence": [
+  "benchmarks/results/gates/080507/proposals_decision.json",
+  "git branch --contains 6d4254a8"
+ ],
+ "patch_sketch": "`git merge-base --is-ancestor <sha> <ref>` before the freeze, with the cherry-pick rewrite as repair.",
+ "red_first": "Measured: `git merge-base --is-ancestor 6d4254a8 origin/prerelease` exits 1.",
+ "transcribed": false
+}

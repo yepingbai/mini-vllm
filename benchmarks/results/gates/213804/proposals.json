@@ -1,0 +1,40 @@
+{
+ "run_id": "213804",
+ "cycle": "213804",
+ "branch": "bench-dev-improved-213804-agent1",
+ "filed_at": "2026-12-22T21:40:42+08:00",
+ "proposals": [
+  {
+   "id": "213804-p1",
+   "lane": "correctness",
+   "title": "A gate directory named like a cycle must be a row the ledger files",
+   "why": "every arm walks from the row to its evidence; nothing asked whether an evidence directory has a row, so a run whose row was lost or renamed is invisible to every reader that walks the rows -- and the arm it replaces read the same pytest file list as the existing scope arm",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_dirs_are_rows_the_ledger_files.py",
+    "tests/test_check_release_state_pytest_suite_names_files_the_archive_holds.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "213804-p2",
+   "lane": "performance",
+   "title": "Batch the attention scores in the prefill path",
+   "why": "one fewer pass over the K cache per layer",
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "213804-p3",
+   "lane": "correctness",
+   "title": "Require every dashboard tile to restate its cycle",
+   "why": "a tile whose cycle is implicit cannot be audited",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  }
+ ]
+}

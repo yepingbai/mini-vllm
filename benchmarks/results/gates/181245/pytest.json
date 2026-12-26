@@ -1,0 +1,19 @@
+{
+ "artifact": "benchmarks/results/gates/181245/pytest.json",
+ "command": "python -m pytest -q tests/test_make_report.py",
+ "errors": 0,
+ "failed": 0,
+ "passed": 88,
+ "result": "88 passed in 0.48s",
+ "skipped": 0,
+ "suite_size": 88,
+ "summary": "88 passed in 0.48s",
+ "published": {
+  "final_head": "5f7064a801277d1475b672a564548609afbf05c5",
+  "final_tree": "65ccc2706a1ea59cf8f9b03c6ba46f2f0ed55d9e",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-181245-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

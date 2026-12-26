@@ -1,0 +1,57 @@
+{
+ "approved_proposal": "the agreement a row is refused on must be its own cases' tokens",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "3f1f985",
+ "branch": "bench-dev-improved-005001-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "README.md",
+  "tests/test_check_evidence_token_agreement.py",
+  "benchmarks/results/gates/005001-r2/proposals_decision.json",
+  "benchmarks/results/gates/005001-r2/pytest.json",
+  "benchmarks/results/gates/005001-r2/no_gate.json",
+  ".orchestrator/proposals/005001-r2/",
+  "benchmarks/ledger/005001-r2.json"
+ ],
+ "cycle": "005001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: every accuracy file's stated ratio follows from its own ids -- 122 files, 122 holding, 0 not.",
+ "one_variable": "whether accuracy.json token_agreement equals the per-token agreement recomputed from the expected/actual token ids stored in the same file: token_agreement is the number record_ledger.accuracy_gate() refuses a row on and the number read beside the 12/12 claim, and while A67 checks each case's exact flag and first_mismatch against the ids in the same row it explicitly leaves token_agreement alone, so the value that decides whether a version may land is the only one in the file nothing re-derives -- a clean run whose scalar was copied from another arm, or scaled to 1.0, reads as a pass while the ids beside it disagree. The arm recomputes it (matching positions over the summed shorter length of each case); 122 accuracy files state a ratio, 122 follow from their ids, 0 do not; 8 tests; no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "005001-r2-token-agreement",
+  "approved_round": "release-safety",
+  "filed": [
+   "005001-r2-token-agreement"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "each case's exact flag and first_mismatch index: already owned by A67.",
+   "expected_token_ids against the frozen golden: already owned by A68.",
+   "the sample's median on both axes, its CV and the decode dual throughput: landed in 002006 (A128), 003003 (A129), 004002 (A130) and earlier as A66.",
+   "out_tok_s against decode_tok_s and ttft_p50_ms: measured, no closed form reproduces out_tok_s in any of the 69 archived comparisons, so there is no identity to assert.",
+   "comparison.json against no_gate.json: measured, the 69 dirs carrying a comparison.json carry no no_gate.json, so that pair never exists in the archive.",
+   "a cycle's new_tests against its own changed_files: landed in 000001 as A127.",
+   "row created_at against the clock time in its run_id: measured in 001001, two midnight-crossing rows make it false.",
+   "the bundle manifest files inventory: already owned by A13_bundle_files."
+  ],
+  "record": "benchmarks/results/gates/005001-r2/proposals_decision.json"
+ },
+ "reason": "whether accuracy.json token_agreement equals the per-token agreement recomputed from the expected/actual token ids stored in the same file: token_agreement is the number record_ledger.accuracy_gate() refuses a row on and the number read beside the 12/12 claim, and while A67 checks each case's exact flag and first_mismatch against the ids in the same row it explicitly leaves token_agreement alone, so the value that decides whether a version may land is the only one in the file nothing re-derives -- a clean run whose scalar was copied from another arm, or scaled to 1.0, reads as a pass while the ids beside it disagree. The arm recomputes it (matching positions over the summed shorter length of each case); 122 accuracy files state a ratio, 122 follow from their ids, 0 do not; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/005001-r2/pytest.json",
+  "baseline": 2264,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-005001-r2-agent1 with the token-agreement arm in place (2272 = 2264 baseline, which already carries A77-A130, + 8 new tests).",
+  "passed": 2272,
+  "raw": "2272 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched scripts/check_evidence.py and one new test file; the only other edit is one README number, which A119 requires to follow the collected count. git status --porcelain otherwise shows this cycle's gate artifacts, the ledger row and the gitignored proposal dir. No engine, gate, golden case or benchmark harness file was written.",
+ "timed_path_untouched": true
+}

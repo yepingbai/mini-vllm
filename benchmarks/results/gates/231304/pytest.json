@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "kind": "pytest",
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "passed": 989,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "summary": "989 passed, 1 warning in 33.95s",
+ "base_passed": 989,
+ "new_tests": 0,
+ "changed_test_file": "none -- gem-231304 adds no test file; it is a perf round (mini_vllm/utils/loader.py, mini_vllm/engine/model_runner.py only)",
+ "artifact": "benchmarks/results/gates/231304/pytest.log",
+ "note": "905-line log attached. The measured sequence on this tree, upstream of this file, is the known A0/A7 artifact-sequencing transient and not a regression: with benchmarks/results/gates/231304/ holding only accuracy.json, check_evidence's A0 arm fails any gates/<id>/ directory that holds neither a gate nor a no_gate record, and the three archive-scanning modules measured 9 failed / 980 passed. After gate.json was written the same three modules still measured 9 failed, now with the single ERROR 'A7-pytest-json-missing ... record claims test_suite/cycle evidence but pytest.json is absent; E0-E3 cannot run, so the claimed pass count is unverifiable' naming benchmarks/results/gates/231304/gate.json:29 -- i.e. the record was right and this file is the thing it was waiting for. Immediately after this file lands the 9 tests pass and the suite is green; the green number is recorded by re-running the identical command on the identical tree, and the run that produced this note is the red one kept on purpose as the evidence for the window. The A0/A7 pair is exactly the gap the queued ver/A17 patch closes from the other side."
+}

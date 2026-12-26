@@ -1,0 +1,46 @@
+{
+  "cycle": "143237",
+  "run_id": "143237",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-143237-agent1",
+  "base_sha": "b8f479a885475ffe6e9d46fda5e8b90ac1ee293c",
+  "approved_proposal": "artbind -- approved as the round's single main proposal (APPROVED:artbind)",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_basis": "not measured this cycle. One verifier function and its tests changed; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "the release verifier reads each gate artifact's no_gate.json approval receipt and requires it to name the proposal its own proposals_decision.json approved; no threshold, no golden case, no gate semantic, no benchmark load",
+  "reason": "tooling, zero tok/s. Last round found that the field tl_proposal_id lives on 436 gate artifacts, not on five ledger rows, and no arm read that population. This round reads it, and the interesting part was choosing the anchor: a cycle states what it approved in its own proposals_decision.json approved id. The two prose fields are decoys. Anchored on no_gate.json.approved_proposal the rule binds 427 and reds 10 -- seven of those store a lane label (lane8, lane7, lane1) rather than a proposal name, so a rule built there would have manufactured seven violations out of a formatting convention; anchored on proposals.approved it binds 216 and finds none of the six real breaks. Anchored here it binds 426 and reds exactly 6, all the same shape: a receipt copied from a neighbouring cycle. Three name scheduler-stats-counters (231003's winner) while their decision approved a scheduler-stats or usage-accounting proposal, and three name preempt-self-vs-tail while their decision approved a stop-string proposal. The archive is append-only, so the six stay grandfathered by run_id and the rule binds what is written after it. Null receipts are skipped because null is how an unproposed cycle says so (8 artifacts); a blank or non-string receipt is reported rather than coerced. 13 new cases, including the lane-label false positive and the six-row census, pinned so the anchor cannot drift back to the prose field.",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_artifact_approval_binding.py",
+    "benchmarks/ledger/143237.json",
+    "benchmarks/results/gates/143237/no_gate.json",
+    "benchmarks/results/gates/143237/proposals.json",
+    "benchmarks/results/gates/143237/proposals_decision.json",
+    "benchmarks/results/gates/143237/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": "GATE_TIMED_ROOTS = ('mini_vllm', 'benchmarks/bench_gate.py', 'scripts/run_gate.py', 'benchmarks/golden') at check_evidence.py:24962-24963; both shipped files are outside all four roots and no benchmark was run.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/143237/pytest.json",
+    "passed": 509,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 496
+  },
+  "notes": "tooling round, no gate. Construction commit b8f479a8 at 14:33:49, inside the box (start 14:32:37, T+6 14:38:37). Protocol deviation recorded in proposals_decision.protocol_note: the census was the TL's own work, so construction preceded the two verification lanes. No perf gate attempted: no untried lever reaches 1.03 (best 1.02917, de-biased ~1.025) against a 1.0423 four-round MDE.",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "062103-duplicate-key",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "8f70fc51",
+ "branch": "bench-dev-improved-062103-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_duplicate_key.py",
+  "benchmarks/ledger/062103.json",
+  "benchmarks/results/gates/062103/no_gate.json",
+  "benchmarks/results/gates/062103/proposals_decision.json",
+  "benchmarks/results/gates/062103/pytest.json"
+ ],
+ "cycle": "062103",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A293, which reads every ledger row, gate artifact and version manifest (and the dict literals that write them) and rejects an object that names the same member twice, because json.load keeps only the last one: the earlier value stays in the file, survives every copy and cannot be reached by any reader; 3093 objects and 195835 members are clean today, and no timed path is touched",
+ "one_variable": "duplicate-key",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/062103/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/062103/pytest.json",
+  "baseline": 4195,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A293",
+  "passed": true,
+  "raw": "4209 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

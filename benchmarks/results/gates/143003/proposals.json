@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "954 个本地分支落在 946 个 tip 上：337 个 ahead=0，617 个挂着 1033 个互不共享的未落地提交，单分支最多 5 个",
+  "id": "branch-ahead-of-prerelease-census",
+  "measured": "refs/heads 954（950 周期 + 4 其他）；ahead 0/1/2/3/5 = 337/216/388/12/1；并集 1033 等于逐分支之和",
+  "variable": "git/branch_ahead",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "远端分支 386 条，全部是 branch ref、没有符号 HEAD",
+  "id": "branch-ahead-of-prerelease-census-w2",
+  "measured": "git for-each-ref refs/remotes/origin 得 386，symref 计数 0",
+  "variable": "git/remote_refs",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "未落地提交按日集中在 12-05 的 279 个",
+  "id": "branch-ahead-of-prerelease-census-w3",
+  "measured": "11-30 71 / 12-01 43 / 12-02 128 / 12-03 170 / 12-04 184 / 12-05 279 / 12-06 148 / 12-07 10",
+  "variable": "git/unlanded_dates",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "wip 与 bench 两类主题占未落地提交近四成",
+  "id": "branch-ahead-of-prerelease-census-w4",
+  "measured": "bench 270 + wip 114 = 384 / 1033；cycle 179、check_evidence 103、evidence 81",
+  "variable": "git/unlanded_subjects",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "12 条 accepted 周期分支里 11 条 ahead=0",
+  "id": "branch-ahead-of-prerelease-census-w5",
+  "measured": "仅 bench-dev-improved-172002-r2-agent1 为 ahead=2；dash-live-cycles 0、attn-kv-015004-backup 1",
+  "variable": "git/accepted_branches",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "7 个 tip sha 被多分支共用，其一为当前 prerelease tip",
+  "id": "branch-ahead-of-prerelease-census-w6",
+  "measured": "f4dec17a 被 3 个分支指着；另 6 个各被 2 个分支指着",
+  "variable": "git/shared_tips",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "本地 prerelease 与上一轮推送的 HEAD 一致，ahead 口径可信",
+  "id": "branch-ahead-of-prerelease-census-w7",
+  "measured": "git rev-parse --short prerelease = f4dec17a",
+  "variable": "git/prerelease_tip",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "周期分支的正确分母是 950 而不是 954",
+  "id": "branch-ahead-of-prerelease-census-w8",
+  "measured": "非周期分支 4 条：main、prerelease、dash-live-cycles、attn-kv-015004-backup",
+  "variable": "git/branch_names",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

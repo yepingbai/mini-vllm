@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "055007",
+ "created_at": "2026-12-03T06:03:00+0800",
+ "branch": "bench-dev-improved-055007-agent1",
+ "proposal_id": "gemm-linear",
+ "agent": "agent1",
+ "tl_approval": "APPROVED_ONE",
+ "tl_signoff": "APPROVED_ONE",
+ "decision": "rejected",
+ "reason": "量化 b8 成本结构：108.4 ms/step 中 linear 57.79 ms（gate_up 23.76/qkv 15.73/down 10.59/o_proj 7.72，M=8 约 30 GB/s），其余 50.6 ms 含 LM head 与 attention。孤立微基准证明 panel8 在 M=8 已最优（plain 更慢、panel16 持平略差），改面板数不是杠杆；孤立合计约 41 ms 与 in-situ 57.79 ms 差约 17 ms 是连续小 GEMM 与 attention 的干扰。确认 b8 无逐层 KV 拷贝（8 序列 mirrored 420/paged 0，mirror [8,160,8,128]），并修正 054006 的探针错误（plan_kv_mirror 返回 None）。下一变量定为 _linear 输出写出用 out= 视图，去掉转置后 reshape 的整份复制。",
+ "notes": "证据：benchmarks/results/gates/055007/b8_breakdown.json 与三个探针。无候选代码、未跑门禁、未合并、无新版本。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/055007/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

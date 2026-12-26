@@ -1,0 +1,28 @@
+{
+  "run_id": "161215",
+  "scope_file": "/tmp/scope161215.txt",
+  "files": 293,
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope161215.txt)",
+  "baseline": {
+    "files": 292,
+    "passed": 4603
+  },
+  "predicted": {
+    "passed": 4617
+  },
+  "passed": 4617,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "4603 + 14 = 4617; the new module is the 293rd file",
+  "published": {
+    "final_head": "ba8f754af326c4b65f113718a2ab78414237bb9b",
+    "final_tree": "b99a73d6d9add0ac944ac0b518e0ccbb842fff2e",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-161215-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

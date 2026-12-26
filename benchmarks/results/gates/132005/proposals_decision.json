@@ -1,0 +1,39 @@
+{
+ "run_id": "132005",
+ "cycle": "132005",
+ "branch": "bench-dev-improved-132005-agent1",
+ "base_sha": "03684fd",
+ "lane_count": 1,
+ "filed": [
+  "132005-standard-thresholds"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "132005-standard-thresholds",
+  "kind": "release-safety",
+  "single_variable": "whether the acceptance thresholds docs/RELEASE_STANDARD.md states are the ones scripts/run_gate.py applies -- five values (perf_index, two decode floors, the prefill floor and the CV ceiling), six tests covering an agreeing document, an altered index, an altered floor, an altered CV, a document with no table and a missing code file, no measurement.",
+  "why": "docs/RELEASE_STANDARD.md states perf_index>=1.03, B1/B8>=0.98, prefill>=0.95 and CV<=0.08 in two places, and run_gate.py holds the same numbers as CASE_FLOORS plus two argparse defaults. A54 resolves the line numbers a document cites but never the values it states, so a doc edited away from the code would mislead the reviewer who reads it before approving a merge.",
+  "tl_approval": "approved as the cycle's single construction; the thresholds are the release contract and only one side was ever read.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_standard_thresholds.py"
+   ],
+   "commit": "dcf3715cef4ee4d5ac13e4f6855d1ed29e6759b8",
+   "tests_added": 6,
+   "predicate": "five thresholds stated by docs/RELEASE_STANDARD.md must equal scripts/run_gate.py's CASE_FLOORS and argparse defaults; drift is advisory",
+   "archive": "5 values compared, 5 agree, 0 drift"
+  }
+ },
+ "carried": {
+  "one-direction": "the arm reads the document and the code; it cannot tell which side is right if they part.",
+  "unstated-thresholds": "a threshold the document stops stating is skipped, so deleting the table would silence the arm rather than fail it.",
+  "artifacts-record-their-own": "comparison.json records min_perf_index/max_cv/floors verbatim; whether legacy artifacts carry all of them is a separate question.",
+  "commit-reachability": "A56 reads the spelling only; cherry-picks rewrite the SHA, so reachability stays unwitnessed."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

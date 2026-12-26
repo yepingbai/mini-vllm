@@ -1,0 +1,57 @@
+{
+ "schema_version": 1,
+ "run_id": "230001",
+ "created_at": "2026-12-02T23:06:39+0800",
+ "branch": "bench-dev-improved-230001-agent1",
+ "proposal_id": "g230001",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:g230001",
+ "tl_signoff": "APPROVED:g230001",
+ "decision": "rejected",
+ "reason": "",
+ "notes": "no_gate sentinel: gate-validity rule -- the --min-samples floor now applies to the field the gate actually compares, not only to the throughput count that collect() stores as 'samples'. No timing claimed; gate deliberately not run because the diff is reason-list logic in scripts/run_gate.py (+36) plus one test file, and mini_vllm/, benchmarks/bench_gate.py, benchmarks/golden/ and every threshold are byte-identical to a567bd4. Suite 1297 passed (1291 at v010 + 6 new tests); accuracy 12/12 exact, token_agreement 1.0000, invalid 0. Construction 78b43a5 at T+5:02, inside the rule-7 T+6min budget (one earlier red run of the new tests: the honest-run case needed explicit rounds so round-consistency did not fire). BASE-STATE FACT, recorded rather than glossed: cycle 225002's judged_sample_count_mismatch rule (1e8e9aa) is NOT in this base, because a no_gate round publishes only artifacts to prerelease and never its code, so this round's guard ships its own judged_values() helper and does not assume last round's. The two rules are siblings: 225002 closed 'the sides disagree about how many judged samples they have', 230001 closes 'both sides have too few judged samples and the floor counted the wrong field'. Findings of the round. a230001: decode attention is ~7% of a step (4.4/7.9/24.2 ms per 28-layer step at L=128/256/512) and every bit-exact lever is equal or slower -- block_size 32->128 saves 0.53 ms/step (0.4%), GQA group-splitting is bit-exact but slower (0.157->0.200, 0.282->0.334, 0.863->1.153 ms/layer), materialising the KV expansion 3-5x slower, contiguous k/v 3x slower; and an unpaired first run showed the group split 2.5x FASTER before the paired warm min-of-9 reversed it, so unpaired microbenchmarks on this 32-thread box invent wins. b230001: per-op profile of one 512-token prefill -- GEMM 28.2% over 112 calls (avg 29.4 ms) with no single GEMM near the 27 ms bar, ~70% of self time a long tail of small elementwise kernels (mul 29.0%, pow 8.4%, sum 7.3%, add 7.1%, sub 3.7%), largest named non-elementwise op RoPE's cat at 6.4% and it is one contiguous copy that must happen anyway; add_rms_forward and SiluAndMul already fused, attention softmax 3.5% -- the prefill is aggregate-elementwise-bound and the only fix is kernel fusion, which is not bit-exact under eager torch. c230001: stepping loop is 0.0057% of a step (forward 970.185 ms vs schedule 0.020 + postprocess 0.034) and the detokenizer is entirely off the gate-timed path, so there is no 3.9 ms hoist to find. d230001: interleaved decode_b8 A/B at 8/16/24 threads gives 65.05/71.95/52.40 tok/s with within-arm CV 0.216/0.446/0.275 -- the 16-thread 'win' is smaller than its own noise, prefill is flat 8 vs 16 and 13% worse at 24 because at --threads 24 platform.prefill_threads()'s widening becomes a no-op. DEFERRED PROPOSALS (construction-ready, unbuilt). e230001: body.model accepted, echoed (incl. every SSE chunk) and never validated -- 5 red rows at base (completions+chat x stream/non-stream) against GET /v1/models/<name> returning 404 on the same server; a _check_model guard before each _build_sampling_params plus reusing it in get_model makes 12/12 green and 126 create_app tests green. The lane surfaced a hard precedent: the same change already existed as api-045005 and gate 045005 rejected it at perf_index 0.994729 on pure noise (bench_gate drives the engine directly and never imports api_server), so re-filing it under the perf gate repeats a known-wrong experiment -- it needs routing as a correctness change and should cite that gate record. f230001: loader tp-span -- at W=4 a C=1 checkpoint stays bit-exact on all ranks, a C=2 checkpoint lets ranks 0-1 load the wrong window at exit 0 (Column relerr 1.5004/1.6517, Row 1.1513/1.4279) while ranks 2-3 raise; _require_tp_span in _require_exact_shape's shape-equal branch (span = world*dst_dim/ckpt_dim, accept 1 or world) turns 6 red into 12 green, keeps C=1 torch.equal at W=1/2/4, loads a real Qwen3-0.6B clean at tp=1 and tp=4, keeps 26 loader tests green, and cannot misfire because fused qkv/gate_up are refused earlier in _plan_one and embed_head already enforces rows == world*shard. CARRY QUEUE, top first: e230001 model identity (with the 045005 routing caveat), f230001 loader tp-span, 225002 asymmetric judged counts, 230001 this floor rule, 223004 JUDGED single-sourcing, 224237 detokenizer straddle, 222029 max_tokens refusal, 220932 detokenizer fix. MERGE-POLICY NOTE (unchanged): docs/RELEASE_STANDARD.md G3 requires perf_index >= 1.03 for any prerelease merge and the scheduled-cycle contract only merges a passing gate, so seven correctness rounds now sit unmerged on their own branches and each new cycle re-derives them from a base that lacks them. Historical no_gate merges exist (59f16db, a34b514, 4125a78, 1dca331, e428773), but 214206's row claims 'Merged as evidence only' while its test file is absent from prerelease. Flagged for the TL; not changed unilaterally.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/230001/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": 0
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": true,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "changed_files": [
+  "scripts/run_gate.py",
+  "tests/test_gate_judged_sample_floor.py",
+  "benchmarks/results/gates/230001/no_gate.json",
+  "benchmarks/results/gates/230001/accuracy.json",
+  "benchmarks/results/gates/230001/pytest.json",
+  "benchmarks/ledger/230001.json"
+ ]
+}

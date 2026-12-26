@@ -1,0 +1,32 @@
+{
+  "run_id": "024246",
+  "agent": "agent1",
+  "base_sha": "48c7f05c6bfc331e0b488837b518ed09801455f0",
+  "proposals": [
+    {
+      "id": "024246-reader-dashboard-cumulative-chain",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "the trend board's running product must be the product of its own points",
+      "why": "dashboard.json prints cumulative on all 1513 points and repeats it in the summary, but nothing multiplied the board's own accepted ratios to check it",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_dashboard_cumulative_is_the_product_of_its_chain.py"
+      ]
+    },
+    {
+      "id": "024246-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "decode block table selection",
+      "why": "unmeasured candidate; the perf route is exhausted this round has no room for a second variable"
+    },
+    {
+      "id": "024246-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "trace interval stamping",
+      "why": "timed-path adjacent change, cannot ride a read-only round"
+    }
+  ]
+}

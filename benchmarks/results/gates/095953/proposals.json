@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "调度器预算与生命周期账本的八条记录（只读探针，真实 Scheduler+BlockManager，合成序列 + 只做记账的 postprocess，不做前向）：（1）token 预算是硬上限（budget=8 时每步最多 8），且宁可不填满也不切第二个请求（第 1 步只收 5，剩 3 空着）；（2）max_num_seqs 把常驻请求算进去，新请求被推迟而不是挤掉老请求（3 个常驻 decode 时第 4 个 10-token 请求等待）；（3）prefill 优先整步压掉 decode（2 常驻 + 新请求那步只跑 prefill，下一步才恢复 3 条 decode）；（4）被丢弃的 decode step 走全量重预填（num_cached_tokens 清 0、块表清空、重跑 7 token），抢占计数不变；（5）被丢弃的 prefill 分块是幂等重排（重新排 8 token，num_cached_tokens 仍 0），不会重复计账；（6）抢占牺牲队尾（4 块池、2 条 8-token 序列），受害者等 6 步才拿到块重预填，num_preemptions 只加 1；（7）错误路径消息带总块数/块大小/所需块数，空调度器明确报错；Config 在构造期先拦住过小的 num_kvcache_blocks；（8）78 步随机负载（24 个随机 prompt、6 块池、4 并发）下预算/并发/块守恒/队列唯一/缓存不超长全部 0 违反，10 次抢占、24 条全部完成。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "调度器的 token 预算、max_num_seqs 计费、队头分块、掉步重排/重预填、抢占与错误路径（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "scheduler-budget-lifecycle-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

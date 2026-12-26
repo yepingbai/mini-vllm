@@ -1,0 +1,37 @@
+{
+  "run_id": "092400",
+  "cycle": "092400",
+  "branch": "bench-dev-improved-092400-agent1",
+  "base_sha": "fc285a3ac9b5429f2e7535f6e49d50f991a9967a",
+  "filed": [
+    "092400-p1",
+    "092400-p2",
+    "092400-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "092400-p1",
+    "title": "回执引用的结果行必须带着它旁边那个 passed 计数",
+    "landed": {
+      "commit": "52633dfa",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_result_line.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "092400-p2",
+      "reason": "4 处破口里 delta 根本不是我这条读法：095948/091641 的 delta=0 是「没有削弱既有断言」的意思，120420 的 delta=19 是新用例数而非 passed-baseline，字段本身一名多义，不该拿一种读法判全部历史"
+    },
+    {
+      "id": "092400-p3",
+      "reason": "只有 40 处两侧能读，180002 差 0.25s 是摘要取整与 duration_s 取精确值之差，绑定位太少"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:092400-p1",
+  "decided_at": "2026-12-23T09:26:13+08:00"
+}

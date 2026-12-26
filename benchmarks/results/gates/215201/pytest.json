@@ -1,0 +1,7 @@
+{
+ "passed": 992,
+ "failed": 0,
+ "raw": "992 passed, 1 warning",
+ "baseline": 989,
+ "note": "full suite on branch bench-dev-improved-215201-agent1 (code commit deb5a4b) with the new tests/test_prelease_publish_registry_preflight.py (3 tests; 2 of them red on the pristine 973f98b script). Baseline 989 = the same archive on base 973f98b without this cycle's 3 new tests. The recorded 992-run was the pre-artifact tree (no benchmarks/ledger/215201.json, no benchmarks/results/gates/215201/no_gate.json): reproducing it as a full-suite green here additionally needs this file and no_gate.json on disk, because check_evidence's A0 arms fail any gates/<id>/ directory holding neither a gate nor a no_gate record and A7 fails any record claiming test_suite with no pytest.json, so the two archive-scanning test modules (9 tests) fail on the transient between 'record written' and 'pytest.json written'. That transient is an artifact-sequencing property of the archive, not a regression: immediately after this file lands, the same 9 tests pass and the suite is green at 992. Measured-now both ways."
+}

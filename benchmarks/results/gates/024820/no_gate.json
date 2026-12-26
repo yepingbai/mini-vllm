@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "024820-a52-warn-coverage",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "37211dca",
+ "branch": "bench-dev-improved-024820-agent1",
+ "changed_files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/ledger/024820.json",
+  "benchmarks/results/gates/024820/no_gate.json",
+  "benchmarks/results/gates/024820/proposals_decision.json",
+  "benchmarks/results/gates/024820/pytest.json",
+  ".orchestrator/proposals/024820/"
+ ],
+ "cycle": "024820",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a census the reader is told to recompute must still match the recomputation). RELEASE_STANDARD.md §6.1 said 15 verdict mismatches and listed 12 timeouts. Ledger now has 13 timeout rows whose artifact states `rejected` (200137 missing from the doc), so the total is 16 -- equal to the A52 WARN count printed by check_evidence today (grep -c = 16). Updated the total, added 200137 and printed the recount command. 040005's artifact still lacks failure_reasons; the 3 inconclusive rows unchanged. No ledger row or artifact edited. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "one_variable": "a52-warn-coverage",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/024820/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. RELEASE_STANDARD.md §6.1 counts the ledger/artifact verdict mismatches: '这条失配在归档里不是五行，而是十五行', then lists 12 timeout rows plus the 3 inconclusive rows whose artifact states `rejected`. The census has moved: enumerating benchmarks/ledger gives 13 rows filing `timeout` whose no_gate.json states `rejected` -- 015003, 025204, 040005, 092522, 100430, 102101, 121100, 122004-r2, 123004, 130001-r2, 164622, 200137, 212002-r2 -- and 200137 (created 2026-12-06T20:00:41) is the one the doc omits. 13 + 3 = 16, which is exactly the number of A52 WARN lines the current report prints (`python scripts/check_evidence.py | grep -c A52-ledger-artifact-decision` = 16). The paragraph now says 16, lists 13 rows including 200137, and prints the recount command so the reader can redo it; the 040005 parenthetical was checked and is still right (gates/040005/no_gate.json has no failure_reasons key at all), and the 3 inconclusive rows are unchanged. Rows and artifacts are append-only, so nothing in the archive is edited. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/024820/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 37211dca..HEAD lists docs/RELEASE_STANDARD.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

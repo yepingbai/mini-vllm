@@ -1,0 +1,116 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "215620",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-215620-agent1",
+ "base_sha": "c1041a2a5bca2de71f8e26b7ebf6456d0d5d5119",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "release-safety record: no perf lane is open（16 条性能车道全部关闭）。本轮唯一源码变量在发布工具的读者端：决定文件的 `approved` 字段若不是对象，就地拒绝而不是崩；`mini_vllm/` 零改动，没有构建任何可跑门禁的性能变量。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:215620-lane7-approved-field-shape-guard",
+ "tl_signoff": "SIGNED:215620",
+ "tl_approved": true,
+ "tl_proposal_id": "215620-lane7-approved-field-shape-guard",
+ "approved_proposal": {
+  "id": "215620-lane7-approved-field-shape-guard",
+  "lane": "lane7",
+  "title": "prelease_publish: refuse a truthy non-object `approved` instead of crashing",
+  "verdict": "PATCH_READY"
+ },
+ "one_variable": "prelease_publish 读决定文件的 `approved` 时先判 isinstance(dict)：真值非对象返回既有「is not a decision record」拒绝串，falsy 非对象走原路径，使拒绝集合等于今天的崩溃集合。公式、常量、archive 扫描的报告语义、写端一律不动。",
+ "change_scope": [
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_proposal_binding.py"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/215620.json",
+  "benchmarks/results/gates/215620/no_gate.json",
+  "benchmarks/results/gates/215620/proposals.json",
+  "benchmarks/results/gates/215620/proposals_decision.json",
+  "benchmarks/results/gates/215620/pytest.json",
+  "benchmarks/results/gates/215620/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_proposal_binding.py"
+ ],
+ "proposals": {
+  "filed": [
+   "215620-lane1-attention-scale-threading",
+   "215620-lane2-panel-view-zero-copy-contract",
+   "215620-lane3-prefill-width-from-available-cpus",
+   "215620-lane4-no-variable-worth-a-round",
+   "215620-lane5-sampler-vocab-bound",
+   "215620-lane6-decline-terminal-kv-release",
+   "215620-lane7-approved-field-shape-guard",
+   "215620-lane8-ci-local-pytest-head"
+  ],
+  "lane_count": 8,
+  "approved": "215620-lane7-approved-field-shape-guard",
+  "record": "benchmarks/results/gates/215620/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：变量在发布工具的读者端，不在生成或计时路径上，不改变任何 token 值"
+ },
+ "model": null,
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/215620/timed_path_proof.json",
+ "authored_files": [
+  "benchmarks/ledger/215620.json",
+  "benchmarks/results/gates/215620/no_gate.json",
+  "benchmarks/results/gates/215620/proposals.json",
+  "benchmarks/results/gates/215620/proposals_decision.json",
+  "benchmarks/results/gates/215620/pytest.json",
+  "benchmarks/results/gates/215620/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_proposal_binding.py"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/215620/pytest.json"
+ ],
+ "changed_files_rule": "changed_files = authored_files ∪ regenerated_artifacts_by_publish；publish 只重盖投影，不新增账本行",
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "96352664c7d38fac8d4865c1caa90970fb97a54e",
+  "passed": 4626,
+  "failed": 0,
+  "duration_s": 1105.75,
+  "artifact": "benchmarks/results/gates/215620/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "runbook_section": "§7.327",
+ "runbook_heading": "cycle 215620 — `approved` 不是对象就不是决定：一次坏形状不该永久卡死发布工具（发布安全轮）",
+ "probe_dir": "/data/home/lucasbai/dsh_output/215620",
+ "notes": [
+  "8/8 车道提案落盘（lane4 再次明确判「没有值得做的变量」；lane6 把上轮自己报的那条判死），批准恰好 1 条（lane7）。",
+  "裁决时钟 22:04:43；最后一份提案 mtime 22:03:39。",
+  "RED 3 failed 8 passed（str/list/int/bool 四种真值形状 + archive 扫描）→ GREEN 11 passed；相邻 4 个文件 35 passed，合计 46 passed。",
+  "真档案 771 份决定文件：458 dict / 310 无键 / 3 null / 0 真值非 dict；--check exit 0，changed 无。",
+  "全量套件 4626 passed, 1 warning in 1105.75s (0:18:25)（干净 B1 树，FULL_SUITE_EXIT=0）。",
+  "mini_vllm/ 零改动；本轮没有跑 run_gate.py，perf_index 记 1.0 表示「未测量」。"
+ ],
+ "created_at": "2026-12-11T22:24:01+0800"
+}

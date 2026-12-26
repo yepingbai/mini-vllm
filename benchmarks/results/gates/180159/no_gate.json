@@ -1,0 +1,120 @@
+{
+  "cycle": "180159",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-180159-agent1",
+  "base_sha": "2c9a646",
+  "approved_proposal": "r174317 (release / ledger / publish lane, filed in 174001, top of the carry queue): prelease_publish.py computed unfrozen_bundles() -- the in-process re-derivation of which accepted cycles have no versions/vNNN bundle -- only inside `if args.check:`. The writing branch just called `version_snapshot.py --latest`, which freezes at most the newest pending cycle, so an older accepted row whose bundle was absent was never frozen, the `unfrozen` list stayed empty, and the blocking refusal below it was unreachable on every writing run. Measured on base 2c9a646 with a fixture archive of two accepted rows and only the newer bundle frozen: `--run-id <newest> --commit --no-registry --no-trend --no-dashboard` returned 0 and staged/committed a tree with accepted=2, versions=1, while the same archive under --check printed `stale: ... (missing: accepted run 999001 was never frozen)` and returned 1.",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable in the publish verdict: which tree it is about. Before, the frozen-bundle completeness check existed only in --check mode; after, the writing path re-derives the same unfrozen_bundles() set after its own `version_snapshot.py --latest` call, reports each missing bundle as stale, and refuses before any git write. The check-mode branch, the freeze call, the registry/trend/dashboard steps and the exit-code ordering are untouched; only the refusal's hint line distinguishes check mode from publish mode.",
+  "changed_files": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_publish_freeze.py",
+    "benchmarks/results/gates/180159/no_gate.json",
+    "benchmarks/results/gates/180159/pytest.json",
+    "benchmarks/ledger/180159.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commit 11467b6 (cherry-picked to prerelease as 9da0c99) touches two files: scripts/prelease_publish.py (+17/-1 lines: the unfrozen re-derivation and the mode-specific refusal line) and the new tests/test_prelease_publish_freeze.py.",
+    "prelease_publish.py is the artifact publisher, not the engine: it is invoked by the cycle after the ledger row exists and before the commit, never inside a measured run. unfrozen_bundles() is a read-only version_snapshot.snapshot(..., dry_run=True) projection; nothing about the model, sampler, scheduler or benchmark harness is imported differently.",
+    "`git diff 2c9a646 HEAD -- benchmarks/golden/ benchmarks/bench_gate.py scripts/run_gate.py` is empty: no golden input, no gate geometry, no threshold and no measurement convention was touched.",
+    "full suite on the patched prerelease tree: 1180 passed, 1 warning in 43.25s -- the base 1178 plus the two new cases; the six prelease test files stay green (53 passed)."
+  ],
+  "reason": "A tooling/correctness landing off the timed path, so the 1.03 bar is not in play and no gate was burned. The defect is a verdict that did not cover the act it was guarding: the tool refuses to publish an incomplete versions archive, but it only asked the question in --check mode, and the mode that actually commits and pushes asked nothing. Because `version_snapshot.py --latest` freezes at most one cycle, a single interrupted snapshot leaves exactly the state the refusal was written for, and the tool then published it with exit 0 while check_release_state rejected the same tree afterwards -- after the push, where nothing can be undone. Re-deriving the set on the writing path makes the verdict about the tree that is actually being published, and the refusal now says why freezing the newest bundle cannot repair an older one instead of telling the caller to re-run without a flag it did not pass. perf_index is exactly 1.0 because nothing on the timed path changed.",
+  "correctness_evidence": {
+    "bite": "two cases pin both sides. With two accepted rows and only the newer bundle frozen, `--commit` must return 1, name the unfrozen run, and perform zero git add/commit/push calls -- the refusal has to sit before the irreversible write, not after it. The control keeps a complete archive publishable: every accepted cycle frozen, the writing path returns 0 and performs exactly add + commit, so the fix cannot be 'refuse everything'.",
+    "red_first": "`python3 -m pytest tests/test_prelease_publish_freeze.py -q` with scripts/prelease_publish.py reverted to 2c9a646 (git stash push -- scripts/prelease_publish.py): 1 failed, 1 passed -- the incomplete-archive case returns 0 and commits, the complete-archive control passes on both trees. With the patch: 2 passed.",
+    "positive_control": "the other five prelease test files stay green (53 passed across all six), so --check's version gate, the trend staleness gate, the push branch guard, the refusal-before-commit ordering and the --check exit codes are undisturbed. `python3 scripts/prelease_publish.py --check --no-dashboard --no-registry` on this checkout's real archive still exits 0: all ten accepted cycles are frozen, so the new re-derivation is a no-op on the live tree.",
+    "adjacent_regression": "full suite on the patched prerelease tree: 1180 passed, 1 warning in 43.25s."
+  },
+  "rule7_note": "T0 18:01:59, T+6 = 18:07:59. The construction commit 11467b6 was made at 18:04:28 = T+2:29, inside the box, and cherry-picked to prerelease as 9da0c99 immediately after; the red run (1 failed / 1 passed) preceded the commit. No gate existed to start, so the T+7 gate-start target does not apply. The approved variable is the carried r174317 from the 174001 queue: its behaviour was re-derived in-repo against 2c9a646 rather than trusted, and the first version of the test passed --quiet, which suppressed exactly the refusal message it asserted on; the assertions were then fixed against the real output instead of quieting them again. The eight lanes filed between 18:06 and 18:12, all after the construction commit, and three produced new landable findings (r180159, t180159, l180159) that were deferred as post-decision; a180159, c180159, k180155, m180159 and s180159 are explicit nulls naming what they measured.",
+  "proposals": [
+    {
+      "id": "r174317",
+      "lane": "release / ledger / publish (carried from 174001, re-verified this cycle)",
+      "verdict": "ACCEPTED and landed",
+      "gist": "unfrozen_bundles() ran only under --check; the writing path froze at most the newest bundle via version_snapshot --latest and then committed a tree with accepted=2, versions=1 and exit 0, while check_release_state rejected the same tree after the push. Fix: re-derive the same set on the writing path and refuse before the git writes.",
+      "red_count": 1
+    },
+    {
+      "id": "r180159",
+      "lane": "release / ledger / dashboard",
+      "verdict": "rejected this cycle, queued",
+      "gist": "check_release_state.py's load() catches only JSONDecodeError/OSError, so a syntactically valid non-object file comes back verbatim and .get() dies at :102 (ledger), :169 (dashboard) or :176 (bundle manifest): exit 1 with 0 bytes of the documented JSON report and an AttributeError traceback. ledger_integrity already calls a list-shaped row corruption. Fix: return data if isinstance(data, dict) else {}.",
+      "red_count": 3
+    },
+    {
+      "id": "t180159",
+      "lane": "tooling / evidence arms",
+      "verdict": "rejected this cycle, queued",
+      "gist": "check_evidence.py:169-170 rebases an absolute gate_artifact against the checker's own ROOT rather than the archive being scanned, so an in-archive absolute citation resolves to None: A10 calls it outside and no row-vs-artifact binding happens, which lets a forged perf_index 9.99 behind an absolute citation exit 0 where the same bytes cited relatively are caught by A12. Fix: keep the tail after the last /benchmarks/.",
+      "red_count": 3
+    },
+    {
+      "id": "l180159",
+      "lane": "loader / config / tokenizer",
+      "verdict": "rejected this cycle, queued",
+      "gist": "config.py:69 reassigns self.hf_config unconditionally in __post_init__, discarding the caller's value for the one Config field that accepts one: an override with max_position_embeddings=64/vocab_size=64/num_hidden_layers=7 yields max_model_len 256, vocab 128, 2 layers, and a non-config object is silently swapped out. Fix: one line, `if self.hf_config is None:` before the auto-load.",
+      "red_count": 3
+    },
+    {
+      "id": "a180159",
+      "lane": "attention / model math / dtype",
+      "verdict": "null result, no defect (eighth consecutive)",
+      "gist": "six fresh seams closed by measurement: a non-block-aligned chunk boundary (budget 5, block 4) gives the same greedy output as unchunked; the negative-id compaction is unreachable given the ceil/num_blocks invariant; the mirror-row shape contract and the prefill-to-decode _mirror_filled algebra hold; fp16/bf16 CPU ops all run; _cache_view truncation is refuted by context_lens[i]=len(seq). Lane a is exhausted.",
+      "red_count": 0
+    },
+    {
+      "id": "c180159",
+      "lane": "client surface (protocol / streaming)",
+      "verdict": "null result, no defect",
+      "gist": "the one red in the lane (streaming n>1 + include_usage with candidate 0 failing bills prompt_tokens 0) is c170331 verbatim and was not re-filed; the non-streaming gather path's 500 for a per-request engine error is intended. Logprobs, models, detokenize, stop, seed, cli and chat-content seams are each refuted by a cited line.",
+      "red_count": 0
+    },
+    {
+      "id": "k180155",
+      "lane": "kernel / sampler / linear",
+      "verdict": "null result, no defect",
+      "gist": "the engine-side sampling path measured exact: prepare_sample ragged offsets and per-row penalties, the prepare_bans 25-cell min_tokens truth table (banned == not would_stop in every cell), greedy top_k/top_p overrides equal plain argmax, seeds and ban filtering. k174245 remains the only live (barred) k item.",
+      "red_count": 0
+    },
+    {
+      "id": "m180159",
+      "lane": "memory / KV cache / threads",
+      "verdict": "null result, no defect",
+      "gist": "value-level sweep with the real Scheduler and BlockManager: 108 steps, 76 mirror-planned, 8 aborts -- every mirror row was torch.equal to the block-table gather of the paged cache for both layers and _mirror_filled always matched the written end; block accounting returned to 24/24 free, so no abort/preempt leak.",
+      "red_count": 0
+    },
+    {
+      "id": "s180159",
+      "lane": "scheduler / sequence / block_manager",
+      "verdict": "null result, no defect",
+      "gist": "refcount conservation, queue disjointness and the coverage invariant len(block_table)*bs >= num_cached+num_scheduled held over two fuzz runs (2000/2500 seeds, 10532/12953 aborts, 29131 finishes, bad 0), plus shared-prefix abort and finish semantics. Recorded but not filed: the decode pass is bounded by max_num_seqs only, which README defines as upstream parity for the prefill budget.",
+      "red_count": 0
+    }
+  ],
+  "deferred_findings": [
+    "r180159 (3 red, filed this cycle): check_release_state.py:46-51 load() guards only JSONDecodeError and OSError, so a syntactically valid non-object file is returned verbatim and the first .get() explodes -- :102 for a ledger row, :169 for dashboard.json, :176 for a bundle manifest. Measured on base 2c9a646 against a /tmp copy of the archive (265 rows, 10 accepted): each case exits 1 with 0 bytes on stdout and `AttributeError: 'list' object has no attribute 'get'`, so the documented ok:false JSON report is destroyed, while ledger_integrity.py:44-47 already calls a list-shaped row corruption. Fix: `return data if isinstance(data, dict) else {}`, after which each case exits 1 with a parseable problems entry naming the file.",
+    "t180159 (3 red, filed this cycle): check_evidence.py:169-170 resolves a cited gate_artifact with os.path.relpath(os.path.abspath(p), ROOT), where ROOT is the checker's own checkout rather than the archive being scanned, so an absolute citation of an in-archive file falls through the ARTIFACT_ROOTS prefix test and returns None. Measured on a synthetic tree cloning ledger row 172002: the same bytes cited relatively bind [1,0,0] with no finding, cited absolutely bind [0,0,0] and get A10-artifact-outside, and a forged perf_index 9.99 behind the absolute citation exits 0 where the relative one gives A12-row-vs-artifact and exit 1. Fix: keep the tail after the last /benchmarks/ (paths without it still return None); a re-scan of the real archive is byte-identical.",
+    "l180159 (3 red, filed this cycle): config.py:69 unconditionally reassigns self.hf_config in __post_init__, so the one Config field that accepts a caller-supplied value is silently discarded: an override declaring max_position_embeddings=64, vocab_size=64 and num_hidden_layers=7 produced hf_config is override -> False, max_model_len 256, vocab_size 128, num_hidden_layers 2, and a non-config object was accepted then swapped out; LLM(..., hf_config=ov) builds with neither config.hf_config nor model_runner.hf_config being the override. Fix: `if self.hf_config is None:` before the auto-load (one line; validated on a /tmp copy with identity True, 64/64 and unchanged default path).",
+    "a180159, c180159, k180155, m180159 and s180159 are nulls. Lane a is now on eight consecutive nulls and has measured every seam in its surface, including its last uncovered function against a float64 reference -- retire lane a or re-scope it outside attention/layernorm/linear/qwen3; only the barred rope_scaling item (5 red, two files) remains there. Lanes c, k, m and s are clean on this base; k's only live item is k174245 and its remaining seams need tp>1 or CUDA.",
+    "Tooling hazard, still standing: a stale /tmp/mini_vllm shadows imports for `python3 /tmp/*.py`; both m and s pinned sys.path this cycle after last cycle's warning.",
+    "t171158 second finding (still recorded, still not landed: fixing it rewrites the committed gate_registry.json / GATE_REGISTRY.md bytes, i.e. more than one variable): record_ledger.reproducibility() (:99-151) validates every present metrics item's CVs but never requires the three gate cases, so a one-case metrics block earns G4=true and gate_registry publishes it as measured_clean.",
+    "m165440 remains REJECTED (debunked twice; do not resurrect without a scheduler-order reproducer). a165253 stays deferred at zero delta.",
+    "carried queue unchanged, in rank order: t174321 (3 red, run_gate.py:614 gives the baseline-first pass the extra round on odd --rounds, so the second-server bias lands on the candidate), k174245 (3 red, MergedColumnParallelLinear shard size uses bare // instead of divide()), l174231 (3 red, bytes prompts are admitted as token ids and wedge the engine), m174211 (2 red, allocate_kv_mirror never clears _mirror_row_of), c174326 (2 red, chat streaming with n>1 emits the role frame only for choice 0), c175020 (3 red, /v1/detokenize does not bound client ids: [-1] is a 500, [len(tok)] a silent 200 with ''), l175014 (3 red, llm_engine filters kwargs against Config's fields so a misspelled knob is dropped), r175021 (2 red, --check --no-dashboard never runs stale_derived_paths), t175004 (4 red, A10 skips an unreadable ledger row and defers to a module it never imports), s175013/s165423 (3 red, Sequence.__getstate__ omits seq_id/status), r173157 (3 red, record_ledger.py:349 awards G0 for any non-empty --tl-approval string; fix startswith('APPROVED:') + non-empty id), t173148 (3 red, prelease_publish --check never re-derives versions/index.json), r171146 (3 red, prelease_publish only pushes inside --commit and inside the else of `if not changed`, so --push alone is a silent no-op), m171200 (3 red, write_shm length word unbounded, peer ranks hang), l172145 (2 red, tokenizer trust_remote_code asymmetry), r172202 (3 red, pushed dashboard cumulative unbound), c172309 (3 red, /health and the stream door test only is_fatal(), so a shut-down engine reports healthy), t172308 (3 red, A11 sample volume unbound), t163002 (3 red, A13 never reads a frozen bundle's own declared file contract), t164002 (3 red, an accepted row may record an unapproved G0 scope; superseded in spirit by r173157, land r173157 first), l165211 (5 red / 4 on base, api_server.py:139-142 blanket except Exception around apply_chat_template serves an injected transcript), l164001 (4 red, Config accepts any non-floating torch.dtype), c163612 (5 red, unserved model name admitted on all five POST doors), c164257 (3 red, chat content-part text 500 + dropped vision parts), c165118 (3 red, ChatMessage.name admitted then dropped), r164332 (3 red, check_release_state never binds a bundle's own perf_index), r165318 (6 red, dashboard summary fields unbound), r163430 (4 red, accepted row's perf_index not bound to its own ratios), r170410 (3 red, _index_from_ratios guards only None), c170331 (2 red, streaming n>1 include_usage drops prompt_tokens when candidate 0 fails), m170256 (2 red, allocate_kv_mirror env knobs parsed with unguarded int()), a163412 (3 red, attention.py:325 clamp_(min=0) wipes -1 sentinels), m164509 (3 red, the engine never sets torch's intra-op thread count), m163700 (3 red, dense KV mirror sized from a fixed 300 MiB budget), k163002 (3 red, finalize() strips a trailing U+FFFD), s164531 (3 red, unchecked queue membership -- latent), s162001 (3 red, admission reservation granularity, needs protocol ack), c161020 (5 red, --default-max-tokens), t162001 (3 red, invalid_token_ids unread), r162001 (4 red, run_id uniqueness), k160003-r2 (4 red, event-loop tokenizer), c162001 (7 red, seed domain), k162001 (3 red, streamed stop leak below min_tokens), t161020 (2 red, A20 raw.json), r161020 (4 red, remote arm), m162001 (2 red, RLIMIT), m160003-r2 (3 red, prefill_threads vs affinity), meth-160003-r2 (3 red, Z1 id/date), rel-160003-r2 (4 red, versions/index.json), l161020 (2 red, quantised as fp32), l160003-r2 (2 red, skipped keys), s161020 (2 red, preemption counter), m161020/m153001 (3 red, allocate_kv_cache layer count), a160003-r2 (2 red, sentinel read semantics), a161020/a155012 (3 red, Attention.scale dead on naive path; a164147 duplicate), s155012 (2 red), rope_scaling silence (5 red), c155012 (2 red), k155012 (2 red), k165430 (null), t155012 (A18), r155012 (A19), m155012 (cgroup v1), plus tail: mem154122, akv-154122, k153001, s153001, m153001, a153001, meth-153001, l153001, c153001, c154122, k154122, akv-152001, sched-152001, l152001, c152001, mem-152001, samp-152001, k151114, t151114, r151114, s151114, c151114, a151114, l151114."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1180,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/180159/pytest.json",
+    "result": "1180 passed, 1 warning in 43.25s",
+    "note": "full suite on the patched prerelease tree (9da0c99): python3 -m pytest tests -q -> 1180 passed, 0 failed. That is the base commit's 1178 plus the two new cases in tests/test_prelease_publish_freeze.py; no existing test needed a fixture change."
+  }
+}

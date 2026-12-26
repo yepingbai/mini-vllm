@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "022002",
+  "created_at": "2026-12-08T02:23:02+0800",
+  "branch": "bench-dev-improved-022002-agent1",
+  "proposal_id": "gate-artifact-filename-is-unconstrained",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:gate-artifact-filename-is-unconstrained",
+  "tl_signoff": "SIGNED:gate-artifact-filename-is-unconstrained",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: gate_artifact is the ledger's one pointer to a cycle's evidence, and nothing constrains the file name it carries. at 871 rows, 812 name a string and 59 name nothing. the 812 split four ways: 746 cite benchmarks/results/gates/<own id>/no_gate.json, 58 cite the comparison.json in the same dir, 6 cite proposals_decision.json, which is the TL approval record and not a gate product at all, namely 224009, 225006, 230007, 231008-r2, 232007 and 233007, all of them this runbook's own earlier cycles, and each of those six dirs still holds a real no_gate.json beside the file the pointer names; and 2 cite /tmp/gate<id>/comparison.json, 124848 and 130141, outside the repo and already gone, while their own gates/<id>/comparison.json still sits in the archive, so what was lost is the pointer and not the evidence. four arms share the pointer and none reads the basename: A10 at check_evidence.py:486-503 checks the ARTIFACT_ROOTS prefix, WARN A10-artifact-outside when outside the archive and escalating to ERROR only for an accepted row whose file is gone, plus existence, ERROR A10-artifact-missing when the path is in the archive but the file is not; A14 at :1861-1878 checks that the parent dir equals run_id and that the cited file's own cycle field equals run_id, ERROR for accepted and WARN otherwise, and proposals_decision.json satisfies both, which is why all six pass; A16 looks for accuracy.json in the same dir and never asks what the cited file is called; A12 only reads the cited file's fields. any JSON in the right directory with a matching cycle therefore serves as a gate artifact, so what is enforced is the directory's identity, not the file's. the archive does not balance either: 837 no_gate.json and comparison.json files exist under benchmarks/results/gates, 804 are named by some row and 33 are cited by nobody, among them benchmarks/results/gates/130141/comparison.json, the file the /tmp pointer should have named, and 224009/no_gate.json, the one displaced by proposals_decision.json. A14 skips ap is None outright, so for the two /tmp rows no arm binds evidence to row at all, and A10's docstring at :438 names both ids in prose while the code holds no allowlist, so any other row pointing at /tmp earns the same WARN. the 59 rows with no gate_artifact, 10 of which do have a comparison.json on disk per 7.34, sit outside A14 for the same reason.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/022002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

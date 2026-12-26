@@ -1,0 +1,37 @@
+{
+ "run_id": "185840",
+ "cycle": "185840",
+ "branch": "bench-dev-improved-185840-agent1",
+ "base_sha": "e6123d443c2383edc82df437d9c07cd7d8335b73",
+ "filed": [
+  "185840-p1",
+  "185840-p2",
+  "185840-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "185840-p1",
+  "title": "A row records the branch its round was cut from",
+  "landed": {
+   "commit": "46f706ee",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_row_branch_denotes_its_round.py",
+    "tests/test_release_state.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "185840-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+  },
+  {
+   "id": "185840-p3",
+   "reason": "the notes are prose and the gate citation is already bound by the gate_artifact arms; requiring prose to cite it is a style rule"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:185840-p1",
+ "decided_at": "2026-12-22T19:01:20+08:00"
+}

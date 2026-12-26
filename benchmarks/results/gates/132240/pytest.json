@@ -1,0 +1,14 @@
+{
+ "passed": 1041,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1040,
+ "summary": "1041 passed, 1 warning in 40.55s",
+ "raw": "1041 passed, 1 warning in 40.55s",
+ "command": "python3 -m pytest tests -q",
+ "new_tests": [
+  "tests/test_check_evidence_ledger.py::test_the_artifacts_own_verdict_is_bound_not_just_its_accuracy_block"
+ ],
+ "note": "baseline 1040 is 5dee64d's green suite; +1 new A12 verdict-binding case gives 1041. The new case was run red first twice: without the fixture line it failed at row['gates'] (KeyError), and with the fixture line but the unpatched script it failed at `assert [f['check'] for f in bad] == ['A12-row-vs-artifact']` with `AssertionError: []` -- the fail-open itself, in-repo. The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+}

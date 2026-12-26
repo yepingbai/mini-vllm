@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "045350-gap-restatement-pins",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "315315dc",
+ "branch": "bench-dev-improved-045350-agent1",
+ "changed_files": [
+  "docs/CLOSED_DOORS.md",
+  "docs/OPTIMIZATION_CHARTER.md",
+  "benchmarks/ledger/045350.json",
+  "benchmarks/results/gates/045350/no_gate.json",
+  "benchmarks/results/gates/045350/proposals_decision.json",
+  "benchmarks/results/gates/045350/pytest.json",
+  ".orchestrator/proposals/045350/"
+ ],
+ "cycle": "045350",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: the restatements of one doc/code gap must pin the same, current lines as the table they restate). CLOSED_DOORS.md:243 called `RELEASE_STANDARD.md:217` the threshold-table row and `:201` the estimator definition; :217 is the ```bash fence of the sentinel example and :201 is blank. The row that states 「每个 round 的几何均值」is :243 inside the table :236-244, and the `perf_index` definition is :227-233. Both restatements also cited `scripts/run_gate.py:243-248` for `median(round perf_index) > 1.0`, which is the stale-outdir delete-predicate docstring; the rule is :434-448 with the decision at :446. OPTIMIZATION_CHARTER.md:93 carried the same stale range. All three now point at the current lines. 041740 had repaired only RELEASE_STANDARD's own §4.4 row, which is why these copies still diverged. No ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "one_variable": "gap-restatement-pins",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/045350/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. Two restatements of the round-consistency doc/code gap carried pins that no longer resolve. docs/CLOSED_DOORS.md:243 read '`docs/RELEASE_STANDARD.md:217`（阈值表行；`:201` 是估计量定义，不是这条规则）要求\"每一轮 geomean > 1.0\"，而 `scripts/run_gate.py:243-248` 实际只要求 `median(round perf_index) > 1.0`'. RELEASE_STANDARD.md:217 is the ```bash fence of the §4.3 sentinel example and :201 is a blank line between the P(pass) table and the MDE paragraph; the threshold-table row that states 每个 round 的几何均值 is :243 (table :236-244), and the perf_index/estimator definition is :227-233. scripts/run_gate.py:243-248 is the stale-outdir delete-predicate docstring; the implemented rule is :434-448 (`:435` values, `:442-443` incomplete-rounds fail-closed, `:446 elif median(values) <= 1.0:`, `:447` rounds_not_consistent). docs/OPTIMIZATION_CHARTER.md:93 cited the same range. All three pointers now name the current lines, and the substantive claims were re-verified: the implementation is still the weaker 'median > 1.0' rule, and tightening it remains a gate-semantics change that both documents already declare out of scope for a cycle. 041740 repaired only the §4.4 row inside RELEASE_STANDARD.md itself, which is how these restatements came to disagree with the table they cite. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/045350/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 315315dc..HEAD lists docs/CLOSED_DOORS.md and docs/OPTIMIZATION_CHARTER.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

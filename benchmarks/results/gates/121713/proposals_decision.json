@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "121713",
+  "run_id": "121713",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-121713-agent1",
+  "base_sha": "b1afad6d67d05b048579fe8af223ba49a43b0f05",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "approved_proposal": "laneH-121713-publish-source-tree",
+  "one_variable": "`scripts/prelease_publish.py` 的 `run_tree_problem` 里加**一个**判定：发布时 HEAD 与被测树的差异只允许落在发布自己写的路径（`benchmarks/results/`、`benchmarks/ledger/`、`benchmarks/figs/`、`benchmarks/PERF_TREND.md`、`docs/`）。其余路径算源码漂移，拒绝发布并点名路径与两个 head。可达性检查（0f）、字段、block 结构、退出码形状一律不动。",
+  "main_touched": false,
+  "failure_reasons": [
+    "no_timed_path_change: builds only one predicate inside scripts/prelease_publish.py's run_tree_problem plus tests/test_prelease_publish_run_tree.py; the intersection with the timed tuples is empty (timed_path_proof)",
+    "perf_index placeholder 1.0: a no_gate round measures nothing, so the 1.03 bar cannot be met by construction",
+    "the approved defect is a publish-time refusal, not a kernel: it changes which tree may be stamped, and moves exactly zero tok/s"
+  ],
+  "lane_verdicts": {
+    "laneA-121713-evidence-timed-path-audit": "REJECTED_QUEUED",
+    "laneB-121713-attrib-classifier": "REJECTED_QUEUED",
+    "laneC-121713-exact-rows-234-thread-stable": "REJECTED_QUEUED",
+    "laneD-121713-rope-cache-device-key": "REJECTED_QUEUED",
+    "laneE-121713-greedy-band-contract": "REJECTED_QUEUED",
+    "laneF-121713-a161-unparseable-stamp": "REJECTED_QUEUED",
+    "laneG-121713-seed-replay-teeth": "REJECTED_QUEUED",
+    "laneH-121713-publish-source-tree": "APPROVED"
+  },
+  "decided_at": "2026-12-13T12:26:36+08:00",
+  "decided_clock": "12:26:36",
+  "decided_at_note": "`tl/decision.json` 与 `.orchestrator/tl/121713.json` 的 mtime 都是 `12:26:36`；八份提案的 mtime 都是 `12:26:28`。两者都在 M1 施工提交 `993e7f0f`（提交时钟 `12:26:12`）之后——本轮次序是做反的，如实记录在 `code_existed_at_decision_time` / `decision_precedes_b1` 与 notes 第 1 条里。",
+  "approved": {
+    "id": "laneH-121713-publish-source-tree",
+    "title": "0f 只证明 sha 可达、不证明门禁跑过这份源码：发布 HEAD 的差异必须留在发布自己拥有的路径里",
+    "kind": "publish-time integrity refusal (non-TIMED)",
+    "verdict_reason": "缺陷能把一个没有任何门禁认证过的源码树发布成「已认证」；修法是既有拒绝路径里的一个谓词（与 0e/0d/0f 同形的 exit-1）；档案清点是实测而非论证（56/56 块历史上 0 次越界，243 条路径 0 条落在源码下）；红→绿在一个 tmp git 仓库里可证，不用碰引擎。"
+  },
+  "lane_count": 8,
+  "code_existed_at_decision_time": true,
+  "decision_precedes_b1": false,
+  "code_existed_at_decision_time_note": "如实的 true：M1 施工提交 `993e7f0f` 的提交时钟 `12:26:12`，先于提案文件 `12:26:28` 与裁决文件 `12:26:36`。不修时间戳、不改提交，只如实记录。",
+  "decision_precedes_b1_note": "如实的 false：裁决 `12:26:36` 晚于第一笔施工提交 `993e7f0f`（`12:26:12`）。"
+}

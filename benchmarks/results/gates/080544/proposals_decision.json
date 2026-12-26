@@ -1,0 +1,25 @@
+{
+  "cycle": "080544",
+  "lane_count": 1,
+  "proposals": {
+    "approved": "c7docs",
+    "approved_scope": "docs only: append section 7.528 and apply thirteen in-place corrections to section 7.527, each replacement citing the artifact that carries the corrected number; no file under mini_vllm/, scripts/run_gate.py, benchmarks/bench_gate.py or benchmarks/golden",
+    "landed": {
+      "files": [
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "tl_approval": "APPROVED:c7docs",
+  "rejected": [
+    {
+      "lane": "c6perf",
+      "why": "new_mechanism null: no bit-exact single variable reaches 1.03 (best at HEAD 1.0130, best archive 1.0226 unbuildable, best ever 1.02917); the only b8 route over the bar deletes mandatory attention+KV work and the union of all per-case optima is 1.0346, forbidden by 7.522.6"
+    },
+    {
+      "lane": "c8red",
+      "why": "red-team lane, no change proposed; its R1-R14 checks are executed rather than filed"
+    }
+  ],
+  "note": "one approval, one changed file, no engine code, no gate"
+}

@@ -1,0 +1,96 @@
+{
+ "cycle": "110212",
+ "run_id": "110212",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-110212-agent1",
+ "base_sha": "23a63c23271d502b8b058edfc631e577fe261e16",
+ "approved_proposal": "",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_basis": "not measured this cycle. No engine file, no gate file and no golden case changed, so there is nothing to time; the last frozen decode_b8 remains the only honest figure.",
+ "one_variable": "none: the carried candidate turned out to be already landed, so no code, no threshold, no golden file and no thread count was moved; the round's product is the refutation",
+ "reason": "no construction, zero tok/s: the carried candidate was void. Cycle 102652 carried 57f9880e (run 031012, perf_index 1.0994, three clean-looking arms 80d7a174 1.1006 and 114a54a6 1.0935) as the archive's only candidate above the four-round MDE. Lane v1supersede proved it is not a live delta: blob mini_vllm/platform.py is a37f60f2 in all three candidate trees, in 324e09d6 and in prerelease; tests/test_prefill_threads.py is 2da95180 in all of them; five `git log -S <marker> prerelease` searches each return exactly 324e09d6; `git diff <sha> prerelease -- mini_vllm/platform.py` is empty for all three; all 71 widen lines are present. The 1.09-1.10 readings are the pre-merge arms of code that has since landed, so re-gating them is A/A. Lane v2hunt then swept all 1368 rows for a substitute (21 rows with decision != accepted and perf_index >= 1.025, 17 of them >= 1.03), resolving each candidate.sha and dry-run applying its mini_vllm/ diff on a `git archive prerelease` tree: 13 landed, 3 unlandable (superseded or dominated by landed code), and exactly one unlanded candidate above the bar -- 5da0d2eb, 1.0311, whose own rounds are 1.0076/0.9718/1.0693/0.9921 (median 1.0001) with the entire spread in the one case its in-place SwiGLU touches, expected true effect 1.00-1.02, under the 1.0423 MDE. Nothing was worth the round's single variable, so no construction box was opened and no gate was spent. The product is the refutation, written into docs/CLOSED_DOORS.md (new 110212 block) so the next round does not carry the dead candidate a third time.",
+ "changed_files": [
+  "benchmarks/ledger/110212.json",
+  "benchmarks/results/gates/110212/no_gate.json",
+  "benchmarks/results/gates/110212/proposals.json",
+  "benchmarks/results/gates/110212/proposals_decision.json",
+  "benchmarks/results/gates/110212/pytest.json",
+  "docs/CLOSED_DOORS.md",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 23a63c23 -- mini_vllm/ prints nothing: no engine source changed this cycle",
+  "git diff --stat 23a63c23 -- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/ prints nothing: harness, thresholds and golden data untouched",
+  "GATE_TIMED_ROOTS at check_evidence.py:24962 is (mini_vllm, benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden); the two edited docs files are not roots and no module was edited at all"
+ ],
+ "defect_provenance": [
+  {
+   "id": "carried-candidate-already-landed",
+   "filed_by": "v1supersede in cycle 110212, on the candidate 102652 carried",
+   "approved_by": "none -- the finding voided the candidate instead of selecting it"
+  }
+ ],
+ "correctness_evidence": "No code changed, so no behaviour can change: the only edits are an appended docs/CLOSED_DOORS.md block, an appended docs/CYCLE_RUNBOOK.md section, and this round's record files. The landedness claims are mechanical and re-runnable: blob hashes (a37f60f2 / 2da95180), `git log -S` on prerelease returning exactly one commit per marker, empty `git diff <sha> prerelease -- mini_vllm/platform.py` for all three shas, and a 71/71 added-line presence check. The v2hunt landedness test is likewise mechanical: `patch --dry-run` of each candidate's mini_vllm/ diff against a `git archive prerelease` extraction, with -R for the landed converse and neither for superseded.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/110212/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_gate_registry.py tests/test_aa_calibration_findings_errata.py tests/test_runbook_axis_prose.py tests/test_check_evidence_document_references.py tests/test_check_evidence_doc_cli_flags.py tests/test_record_ledger_changed_files.py tests/test_prelease_stamp_regenerated_artifacts.py",
+  "passed": 66,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 66
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "",
+  "filed": [
+   "v1supersede",
+   "v2hunt"
+  ],
+  "record": "benchmarks/results/gates/110212/proposals_decision.json",
+  "lane_count": 2
+ },
+ "deferred_findings": [
+  {
+   "id": "5da0d2eb-inplace-swiglu",
+   "finding": "mini_vllm/layers/activation.py:13-19 SiluAndMul -> gate, up = _chunk(x, 2, -1) with a requires_grad/contiguity guard returning _silu(gate, inplace=True).mul_(up). It is the only unlanded candidate whose patch still applies cleanly to the current tree (patch --dry-run rc=0) and the only one above 1.03 that is not already in prerelease.",
+   "evidence": "row 210135, perf_index 1.0311, rounds 1.0076/0.9718/1.0693/0.9921, median 1.0001; refused on prefill_512 baseline/candidate primary_tok_s_cv 0.084/0.082 and baseline ttft_cv 0.081; both per-case swings land in prefill_512, the case the patch touches.",
+   "blocker": "expected true effect 1.00-1.02, under the 1.0423 four-round MDE and far under the 1.09273 a single case needs; a gate on it is a coin flip",
+   "next": "leave closed unless it can be stacked with another lever so the combined effect clears 1.03 honestly"
+  },
+  {
+   "id": "perf-route-exhausted",
+   "finding": "Every non-accepted row at or above 1.03 is either landed (13 shas), unlandable because the code it patches has been superseded (6e3b6561, db95a622, a37275e3), or noise (5da0d2eb). The sub-threshold survivors -- 0b299163 1.0292 at +2.4 GiB, 04e20bd3 1.0290, 807d44dd 1.0278, dc9b11b1 1.0274 -- are all under the bar and the first is unaffordable on memory.",
+   "blocker": "the instrument's four-round MDE is 1.0423 and the bar is 1.03 on a cube root, so a single-case lever needs +9.27%",
+   "next": "a genuinely new lever, or a stacked candidate gated once as a single variable"
+  },
+  {
+   "id": "make-trend-null-created-at",
+   "finding": "benchmarks/make_trend.py:219 still subscripts the raw created_at (TypeError on a present-but-null stamp); unchanged from 102652.",
+   "blocker": "unproducible by every writer (0 rows) and the honest form needs A306 promoted to ERROR in the checker whose PASS judges the round",
+   "next": "str(entry.get('created_at') or '')[:19] plus a red-first test, in a round with no gate"
+  },
+  {
+   "id": "make-dashboard-non-dict-metrics",
+   "finding": "benchmarks/make_dashboard.py:185 still raises AttributeError when metrics is a truthy non-dict; reachable through the hand-authored no_gate comparison path (record_ledger.py:973 copies comparison['metrics'] verbatim).",
+   "blocker": "not approved; needs a hand-written row carrying metrics of the wrong type as its fixture",
+   "next": "isinstance guard plus that fixture, in a round with no gate"
+  }
+ ],
+ "note": "refutation round: two read-only lanes, no approval, no construction, no gate. The carried candidate from 102652 was already landed, and the archive contains no substitute above the noise floor. Nothing was stashed or reset; the branch is retained at base_sha with this record as its only commits.",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "schema_version": 1,
+ "run_id": "123951",
+ "branch": "bench-dev-improved-123951-agent1",
+ "base_sha": "3e48b87fb78a91ca053e9c2f58becb83a9d3a49a",
+ "lane": 8,
+ "role": "release-integrity",
+ "verdict": "NO_ADMISSIBLE",
+ "perf_index_upper_bound": 1.0,
+ "hypothesis": "The archived bytes a release claims to have landed do not match the prerelease tree (same path, different bytes, or a missing blob) for a round that was not required to stay off prerelease.",
+ "title": "Ledger, gate registry, version bundles, dashboards and tree state all agree; every difference is compliant stranding",
+ "evidence": "Recomputed read-only on this base: 1337 ledger rows (exactly 11 accepted, none carrying a landed/approved block); gate_registry.py --check exit 0 ('1337 entries, 23 void green squares, up to date') with summary.entries/gates_assessed_clean/moves matching GATE_REGISTRY.md:24-28; check_evidence.py ERRORS 0 / PASS; 11 version bundles of the fixed six files each, with manifest.perf_index == index entry == the accepted row's perf_index (11/11) and versions/index.json count=11 latest=v011; dashboard projections count=1337/runs=1337 and dashboard.json summary 11 accepted / 1337 cycles / b8=78.7643590802359; tests/ tree state 528 .py / 525 test_*.py / 5367 collected matches README.md:252 and :284 exactly. The remaining same-path-different-byte differences are the A327 arm stranded on bench-dev-improved-101334-agent1 by RELEASE_STANDARD.md:117.",
+ "why": "Not proposed: every structurally comparable object agrees, and the only way to 'align' the bytes would be to merge code the release standard forbids merging -- manufacturing a violation rather than fixing one. Honest ceiling 1.0000, as in 7.506's same lane.",
+ "files": [
+  "benchmarks/ledger/",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/versions/index.json",
+  "README.md"
+ ],
+ "tl_decision": "rejected",
+ "proposal_id": "123951-r8"
+}

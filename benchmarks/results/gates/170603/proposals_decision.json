@@ -1,0 +1,38 @@
+{
+ "run_id": "170603",
+ "cycle": "170603",
+ "branch": "bench-dev-improved-170603-agent1",
+ "base_sha": "22cbca0870703126137b08dd876a4ad4dab780d5",
+ "filed": [
+  "170603-p1",
+  "170603-p2",
+  "170603-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "170603-p1",
+  "title": "GATE_REGISTRY.md 汇总块的每个计数，必须是 gate_registry.json 记的那一次普查",
+  "landed": {
+   "commit": null,
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_registry_page_summary.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "170603-p2",
+   "reason": "5 根柱子都成立、0 破例，但它重画的正是已合入的 S2 表臂用的那张 summary.csv 的同一列，只是换了渲染介质；一轮只做一个变量，同一关系的第二种画法不占本轮名额"
+  },
+  {
+   "id": "170603-p3",
+   "reason": "12 条绑定 0 破例，但「阶段之和 ↔ 一行汇总」读的是已合入的 `_results_row_is_a_run_the_raw_archive_holds_unbound` 建立的同一条行↔raw 对应，属于同一张面的下游读法，留作后续候选"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:170603-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T17:09:22+08:00"
+}

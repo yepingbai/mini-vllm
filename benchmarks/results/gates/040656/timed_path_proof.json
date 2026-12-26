@@ -1,0 +1,5 @@
+{
+ "note": "本轮为审计器的 fail-open 修复（A41/A212/A211/A209 用严格 UTF-8 读 versions/vNNN/dashboard.html，却只 catch OSError，坏字节会让 run() 抛 UnicodeDecodeError，丢掉已记的 ERROR、RESULT 行与退出码），改动只落在四个 except 元组上：没有任何 engine 计时路径被读到，未跑计时路径；B8 复用上次公开中位数 78.76 tok/s",
+ "measured": false,
+ "b8_tok_s": 78.76
+}

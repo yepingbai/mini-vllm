@@ -1,0 +1,75 @@
+{
+ "schema_version": 1,
+ "run_id": "221544",
+ "created_at": "2026-12-21T22:16:09+0800",
+ "branch": "bench-dev-improved-221544-agent1",
+ "proposal_id": "221544-reader-unread-variable-census",
+ "agent": "agent1",
+ "tl_approval": "REJECTED:no-unread-variable",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "rejected: no unread variable survived the lane's census -- the gate artifact's test_suite counts are already read by _artifact_suite_counts_unbound and the ledger row's branch by _branch_names_own_run, so no code change landed and the timed path is untouched",
+ "notes": "",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/221544/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_unread_variable"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "4bc8cd1ed13588f3d0a38a3bbe802f58409f08ed",
+ "changed_files": [
+  "benchmarks/results/gates/221544/proposals.json",
+  "benchmarks/results/gates/221544/proposals_decision.json",
+  "benchmarks/results/gates/221544/no_gate.json",
+  "benchmarks/results/gates/221544/pytest.json",
+  "benchmarks/ledger/221544.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "none: the reader lane found every candidate already read, so no variable was changed and no timed file was read or written.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/221544/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope221544.txt)",
+  "passed": 3694,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": {
+   "passed": 3368,
+   "failed": 0
+  }
+ },
+ "cycle": "221544"
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "112156",
+  "created_at": "2026-12-03T11:24:51+0800",
+  "branch": "bench-dev-improved-112156-agent1",
+  "proposal_id": "verification",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "只读测量轮：8 份提案全 none，不施工、不跑 run_gate。把档案里 10 次同码 A/A 归档重算门禁空假设带——perf_index 实测 SD 1.51%（4 轮池）–2.06%（干净树池），均值 1.0065（t=0.89，不显著偏离 1.0）；ANALYSIS_GATE_POWER 的 1.08% SE 是把 ABBA 配对的 4 轮当独立样本除以 √4 得到的，低估带宽 1.4–1.9 倍。于是 MDE90 是 4.42%–6.02%（文档 3.16%），达标线 1.03 在零效应下的越线概率 2.3%–7.2%（文档 0.27%），1.03 距噪声中心只有 1.0–1.2 SD——这条线在经验上落在空假设带内部。111224 是直接实证：同代码零改动 pi=1.0316、四轮中位数 1.0205 一致性通过、accuracy 12/12，仅被 decode_b1.baseline.ttft_cv=0.090>0.08 拦下。三处修正：PROPOSAL_GATE_CALIBRATION 降 bar 到 1.02 的算术基础被削弱；104001 的『CV 只读化零成本』被直接否掉；ANALYSIS_BAR_CLEARERS 的 0.0386 真实效应 SD 扣噪不足会偏大。只钉数，不改阈值/CV/地板/口径/golden，未合并，无新版本。",
+  "notes": "只读轮；文档 docs/ANALYSIS_NULL_RECALIBRATION.md，证据 benchmarks/results/gates/112156/null_recalibration.{py,json}；pytest 1295 passed；timed path 未动。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/112156/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

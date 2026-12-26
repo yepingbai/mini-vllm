@@ -1,0 +1,26 @@
+{
+ "baseline": {
+  "files": 385,
+  "passed": 6175
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope085243.txt)",
+ "errors": 0,
+ "failed": 0,
+ "files": 385,
+ "new_tests": 0,
+ "note": "没有新增模块：切片与上一轮同为 385 个文件，6175 即全部通过时的计数",
+ "passed": 6175,
+ "predicted": 6175,
+ "run_id": "085243",
+ "scope_file": "/tmp/scope085243.txt",
+ "skipped": 0,
+ "suite_size": 6175,
+ "published": {
+  "final_head": "a3ec46b8120f4986c6ee0a3ab5777f489b32953b",
+  "final_tree": "21fece4b42f5e9246ef3192af17d1df46d13dec5",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-085243-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

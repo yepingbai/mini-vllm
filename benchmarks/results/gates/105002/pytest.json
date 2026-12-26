@@ -1,0 +1,11 @@
+{
+ "run_id": "105002",
+ "command": "python -m pytest -q",
+ "summary": "48.57s",
+ "failed": 0,
+ "passed": 1295,
+ "collected": 1295,
+ "baseline": 1295,
+ "exit": 0,
+ "note": "发布后在 prerelease 上重跑（派生登记表/趋势/看板已刷新），全绿。此前两次非绿都是派生产物过期（registry/trend/dashboard 未重建）而非代码回归。"
+}

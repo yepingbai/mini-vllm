@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-144238-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-26T14:45:34+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/144238/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "门禁落款不早于开轮的只读臂：gates/<六位时钟>/comparison.json 的 created_at 折到本地时区后不得早于目录名里的 HHMMSS，74 份有落款的对照 0 破（目录名非六位数字/无 created_at/非 ISO 不判）；同轮否掉 pytest passed+failed==suite_size（553 份 0 破但已有臂）、measured.binds>=breaks（647 条 0 破但已有臂）、rejected 条数<=filed（291 份里 7 份不成立）、台账 created_at 落在本轮里（1653 行里 10 行早于开轮但已有臂）；只读工具轮，无 perf 主张；新增 15 用例",
+ "perf_index": null,
+ "proposal_id": "144238-p5",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "144238",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:144238-p5",
+ "tl_signoff": "REJECTED"
+}

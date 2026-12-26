@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/layers/layernorm.py（56 行）+ layers/rotary_embedding.py（47 行）契约二十二条（只读探针：小张量、不载权重、不构造引擎，28 个观测点）：（1）RMSNorm.weight 初值全 1、dtype 取构造时 torch.get_default_dtype()（线上由 ModelRunner 设成 bf16，单独构造是 f32），eps 默认 1e-6 且无校验；（2）rms_forward 与手工 x*rsqrt(mean(x^2)+eps)*w 在 f32 下 max_abs_diff=0.0；模块方法 _norm 与模块级 _norm 也一致；（3）rms_forward 先把输入升 f32 归一化、再折回 orig_dtype、最后乘 weight，所以输出 dtype 由 weight 决定：bf16 输入 + f32 weight 得 f32 输出；（4）bf16 全链路与 f32 参考实现最大偏差 5.05e-3；（5）int64 输入先折回 int64（截断）再乘 f32 weight，得 [0,0,1,1]（归一化值被截断）；（6）forward(x) 返回 Tensor、forward(x, residual) 返回长度 2 的 tuple；归约只在最后一维，1-D/2-D/3-D 形状不变；（7）f32 add_rms：out 与参考偏差 0.0，返回的 residual 等于 x+residual 且是新张量；（8）bf16 add_rms：返回的 residual 是精确和再舍入到 bf16（误差 7.8e-3），而 out 用未舍入的 f32 和算（与 f32 参考偏差 3.1e-3）；（9）混合 dtype（x=bf16、residual=f32）时输出 f32、返回的 residual 是 bf16（total.to(orig_dtype) 只看 x.dtype）；（10）eps=0 或 -1e-6 时全零输入得 NaN（rsqrt(0)=inf，0*inf=NaN）；eps=1e-6 得 0；（11）maybe_compile 在未开编译时是恒等装饰器：rms_forward.__name__ 仍是 rms_forward、无 __wrapped__；（12）RoPE 缓存形状 [max_position, 1, head_size]，cos 与 sin 拼在最后一维；位置 0 恒等（cos 全 1、sin 全 0）；（13）缓存 dtype 写死 f32（dtype=torch.float），不跟默认 dtype；但会被 module.to(dtype) 转换，转 bf16 后第 7 行 cos 误差 1.46e-3；（14）缓存是 register_buffer(persistent=False)：state_dict() 为空、_non_persistent_buffers_set={'cos_sin_cache'}；（15）第 p 行的 cos/sin 与 cos/sin(p·inv_freq) 完全一致，inv_freq=[1.0,0.1,0.01,0.001]（head_size=8、base=1e4）；（16）Qwen3 实际尺寸 [40960,1,128] f32 = 20971520 B ≈ 20 MiB 常驻；（17）rotary_dim != head_size（4 与 6）抛 AssertionError: partial rotary embeddings are not supported；（18）奇数 head_size=3 构造期不报错，缓存 [4,1,4]；前向输入最后一维 3 时输出最后一维变成 4——chunk 得 2+1、广播后拼成 4，形状被静默加宽；（19）旋转是前半/后半分块（rotate_half）不是交错：x=[1,2,3,4]、cos=0、sin=1 得 [-3,-4,1,2]（交错写法会得 [-2,1,-4,3]）；位置 5 每头范数误差 2.4e-7；（20）positions=[4]（max_position=4）抛 IndexError: index 4 is out of bounds for dimension 0 with size 4；[-1] 正常且与 [3] 逐位相同（负索引回绕）；[1.0] 抛 IndexError（索引必须是整型）；int32 [2] 正常；（21）get_rope 是 lru_cache(maxsize=8) 进程级单例（hits=1, misses=2），两次调用拿到同一对象，一次 .to(bf16) 之后第二次拿到的就是 bf16；（22）apply_rotary_emb 在 f32 输入时跳过 x.float()，bf16 输入 + f32 表时输出 bf16 且恒等旋转逐位相等。本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "RMSNorm 的输出 dtype 由 weight 决定（bf16 输入 + f32 weight → f32）、bf16 残差流的有损点、RoPE 表的显式 f32 与非持久 buffer、负位置回绕、奇数 head 的静默加宽、get_rope 的进程级共享状态（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "layernorm-rope-dtype-driven-precision"
+  },
+  {
+    "agent": "w2",
+    "claim": "RMSNorm 应在内部把 weight 转成 x.dtype 以免输出升 f32",
+    "measured": false,
+    "variable": "dtype 由 weight 决定",
+    "verdict": "refuted",
+    "id": "norm-force-bf16-weight-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "RMSNorm 应在构造期要求 eps > 0",
+    "measured": false,
+    "variable": "eps 无校验",
+    "verdict": "refuted",
+    "id": "norm-validate-eps-b2"
+  },
+  {
+    "agent": "k4",
+    "claim": "bf16 的 out 应改用舍入后的 residual 计算，保持自洽",
+    "measured": false,
+    "variable": "有损点",
+    "verdict": "refuted",
+    "id": "norm-residual-from-rounded-k3"
+  },
+  {
+    "agent": "k5",
+    "claim": "cos/sin 表应跟随模块 dtype 构造（bf16 省 10 MiB）",
+    "measured": false,
+    "variable": "显式 f32",
+    "verdict": "refuted",
+    "id": "rope-cache-follow-dtype-k4"
+  },
+  {
+    "agent": "k6",
+    "claim": "负位置应报错而不是回绕到表尾",
+    "measured": false,
+    "variable": "负索引回绕",
+    "verdict": "refuted",
+    "id": "rope-clamp-negative-positions-k6"
+  },
+  {
+    "agent": "k7",
+    "claim": "构造期就应拒绝奇数 head_size",
+    "measured": false,
+    "variable": "静默加宽",
+    "verdict": "refuted",
+    "id": "rope-reject-odd-head-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "get_rope 的进程级单例应改成每引擎一份，避免 .to() 泄漏",
+    "measured": false,
+    "variable": "共享状态",
+    "verdict": "refuted",
+    "id": "rope-drop-lru-cache-k8"
+  }
+]

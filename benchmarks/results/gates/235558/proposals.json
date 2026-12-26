@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-235558-agent1",
+ "cycle": "235558",
+ "filed_at": "2026-12-24T23:57:30+08:00",
+ "proposals": [
+  {
+   "id": "235558-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "title": "门禁内嵌的 accuracy 块必须能从它自己的 token 列表重算出来",
+   "relation": "gates/<run>/comparison.json accuracy.* -> accuracy.cases[].{expected,actual}_token_ids",
+   "measured": {
+    "binds": 72,
+    "breaks": 0,
+    "detail": "72 个 comparison.json 内嵌 mode=exact 的 12 例 accuracy 块，全部重算一致；既有的重算臂只 glob gates/*/accuracy.json，内嵌块从未被判过"
+   },
+   "filed_at": "2026-12-24T23:57:30+08:00"
+  },
+  {
+   "id": "235558-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "title": "每轮的 perf_index 必须是它自己三个 case 比值的几何平均",
+   "relation": "comparison.json rounds[].perf_index -> 三个 case 比值的几何平均",
+   "measured": {
+    "binds": 296,
+    "breaks": 0,
+    "detail": "296 条轮记录全部精确等于几何平均；但 1954/2450/23485 行的既有臂已经在重算这一关系，重复，否"
+   },
+   "filed_at": "2026-12-24T23:57:30+08:00"
+  },
+  {
+   "id": "235558-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "title": "accuracy 块的 git_commit/git_branch 必须是 candidate 的同一棵树",
+   "relation": "comparison.json accuracy.git_commit/git_branch -> candidate.sha/branch",
+   "measured": {
+    "binds": 72,
+    "breaks": 0,
+    "detail": "72 份全部一致；但 _gate_commit_identity_unbound 已在读同一对，重复，否"
+   },
+   "filed_at": "2026-12-24T23:57:30+08:00"
+  }
+ ]
+}

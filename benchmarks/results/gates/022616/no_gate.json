@@ -1,0 +1,119 @@
+{
+ "cycle": "022616",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-022616-agent1",
+ "base_sha": "eeff7ad",
+ "approved_proposal": "api-022616",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing is claimed: the change is confined to mini_vllm/server/api_server.py, and benchmarks/bench_gate.py drives LLMEngine directly (grep -rn api_server benchmarks/*.py returns nothing).",
+ "one_variable": "whether the two non-streaming completion handlers ask the ASGI transport whether their client is still connected. They now poll request.receive() on a 50 ms timer and cancel the running asyncio.gather on http.disconnect, answering 499 client_disconnected; everything else (engine entry point, sampling, serialization, streaming path) is unchanged. request.receive() is used directly because Request.is_disconnected() was measured dead behind this app's logging middleware (0/200 detections on a real socket, vs 0.30 s on a bare FastAPI app).",
+ "changed_files": [
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_disconnect.py",
+  "benchmarks/results/gates/022616/no_gate.json",
+  "benchmarks/results/gates/022616/accuracy.json",
+  "benchmarks/results/gates/022616/pytest.json",
+  "benchmarks/ledger/022616.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat eeff7ad -- mini_vllm/engine benchmarks/bench_gate.py scripts/run_gate.py  # empty output: nothing the gate times is touched",
+  "grep -rn api_server benchmarks/*.py  # no match, exit 1: the gate never imports the changed module",
+  "git diff --stat eeff7ad..HEAD  # only mini_vllm/server/api_server.py (+101/-11) and the new tests/test_api_server_disconnect.py (+167)",
+  "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out benchmarks/results/gates/022616/accuracy.json  # exact=12/12, token_agreement=1.0000, invalid=0"
+ ],
+ "reason": "A non-streaming /v1/completions or /v1/chat/completions request whose client hangs up is decoded to the last token, and with a small max_num_seqs it holds the decode slots the whole time. Streaming gets this for free -- the next body write fails and the generator is closed -- but a non-streaming handler writes nothing until its final byte, so nothing ever asks the transport whether anyone is still reading. Measured on real uvicorn with max_num_seqs=1, max_tokens=100, client closing the socket at 1.0 s: the base engine generated the full 100 tokens in 3/3 interleaved reps and a canary sent 0.2 s after the hang-up could not be served until 5.18/4.71/4.86 s (idle canary 0.51 s); the patched tree generated 0/0/0 tokens and the canary was served in 0.0/0.0/0.002 s over the idle baseline, at the same 0.506 s idle cost. A burst of 4 abandoned clients spent 256/256 tokens over 16.8/17.6 s versus 0/0 and 0.32/0.41 s. This is the ordinary case of a browser tab or a client timeout, not an exotic one, and the cost is the machine's whole decode capacity for the length of a generation -- on the CPU this engine targets, that is seconds per abandoned request.",
+ "defect_provenance": [
+  "mini_vllm/server/api_server.py create_completion() and create_chat_completion() (base) -- `results = await asyncio.gather(...)` with no disconnect observation; the Request object is not even a handler parameter, so the transport's http.disconnect message is never read on the non-streaming path",
+  "mini_vllm/server/api_server.py _stream_completions/_stream_chat (base) -- the streaming siblings DO abort, because StreamingResponse writes into a dead socket and closes the generator; that asymmetry is what made the non-streaming case look handled",
+  "tests/test_api_server.py (base) -- covers SSE abort but had no test that a non-streaming client which disconnects stops consuming decode slots",
+  "Request.is_disconnected() (used by earlier attempts at this fix) cannot answer the question in this app: the anyio scope it uses is cancelled by the BaseHTTPMiddleware installed for request logging, measured 0/200 detections on a real socket while a direct receive() saw the disconnect in 0.30 s"
+ ],
+ "correctness_evidence": {
+  "bite": "Real uvicorn, real Qwen3-0.6B fp32, max_num_seqs=1, max_tokens=100, abort after 1.0 s, three interleaved reps per side, re-run independently by the cycle lead at loadavg 2.6: base tokens-for-abandoned 100/100/100 and canary slot release 5.183/4.713/4.856 s; patched 0.0/0.0/0.0 and 0.0/0.0/0.002 s with canary latency pinned at the 0.506 s idle cost. Burst of 4 abandoned clients: 256/256 tokens over 16.8/17.6 s -> 0/0 over 0.32/0.41 s.",
+  "before_after": "before: one closed tab keeps the only decode slot for the rest of its generation and its tokens are charged to the machine (100 tokens, ~5 s of engine time here, 17.6 s for a 4-client burst). after: the sequence is cancelled within one 50 ms poll and the slot is free in <=2 ms, with a 499 client_disconnected written to a socket nobody reads. Reproduced by the lead: /data/home/lucasbai/dsh_output/cycle-022616/tl/ab3_tl.json.",
+  "positive_control": "A live client is not cancelled: 9 endpoint/parameter responses are byte-identical to base after masking id/created, a live request still returns exactly max_tokens, and streaming (which already aborted) is untouched. A live-but-slow reader (SO_RCVBUF=512, never reading) still gets 100/100 tokens on both sides -- receive() only yields http.disconnect for a closed peer, so backpressure is not mistaken for a hang-up.",
+  "red_first": "tests/test_api_server_disconnect.py on the parent eeff7ad with the source reverted: 2 failed, 1 passed -- both failures read 'engine generated 100/100 tokens for a client that had already disconnected'. With the patch: 3 passed. Verified independently by the lead (git stash of api_server.py only). Full suite: 989 on base -> 992 passed.",
+  "regression_matrix": [
+   "a live client still receives exactly max_tokens (test_live_client_is_not_cancelled)",
+   "a chunked 12-part, 40 ms-uploaded request still yields the same 721 prompt tokens and the same text: the body has already been consumed before the handler runs, so the poll cannot eat it",
+   "the watcher stops before serialization, so a slow or failing write holds the connection task only, never the engine slot",
+   "8 consecutive disconnect/health/follow-up cycles leave /health ok and 8/8 follow-ups at 200, with no slot or KV leak",
+   "a server that never delivers http.disconnect keeps exactly today's behaviour"
+  ]
+ },
+ "test_suite": {
+  "passed": 992,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 989,
+  "raw": "992 passed, 1 warning in 35.46s",
+  "artifact": "benchmarks/results/gates/022616/pytest.json",
+  "note": "989 on base eeff7ad + 3 new tests in tests/test_api_server_disconnect.py = 992. Two of the three fail on base (both abandoned-request tests) and all three pass here; no existing assertion changed."
+ },
+ "proposals": [
+  {
+   "id": "api-022616",
+   "lane": "server-contract",
+   "verdict": "approved",
+   "gist": "a non-streaming completion whose client hangs up is decoded to the last token and pins the decode slots: base 100/100/100 tokens after the client left at 1.0 s and a canary blocked 4.7-5.2 s behind it, a 4-client burst 256/256 tokens over 17.6 s, vs 0/0 tokens and a slot back in <=2 ms patched. Fix polls request.receive() because is_disconnected() is measurably dead behind the logging middleware; 2 red -> 3 green, suite 989 -> 992."
+  },
+  {
+   "id": "ver-022616",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "A19/A19b: the approved forgery arm keys on the ledger row's kind, which is only a copy of the archived comparison, so deleting the kind and the citation (c5) or relabelling it to gate_comparison (c6) still prints RESULT: PASS exit 0 while a forged accepted row multiplies the chain 2.1118 -> 3.1677. Replacement keys on the surviving gates/<cycle>/no_gate.json witness: 7/7 corruptions rejected except c7 (whole witness dir deleted), red-first 5F/4P -> 9P, archive verdicts unchanged, suite 989 -> 998."
+  },
+  {
+   "id": "rel-022616",
+   "lane": "release",
+   "verdict": "deferred",
+   "gist": "publishing advertises 143 measurements when 39 exist (104 sentinel rows with metrics:null render as 1.000): one predicate makes PERF_TREND numeric cells 143 -> 39, literal '1.000' cells 105 -> 1, SVG circles 143 -> 39, dashboard 143/50 -> 39/154, summary 'measured 143' -> 'measured 39', with the 39 measured rows and 8 accepted rows byte-identical. Statistics only, no runtime harm."
+  },
+  {
+   "id": "smp-022616",
+   "lane": "sampling",
+   "verdict": "no_lever",
+   "gist": "the deferred smp-231304 eos defect is real in code but unreachable on this checkpoint: eos_token_id is published as the single int 151645 (<|im_end|>), the dropped 151643 never appears in 9488 generated tokens across greedy / temp-0.7 / chat-template / 512-token probes. Perf half also closed: the detokenizer costs 0.1036 ms of a ~12.5 ms b8 step (0.83%)."
+  },
+  {
+   "id": "sched-022616",
+   "lane": "scheduler",
+   "verdict": "no_lever",
+   "gist": "scheduler + postprocess is 42.9 us of a 103.87 ms decode_b8 step (0.041%); deleting the scheduler entirely is perf_index 1.00026 and deleting every non-model microsecond is 1.00421, both far below the bar. A correct 4.5%-faster scheduler measures b8 1.0000; the in-window A/A control read 0.9784, i.e. the harness bias is larger than the effect sought. Closed with a reopen bar."
+  },
+  {
+   "id": "gem-022616",
+   "lane": "gemm-linear",
+   "verdict": "no_lever",
+   "gist": "decode already rides the streaming wall (head GEMV 43.6 GB/s in situ vs 42.4 GB/s for a pure same-window read of the same 622 MB): no spare bandwidth to schedule into. The last bit-exact knob measures perf_index 0.9920 [0.9561,1.0170] with 0/6 wins; the only faster arm (pre-packed [C,K,P] weights, 1.40x on the head) is not bit-exact (maxdiff 2.6e-4) and costs +2.4 GB RSS."
+  },
+  {
+   "id": "akv-022616",
+   "lane": "attention-kv",
+   "verdict": "no_lever",
+   "gist": "the only bit-exact removal of real attention work (contiguous SDPA operands) is worth 1.0034 on prefill_512 with a same-window negative control on an untouched case reading 1.0045, so the bias-corrected effect is 0.9989; decode pays the copy it saves (0.638x on b1). Arithmetic: even a uniform 1.60x SDPA is exactly 1.0304, and everything bit-exact available today sums to 1.0030. Lane closed on 'no exact removable work', not on 'no cost'."
+  },
+  {
+   "id": "mem-022616",
+   "lane": "memory",
+   "verdict": "no_lever",
+   "gist": "the base already sizes the CPU KV pool from the tightest real cgroup v2 limit, including the k8s shape where the limit sits on an ancestor slice (3 GiB: 27 blocks, identical to the self-scope run); a 2800 MiB scope fails fast with a named RuntimeError and no OOM. The 1.5 GiB 'load spike' earlier cycles chased is uncharged mmap page cache; mem-233337's v1 half and mem-235932 have no real trigger on this unified host."
+  }
+ ],
+ "deferred_findings": [
+  "ver-022616: A19/A19b -- the forgery arm can be defeated by deleting the row's kind and citation, or by relabelling it; a witness-based arm closes both with archive verdicts unchanged (residual c7: delete the whole witness dir, indistinguishable from 7 immutable legacy rows).",
+  "rel-022616: 104 sentinel rows are published as measured 1.000 (summary says measured 143 vs gate_registry 39); one predicate fixes every renderer.",
+  "api-233337: /metrics gauges are a snapshot written inside a decode step, so they stay frozen after an abort that leaves the engine idle (measured this cycle: running_requests=1.0 and kv_cache_usage=0.0039 two seconds after a patched abort, with no traffic).",
+  "smp-231304: eos_token_ids is int-only and the checkpoint's second eos (151643) is never published, but it never appears in 9488 generated tokens, so no operator-visible effect on this checkpoint.",
+  "sched-022616 reopen bar: a change must remove real run_model work (weight bytes/dtype <=2 B/param, layout, fewer streams per token, fewer steps) and clear 1.03 against an in-window A/A inside 1.01; bookkeeping changes are capped at ~1.0003.",
+  "gem-022616 reopen bar: bit-exact work needs an idle window (foreign runnable <=2, loadavg <=8, A/A sd <=1.5%, CI lower bound >1.03); otherwise the lane only reopens as a numerics-policy decision on the packed [C,K,P] layout (1.40x measured, non-bit-exact).",
+  "akv-022616 reopen bar: a bit-exact kernel >=1.60x today's SDPA net of copy at all three geometries, surviving a >=24-block probe at loadavg <10 with the untouched-case bias subtracted.",
+  "mem-022616 observation (not a lever): the 0.5x available cap leaves ~50% of a tight scope idle by the deliberate CPU safety policy from mem-001511."
+ ],
+ "main_touched": false
+}

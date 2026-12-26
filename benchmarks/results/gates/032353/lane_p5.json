@@ -1,0 +1,24 @@
+{
+ "id": "032353-p5",
+ "agent": "r5-032353",
+ "lane": "tokenizer/sampling",
+ "hypothesis": "The sampling lane is empty: the entire greedy-path sampling surface costs 34.5 us/step, i.e. index 1.00032, and the three guards at sampler.py:50/:52/:166 are load-bearing (penalty no-op, clone-elision, greedy shortcut), so no single edit inside them can be both bit-exact and measurable.",
+ "single_variable": "none proposed.",
+ "files": [
+  "mini_vllm/layers/sampler.py:50",
+  "mini_vllm/layers/sampler.py:52",
+  "mini_vllm/layers/sampler.py:166"
+ ],
+ "expected_effect": "0.0% -- no change; 34.5 us/step = 1.00032.",
+ "perf_index_max": 1.00032,
+ "below_bar": true,
+ "ceiling_basis": "scheduler/sampler step decomposition on the gate geometry; 34.5 us against a 101.3 ms b8 step.",
+ "measurements": [
+  "sampling path 34.5 us/step = 1.00032 index",
+  "guards sampler.py:50/:52/:166 all reachable and load-bearing",
+  "sampler clone (sampler.py:54) is behind the all-penalties==1 return and never entered on the greedy path"
+ ],
+ "risk": "No change.",
+ "test_plan": "No test: empty lane.",
+ "transcribed": true
+}

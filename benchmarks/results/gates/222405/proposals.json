@@ -1,0 +1,28 @@
+{
+ "run_id": "222405",
+ "agent": "agent1",
+ "base_sha": "457b384b52fb2b2a5e508dd476eba95e63628f62",
+ "proposals": [
+  {
+   "id": "222405-reader-version-index",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the version index names bundles that exist",
+   "why": "the trend page and dashboard build their version list from index.json; a listed bundle that is not there advertises a release the archive cannot show",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_index_names_live_bundles.py"
+   ]
+  },
+  {
+   "id": "222405-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "sampler rejection tuning",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

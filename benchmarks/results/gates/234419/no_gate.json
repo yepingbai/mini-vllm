@@ -1,0 +1,114 @@
+{
+ "cycle": "234419",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-234419-agent1",
+ "base_sha": "9b16c54",
+ "approved_proposal": "api-234419",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle: the change is the build-identity fields on the HTTP surface plus one readiness log line.",
+ "one_variable": "whether the served process reports which tree it is executing. A console script installed with `pip install -e` sets sys.path[0] to ~/.local/bin and never consults cwd, so `mini-vllm serve` launched inside a patched checkout imports the *installed* package: measured with PYTHONVERBOSE, the console script loaded /data/home/lucasbai/code/mini-vllm/mini_vllm/engine/async_engine.py while the working directory held a different tree. Every build answers /version with the same {version, model}, so two different programs are indistinguishable from a socket. The process now publishes package_path and a source_sha256 over the *.py files it actually imported, in /version and as mini_vllm_build_info, and logs both at readiness.",
+ "changed_files": [
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_build_info.py",
+  "benchmarks/results/gates/234419/no_gate.json",
+  "benchmarks/results/gates/234419/accuracy.json",
+  "benchmarks/results/gates/234419/pytest.json",
+  "benchmarks/ledger/234419.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 9b16c54 -- mini_vllm/engine mini_vllm/utils mini_vllm/config.py benchmarks/bench_gate.py scripts/run_gate.py is empty (0 lines): the change is confined to mini_vllm/server/api_server.py and one new test file",
+  "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B produced benchmarks/results/gates/234419/accuracy.json with exact=12/12, token_agreement=1.0000, invalid=0 on this tree",
+  "the digest is computed once at import (1.3 ms) over 40 small *.py files; nothing in the request path reads it except the two endpoints that return it"
+ ],
+ "reason": "The team's verification was measuring a different program from the one that answered. `pip install -e` leaves an editable finder (~/.local/lib/python3*/site-packages/__editable__.mini_vllm-0.1.0.pth) that maps mini_vllm to the source checkout, and the console script's sys.path[0] is ~/.local/bin, so cwd is never on the path: a server started from a patched clone serves the install. Proven on real sockets at 9b16c54: the same patched directory, launched directly from the clone, released /metrics at 0.26 s after a client abort, while the identical directory launched through the console script froze 60/60 samples for 60 s and emitted zero of the patch's diagnostic lines -- and both processes answered /version with byte-identical JSON. That is the mechanism behind last cycle's unexplained green-in-unit-test/red-over-HTTP result. The fix does not try to rewire sys.path (a riskier change, deferred as its own variable); it makes the drift observable and attributable: /version now carries package_path and source_sha256 of the loaded package, /metrics carries the same pair as a gauge, and the readiness log names the tree. Two processes that answer /version identically are now known to be the same code.",
+ "defect_provenance": [
+  "mini_vllm/server/api_server.py /version (base) -- returned only {version, model}, both derived from the package's __version__ string and the CLI flag, so it identifies a release name, not a build",
+  "the editable install's __editable__.mini_vllm-0.1.0.pth + the console script's sys.path[0] make the import target independent of cwd; nothing in the package reports which directory won",
+  "the readiness log line named model and max_model_len only, so an operator tailing the log could not tell which tree answered",
+  "no /metrics series identified the artefact at all, so a scraper could compare two servers forever and never see the difference"
+ ],
+ "correctness_evidence": {
+  "bite": "Three servers on real sockets, base 9b16c54. :8188 base launched from the clone -> running=1.0 / kv=0.0016 / generation_tokens_total=0.0 in 160/160 samples over 40.06 s, never released. :8187 base + this patch launched from the clone -> released_after_s=0.26 with the DIAG abort-drained line in the same second as the running=0 scrape. :8183 the same patched directory launched through the console script -> 160/60-style freeze again, 0 DIAG lines, and PYTHONVERBOSE showing /data/home/lucasbai/code/mini-vllm/mini_vllm/engine/async_engine.py loaded from the upstream checkout. All three answered /version with the same {\"version\":\"0.1.0\",\"model\":\"m\"}.",
+  "before_after": "before: /version = {version, model}; /metrics has no build series; readiness logs model and max_model_len. after: /version adds package_path and source_sha256; /metrics adds mini_vllm_build_info{package_path,source_sha256} 1; readiness logs both. Verified on :8184, which reported package_path=.../repo_prop/mini_vllm and source_sha256=6719c88b...",
+  "positive_control": "the untimed HTTP behaviour of the tree is otherwise unchanged: 37 pre-existing tests in tests/test_api_server.py still pass, and the 3 new tests fail on the base tree and pass on the patched one.",
+  "red_first": "tests/test_api_build_info.py on base 9b16c54: 3 failed (no package_path, no source_sha256, no mini_vllm_build_info gauge, no _source_sha256 to import). Patched: 3 passed.",
+  "regression_matrix": [
+   "digest of a copied package equals the digest of the original (no dependence on the directory name)",
+   "one appended byte in one file changes the digest (content, not mtime or size)",
+   "renaming a file changes the digest (the relative path is part of the identity)",
+   "__pycache__ is excluded, so a stale .pyc cannot move the identity",
+   "the same pair is reported by /version and /metrics (a scraper cannot see two identities for one process)"
+  ]
+ },
+ "test_suite": {
+  "passed": 992,
+  "failed": 0,
+  "baseline": 989,
+  "raw": "992 passed, 1 warning in 33.95s",
+  "artifact": "benchmarks/results/gates/234419/pytest.json",
+  "note": "full suite on branch bench-dev-improved-234419-agent1: 989 tests on the base tree (9b16c54) plus 3 new in tests/test_api_build_info.py = 992. No existing assertion changed. The 3 new tests are red on the base tree (2 on the missing endpoint fields, 1 on digest sensitivity) and green here."
+ },
+ "proposals": [
+  {
+   "id": "api-234419",
+   "lane": "server-contract",
+   "verdict": "approved",
+   "gist": "the served process silently resolves mini_vllm from the editable install, so a patched tree launched beside it is not the tree that answers; proven on three real sockets, where the same patched directory released /metrics at 0.26 s when launched from the clone and froze 60/60 samples when launched through the console script, both reporting identical /version. Publishes package_path + source_sha256 in /version and /metrics. 3 red -> 3 green."
+  },
+  {
+   "id": "mem-234419",
+   "lane": "memory",
+   "verdict": "deferred",
+   "gist": "the CPU KV auto-sizer charges only the paged pool, never the always-live attention mirror, whose own comment claims num_kvcache_blocks*block_bytes <= util*available: measured 1.13x over budget at 4 GiB and 1.59x of a 256 MiB scope at max_model_len 512 (406 MB reserved inside 256 MB), i.e. OOM by composition rather than by detection. Patched reaches exactly 1.00x or fails with a named RuntimeError. 31+/10-, red-first 2 tests."
+  },
+  {
+   "id": "ver-234419",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "A19: nothing enforces the no_gate sentinel invariant. All three corruptions of ledger/233337.json (perf_index 1.0 -> 1.0427; coherent row+artifact rewrite; decision accepted with fabricated metrics and a deleted artifact) leave check_evidence at PASS exit 0. One additive arm rejects all three while keeping 119 historical no_gate rows green (max historical deviation 5.3e-6 vs the 1e-3 tolerance)."
+  },
+  {
+   "id": "rel-234419",
+   "lane": "release",
+   "verdict": "deferred",
+   "gist": "the publish summary counts the no_gate sentinel as a measurement: `measured 139` from 189 rows when only 39 carry a case candidate, and the sparkline is flooded accordingly; gate_registry says 39. One-file +17/-2 makes summarise() require a case measurement; every other published byte unchanged."
+  },
+  {
+   "id": "gem-234419",
+   "lane": "gemm-linear",
+   "verdict": "no_lever",
+   "gist": "b8's linear block runs at 34.4 GB/s vs a 120.6 GB/s read wall, i.e. small-M tiling bound, not weight-traffic bound (M=256 reaches 438 GFLOP/s on the same kernel). Clearing the bar needs 9.7-17.7% off that block; every drop-in lever is closed. Reopen bar recorded: > 41.8 GB/s effective AND end-to-end r_b8 > 1.0487 on an idle box."
+  },
+  {
+   "id": "akv-234419",
+   "lane": "attention-kv",
+   "verdict": "no_lever",
+   "gist": "measured upper bound: deleting ALL KV writes yields perf_index 1.0229 (1.0227/1.0408/1.0053), below the bar, so no write-pattern or block_size variant can clear it. prefill_512 attribution: aten::mm 80.6%, SDPA 12.6%, KV scatter 0.3%."
+  },
+  {
+   "id": "sched-234419",
+   "lane": "scheduler",
+   "verdict": "no_lever",
+   "gist": "deleting the entire scheduler in all three cases gives perf_index 1.000516; deleting the whole host front end gives 1.002442, i.e. 8.1% of the bar and 3.0% of one 4-round MDE. Decision counts confirm a bounded O(B) decode loop, 0 preemptions."
+  },
+  {
+   "id": "smp-234419",
+   "lane": "sampling",
+   "verdict": "no_lever",
+   "gist": "differential fuzz against a streaming oracle with the real tokenizer: 0 mismatches / 1500 cases (and 0/1200 on the min_tokens floor path). Found that the queued smp-233337 patch does not generalize -- a stop starting exactly at the floor boundary still leaks into the completion -- so its red->green claim must not be used as landing evidence."
+  }
+ ],
+ "deferred_findings": [
+  "mem-234419: the KV mirror is never charged to the CPU budget; 1.59x of a 256 MiB scope at small max_model_len. Same OOM family as 233337, different arrow (composition, not detection).",
+  "ver-234419/A19-no-gate-sentinel.patch: three corruptions of a no_gate row pass check_evidence; additive arm rejects all three, 5 tests.",
+  "rel-234419: publish summary says `measured 139` where gate_registry says 39; 100 sentinel rows are counted as measurements in the headline and the sparkline.",
+  "api-234419 follow-ups: the /metrics staleness fix (released 0.26 s vs frozen 60/60) is still unlanded, and /metrics omits active_requests, which would make the running=1/active=0 contradiction visible; a step-age gauge would stop /health answering 200 for a wedged loop.",
+  "gem-234419 reopen bar: > 41.8 GB/s effective on the b8 linear block AND end-to-end r_b8 > 1.0487, measured on an idle host; anything less is inside the 2.52% A/A sd.",
+  "smp-233337/floor_min_tokens_stop.patch: does not generalize (boundary stop still leaks); re-open only with a case that starts at the exact floor prefix boundary."
+ ],
+ "main_touched": false
+}

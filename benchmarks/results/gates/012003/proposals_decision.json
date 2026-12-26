@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "012003",
+  "id": "perf-trend-svg-pixel-fit",
+  "note": "只读把 perf_trend.svg 当数据，逐点反算回台账并统计堆积，不构建性能变量"
+ },
+ "filed": [
+  "perf-trend-svg-pixel-fit",
+  "perf-trend-svg-pixel-fit-w2",
+  "perf-trend-svg-pixel-fit-w3",
+  "perf-trend-svg-pixel-fit-w4",
+  "perf-trend-svg-pixel-fit-w5",
+  "perf-trend-svg-pixel-fit-w6",
+  "perf-trend-svg-pixel-fit-w7",
+  "perf-trend-svg-pixel-fit-w8"
+ ],
+ "record": "benchmarks/results/gates/012003/proposals.json",
+ "refuted": [
+  "perf-trend-svg-pixel-fit-w2",
+  "perf-trend-svg-pixel-fit-w3",
+  "perf-trend-svg-pixel-fit-w4",
+  "perf-trend-svg-pixel-fit-w5",
+  "perf-trend-svg-pixel-fit-w6",
+  "perf-trend-svg-pixel-fit-w7",
+  "perf-trend-svg-pixel-fit-w8"
+ ]
+}

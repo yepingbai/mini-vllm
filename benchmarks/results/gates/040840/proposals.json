@@ -1,0 +1,78 @@
+{
+  "run_id": "040840",
+  "cycle": "040840",
+  "branch": "bench-dev-improved-040840-agent1",
+  "base_sha": "40a3594b72737e887d16feee6b8e59655a2fadc6",
+  "dispatched": 8,
+  "returned": 8,
+  "no_proposal_returned": [],
+  "note": "All eight read-only lanes returned one JSON proposal each. Four abstained with arithmetic (l1, l2, l4, l5) and four filed landable zero-tok work (l3, l6, l7, l8); TL approved exactly one - l8's run-directory shape widening - and recorded the other seven as rejected for this round, with l3 and l6 carried as the queue heads.",
+  "lanes": [
+    {
+      "lane": 1,
+      "role": "scheduling / batching",
+      "proposal_id": "040840-l1-sched-abstain-no-new-mechanism",
+      "viable": false,
+      "ceiling_index": 1.002,
+      "summary": "no new mechanism; 0.10/0.11 ms removable on b1/b8, whole Python step path 0.17 ms"
+    },
+    {
+      "lane": 2,
+      "role": "attention / KV cache",
+      "proposal_id": "040840-l2-b8-exact-token-gather",
+      "viable": false,
+      "ceiling_index": 1.0162,
+      "summary": "exact-token b8 gather deletes 46.9% of a 12.83 ms gather; folds to 1.0162"
+    },
+    {
+      "lane": 3,
+      "role": "linear / GEMM",
+      "proposal_id": "040840-l3-docstring-ast-truth",
+      "viable": true,
+      "ceiling_index": 1.0,
+      "no_gate": true,
+      "summary": "b1 linear is 88% of the read wall and b8 at the sgemm peak, so six prose corrections under an AST-strip proof"
+    },
+    {
+      "lane": 4,
+      "role": "memory / allocation",
+      "proposal_id": "040840-l4-copy-class-residual-abstain",
+      "viable": false,
+      "ceiling_index": 1.0198,
+      "summary": "no new copy mechanism; the expanded panel operand allocates 0 bytes"
+    },
+    {
+      "lane": 5,
+      "role": "tokenizer / sampling",
+      "proposal_id": "040840-l5-greedy-tail-ceiling",
+      "viable": false,
+      "ceiling_index": 1.0021,
+      "summary": "greedy gate = one argmax; 0.029 ms bit-exact residue"
+    },
+    {
+      "lane": 6,
+      "role": "benchmark methodology",
+      "proposal_id": "040840-l6-independent-reps",
+      "viable": true,
+      "no_gate": true,
+      "summary": "engine-per-rep + prefix-cache off + true median + re-derived ratios; 13/20 rows identity-violating at 1% -> 0/20; 20-minute core run on a quiet host"
+    },
+    {
+      "lane": 7,
+      "role": "correctness / tests",
+      "proposal_id": "040840-l7-engine-kwarg-xfail-pin",
+      "viable": true,
+      "no_gate": true,
+      "summary": "zero in-tree call sites pass unknown kwargs; strict-xfail pin of the desired TypeError plus two green guards"
+    },
+    {
+      "lane": 8,
+      "role": "release engineering",
+      "proposal_id": "040840-l8-run-dir-regate-scope",
+      "viable": true,
+      "no_gate": true,
+      "approved": true,
+      "summary": "RUN_DIR_RE misses 191 <id>-rN re-gate dirs, a fail-open over 15.8% of the archive; widening = 0 refusals, 2 red-first tests"
+    }
+  ]
+}

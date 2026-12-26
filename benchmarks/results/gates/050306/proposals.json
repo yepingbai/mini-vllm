@@ -1,0 +1,72 @@
+{
+  "run_id": "050306",
+  "agent": "agent1",
+  "base_sha": "58d07837",
+  "proposals": [
+    {
+      "id": "clock-claim",
+      "lane": "read-only",
+      "kind": "tooling",
+      "claim": "a runbook section's stated construction clock must satisfy its own time-box: the T+6 deadline is exactly six minutes after the stated start, the commit is never stated before the box opens, and a \u76d2\u5185 verdict must have the commit inside that window",
+      "scope": {
+        "files": [
+          "scripts/check_release_state.py"
+        ]
+      },
+      "measured": {
+        "sections": 59,
+        "deadline_is_start_plus_six": 59,
+        "in_box_verdicts": 59,
+        "contradictions": 0
+      },
+      "one_variable": "one reader arm over docs/CYCLE_RUNBOOK.md"
+    },
+    {
+      "id": "clock-vs-commit-time",
+      "lane": "read-only",
+      "kind": "tooling",
+      "claim": "the stated \u4e8e time equals the commit's own git timestamp",
+      "outcome": "rejected",
+      "measured": {
+        "sections": 59,
+        "mismatches": 6,
+        "examples": [
+          "7.552 +2s",
+          "7.559 +1s",
+          "7.561 +1s",
+          "7.581 +6min",
+          "7.591 +6s",
+          "7.603 +7s"
+        ],
+        "note": "the stated clock is the minute the commit was written, not the commit record; not judged rather than grandfathered"
+      }
+    },
+    {
+      "id": "clock-vs-run-id",
+      "lane": "read-only",
+      "kind": "tooling",
+      "claim": "the stated \u8d77 time equals the HHMMSS of the run id in the heading",
+      "outcome": "rejected",
+      "measured": {
+        "sections": 62,
+        "mismatches": 3,
+        "examples": [
+          "7.567 183229 vs 18:32:28",
+          "7.588 231004 vs 23:10:05",
+          "7.605 033525 vs 03:35:24"
+        ],
+        "note": "the start second is stamped after lock acquisition; three sections are one second off, so equality is not judged"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "lane": "perf",
+      "kind": "perf",
+      "claim": "raise B8 decode throughput",
+      "outcome": "rejected",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}

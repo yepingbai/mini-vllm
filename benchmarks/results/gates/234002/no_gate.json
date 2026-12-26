@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "234002-figure-canvas-bounds",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "8dac59bf",
+ "branch": "bench-dev-improved-234002-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_figure_canvas_bounds.py",
+  "README.md",
+  "benchmarks/results/gates/234002/no_gate.json",
+  "benchmarks/results/gates/234002/pytest.json",
+  "benchmarks/results/gates/234002/proposals_decision.json"
+ ],
+ "cycle": "234002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A261, which requires every figure mark to fall inside the canvas its width/height/viewBox declare; no timed path is touched",
+ "one_variable": "figure-canvas-bounds",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/234002/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/234002/pytest.json",
+  "baseline": 3747,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A261",
+  "passed": true,
+  "raw": "3761 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and this gate dir only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "170002-r4",
+  "id": "ci-workflow-script-coverage",
+  "note": "w1 独批：CI 只跑 1/10 个脚本，两条流水线与本地门禁三方参数不一致"
+ },
+ "filed": [
+  "ci-workflow-script-coverage",
+  "ci-workflow-script-coverage-w2",
+  "ci-workflow-script-coverage-w3",
+  "ci-workflow-script-coverage-w4",
+  "ci-workflow-script-coverage-w5",
+  "ci-workflow-script-coverage-w6",
+  "ci-workflow-script-coverage-w7",
+  "ci-workflow-script-coverage-w8"
+ ],
+ "record": "benchmarks/results/gates/170002-r4/proposals.json",
+ "refuted": [
+  "ci-workflow-script-coverage-w2",
+  "ci-workflow-script-coverage-w3",
+  "ci-workflow-script-coverage-w4",
+  "ci-workflow-script-coverage-w5",
+  "ci-workflow-script-coverage-w6",
+  "ci-workflow-script-coverage-w7",
+  "ci-workflow-script-coverage-w8"
+ ]
+}

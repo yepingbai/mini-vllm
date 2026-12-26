@@ -1,0 +1,27 @@
+{
+ "run_id": "073615",
+ "cycle": "073615",
+ "approved": {
+  "id": "073615-p1",
+  "lane": "readonly-verifier",
+  "title": "a gate round must measure the base it branched from",
+  "landed": {
+   "commit": "b7f230a2",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_measures_the_base_it_branched_from.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "073615-p2",
+   "reason": "one variable per round: the approved read-only arm already takes this round, and a perf change cannot be judged without a gate run (perf route measured exhausted)"
+  },
+  {
+   "id": "073615-p3",
+   "reason": "bench-instrumentation change would touch the timed path's inputs and cannot be judged in a no_gate round"
+  }
+ ],
+ "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched"
+}

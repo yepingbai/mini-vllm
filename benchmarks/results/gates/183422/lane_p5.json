@@ -1,0 +1,102 @@
+{
+  "id": "183422-c5",
+  "lane": 5,
+  "verdict": "NO-PROPOSAL",
+  "hypothesis": "Lane 5's axis cannot move perf_index in either direction worth a round. The only code in the lane that a gate case actually executes is the greedy tail of Sampler.forward, and it is bounded from both ends: its irreducible core is one reduction over b x 151936 logits (max(dim=-1), 2.451 of 2.738 ms single-threaded at b=8 = 90% of the tail), and its only removable piece is the nan_to_num scrub (0.287 ms = 10% of the tail = 0.28% of the frozen b8 step). Deleting the entire tail - sampler included - would buy perf_index 1.0054 at the ledger's own 0.545/0.747 ms and 1.0111 at the worst number I could measure, both far under the 1.03 bar and both physically impossible because argmax must stay. Everything else in the lane (IncrementalDetokenizer, SSE chunk shaping, the per-step RequestOutput copies, the chat template) is executed zero times by benchmarks/bench_gate.py, which drives add_request()+step() and reads only output.token_id/finished: the live path is real but invisible to the gate, and when priced it comes to 0.028-0.047 ms per generated token (0.35% of a b8 step at 8-way saturation), which is a housekeeping defect, not a perf round.",
+  "single_variable": "There is no gate-path single variable worth landing; the only candidate, 'drop the nan_to_num scrub on the all-greedy path', changes numerics for non-finite logits and is worth 0.28% of one case (index 1.0009).",
+  "files": [
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/layers/embed_head.py",
+    "mini_vllm/utils/detokenizer.py",
+    "mini_vllm/engine/async_engine.py",
+    "mini_vllm/engine/sequence.py",
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/server/api_server.py",
+    "benchmarks/bench_gate.py"
+  ],
+  "expected_effect": "Zero on all three frozen cases. perf_index = cbrt(r_b1*r_b8*r_pre) with r_b1=r_b8=r_pre=1.0000 because the gate never enters this lane's live code (bench_gate.py:143-201 constructs no detokenizer, calls no tokenizer.decode, and dumps no JSON inside the measured window). Priced anyway, for the record: 0.0280 ms/token at completion=128, 0.0334 at 2048 (prompt 128), 0.0370 at 2048 (prompt 2048), 0.0471 at completion=2048 with prompt=2048; at 8-way saturation that is 8 x 0.047 = 0.38 ms per 101.57 ms step = 0.37% of live decode wall, of which 8 x 0.0167 = 0.134 ms/step (0.13%) is pure waste (0.0112 ms of it one redundant list() over an already-fresh slice). A string prompt is tokenized twice per request per candidate: 4.215 ms (api_server.py:735 length probe) + 4.165 ms (llm_engine.py:90 re-encode) = 8.38 ms for a 1740-token prompt, i.e. 0.016 ms/token over a 512-token completion.",
+  "risk": "The gate-path risk of doing nothing is zero, which is the point of this verdict. The live-path defects I did find are low-risk but not free: removing the per-step token-id copies (async_engine.py:499,504,529,534) changes object identity that two tests read (tests/test_async_usage_totals_on_abort.py:147, tests/test_sampling_params_finite.py:156 assert on out.outputs[0].token_ids), and sharing one hoisted prompt-token list across steps hands the client a mutable list the engine also holds - harmless today (no consumer mutates it, RequestOutput.prompt_token_ids has no reader anywhere under mini_vllm/server/ or examples/) but a real aliasing hazard to state in the diff. Collapsing the double encode is the safest of the three: both call sites are the same tokenizer.encode(str) call with the same defaults, so handing the ids from the handler to add_request is token-identical by construction, and the residual risk is only that the handler's pre-flight 400 (empty/over-long prompt) must keep using the same ids it forwards.",
+  "test_plan": "1) No gate round: run_gate.py A/B/B/A would report 1.0000 +- noise for anything in this lane, so the harness cannot falsify a change here - that is precisely why it is not a round. 2) The live-path evidence lives in a probe, not in perf_index: replay async_engine.py:485-511 verbatim against the real Qwen3 tokenizer and a real Sequence at completion lengths 128/512/2048 and prompt lengths 128/2048, asserting (a) time.process_time per step stays under a loose ceiling, (b) tokenizer.decode is called exactly twice per token over <=5 ids (op count, load-immune, proves the context window never falls back to a full re-decode), and (c) per-request cost of the string-prompt encode path. My probes p1c_calibrated.py / p3_live_path.py under /data/home/lucasbai/dsh_output/l5-183422/ are that harness. 3) Any future live-path round must be gated on op counts and time.process_time, never wall clock: see the measurement below where the same 8-thread block cost 2.0 ms at loadavg 6 and 81 ms at loadavg 47.",
+  "ceiling_estimate": "Sampler tail, delete-100% (impossible: argmax is the token): from my worst-case single-threaded numbers at loadavg 47, r_b1 = 1/(1-0.353/61.63) = 1.00576, r_b8 = 1/(1-2.738/101.57) = 1.02775, r_pre = 1.0 (the LM head already narrows prefill to one row, so prefill_512 pays 0.353 ms of 919.9 ms), giving cbrt(1.00576*1.02775) = 1.0111. From the ledger's own 0.545/0.747 ms it is cbrt(1.00892*1.00741) = 1.0054 - matching the recorded 1.0047-1.0050. Both are ceilings on an impossibility. The realisable share is the nan_to_num scrub alone (0.287 ms of the 2.738 ms b8 tail): r_b8 = 1.00283, r_b1 = 1.00054, so perf_index = cbrt(1.00054*1.00283*1.0) = 1.0009. Full elimination of the live path is exactly 1.0000 by construction (gate ratio identically 1, no code executed); charged against the frozen b8 step instead, 0.36 ms of 101.57 ms gives cbrt(1.00354) = 1.0012.",
+  "measurements": [
+    {
+      "what": "greedy sampler tail in isolation, 8 threads, with per-op breakdown",
+      "how": "Sampler.forward on randn(b,151936) fp32 with temperature=0, top_k=-1, top_p=1, penalties=1, ban_ids=None, seeds=None - byte for byte the call ModelRunner.run makes - timed with time.process_time over 100-200 iterations plus 20 warmup",
+      "result": "b1: full 2.0356 ms (nan_to_num 0.1554, max(dim=-1) 0.5517, .float() identity 0.0007, repetition-penalty no-op 0.0001). b8: full 2.0000-2.6455 ms (nan_to_num 0.3130, max 1.5161). Delete-100% index 1.0111 (b1) / 1.0088 (b8) - both under 1.03, so the door stays shut even at a cost 4x the ledger's",
+      "loadavg": "4.03/3.16/2.77 -> 5.96/3.61/2.92 (32 logical cores, 8 torch threads)"
+    },
+    {
+      "what": "the same tail single-threaded, with a copy-speed calibration so the number is host-relative",
+      "how": "same two ops, torch.set_num_threads(1), 25 iterations per block, 10 alternating blocks, median; plus logits.clone() of the same 9.7 MB as the yardstick",
+      "result": "b1 real 0.3530 ms (stub=argmax-only 0.3197, so nan_to_num = 0.0333); b8 real 2.7384 ms (stub 2.4514, so nan_to_num = 0.2870 = 10.5% of the tail); clone(9.7 MB) 0.2052 ms, i.e. the tail runs at 13-16 clone-times, so it is reduction-bound, not bandwidth-bound",
+      "loadavg": "47.07/17.26/7.81 -> 48.83/18.12/8.14"
+    },
+    {
+      "what": "thread scaling of the identical block - the reason no 8-thread number on this host is usable today",
+      "how": "same lambda at 1, 2 and 8 torch threads, time.process_time, median of 5 blocks of 25",
+      "result": "b=8: 1 thread 2.738 ms, 2 threads 5.613 ms, 8 threads 81.077 ms. The 30x blow-up is the OpenMP pool spin-waiting while descheduled, and it lands in process_time, so on this host process_time is NOT load-immune for multi-threaded torch ops (the same block was 2.0 ms at loadavg 6). Only single-threaded process_time and op counts are trustworthy",
+      "loadavg": "47.07/17.26/7.81 -> 48.83/18.12/8.14"
+    },
+    {
+      "what": "in-situ ABBA of the sampler on all three gate cases with a greedy stub (attempt at an end-to-end confirmation)",
+      "how": "monkeypatched Sampler.forward in the probe process (no repo edit) alternating real / stub(logits.max(-1).indices) / stub / real over the frozen GOLDEN prompts at the gate's own config, per-step forward_ms from LLMEngine's trace hook, generated tokens captured and compared across arms",
+      "result": "tokens identical in all four arms of all three cases, so the stub is a legal stand-in - but the arms are useless as timing: b1 fwd medians were 109.2 / 94.4 / 94.8 / 104.5 ms and b8 were 204.8 / 176.7 / 141.3 / 117.9 ms while loadavg walked 8->16, giving bogus sampler deltas of +14.1 and +31.2 ms/step. DISCARDED as noise per the brief; the frozen baselines (61.63 / 101.57 ms) were taken on a much quieter host than today's",
+      "loadavg": "8.27/4.36/3.20 -> 16.10/6.54/3.95"
+    },
+    {
+      "what": "live-path cost per generated token (the async engine -> SSE path)",
+      "how": "real AutoTokenizer from /data/home/lucasbai/models/Qwen3-0.6B, real mini_vllm Sequence, real IncrementalDetokenizer; each step executes the exact body of AsyncLLMEngine._process (async_engine.py:485-511) including det.update(seq.completion_token_ids), list(seq.prompt_token_ids), list(seq.completion_token_ids), CompletionOutput/RequestOutput/UsageInfo; time.process_time, single-threaded so it is load-immune",
+      "result": "0.0280 ms/token (prompt 128, completion 128), 0.0273 (128/512), 0.0334 (128/2048), 0.0370 (2048/128), 0.0393 (2048/512), 0.0471 (2048/2048); last-step cost 0.0267 -> 0.0535 ms, i.e. mildly quadratic. At 8-way saturation this is 8 x 0.047 = 0.38 ms per 101.57 ms step = 0.37%",
+      "loadavg": "54.58/22.39/9.88"
+    },
+    {
+      "what": "where the live per-token time goes, and whether the detokenizer ever falls back to a full re-decode",
+      "how": "instrumented tokenizer counts decode() calls and their id counts per token; component timing at completion=2000, prompt=128 over 50 calls",
+      "result": "exactly 2.00 decode calls per token over 4.4-4.5 ids, max 5 ids - the CONTEXT_TOKENS window is stable on the shipped checkpoint, so the O(n) fallback (a full 2000-token decode = 0.89911 ms, which would be 0.9 ms/token and quadratic) NEVER fires. Split: det.update 0.00744, list(seq.completion_token_ids) 0.01121 (property slice 0.00575 + a redundant list() of an already-fresh list 0.00546), list(seq.prompt_token_ids) 0.00110, sse_chunk(delta) 0.00835 ms",
+      "loadavg": "54.58/22.39/9.88"
+    },
+    {
+      "what": "double tokenization of a string prompt on /v1/completions",
+      "how": "tokenizer.encode of the same ~1740-token text twice, timed the way each call site performs it (api_server.py:735 length probe and llm_engine.py:90 add_request), 10 iterations",
+      "result": "4.215 ms + 4.165 ms = 8.38 ms of redundant encode per request per candidate; both call sites are the identical encode(text) with the same defaults, so half of it is pure waste. Over a 512-token completion that is 0.016 ms/token - the same order as the entire streaming overhead. Cost defect, invisible to the gate (which feeds ids directly)",
+      "loadavg": "54.58/22.39/9.88"
+    },
+    {
+      "what": "is any of the lane on a measured gate case?",
+      "how": "read benchmarks/bench_gate.py:143-201 and run_case end to end: add_request(list_of_ids, SamplingParams(temperature=0, max_tokens=16, ignore_eos=True)) then engine.step(), reading only output.token_id/output.finished and seq.completion_token_ids after the loop",
+      "result": "inside the measured window the gate constructs zero IncrementalDetokenizers, makes zero tokenizer.decode calls, and dumps zero JSON; a string prompt never appears. The lane's live code contributes exactly 0.000 ms to all three frozen cases",
+      "loadavg": "n/a (code read, no timing)"
+    },
+    {
+      "what": "the one prefill-shaped hazard in this lane, and that it is already defused",
+      "how": "read mini_vllm/layers/embed_head.py:62-66 (ParallelLMHead.forward narrows prefill hidden states to context.cu_seqlens_q[1:]-1) and priced a 1-row sampler",
+      "result": "prefill_512 feeds the sampler one row (1 x 151936, 0.353 ms of 919.9 ms = 0.038%), not 512 rows (which would have been 512 x 151936 = 311 MB per op and plausibly 80-100 ms). The biggest lever this lane could ever have had on prefill is already taken",
+      "loadavg": "47.07/17.26/7.81"
+    }
+  ],
+  "evidence": [
+    "mini_vllm/layers/sampler.py:168 (.float() is an identity for fp32 logits)",
+    "mini_vllm/layers/sampler.py:74 (.all() no-op test that makes the repetition penalty free when p==1)",
+    "mini_vllm/layers/sampler.py:179-188 (ban index_put: skipped entirely when ban_ids is None, i.e. on every gate case)",
+    "mini_vllm/layers/sampler.py:204-206 (the nan_to_num scrub over the whole b x 151936 tensor - the only removable op on the greedy path)",
+    "mini_vllm/layers/sampler.py:218-228 (best, greedy_tokens = logits.max(dim=-1); the broken.any() host test; the all-greedy short-circuit that returns before top_k/top_p/softmax/multinomial)",
+    "mini_vllm/engine/model_runner.py:870-884 (the exact sampler call: temperatures/top_ks/top_ps always passed, ban_ids None unless min_tokens>0, seeds None unless a seed was requested)",
+    "mini_vllm/layers/embed_head.py:62-66 (prefill logits are narrowed to cu_seqlens_q[1:]-1, so prefill_512 pays a 1-row sampler)",
+    "benchmarks/bench_gate.py:143-201 (run_case drives add_request + step() and reads only output.token_id/finished; no detokenizer, no tokenizer, no JSON in the measured window)",
+    "mini_vllm/engine/async_engine.py:485 (detokenizer.update(seq.completion_token_ids) - a fresh slice per step)",
+    "mini_vllm/engine/async_engine.py:494-511 (per-step RequestOutput: prompt_token_ids=list(...), text=emitted, token_ids=list(...), UsageInfo; the non-final hot path)",
+    "mini_vllm/engine/async_engine.py:529-537 (same three copies again on the terminal step)",
+    "mini_vllm/engine/sequence.py:88-93 (prompt_token_ids/completion_token_ids are slicing properties - every access is a full O(n) copy)",
+    "mini_vllm/utils/detokenizer.py:22 and :139-159 (CONTEXT_TOKENS=4 window; two small decodes per token, full re-decode only when the window is not prefix-stable)",
+    "mini_vllm/utils/detokenizer.py:195-214 (update: _commit + optional stop search + _emit; incremental, not a rebuild)",
+    "mini_vllm/server/api_server.py:49-51 (_sse json.dumps of one small delta payload per chunk)",
+    "mini_vllm/server/api_server.py:735 (length probe tokenizes a string prompt, then the engine tokenizes it again at llm_engine.py:90)",
+    "mini_vllm/server/api_server.py:278-312 and :785,851 (logprobs/top_logprobs refused with a typed 400 and every choice hard-codes logprobs:None - there is no per-request serialization of logits to optimize)",
+    "mini_vllm/server/api_server.py:895-898 (chat template rendered and encoded once per request, not per token)",
+    "mini_vllm/server/api_server.py:449-459 (_candidate_params uses dataclasses.replace only when seed is not None and j>0 - no per-request deep copy of sampling params)"
+  ],
+  "patch_sketch": "",
+  "red_first": "No gate-path red-first exists, which is the verdict. For the one live-path candidate I did find (the per-step token-id copies), the honest red-first is deterministic and load-immune rather than a timing test: replace Sequence.completion_token_ids / prompt_token_ids with counting properties in a unit test that drives one async step of a 2048-token completion, and assert (a) completion_token_ids is materialised exactly ONCE per step (today AsyncLLMEngine._process touches it twice - once to feed det.update, once for CompletionOutput - so the count is 2 and the test fails today) and (b) the same object handed to the detokenizer is the one placed on the output, instead of two independent 2048-element copies. It passes after hoisting one snapshot per step and one prompt slice per request. A second, separate red-first covers the double encode: patch tokenizer.encode to count calls (today 2 per request per candidate for a string prompt, 1 after), which is an op count and therefore unaffected by host load.",
+  "transcribed": false
+}

@@ -1,0 +1,52 @@
+{
+ "schema_version": 1,
+ "version": "v002",
+ "run_id": "011820",
+ "created_at": "2026-11-30T01:41:24+0800",
+ "snapshot_at": "2026-11-30T09:56:25+0800",
+ "cycle": 3,
+ "decision": "accepted",
+ "perf_index": 1.130756377762904,
+ "cumulative": 1.2403456043249879,
+ "candidate_sha": "5410fe31",
+ "baseline_sha": "45a61d91",
+ "baseline_ref": "prerelease",
+ "proposal_id": "P-0002",
+ "agent": "",
+ "accuracy": "12/12",
+ "cv_max": 12.8,
+ "reason": "perf_index=1.131; decode_b1 1.493 (CV 1.3%), decode_b8 sentinel 0.981 (CV 11.5%, A/A mean 1.000), prefill 0.988; accuracy 12/12",
+ "cases": {
+  "decode_b1": {
+   "baseline": 5.503171309264717,
+   "candidate": 8.21421332600838,
+   "ratio": 1.4926326774853549
+  },
+  "decode_b8": {
+   "baseline": 44.77594632944064,
+   "candidate": 43.9118626856763,
+   "ratio": 0.9807020573634152
+  },
+  "prefill_512": {
+   "baseline": 1373.220327310264,
+   "candidate": 1390.3467217460275,
+   "ratio": 0.9876819255456972
+  }
+ },
+ "gate": 1.03,
+ "contract": {
+  "model": "Qwen3-0.6B",
+  "dtype": "float32",
+  "device": "cpu",
+  "threads": 8
+ },
+ "ledger_entry": "benchmarks/ledger/011820.json",
+ "files": [
+  "manifest.json",
+  "ledger.jsonl",
+  "metrics.csv",
+  "trend.json",
+  "dashboard.html",
+  "README.md"
+ ]
+}

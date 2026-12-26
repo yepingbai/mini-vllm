@@ -1,0 +1,32 @@
+{
+ "run_id": "205340",
+ "agent": "agent1",
+ "base_sha": "4207dc3926e719012e64ee8101cefd387827bbd6",
+ "proposals": [
+  {
+   "id": "205340-reader-gate-decode-rate",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the decode rate a ledger row files must be the one its gate printed",
+   "why": "decode_tok_s is published twice, once per gate and once per ledger row, and no arm compares the two copies, so a row can file a steady-state rate its gate never printed",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_decode_rate_is_the_rows_decode_rate.py"
+   ]
+  },
+  {
+   "id": "205340-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "205340-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

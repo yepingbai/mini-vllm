@@ -1,0 +1,127 @@
+{
+ "run_id": "052914",
+ "cycle": "052914",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-052914-agent1",
+ "base_sha": "73ad8db32295492e7ddcd5295ed4548bd9825b17",
+ "decided_at": "05:50:58",
+ "decided_at_note": "该字段是本轮 8 份提案全部落盘的真实时刻（lane1 mtime 05:50:58，最后一个）。与 044611 不同，这次裁决确实晚于全部提案、早于任何代码改动；唯一的不规则是 lane1 迟了约 9 分钟（它把 preempt 复现跑到了 out-of-repo 副本上），期间 TL 发过一次催促消息，催促发生在其余 7 份已落盘之后、裁决之前，没有影响任何货架结论——lane1 最终提交的是 DEFER 的测试钉，与催促时预期的形态一致。",
+ "decision_record_written_at": "05:51:39",
+ "decision_record_lead_s_before_b1": 172,
+ "decision_precedes_b1": true,
+ "decision_conditions_quote_implementation": true,
+ "code_existed_at_decision_time": "unknown -- conditions cite implementation details, so the record was written with the plan in hand, but no artifact dates the code bytes",
+ "approved": {
+  "id": "052914-lane8-atomic-gate-record-stamp",
+  "lane": "lane8",
+  "one_variable": "已归档 gate 记录的重写是否原子：`stamp_run_tree` 给 `benchmarks/results/gates/<run>/pytest.json` 打发布戳时不再用 `path.write_text`（truncate + 就地写），改成同目录临时文件 → flush → `os.fsync` → `os.replace`，失败路径清掉暂存文件并把异常原样上抛。成功路径字节不变；没有构建任何性能变量。",
+  "reason": "8/8 车道落盘（lane1 05:50:58 / lane2 05:38:02 / lane3 05:39:12 / lane4 05:41:54 / lane5 05:39:44 / lane6 05:39:08 / lane7 05:39:41 / lane8 05:45:10）。本轮四条候选都要么免门禁，要么需要门禁档期：lane1/lane2 是纯 tests/ 的 strict-xfail 钉，lane6/lane7/lane8 是 scripts/ 的发布工程改动，lane3/lane5 落在计时路径上、必须等门禁档期。在五条免门禁候选里选 lane8，理由是后果不可逆且与本仓库自己写下的不变量直接冲突：`stamp_run_tree`（scripts/prelease_publish.py:861-892）用 `path.write_text`（:890）就地重写**已归档的证据** `benchmarks/results/gates/<run>/pytest.json`。截断后崩溃/ENOSPC 留下的半文件没有任何工具能重建；下一次同一 run 的 publish 在 :1270-1274 读不动它就 `return 1` 拒绝发布；而 `git add -A benchmarks`（:1430）会把这份半文件当成派生产物（is_derived_artifact 覆盖 `benchmarks/results/`，:1087-1092）一起提交并推走，于是「只追加的证据」被永久破坏，check_evidence 只能报告、不能修复。lane7 那条也是真的（`json.loads(index.read_text()).get(\"latest\")` 在 `except json.JSONDecodeError` 下，非对象 JSON 抛 AttributeError，且它发生在第 1-4 步已写盘之后、裁决与 commit 之前），但它的后果是一个必然非零退出的 traceback，不会留下坏档案；lane8 的窗口更小（写几 KB 中途崩溃），一旦命中却是不可逆的证据损毁，而且修法直接抄本仓库已经在用的原子发布形状（record_ledger.py:44-50、version_snapshot.py 的 bundle 发布），成功路径字节不变。lane4 是诚实的空（随机模型检查 19018 步/120 种子十项不变量全过）。",
+  "approval_conditions": [
+   "范围恰好是 scripts/prelease_publish.py 的 :890 一行改成走新 helper，加一个模块级 `_write_text_atomic(path, text)`，以及新测试文件 tests/test_prelease_stamp_atomic_write.py。不动 benchmarks/、不动阈值、不动 golden、不动任何聚合/报告口径、不动 ledger 与 check_evidence 臂。",
+   "成功路径必须逐字节不变：render_stamped 的输出文本一字不改，最终落盘内容用 `new_bytes == render_stamped(...)` 钉死；只允许中间多一个同目录临时文件、随后被 os.replace 换掉。",
+   "失败路径的**异常类型不得改变**：崩溃/ENOSPC 仍然向外抛，不吞成 `(changed, why)` 返回值。本轮只买原子性，不买「写失败也继续发布」——后者会静默漏掉 run-tree SHA。",
+   "临时文件必须与目标同目录（同一文件系统，os.replace 才是原子的），且必须在失败路径上删除；测试要断言失败后目录里没有残留 `*.tmp`，否则临时文件会被 `git add -A` 扫进提交。",
+   "写入必须 flush + fsync 后再 os.replace：只 flush 到内核缓冲时，断电仍会留下一个「名字是新的、内容是空/短的」文件，比 truncate-in-place 更难查。",
+   "不得在 --check 路径上引入任何写操作：stamp_run_tree 只在 `if args.run_id and not args.check`（:1268）下被调用，测试要用 `--check` 的既有测试（tests/test_prelease_version_gate.py:119）复验 check 仍然 zero-write。",
+   "新增测试必须是纯 L1：临时目录 + monkeypatch（`pp.run_tree_stamp` 返回固定 stamp、`pp.os.replace` 抛 OSError），不跑 publish、不跑 git、不起子进程、不依赖 /data 下的模型。",
+   "RED 必须来自 pre-patch 代码（`git show <base>:scripts/prelease_publish.py` 导出到 /tmp 的镜像），不能只在脑子里推导；GREEN 是新文件全绿加上相邻 prelease 测试文件全绿。",
+   "全量套件必须在干净 B1 上跑完（不带 --timeout、`env -u MINI_VLLM_PREFILL_THREADS`、输出重定向到日志并把退出码写进日志），读文档的 6 个测试文件一次调用跑完；任一不绿则不合入、保留分支、照实写 ledger。",
+   "本轮不构建任何性能变量：mini_vllm/、benchmarks/bench_gate.py 零改动（sha256 仍是 662ccd3e…6523），所以不起门禁；ledger 的 perf_index=1.0 是占位符，不是测量值，B8 78.76 沿用 v011 候选值并在 notes 里写明。",
+   "发布链按 §L 走：B1 → 全量套件 → §A–K → 6 个文档测试 → gen_artifacts 暂存 → cp -n → make_ledger_row → check_evidence --since → B2 → merge --no-ff 到 prerelease → prelease_publish → M2 → push 两个 ref → §L → 再 push → heartbeat → release；全程不碰 main。"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "05:50:58",
+  "lane2": "05:38:02",
+  "lane3": "05:39:12",
+  "lane4": "05:41:54",
+  "lane5": "05:39:44",
+  "lane6": "05:39:08",
+  "lane7": "05:39:41",
+  "lane8": "05:45:10"
+ },
+ "proposal_clock_ties_with_decision": [
+  "lane1"
+ ],
+ "not_filed": [],
+ "late_filed": [],
+ "b1_clock": "05:54:31",
+ "verdicts": [
+  {
+   "id": "052914-lane1-preempt-residency-contract-xfail",
+   "verdict": "deferred",
+   "worker_recommended": "APPROVE",
+   "reason": "真实的状态缺口：Scheduler.preempt（mini_vllm/engine/scheduler.py:166-171）只动 waiting 一侧，不摘 self.running 里的旧引用，于是同一个 Sequence 同时驻留两个 deque（lane1 在 out-of-repo 副本上复现：running=[seq] 且 waiting=[seq]，下一步 decode 拿到 [seq, seq]）。但 lane1 自己也证明这不是 double-free（deallocate 在 block_table 清空后是 no-op，block_manager.py:183/:189），而且**引擎侧不传驻留序列给 preempt**（:110 popleft→:115、:113 tail pop 都只传 waiting 里的），所以这是公开方法的契约缺口，不是线上 bug。它提交的形态是纯 tests/ 的 strict-xfail 钉（tests/ 不在计时路径），零风险、可与任何一轮共存，因此留在队列里当「随时可夹带」的一轮，而不是本轮唯一变量。下一轮队列 #3 保留，措辞改为「已备好两例钉子（tests/test_scheduler_preempt_duplicate_resident.py），只等一个便宜轮次」。"
+  },
+  {
+   "id": "052914-lane2-gather-short-table-xfail-pin",
+   "verdict": "deferred",
+   "worker_recommended": "APPROVE",
+   "reason": "同样是真的、而且更接近「fail-open」：attention.py:187-191 把 length 折算成**最少**块数、滤掉 -1、只拒绝整张空表，再 `[:length]` 切片，于是块表短了会静默返回 64 行而不是 100 行（lane2 给出 (64,8,128) 的形状证据），写侧 index_copy_ 反而是 fail-closed。但 reachability 被它自己否掉（sequence.py:96-97 与 block_manager.py:198-205 的算术与 attention.py:187 一致，只有尾部 -1 padding），且 `b>1` 的重复 gather（:343-345，-1 被夹到块 0）没被钉。它提交的也是纯 tests/ 的 strict-xfail，同样零风险；但一条钉只能盖住 `_gather_cached` 的 b==1 分支，b>1 那条要单独立案，本轮批准会让「一个变量」变成「两条断言 + 一处未钉的同类分支」，所以排队。"
+  },
+  {
+   "id": "052914-lane3-panel-cache-key-shape",
+   "verdict": "deferred",
+   "worker_recommended": "APPROVE",
+   "reason": "最有技术含量的一条：linear.py:91 的缓存键只有 `(weight.data_ptr(), bias is None)`，不含 shape 与 is_contiguous()，而 _panel_plan 的输入正是这两项——lane3 用同 storage 别名证出非连续别名 maxdiff 14.88（修后 9.5e-07）、窄视图返回 (1,4096) 而非 (1,1024)，同时**证伪**了队列里「M=1/M=8 撞键」的说法（plan 根本没有 M 这个输入，两种 M 共用一个 plan 对象且逐位相同）。但 (a) 引擎可达性未成立（三处缓存调用点都传本层 Parameter），是公开签名的契约缺陷；(b) 它在计时路径上（每步约 112 次缓存调用，键表达式 delta 352 ns/call ≈ 39 µs/step ≈ 0.062%），按纪律必须等门禁档期，而本轮唯一变量已经用在发布工程上。队列 #2 保留并补两条更正：docstring 是 19 处调用/3 处带 cache（不是 0/15），divide() 已判定不改（-O 下 tp 3/5/6/7 静默截断，无除零路径，需独立 TP 轮）。"
+  },
+  {
+   "id": "052914-lane4-block-manager-invariants-closed",
+   "verdict": "rejected",
+   "worker_recommended": "REJECT",
+   "reason": "诚实空，本轮唯一一份 honest_empty：它用随机模型检查（19018 步、120 种子、每 run 最多 20 次 preempt、digit-prefix churn）对十条不变量做了一遍，其中两条是本轮新加的（共享块的 token_ids 必须等于序列切片、链式 hash 必须匹配序列自己的前缀链），零违规；每个焦点区域要么被不可剥离的检查挡住（can_allocate 的 token_ids 复核 :154、池 RuntimeError model_runner:261-266、deallocate 的 1→0 迁移 + 清表），要么从引擎流不可达；唯一用户可见的洞是 allocate 的 assert-only `assert not seq.block_table`（-O 下被剥掉），那正是已归档并已实测否决的 175339，重提等于重复一次关闭的实验。这份空把 175339 的结论从「一条断言修好了」扩成「十条不变量都过」，值得记账。"
+  },
+  {
+   "id": "052914-lane5-sampler-vocab-bound-entry",
+   "verdict": "deferred",
+   "worker_recommended": "APPROVE",
+   "reason": "它纠正了队列与 TL 简报里的一个事实错误：sampler 里根本没有 `if token_id >= len(tokenizer)` 这个分支，`grep -c tokenizer mini_vllm/layers/sampler.py` = 0，:186 是退化行 fallback `torch.full_like(probs, 1.0/probs.size(-1))`，它的错在于重建整宽行；真实路径是 mini_vllm/layers/sampler.py（不是快照里的 mini_vllm/models/sampler.py）。它提的修法（argmax 前插一条零拷贝切片 `logits[..., :vocab_bound]`，默认 None 时逐字节不变）比我原先设想的 -inf 掩码更省且更彻底（-inf 填充要克隆 151936 宽、且 sampler.py:132 禁止就地写）。但 Phase A 只是入口参数 + 默认 no-op，**不闭合空洞**；真正闭合的 Phase B 要 2+1 行接线，落在计时路径上，必须门禁档期。分两轮落地是对的，本轮不抢。另记一条正面证据：122 次归档精度 run / 1464 case / 23424 token，最大观测 id 118139（低于 151669 共 33530），无一次 invalid_token_ids 非空——空洞从未真正流出过，但这是「没抽到」，不是「抽不到」。"
+  },
+  {
+   "id": "052914-lane6-gate-summary-rounds",
+   "verdict": "deferred",
+   "worker_recommended": "APPROVE",
+   "reason": "缺口是真的：run_gate.py 终端摘要（:780-787）只印 perf_index/passed/failure_reasons，而 step-8 的判据「4 轮中位数>1.0（首末两轮方向相反）」在控制台上读不出来，虽然逐轮值在 :701-703 已经有、decide() 在 :446 也在算中位数。它正确地否掉了队列 #4（改 bench_gate.py 记录 MINI_VLLM_PREFILL_THREADS）：那个 sha 662ccd3e… 是 26 个归档 timed_path_proof.json 与 1132 个 gate 目录的见证，本轮没有门禁档期去重定基，改动会让新 gate 与归档不可比。但队列 #5 明写「按五文件报告类改动对待，不要当一行改」，而本轮的批准预算只有一个变量；一个给 comparison 读者新增四个键的报告改动，值得独占一轮（含 check_evidence/record_ledger 读者的复验），不该和证据原子性挤在一起。"
+  },
+  {
+   "id": "052914-lane7-versions-index-nonobject-reader",
+   "verdict": "deferred",
+   "worker_recommended": "APPROVE",
+   "reason": "真实且可复现，而且它纠正了队列 #6 的**框架**：缺文件那一半早就被 `if index.exists():`（:1359）守住，OSError 那一半到不了 :1362（unreadable_release_manifest → collect_seed 在 :1009 先死，且只捕 JSONDecodeError），真正可到达的是**非对象 JSON**（`[]`/`\"v001\"`/`null`/`3`/`true` 在 `.get` 上抛 AttributeError），与 044611 修掉的 committed_provenance 是同一形状的第三个解析点；它发生在第 1-4 步已写盘之后、`if stale or blocked or ledger_history: return 1`（:1413）与 `if args.commit:`（:1416）之前，所以一份坏 index 会让每次 publish 先写产物再 traceback。lane7 给了 14 条逐字证据并在 /tmp 镜像上量了 RED/GREEN（前：`[]` 与 `\"v001\"` 抛 AttributeError@:1361；后：rc=0、打印 `versions  : —`）。本轮不批只是排序：它的后果是必然非零退出的响亮失败，lane8 的后果是不可逆的档案损毁。队列 #6 保留，措辞改为「非对象 JSON 的读取守卫（不是缺文件/OSError）」，并附上 lane7 顺带查出的两处同源：make_live_dashboard.collect_seed:69 与 prelease_publish.py:1007-1011 对不可读 index 仍然无测试覆盖。"
+  },
+  {
+   "id": "052914-lane8-atomic-gate-record-stamp",
+   "verdict": "approved",
+   "worker_recommended": "APPROVE",
+   "reason": "批准。见 approved_scope / conditions：唯一变量是「已归档 gate 记录的重写是否原子」。它命中的是仓库自己写下的不变量（证据只追加、不得留下半文件），后果不可逆（没有工具能重建 gates/<run>/pytest.json），失败路径会自锁（下一次 publish 在 :1270-1274 因读不动而 return 1），而且 git add -A benchmarks 会把半文件当派生产物扫进提交推走。修法抄 record_ledger._write_entry 的既有形状，成功路径字节不变。本轮自己这次 publish 就会走到这段新代码，等于顺手做了一次真实路径验证。"
+  }
+ ],
+ "verdict_field_note": "计数取 `verdict`（TL 的裁决）；`recommended` 是 worker 自报的推荐，本轮 6 条 worker 推荐 APPROVE 被 TL 改成 DEFER，两个字段都要留档",
+ "verdict_list_shape": "本轮 `rejected[]` 含全部 8 条（被批准的那条以 verdict APPROVE 也在其中），与 044611 只列 7 条的形状不同；这里两个数字都从文件读，不假设形状",
+ "census": {
+  "proposals_filed": 8,
+  "proposals_not_filed": 0,
+  "proposals_late_filed": 0,
+  "approved": 1,
+  "deferred": 6,
+  "rejected": 1,
+  "honest_empty": 1,
+  "honest_empty_schema_defect": "lane3 shipped `honest_empty` as a prose string, not a bool; counted with `is True`, not truthiness (lane4 is the only honest empty)",
+  "source_lines_changed": {
+   "added": 240,
+   "removed": 1
+  },
+  "files_changed": 2,
+  "tests_added": 8,
+  "tests_passing": 8,
+  "adjacent_prelease_tests_passing": 145,
+  "timed_path_files_touched": 0,
+  "golden_or_threshold_touched": 0,
+  "cost_measured": false,
+  "write_sites_reviewed": {
+   "path_write_text_in_stamp_run_tree": 1,
+   "now_atomic": 1,
+   "other_rewrites_of_archived_evidence_searched": false
+  }
+ }
+}

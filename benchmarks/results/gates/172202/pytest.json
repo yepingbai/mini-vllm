@@ -1,0 +1,9 @@
+{
+  "summary": "1343 passed, 1 warning in 53.0s",
+  "passed": 1343,
+  "failed": 0,
+  "elapsed_s": 53.0,
+  "command": "python -m pytest -q",
+  "run_id": "172202",
+  "note": "Full suite on bench-dev-improved-172202-agent1 with the approval-citation freeze refusal in place: 1336 baseline + 7 new tests (3 refusal params, 1 missing-key, 1 real-proposal, 1 dry-run pin, 1 archive contract)."
+}

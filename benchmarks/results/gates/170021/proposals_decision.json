@@ -1,0 +1,34 @@
+{
+ "run_id": "170021",
+ "tl": "agent1",
+ "tl_approval": "APPROVED:ledger-kind-binding",
+ "approved_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_ledger_kind.py"
+ ],
+ "approved": {
+  "id": "ledger-kind-binding",
+  "landed": {
+   "commit": "af992206"
+  }
+ },
+ "rejected": [
+  {
+   "id": "kind-presence",
+   "reason": "79 kindless rows span the archive; would red well-formed rows"
+  },
+  {
+   "id": "kind-artifact-exists",
+   "reason": "31 gate_comparison runs kept no directory"
+  }
+ ],
+ "rejected_scope": [
+  {
+   "id": "perf-gate",
+   "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+  }
+ ],
+ "one_variable": "a ledger row's `kind` is checked against its own run's directory instead of being unread: 1244 no_gate + 65 gate_comparison bound, contradictions only, 79 kindless rows untouched",
+ "gate": null,
+ "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module; no engine file, no gate file, no golden case. Construction af992206 at 17:00:58 inside the box (start 17:00:21, T+6 17:06:21). No perf claim, so no gate run."
+}

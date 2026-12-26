@@ -1,0 +1,38 @@
+{
+ "run_id": "044340",
+ "cycle": "044340",
+ "branch": "bench-dev-improved-044340-agent1",
+ "base_sha": "5092b5a84315156bfc3a3c305dc41412c15fb696",
+ "filed": [
+  "044340-p1",
+  "044340-p2",
+  "044340-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "044340-p1",
+  "title": "正文里的「门 #N」必须指向表里还在的那一行",
+  "landed": {
+   "commit": "9c7b72a5",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_closed_door_citations.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "044340-p2",
+   "reason": "读法被自己的测量否掉：全站只有 1 条作废登记（DD1-E1 → 第 1 行），n=1 时「n 必须是存在的行号」恒真，没有可绑的量；等有第二条登记再提，不占名额"
+  },
+  {
+   "id": "044340-p3",
+   "reason": "读法被自己的测量否掉：495 处 `#N` 里 58 处越界（runbook #1160…#1239），因为 `#N` 同时是 PR/issue 号的写法，并不专指门；把它当门引用会误判 58 处，关系不成立，不占名额"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:044340-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-24T04:45:40+08:00"
+}

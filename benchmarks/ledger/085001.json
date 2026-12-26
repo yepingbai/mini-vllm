@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "085001",
+  "created_at": "2026-12-05T08:51:09+0800",
+  "branch": "bench-dev-improved-085001-agent1",
+  "proposal_id": "085001-proposal-cycle-identity",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:085001-proposal-cycle-identity",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: a worker's proposal must name the cycle whose directory holds it. A176 compares a run-id-shaped run_id with the folder name; numeric counters, timestamps and absent fields are skipped and tl is not a cycle. No threshold, golden byte or measurement path changed.",
+  "notes": "370 cycle dirs, 1020 filings, 0 misfiled.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/085001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

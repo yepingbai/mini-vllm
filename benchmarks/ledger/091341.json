@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "run_id": "091341",
+  "created_at": "2026-12-24T09:15:54+0800",
+  "branch": "bench-dev-improved-091341-agent1",
+  "proposal_id": "091341-p1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:091341-p1",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "reason": "no_gate 工具轮：只加只读读取臂，不做 perf 主张",
+  "notes": "新臂 _decision_is_stamped_after_what_it_decides_unbound + 16 用例",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/091341/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

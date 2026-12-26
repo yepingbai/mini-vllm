@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "070003",
+  "created_at": "2026-12-01T07:03:43+0800",
+  "branch": "prerelease",
+  "proposal_id": "api-server-070003",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:api-server-070003",
+  "tl_signoff": ".orchestrator/tl/070003.json",
+  "decision": "rejected",
+  "reason": "check_evidence.py certified a scan that examined nothing: a path that does not exist (or a stale MINI_VLLM_GATES, or an empty configured root) left dirs empty, fired no A/B/C/D/E rule, and still printed RESULT: PASS with exit 0 -- the release evidence step both docs run. Patched it raises A8-path-missing / A9-nothing-scanned and exits 1; the real archive still scans 84 dirs and passes. Suite 767 -> 772 with a 3 failed / 2 passed control.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/070003/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

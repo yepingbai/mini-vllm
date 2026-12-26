@@ -1,0 +1,47 @@
+{
+ "cycle": "051007",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-051007-agent1",
+ "base_sha": "d8cd659",
+ "approved_proposal": "release-engineering",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.06,
+ "b8_basis": "unchanged; not re-measured (045010 reproduced 78.78/79.06 on the gate's own decode_b8 case). No gate was run and no candidate code exists.",
+ "one_variable": "none built. The round corrected 050006's mirror attribution and priced the real mechanism.",
+ "changed_files": [
+  "benchmarks/results/gates/051007/no_gate.json",
+  "benchmarks/results/gates/051007/cache_view_gap.json",
+  "benchmarks/results/gates/051007/mirror_why.py",
+  "benchmarks/results/gates/051007/kvcfg.py",
+  "benchmarks/results/gates/051007/pytest.json",
+  "benchmarks/ledger/051007.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 1295,
+  "failed": 0,
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning",
+  "artifact": "benchmarks/results/gates/051007/pytest.json",
+  "note": "Full suite on the branch tree, which is d8cd659 with no edit; equals the base count."
+ },
+ "timed_path_proof": [
+  "git diff --stat d8cd659 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "no gate was launched: pgrep -f scripts/run_gate.py was empty for the whole round and benchmarks/results/gates/051007/ contains no comparison*.json",
+  "the engine was driven from a probe script with bench_gate's own config; mini_vllm was imported, never edited"
+ ],
+ "reason": "050006 queued a build on a mechanism that does not exist: plan_kv_mirror already returns early for a batch-1 decode, so no mirror write happens at b1 and the 5.2 ms it priced cannot be reclaimed there. What the prefix-caching toggle actually changes is whether _cache_view can return a zero-copy view, and counting the calls settles it: with the gate's own config the view bails 1260 times out of 1260 and _gather_cached copies the whole context out of the paged cache for every one of the 28 layers on every step (~14.7 MB/step); with prefix caching off the view succeeds 1260/1260 and the gather never runs. That is worth 1.5-5.2 ms depending on the run, not the mirror. A config sweep then priced the rest of the construction gap: 256 -> 64 KV blocks buys 0.9 ms, so 050006's 1.17 GB hypothesis is worth under a millisecond, while block_size 32 -> 16 buys 3.6 ms but is part of the gate's fixed measurement configuration and therefore not a lever. Net: about 6.3 ms of the b1 step (12%) is still construction-dependent and unexplained, the mirror build is withdrawn, and the only surviving attention lever is making the block view survive prefix-cached tables. Nothing built, nothing merged, main untouched.",
+ "correctness_evidence": {
+  "bite": "050006's claim was falsifiable by reading the file it was about, and it fails there: `if not is_prefill and len(seqs) < 2: return` is unconditional and precedes every mirror write. The replacement mechanism is falsifiable by counting: 1260/1260 bails with prefix caching versus 1260/1260 successes without is not a marginal difference.",
+  "before_after": "before: 'the dense mirror costs 5.2 ms at b1; suppress it (with a re-sync rule).' after: 'the mirror is already suppressed at b1; the 5.2 ms is the paged gather that prefix-cached block tables force on every layer, and the build is withdrawn.'",
+  "positive_control": "The no-prefix-cache arm is the control: it is the same engine, same prompt, same threads, with the gather counted at zero and the view succeeding every time, so the 1260 bails cannot be a property of the counting wrapper. The block-size sweep is the control for the construction-gap story -- it moves the number (57.1) without touching the view counters, so the two effects are separable.",
+  "regression_matrix": [
+   "no runtime file touched, so nothing to regress: 1295 passed, equal to base",
+   "the withdrawn build is recorded as withdrawn so the next round does not re-queue it"
+  ]
+ },
+ "carry_queue_note": "(1) recalibrate 1.03 / 0.98 floor / zero-weight CV veto -- human-blocking; (2) derive MEASURED_UNSTABLE from reg.build_registry(); (3) document the fix(scope) landing path; (4) linear panel rows 9-16; (5) MKL_NUM_THREADS struck; (6) docs fixes; (7) ~172 unmerged branches. Build queue now: (8) make _cache_view survive prefix-cached block tables, worth up to 5 ms at b1 (correctness argument needed about refcounted blocks); (9) identify the residual 6.3 ms construction gap. WITHDRAWN: mirror suppression at b1 (already in the code). Closed: engine bookkeeping, decode thread widen, KV block pool.",
+ "outcome_detail": "rejected: read-only round, no gate charged, no code change, branch kept, main untouched"
+}

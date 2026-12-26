@@ -1,0 +1,24 @@
+{
+ "run_id": "041244",
+ "approved": {
+  "id": "041244-reader-stamp-ref-pointer",
+  "landed": {
+   "commit": "61ebad4f",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_publish_stamp_refs_contain_the_commit_they_publish.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "041244-perf-attention-tile",
+   "reason": "the perf route is measured exhausted: seventeen rounds of this kind have landed under the 1.03 bar."
+  },
+  {
+   "id": "041244-bench-ttft-series",
+   "reason": "run_gate.py is the instrument the index is measured with; a round cannot change it and still claim comparability."
+  }
+ ],
+ "one_variable": "one reader variable: a hundred-and-eighty-third read-only reader arm. No timed file is read or written."
+}

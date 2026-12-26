@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini-vllm 的 attention 五条数据通路（layers/attention.py 418 行）的十一条记录（只读探针：block_size=2/2 kv head/head_dim=2/8 block 的玩具张量直接调六个内部函数，不加载 Qwen 权重、不起服务、50 个观测点，其中 6 条预期报错）：（1）_cache_view 只在整表连续升序且首块非负时返回零拷贝视图（共享 storage，首块 4 时 byte offset 128 = 8 token×2×2×4B），碎片/含 -1/首块 -1/空表一律 None；（2）_gather_cached 把 -1 当不存在过滤、长度不足只截断不补齐：请求 6 行返 4 行不报错，length=0 才 RuntimeError（empty block table），而该错误也会由'表非空但首块 -1'触发；（3）同一个 -1 三种语义：batch=1 丢一行（length 5 的结果等于 length 4，不报错）、batch>=2 用 clamp_(min=0) 读块 0（与正确表差 100.0）、prefill 报形状错 The size of tensor a (4) must match the size of tensor b (5)；（4）快路径正确性依赖调用方传的 slots_nonneg，显式传 True 而含 -1 时 index_copy_ 抛 index -1 is out of bounds；该 flag 每步算一次存在 decode_memo 里，同一 Context 内改 slot_mapping 后用旧 flag；（5）KV cache 混合 dtype 静默支持：bf16 行写 fp32 cache/mirror 都 to() 转换，快路径判 dtype 相等，不等只让每步多走 masked 路径；（6）mirror 写有三个静默跳过条件（mirror_index 为 None、numel != key 行数、mirror 为空），numel 不匹配时 mirror 完全不写而 cache 照写，无返回信号；（7）mirror 读的五个前置条件（mirror 非空、batch<=行数、max_len<=宽度、mirror_rows 长度）任一不满足都静默回落 paged gather 且结果仍逐位相等；mirror_index 是 row*stride+pos 扁平位置、mirror_rows 是行号，两套坐标系都不校验越界；（8）decode 的 memo 挂在 Context 上：复用 Context 时把 context_lens 从 5 改成 9，结果仍等于长度 5（memo_len0 仍是 5），新建 Context 才正确；batch=1 缓存 block_ids/len0、batch>1 缓存 lens/max_len/uniform；（9）_naive_prefill 收了 scale 却从不使用（_sdpa 不传 scale，用 1/sqrt(E)），scale=1.0 与 0.25 输出逐位相同——CPU 后端的 Attention.scale 是死配置；（10）prefill 掩码只有两分支：first_pos==0 且 seqlen_q==seqlen_k 才 is_causal，chunked（first_pos=3）与 prefix-cache 走显式 k_pos<=q_pos 掩码，三条都与手写参考逐位相等，空 batch 返回 (0,2,2)；prefix 表含 -1 时报形状错；（11）Attention.forward 四条前置：cache 未接时 prefill 可用、decode 直接 IndexError: Dimension out of range（信息里没有'cache 没接'）、backend='flash' 在 CPU 静默走 naive、强制 enable_gqa 抛 TypeError 时 repeat_interleave 回落与 enable_gqa 结果逐位相等。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "layers/attention.py 的分页 KV 视图/写入、-1 槽位的三种路径语义、稠密 mirror 的写读契约、decode/prefill 的 memo 与掩码分支（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "attention-paged-mirror-memo-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "给 _cache_view 的零拷贝条件加断言能更早发现碎片表",
+    "measured": false,
+    "variable": "视图判定",
+    "verdict": "refuted",
+    "id": "kvcache-view-assert-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "在 _gather_cached 里断言行数等于 length 能防少读",
+    "measured": false,
+    "variable": "gather 契约",
+    "verdict": "refuted",
+    "id": "gather-rows-check-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "把 -1 在三条路径上统一成'跳过'能消除语义分歧",
+    "measured": false,
+    "variable": "槽位语义",
+    "verdict": "refuted",
+    "id": "neg-slot-unify-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "把 decode memo 挪到 model_runner 能省一次属性查找",
+    "measured": false,
+    "variable": "memo 位置",
+    "verdict": "refuted",
+    "id": "memo-move-to-runner-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "把 scale 传给 _sdpa 能让 CPU 后端支持自定义 scale",
+    "measured": false,
+    "variable": "掩码/缩放",
+    "verdict": "refuted",
+    "id": "prefill-scale-wire-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "给 mirror 写失败加一条 warning 能定位镜像退化",
+    "measured": false,
+    "variable": "mirror 契约",
+    "verdict": "refuted",
+    "id": "mirror-write-assert-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "把 batch 路径的 clamp_(min=0) 换成过滤能修 -1 读块 0",
+    "measured": false,
+    "variable": "槽位语义",
+    "verdict": "refuted",
+    "id": "clamp-vs-skip-k7"
+  }
+]

@@ -1,0 +1,49 @@
+{
+ "approved_proposal": "runbook-7.3-summary-line",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "94ac1c00",
+ "branch": "bench-dev-improved-194116-agent1",
+ "changed_files": [
+  "benchmarks/ledger/194116.json",
+  "benchmarks/results/gates/194116/no_gate.json",
+  "benchmarks/results/gates/194116/pytest.json",
+  "benchmarks/results/gates/194116/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "194116",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "The first line every check_evidence.py report prints -- 'scanned 755 evidence dir(s); skipped 0 pre-None dir(s); baseline frozen_at=None' -- was undocumented, and it reads like two faults: a scan that skipped nothing but calls the bound None, and a baseline that failed to load. Neither is true. --since CYCLE (:29419) filters at :29395-29396 and defaults to None, so skipped is legitimately 0 and the 'pre-None' text is the f-string inserting a.since; measured --since 194000 gives 155 + 640 = 755, the default total. --baseline (:29420) defaults to scripts/evidence_baseline.json (:81), which ships as an empty grandfather list with \"frozen_at\": null and \"known\": [] -- JSON null becomes Python None and str() prints 'None', whereas a path that does not exist prints the different literal 'none' (:28505). Only ERRORs can be baselined (:30796-30798), whole-archive findings with a '-' cycle part are filtered out of known on purpose (:28507-28514), and the Z1-baseline-freeze guard (:29409-29412) is disabled entirely while frozen is None, so 'frozen_at=None' must not be read as 'frozen at the beginning of time'. §7.3 records all of it with the line numbers and the 755/155 measured split. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "one_variable": "docs/CYCLE_RUNBOOK.md §7.3",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "runbook-7.3-summary-line",
+  "filed": [
+   "runbook-7.3-summary-line",
+   "runbook-7.3-summary-line-w2",
+   "runbook-7.3-summary-line-w3",
+   "runbook-7.3-summary-line-w4",
+   "runbook-7.3-summary-line-w5",
+   "runbook-7.3-summary-line-w6",
+   "runbook-7.3-summary-line-w7",
+   "runbook-7.3-summary-line-w8"
+  ],
+  "record": "benchmarks/results/gates/194116/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: The first line every check_evidence.py report prints -- 'scanned 755 evidence dir(s); skipped 0 pre-None dir(s); baseline frozen_at=None' -- was undocumented, and it reads like two faults: a scan that skipped nothing but calls the bound None, and a baseline that failed to load. Neither is true. --since CYCLE (:29419) filters at :29395-29396 and defaults to None, so skipped is legitimately 0 and the 'pre-None' text is the f-string inserting a.since; measured --since 194000 gives 155 + 640 = 755, the default total. --baseline (:29420) defaults to scripts/evidence_baseline.json (:81), which ships as an empty grandfather list with \"frozen_at\": null and \"known\": [] -- JSON null becomes Python None and str() prints 'None', whereas a path that does not exist prints the different literal 'none' (:28505). Only ERRORs can be baselined (:30796-30798), whole-archive findings with a '-' cycle part are filtered out of known on purpose (:28507-28514), and the Z1-baseline-freeze guard (:29409-29412) is disabled entirely while frozen is None, so 'frozen_at=None' must not be read as 'frozen at the beginning of time'. §7.3 records all of it with the line numbers and the 755/155 measured split. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/194116/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 94ac1c00..HEAD lists only the ledger row, this gate directory and CYCLE_RUNBOOK.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true
+}

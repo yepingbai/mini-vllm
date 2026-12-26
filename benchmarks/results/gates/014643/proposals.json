@@ -1,0 +1,42 @@
+{
+  "run_id": "014643",
+  "cycle": "014643",
+  "branch": "bench-dev-improved-014643-agent1",
+  "filed_at": "2026-12-23T01:47:46+08:00",
+  "proposals": [
+    {
+      "id": "014643-p1",
+      "lane": "correctness",
+      "title": "回执与它旁边的决策必须从同一个 base 出发",
+      "relation": "gates/<run>/{no_gate,gate}.json.base_sha == gates/<run>/proposals_decision.json.base_sha",
+      "measured": {
+        "binds": 217,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true
+    },
+    {
+      "id": "014643-p2",
+      "lane": "correctness",
+      "title": "账本行的 proposal_id 与 tl_approval 必须指同一个提案",
+      "relation": "ledger/<run>.tl_approval == 'APPROVED:' + ledger/<run>.proposal_id",
+      "measured": {
+        "binds": 1536,
+        "breaks": 228
+      },
+      "read_only": true
+    },
+    {
+      "id": "014643-p3",
+      "lane": "tooling",
+      "title": "pytest 报告的 predicted 必须等于它自己 passed",
+      "relation": "pytest/<run>.predicted == pytest/<run>.passed",
+      "measured": {
+        "binds": 13,
+        "breaks": 7
+      },
+      "read_only": true
+    }
+  ]
+}

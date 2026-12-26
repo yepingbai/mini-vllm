@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "052732-dead-statement",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "83ea2fe3",
+ "branch": "bench-dev-improved-052732-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_dead_statement.py",
+  "README.md",
+  "benchmarks/ledger/052732.json",
+  "benchmarks/results/gates/052732/no_gate.json",
+  "benchmarks/results/gates/052732/pytest.json",
+  "benchmarks/results/gates/052732/proposals_decision.json"
+ ],
+ "cycle": "052732",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A289, which requires every block in the checker to end at its own jump, so an early return can no longer leave the rest of an arm as text that never runs while the summary still prints; no timed path is touched",
+ "one_variable": "dead-statement",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/052732/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/052732/pytest.json",
+  "baseline": 4139,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A289",
+  "passed": true,
+  "raw": "4153 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

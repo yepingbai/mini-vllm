@@ -1,0 +1,26 @@
+{
+ "id": "032353-p8",
+ "agent": "r8-032353",
+ "lane": "release/docs",
+ "hypothesis": "README's stated suite size is stale: :252 advertises 5219 个测试 while `pytest --collect-only` on the current tree reports 5232 (tests/test_*.py now 504), and :284's '502 个 test_*.py、5,219 个用例' is wrong in both numbers. A119 already fires a live WARN. Nothing derives or pins either number: A119 recomputes it at audit time (check_evidence.py:29451, regex :29429) and its green state is silence; the fixture test uses only synthetic counts; no frozen artifact requires 5219.",
+ "single_variable": "README's stated test-suite size: 5219 -> 5232 at :252 and 502 -> 504 / 5,219 -> 5,232 at :284 (same sentence, same quantity).",
+ "files": [
+  "README.md:252",
+  "README.md:284",
+  "scripts/check_evidence.py:29451",
+  "tests/test_check_evidence_readme_test_count.py:1"
+ ],
+ "expected_effect": "One table cell plus one prose sentence move from false to true; the live A119 WARN disappears (counts [1,0,1] -> [1,1,0]) with zero tok/s change. Deliberately not included: the same sentence's '15-90 秒' wall-time claim, which needs a full-suite run the window forbids.",
+ "perf_index_max": 1.0,
+ "below_bar": true,
+ "ceiling_basis": "Documentation truth repair: README.md is not in GATE_TIMED_ROOTS nor MEASUREMENT_ONLY_FILES, so the only admissible index is the no_gate placeholder 1.0.",
+ "measurements": [
+  "pytest -q --collect-only => 5232 tests collected",
+  "direct A119 arm => counts [1,0,1], WARN 'advertises 5219 个测试, but the suite collects 5232'",
+  "ls tests/test_*.py | wc -l => 504; README.md:284 still says 502",
+  "pin search: no test or frozen artifact requires the literal 5219"
+ ],
+ "risk": "Low. :284 must keep the 个用例 suffix so A119's match set stays cardinality 1; the count is a snapshot that A119 re-derives every audit.",
+ "test_plan": "RED already measured (A119 WARN), then the two-line edit, then the A119 arm green and the fixture test unchanged.",
+ "transcribed": true
+}

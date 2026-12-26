@@ -1,0 +1,28 @@
+{
+ "run_id": "144430",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-config-rounds-144430",
+  "landed": {
+   "commit": "f156a559",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_config_rounds.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "no-gate-perf-index-null-144430",
+   "why": "1256 of 1361 no_gate artifacts state 1.0, so null was never the shape"
+  },
+  {
+   "id": "passed-never-below-baseline-144430",
+   "why": "clean on 22 files, but it compares two quoted counts rather than a run"
+  },
+  {
+   "id": "recorded-rounds-equal-configured-144430",
+   "why": "already bound by the round-records arm landed at 133248"
+  }
+ ]
+}

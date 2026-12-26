@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "062831",
+    "id": "threads-numeric-decode",
+    "note": "文档记录：线程数在 decode 上是数值变量、在 prefill 上不是；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

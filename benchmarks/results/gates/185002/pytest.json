@@ -1,0 +1,13 @@
+{
+ "passed": 2012,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 2005,
+ "raw": "2012 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_bundle_dashboard.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-185002-agent1: 2012 = 2005 baseline (A77-A97 included) + 7 new tests for the bundle-dashboard arm."
+}

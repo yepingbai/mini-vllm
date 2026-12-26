@@ -1,0 +1,69 @@
+{
+  "id": "044216-p5",
+  "lane": "p5_tokenizer_sampling_decode_tail",
+  "agent": "q5-samp",
+  "hypothesis": "The all-greedy NaN/Inf defect is a single missing scrub at the queue head: mini_vllm/layers/sampler.py:167 returns logits.argmax(dim=-1) on the raw compute_logits output, and the only finiteness guards in the file sit on the temperature>0 branch (:175-:219) where they scrub probs, never logits; the mixed-batch tail at :228 re-argmaxes the same unscrubbed tensor for its greedy rows. Because NaN wins torch.argmax's reduction, a NaN logit silently outranks every finite and even +inf logit. One nan_to_num on `logits` inserted between :164 and :165 fixes both return sites at once, is an exact identity for every finite logit, and preserves +-inf so the degenerate-support contract (:196-:217) is unchanged.",
+  "single_variable": "Insert exactly one statement after sampler.py:164 (the closing paren of the ban_ids index_put block) and before :165 `greedy = temperatures <= 1e-5`:\n\n    logits = torch.nan_to_num(logits, nan=float(\"-inf\"), posinf=float(\"inf\"), neginf=float(\"-inf\"))\n\nposinf=+inf / neginf=-inf are mandatory, per the file's own rule at :73-75: the default nan_to_num clamps +-inf to +-float32 max, which would (a) turn a legal +inf logit into a finite 3.4e38 that no longer dominates, and (b) turn a min_tokens/top-k/top-p -inf mask into a finite value that could be re-admitted into the support set at :196. With the explicit infinities the transform is the identity on every finite and every +-inf logit and only rewrites NaN. It must be applied to `logits` (not to `scaled` at :169) because the greedy short-circuit at :167 and the mixed-batch tail at :228 both read `logits`, and neither passes through the temperature>0 branch; placing it after :169 would leave both greedy return sites dirty. Placement before :165 also keeps the `ban_ids is None` static branch, the `greedy.all()` fast path, and the :228 gather all downstream of one scrub, so no second guard is needed.",
+  "files": [
+    "mini_vllm/layers/sampler.py:167 (all-greedy short-circuit: argmax on unscrubbed logits - defect site 1)",
+    "mini_vllm/layers/sampler.py:228 (mixed-batch tail: torch.where(greedy, logits.argmax(dim=-1), samples) - defect site 2, same tensor)",
+    "mini_vllm/layers/sampler.py:164-165 (exact insertion point for the one-line fix)",
+    "mini_vllm/layers/sampler.py:73-75 (in-file precedent fixing posinf=+inf/neginf=-inf)",
+    "mini_vllm/layers/sampler.py:175-219 (the existing guards that live only on the temperature>0 branch and scrub probs, not logits)",
+    "tests/test_sampler_greedy_nonfinite_penalty.py (adjacent precedent: NaN created by _apply_repetition_penalty is scrubbed at the source)",
+    "tests/test_sampler_degenerate_row_fallback.py (pins the degenerate-support / uniform-fallback contract that the new scrub must not disturb)",
+    "benchmarks/results/gates/044216/lane_p5.json (this file; only artifact written by this lane)"
+  ],
+  "expected_effect": "Correctness only, at the queue head: an all-greedy batch whose row carries NaN no longer returns the NaN's index. Measured probe [[0.0, nan, 3.0, inf, -inf, 1.0]] with temperatures=zeros(1): current code returns token 1 (the NaN position), because NaN wins argmax; after the insertion the same input returns token 3 (the +inf position), and for the NaN-without-competitor row [[0.0, nan, 3.0, -inf, -inf, 1.0]] the fixed code returns token 2, the finite max (3.0). Note precisely: on the task's literal 6-element probe the post-fix winner is token 3 (+inf), not token 2 (finite max 3.0) - +inf is a legitimate logit and correctly outranks 3.0; the defect being fixed is NaN outranking everything, not +inf. So the honest statement is NaN-index 1 -> +inf-index 3 on the literal probe, and NaN-index 1 -> finite-max-index 2 on the same probe with the +inf replaced by -inf. The mixed-batch tail is confirmed identical: a 2-row batch with temperatures=[0.0, 1.0] and a NaN in greedy row 0 returns token 1 today and token 3 after the scrub. Bit-identical on all finite inputs; a temp>0 row that today is poisoned by one NaN (whole row goes NaN through softmax -> uniform-over-finite-support at :196-:217) instead now gets its true softmax, which is a strict improvement but is why the fix must be gated on the sampler tests and not only on the greedy probe.",
+  "perf_index_max": 1.03,
+  "below_bar": true,
+  "ceiling_basis": "benchmarks/make_dashboard.py:53 GATE = 1.03, and :143/:261 accept a cycle only when perf_index >= GATE, so 1.03 is the ceiling and anything under it is below bar. Last cycle measured the whole sampling surface at 0.271 ms/step (including the 0.224 ms argmax over an 8x151936 fp32 batch) => perf_index 1.002675, i.e. 0.00267 of step win against a 0.03 requirement: the surface is already essentially free, so no sampling-lane change can reach the bar on its own - argmax alone is 0.224/0.271 = 83% of the surface and is irreducible without changing the readout. The nan_to_num insertion itself costs 30-70 us/step on the 1.2M-element batch (one extra elementwise kernel; a CPU proxy on 8x151936 fp32 measured nan_to_num 0.063 ms vs argmax 0.245 ms here, and this lane's host has no CUDA - torch.cuda.is_available() == False - so the 30-70 us figure is carried over from the last GPU cycle, not re-measured). Adding it moves the surface to roughly 0.301-0.341 ms/step with no throughput gain at all, so it must be filed as a correctness fix (like the :76-78 repetition-penalty scrub it mirrors) and must never be entered as a perf variable in the cumulative perf_index chain.",
+  "measurements": {
+    "probe_input": [[0.0, "nan", 3.0, "inf", "-inf", 1.0]],
+    "probe_temperatures": "torch.zeros(1) (all-greedy)",
+    "probe_raw_argmax_token": 1,
+    "probe_raw_note": "token 1 is the NaN index; it beats 3.0 and even +inf",
+    "probe_fixed_argmax_token": 3,
+    "probe_fixed_scrubbed_row": [0.0, "-inf", 3.0, "inf", "-inf", 1.0],
+    "probe_finite_max_token": 2,
+    "probe_finite_max_value": 3.0,
+    "probe_nan_only_variant": {"input": [[0.0, "nan", 3.0, "-inf", "-inf", 1.0]], "raw_token": 1, "fixed_token": 2},
+    "mixed_batch_tail_probe": {"temperatures": [0.0, 1.0], "raw_greedy_row_token": 1, "fixed_greedy_row_token": 3, "note": "row 1 is temperature>0 and unseeded, so its draw is not comparable; only the greedy row isolates the fix"},
+    "fix_mode_used_for_verification": "read-only: Sampler()(nan_to_num(logits), ...) is exactly equivalent to the proposed insertion, since the inserted statement only rewrites the module-local `logits` before both return sites and before `scaled` is derived at :169. No repo source was edited.",
+    "baseline_test_run": "python -m pytest tests/test_sampler_greedy_nonfinite_penalty.py tests/test_sampler_degenerate_row_fallback.py tests/test_sampling.py tests/test_sampler_seed.py tests/test_top_k_ties_exact_k.py tests/test_top_k_mixed_row_noop.py tests/test_top_p_mixed_row_noop.py tests/test_top_p_token_order.py tests/test_repetition_penalty_below_one.py tests/test_min_tokens_pre_draw_ban.py tests/test_sampling_params_finite.py -q => 139 passed, 1 warning in 6.06s",
+    "perf_last_cycle": {"sampling_surface_ms_per_step": 0.271, "argmax_ms": 0.224, "perf_index": 1.002675, "gate": 1.03},
+    "nan_to_num_added_cost_us_per_step": "30-70 (last-cycle GPU figure; not re-measured, this host is CPU-only)",
+    "cpu_proxy_8x151936_fp32": {"argmax_ms": 0.245, "nan_to_num_ms": 0.063, "note": "proxy only - CPU timings do not transfer to the GPU kernel launch/element ratio"},
+    "gpu_available_in_this_lane": false
+  },
+  "risk": "Low on finite paths, non-zero on degenerate ones. (1) The scrub is an exact identity for finite logits and passes +-inf through, so healthy output, bans (:155-164), top-k ties (:28-32), top-p row independence (:93-95), repetition penalty (:76-78) and CUDA-graph capture are all untouched - one extra elementwise kernel inside the captured region is graph-safe and allocation-free if written as a functional reassignment, as proposed. (2) Real behaviour change to watch: a temperature>0 row carrying a single NaN is today scrubbed to uniform-over-finite-support at :196-:217; after the fix it never reaches that branch and gets its true softmax. Assertions in tests/test_sampler_degenerate_row_fallback.py are membership-style (in range(VOCAB), in (0,3), == 3 for the healthy greedy row) and survive, but any future test that pins exact uniform probabilities on a partially-NaN row would now be wrong-by-design and should be re-read, not silently updated. (3) posinf/neginf must be spelled out; the default nan_to_num clamps to +-3.4e38, which would resurrect a min_tokens -inf ban into the support set and demote a legal +inf logit - the fix is only correct with the explicit infinities copied from :73-75. (4) The one-line cost (30-70 us/step) buys no throughput; if it is ever recorded as a perf variable it will look like a regression against a 1.03 gate that this lane cannot clear anyway.",
+  "test_plan": {
+    "red_first_file": "tests/test_sampler_greedy_nan_scrub.py",
+    "red_first_assertions": [
+      "test_greedy_all_nan_row_returns_finite_max: Sampler()(tensor([[0.0, nan, 3.0, -inf, -inf, 1.0]]), temperatures=zeros(1))[0] == 2  # fails today: 1",
+      "test_greedy_probe_row_returns_inf_not_nan: Sampler()(tensor([[0.0, nan, 3.0, inf, -inf, 1.0]]), temperatures=zeros(1))[0] == 3  # fails today: 1, documents that +inf legitimately outranks 3.0",
+      "test_mixed_batch_greedy_row_is_scrubbed: temperatures=[0.0, 1.0], grep of a NaN in row 0; out[0] == 3  # pins the :228 tail, fails today: 1",
+      "test_nan_scrub_is_identity_for_finite_and_inf: nan_to_num-equivalence against an explicit expected row [0.0, -inf, 3.0, inf, -inf, 1.0] per the :73-75 rule; asserts posinf stays +inf and neginf stays -inf (guards against the default-clamp regression)",
+      "test_ban_is_not_resurrected_by_the_scrub: a NaN logit next to min_tokens -inf bans still never returns a banned id (ban_ids/ban_rows path at :155-164)"
+    ],
+    "must_stay_green": [
+      "tests/test_sampler_greedy_nonfinite_penalty.py",
+      "tests/test_sampler_degenerate_row_fallback.py",
+      "tests/test_sampling.py",
+      "tests/test_sampler_seed.py",
+      "tests/test_top_k_ties_exact_k.py",
+      "tests/test_top_k_mixed_row_noop.py",
+      "tests/test_top_p_mixed_row_noop.py",
+      "tests/test_top_p_token_order.py",
+      "tests/test_repetition_penalty_below_one.py",
+      "tests/test_min_tokens_pre_draw_ban.py",
+      "tests/test_sampling_params_finite.py",
+      "tests/test_accuracy_engine_config_parity.py (bit-identity on finite logits)"
+    ],
+    "commands": [
+      "python -m pytest tests/test_sampler_greedy_nan_scrub.py -q   # must be red before, green after",
+      "python -m pytest tests/test_sampler_greedy_nonfinite_penalty.py tests/test_sampler_degenerate_row_fallback.py tests/test_sampling.py tests/test_sampler_seed.py tests/test_top_k_ties_exact_k.py tests/test_top_k_mixed_row_noop.py tests/test_top_p_mixed_row_noop.py tests/test_top_p_token_order.py tests/test_repetition_penalty_below_one.py tests/test_min_tokens_pre_draw_ban.py tests/test_sampling_params_finite.py -q   # 139 passed today, must stay 139 passed"
+    ],
+    "gate_note": "No perf gate is claimed for this lane. perf_index ceiling is 1.03 (make_dashboard.py:53) and last cycle's sampling surface was 1.002675, so the lane reports below_bar:true by construction and files the change as correctness, mirroring how the :76-78 repetition-penalty scrub was landed."
+  }
+}

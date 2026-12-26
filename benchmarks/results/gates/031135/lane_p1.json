@@ -1,0 +1,27 @@
+{
+ "id": "031135-p1",
+ "lane": "scheduling/batching/queueing/step-assembly",
+ "hypothesis": "Every scheduling/batching/queueing lever left in mini_vllm/ is bounded by the lane's own measured host cost at gate geometry, and that cost is already below the gate's noise floor: at b1 the whole lane is 0.0465 ms of a 94.88 ms step and at b8 it is 0.0733 ms of a 134.14 ms step (schedule 0.011/0.0176 ms, postprocess 0.0124/0.026 ms, prepare_block_tables 0.0231/0.0297 ms). Deleting 100% of it re-derives index 1.00039. The lane is empty.",
+ "single_variable": "Reuse the previous step's decode plan: skip the per-step rebuild of the decode sequence list, block_tables tensor and is_prefill flags in Scheduler._schedule_decode / LLMEngine.step when the running set and every block table are unchanged since the last step (invalidate on preempt, finish, abort or admission).",
+ "files": [
+  "mini_vllm/engine/scheduler.py:76,145,147,182,184,212,247,273",
+  "mini_vllm/engine/llm_engine.py:144,167,226,239"
+ ],
+ "expected_effect": "Upper bound 0.011 ms off b1 (r_b1 1.000116) and 0.0176 ms off b8 (r_b8 1.000131), prefill untouched => index 1.000082. The bar needs 5.176 ms off b1 and 8.619 ms off b8; this variable is ~470x and ~490x too small.",
+ "perf_index_max": 1.0055,
+ "below_bar": true,
+ "ceiling_basis": "Two nested delete-everything bounds, both read out of the tree. (1) LANE BOUND: deleting 100% of the lane re-derives index 1.00039 (benchmarks/results/gates/002955/proposals.json:17). (2) OUTER BOUND, and the number filed: the whole per-step host surface including everything outside this lane deletes to 1.005458 (docs/CYCLE_RUNBOOK.md:44692). Independent instrument check: deleting ALL Python per step prices at 1.0020/1.0022 (benchmarks/results/gates/002955/no_gate.json:14). Same ceiling filed and refused under this lane name three times (013815-p1, 022954-p1 at 1.0048, 025057-p1 at 1.0055; docs/CYCLE_RUNBOOK.md:44640, :44667, :44692). At the gate's 8x128 shape (benchmarks/bench_gate.py:224-226) there is no chunking, no preemption and no admission queueing to optimise: one prefill step then 15 decode steps of num_scheduled_tokens=1.",
+ "measurements": [
+  "b1 lane 0.0465 ms of 94.88 ms; b8 lane 0.0733 ms of 134.14 ms; components schedule 0.011/0.0176, postprocess 0.0124/0.026, block_tables 0.0231/0.0297 - benchmarks/results/gates/002955/proposals.json:17",
+  "lane delete-everything index ceiling 1.00039 - same line",
+  "deleting ALL Python per step priced 1.0020/1.0022 - benchmarks/results/gates/002955/no_gate.json:14",
+  "whole host surface 0.619 ms/step = 1.005458 - docs/CYCLE_RUNBOOK.md:44692",
+  "CLOSED_DOORS #11 prices the ENTIRE LM-head tail incl. sampler + tolist + prepare_decode + prepare_sample + schedule at 0.504 ms => 1.0081* - docs/CLOSED_DOORS.md:31",
+  "gate config max_num_seqs=16, max_num_batched_tokens=2048, kvcache_block_size=32 - benchmarks/bench_gate.py:224,225,226",
+  "--no-prefix-cache makes can_allocate and hash_blocks short-circuit; prepare_block_tables builds an 8x5 int32 tensor - benchmarks/results/gates/002955/proposals.json:16"
+ ],
+ "risk": "Low technical, high opportunity cost: the invalidation surface is real (postprocess mutates num_cached_tokens at scheduler.py:252, deallocates at :268, preemption rewrites :214-231, _requeue_unaccounted :184-212), so a stale plan emits a token for a finished sequence or addresses a deallocated block; pinning that needs four negative tests. The main risk is a fourth cycle re-litigating 1.0048-1.0055 under a new variable name.",
+ "test_plan": "Do not build. Reopening needs an instrument change (perf_index's prefill term makes a pure-decode host saving unmeasurable by construction) and a threshold change, not a code change: the archived A/A envelope tops out at 1.0290 while the bar is 1.092727 and this lane's whole surface is 1.0055.",
+ "agent": "r1-031135",
+ "transcribed": true
+}

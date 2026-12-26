@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "222002-r4",
+  "id": "sampling-filter-pipeline",
+  "note": "release-safety 记录：采样过滤器七阶段顺序、并列补齐与退化行支撑集实测"
+ },
+ "filed": [
+  "sampling-filter-pipeline",
+  "sampling-filter-pipeline-w2",
+  "sampling-filter-pipeline-w3",
+  "sampling-filter-pipeline-w4",
+  "sampling-filter-pipeline-w5",
+  "sampling-filter-pipeline-w6",
+  "sampling-filter-pipeline-w7",
+  "sampling-filter-pipeline-w8"
+ ],
+ "record": "benchmarks/results/gates/222002-r4/proposals.json",
+ "refuted": [
+  "sampling-filter-pipeline-w2",
+  "sampling-filter-pipeline-w3",
+  "sampling-filter-pipeline-w4",
+  "sampling-filter-pipeline-w5",
+  "sampling-filter-pipeline-w6",
+  "sampling-filter-pipeline-w7",
+  "sampling-filter-pipeline-w8"
+ ]
+}

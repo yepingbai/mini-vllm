@@ -1,0 +1,82 @@
+{
+ "schema_version": 1,
+ "run_id": "025224",
+ "created_at": "2026-12-24T02:55:07+08:00",
+ "branch": "bench-dev-improved-025224-agent1",
+ "proposal_id": "025224-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:025224-p1",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "只读工具轮：新增关闭表行号读取臂，无 perf 主张（timed path 已测穷）",
+ "notes": "新增 1 臂 + 17 用例；切片 373 -> 374 文件，5975 -> 5992 项。p2/p3 两条候选被自己的测量否掉，见 decision 记录。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/025224/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "ef68ac1b444ccd8ad39a89253080f9d263dabd92",
+ "changed_files": [
+  "benchmarks/ledger/025224.json",
+  "benchmarks/results/gates/025224/no_gate.json",
+  "benchmarks/results/gates/025224/proposals.json",
+  "benchmarks/results/gates/025224/proposals_decision.json",
+  "benchmarks/results/gates/025224/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_closed_door_numbering.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "test_suite": {
+  "files": 374,
+  "passed": 5992,
+  "failed": 0,
+  "suite_size": 5992
+ },
+ "proposals": {
+  "approved": [
+   "025224-p1"
+  ],
+  "filed": [
+   "025224-p1",
+   "025224-p2",
+   "025224-p3"
+  ],
+  "record": "benchmarks/results/gates/025224/proposals_decision.json"
+ },
+ "passed": false
+}

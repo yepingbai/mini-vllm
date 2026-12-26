@@ -1,0 +1,57 @@
+{
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "linear-panel-threshold-audit",
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "b8_tok_s": 78.76,
+ "base_sha": "5c269514a3ba73ee1b646773dcc953869abbda6c",
+ "baseline": null,
+ "branch": "bench-dev-improved-034003-r2-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/results/gates/034003-r2/no_gate.json",
+  "benchmarks/results/gates/034003-r2/proposals.json",
+  "benchmarks/results/gates/034003-r2/proposals_decision.json",
+  "benchmarks/results/gates/034003-r2/pytest.json",
+  "benchmarks/results/gates/034003-r2/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "034003-r2",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+ ],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "release-safety record: no perf lane is open; runbook §7.195 added",
+ "one_variable": "文档记录：_linear 面板路径等价性、可整除门与 64M 门槛在 256 MB 权重上的反向",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": 8,
+ "reason": "release-safety record: no perf lane is open",
+ "rounds": 0,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/034003-r2/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning",
+  "suite_size": 4490
+ },
+ "timed_path_proof": "benchmarks/results/gates/034003-r2/timed_path_proof.json",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:linear-panel-threshold-audit",
+ "tl_approved": true,
+ "tl_proposal_id": "linear-panel-threshold-audit",
+ "tl_signoff": "SIGNED:034003-r2"
+}

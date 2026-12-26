@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "cycle": "141009",
+  "agent": "agent1",
+  "phase": "proposals",
+  "lanes": [
+    {
+      "id": "141009-c1",
+      "lane": 1,
+      "record": "benchmarks/results/gates/141009/lane_p1.json"
+    },
+    {
+      "id": "141009-c2",
+      "lane": 2,
+      "record": "benchmarks/results/gates/141009/lane_p2.json"
+    },
+    {
+      "id": "141009-c3",
+      "lane": 3,
+      "record": "benchmarks/results/gates/141009/lane_p3.json"
+    },
+    {
+      "id": "141009-c4",
+      "lane": 4,
+      "record": "benchmarks/results/gates/141009/lane_p4.json"
+    },
+    {
+      "id": "141009-c5",
+      "lane": 5,
+      "record": "benchmarks/results/gates/141009/lane_p5.json"
+    },
+    {
+      "id": "141009-c6",
+      "lane": 6,
+      "record": "benchmarks/results/gates/141009/lane_p6.json"
+    },
+    {
+      "id": "141009-c7",
+      "lane": 7,
+      "record": "benchmarks/results/gates/141009/lane_p7.json"
+    },
+    {
+      "id": "141009-c8",
+      "lane": 8,
+      "record": "benchmarks/results/gates/141009/lane_p8.json"
+    }
+  ],
+  "note": "Eight read-only lanes, filed in one dispatch, base f52af287. Three proposed: c6 the A/A row of the RELEASE_STANDARD.md 4.2 power table (2 of 14 cells printed 0.003/0.000 against archive gates/065005 0.0186/0.003, now paired with a cell-level guard that re-derives all 14 cells), c7 A123_NOTE requires the literal word `baseline`, so a whole spelling family is free text (counters [150,150,0] -> [154,154,0], 0 findings), c8 step 0e asks the approval preflight about args.run_id while step 1 freezes --latest, so an unapproved approval id freezes into an immutable vNNN with exit 0. Five closed themselves with a number: c1 scheduler+postprocess deleted outright is 0.0517 ms/step = index <=1.00031 and the step count is already minimal at 1+15 (b8/b1 step ratio 1.396-1.560, chunk 2x256 = 1094.4 vs 937.2 ms), c2 the b1 free-gather ratio is 1.0818 < the 1.0927 single-case bar and prefill gather is 2.75% of the step with the gate's real prefill running first_pos=511, c3 the P8 head costs b8 +21.94 ms (0.9587) and b8 already runs the head at 144.9 vs its 139.2 GFLOP/s peak, ceiling 1.0244, c4 b1 mirror is 4.91 ms/step = index <=1.0256 and plan_kv_mirror bails on a premise false under the gate's prefix cache (_cache_view ok=0 none=420 gather=476), c5 whole host tail deleted is index 1.00587 (0.5874/0.8930 ms/step = 0.81-0.84%) and the larger prior figures used a 170.05 ms trace step instead of the real 100.96 ms. Perf doors remain shut: no perf claim is made and the approved row is no_gate at the perf_index 1.0 sentinel."
+}

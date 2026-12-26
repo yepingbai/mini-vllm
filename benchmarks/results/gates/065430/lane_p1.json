@@ -1,0 +1,68 @@
+{
+ "id": "065430-y1",
+ "lane": "y1-scheduling",
+ "verdict": "closed",
+ "hypothesis": "Scheduling/batching surface hides a host-side lever the closed list missed: (a) prepare_decode/prepare_block_tables rebuild fresh Python list-of-lists every step (4 vectors x 8 + 8 block-table rows) instead of packing into a preallocated buffer; (b) bench_gate.run_case's timed window contains per-step work besides engine.step() (one perf_counter read plus an 8-output append/dict loop). Both were checked by code reading plus integer arithmetic; neither survives.",
+ "single_variable": "None proposed. Both candidate surfaces are strictly inside already-measured envelopes, so there is no single variable left to flip: (a) sits inside the 0.0700 ms/step host tail whose total deletion is 1.00047, and (b) is a 1.42 us/step instrument cost (0.0014% of a step).",
+ "files": [
+  "mini_vllm/engine/model_runner.py:555-566,627-655",
+  "mini_vllm/engine/scheduler.py:170-200",
+  "mini_vllm/engine/block_manager.py:194-215",
+  "benchmarks/bench_gate.py:143-201,226-227,298-299",
+  "docs/CYCLE_RUNBOOK.md:45344-45346,45400-45405",
+  "docs/CLOSED_DOORS.md:20"
+ ],
+ "expected_effect": "Zero. (a) Deleting the entire host tail (schedule+prepare_decode+postprocess, measured 0.0700 ms/step) is a 1.00047 ratio; the prepare_decode analog at gate shapes is 0.0336 ms/step = 1.00034 alone; block-table packing alone is 0.0122 ms/step = 1.00012. (b) Deleting the whole harness loop is 1.42 us/step = 1.000014. All are 1-2 orders of magnitude below the 1.092727 needed.",
+ "risk": "Zero to the engine: nothing is edited, nothing is proposed. If anyone ever did preallocate the block-table buffer, the risk would be silent KV aliasing on preemption/release paths (a padded ring buffer that is not refreshed after may_append writes a stale slot index), which is why the -1 padding at model_runner.py:565 is rebuilt per step from the live block_table rather than cached.",
+ "test_plan": "Not applicable: no candidate to test. The closure is arithmetic, reproducible without touching the repo: (1) read model_runner.py:627-655 and count 4 vectors x 8 ints + 5 torch.tensor calls + 8 block-table rows x 5 ints per step; (2) confirm the window is constant-geometry (block_size 32, prompt 128, len 129..143 over 15 decode steps => ceil(len/32) = 5 for every step); (3) compare the analog cost (0.0336 ms) against the frozen 8.46 ms/step requirement.",
+ "ceiling_estimate": "1.00047 composite for the whole host tail (runbook 45344-45345); prepare_decode-only 1.00034; block-table packing only 1.00012; harness term 1.000014. Needed: 1.092727. Short by 120.9x (8.46 ms / 0.0700 ms), so even an infinite-speed scheduler cannot pass a single case.",
+ "measurements": [
+  {
+   "what": "prepare_decode analog at gate shapes (4x torch.tensor of 8 ints + prepare_block_tables 8 rows x 5 ints), median of 3000",
+   "value": "0.033628 ms/step",
+   "how": "python3 in /tmp, PYTHONDONTWRITEBYTECODE=1, torch.set_num_threads(8), median of 3000 reps; exact same list shapes as model_runner.py:627-655 with plan=None"
+  },
+  {
+   "what": "prepare_block_tables alone (max_len=5, 8 seqs, -1 padding)",
+   "value": "0.012234 ms/step",
+   "how": "same harness; 8 inner list copies + 1 outer list + one torch.tensor(int32)"
+  },
+  {
+   "what": "one 8-int torch.tensor construction (the per-step unit of prepare_decode)",
+   "value": "0.00534 ms",
+   "how": "same harness, median of 3000"
+  },
+  {
+   "what": "block-table element growth across the 15-step timed window",
+   "value": "0 blocks (5 -> 5)",
+   "how": "integer arithmetic: kvcache_block_size=32 (bench_gate.py:226), prompt 128 => 4 full blocks + 1 partial; len(seq)=129..143 for steps 1..15; ceil(129/32)=ceil(143/32)=5"
+  },
+  {
+   "what": "bench_gate per-step harness work inside the timed window (1 perf_counter + 8 outputs x 1 append + 2 dict ops)",
+   "value": "0.001421 ms/step",
+   "how": "replicated the inner loop of bench_gate.py:158-167 in /tmp, median of 3000; includes one clock read"
+  },
+  {
+   "what": "fraction of one b8 step (99.69 ms) covered",
+   "value": "0.0702% (host tail) / 0.0337% (prepare_decode) / 0.0123% (packing) / 0.0014% (harness)",
+   "how": "integer/float division against the frozen 99.69 ms step; the required saving is 8.46 ms = 8.49% of a step"
+  },
+  {
+   "what": "shortfall factor",
+   "value": "120.9x",
+   "how": "8.46 ms needed / 0.0700 ms measured whole host tail (runbook:45344)"
+  }
+ ],
+ "evidence": [
+  "docs/CYCLE_RUNBOOK.md:45344-45346",
+  "docs/CYCLE_RUNBOOK.md:45400-45405",
+  "docs/CLOSED_DOORS.md:20",
+  "mini_vllm/engine/model_runner.py:555-566",
+  "mini_vllm/engine/model_runner.py:627-655",
+  "mini_vllm/engine/scheduler.py:170-200",
+  "mini_vllm/engine/block_manager.py:194-215",
+  "benchmarks/bench_gate.py:143-201",
+  "benchmarks/bench_gate.py:226-227"
+ ],
+ "transcribed": false
+}

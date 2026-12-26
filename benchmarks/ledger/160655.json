@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-160655-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-25T16:09:00+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gate_artifact": "benchmarks/results/gates/160655/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "relation 非空字符串只读臂：提案若写了 relation 就必须写一句非空的话（451 处 0 破；该键此前从未被读过，空串/null 会让审计者看到空白行而档案仍留着这句话），未判没写这个键的 3217 份提案；同轮否掉『两侧用箭头连接』（145/451 无箭头）、『必须含连接符』（20/451 无任何连接符）、『每份都写 relation』（3217/3668 没这个键）；只读工具轮，无 perf 主张；新增 12 用例",
+  "perf_index": null,
+  "proposal_id": "160655-p4",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "160655",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:160655-p4",
+  "tl_signoff": "REJECTED"
+}

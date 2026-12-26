@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "080625",
+    "id": "http-n-fanout-and-usage-accounting",
+    "note": "文档记录：HTTP 层把 n 扇出成 n 条独立序列（引擎侧 prompt token ×n，响应 usage 只记一次：5 请求/8 序列 32 vs 20）；max_tokens 缺省 256、超上下文静默夹到 28 + length；stop 5 条与 130 个 stop id 都是 400；流式 usage 需 include_usage"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

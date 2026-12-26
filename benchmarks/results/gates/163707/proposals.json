@@ -1,0 +1,110 @@
+{
+ "schema_version": 1,
+ "cycle": "163707",
+ "filed": [
+  "163707-w1-prelease-approved-shape",
+  "163707-w2-a17-a19",
+  "163707-w3-d1-text-fidelity",
+  "163707-w4-kv-pad-nan-causal",
+  "163707-w5-greedy-finiteness-design",
+  "163707-w6-frozen-errata",
+  "163707-w7-run-tree-sha-v2",
+  "163707-w8-accepted-row-test-evidence"
+ ],
+ "lane_count": 8,
+ "approved": "163707-w8-accepted-row-test-evidence",
+ "record": "benchmarks/results/gates/163707/proposals_decision.json",
+ "note": "8 条只读车道的提案逐条落盘在 /data/home/lucasbai/dsh_output/163707/<lane>/proposal.json；这里是 TL 视角的登记表。approved 恰好 1 条（w8：accepted 行的 G1_tests 从不被复核）。proposal id 保持 worker 自报写法，只登记不改名。worker 自报数字在这里一律标注为「自报」，TL 亲验过的结论写在 proposals_decision.json 与本轮 §7.320.E。",
+ "proposals": [
+  {
+   "id": "163707-w1-prelease-approved-shape",
+   "lane": "w1",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "prelease_publish.py:449 的 `approved` 只在「缺键 / null」两态被证明安全，present-but-truthy-non-object 会 AttributeError 炸在发布中途",
+   "one_variable": "proposal_approval_mismatch() 在 approved 存在但不是 JSON 对象时的返回：崩溃 -> 可读拒绝（+11 行）",
+   "tl_note": "潜在形状：764 份 decision = 451 object / 310 missing / 3 null / 0 非对象，全部扫描 0 崩溃。fail-closed 守卫正确，队列第 1 位。",
+   "filed_at": "/data/home/lucasbai/dsh_output/163707/w1/proposal.json"
+  },
+  {
+   "id": "163707-w2-a17-a19",
+   "lane": "w2",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "A17/A19 读 gates/<id>/proposals_decision.json 后直接 .get()；顶层非对象时 abort 而不是 raise",
+   "one_variable": "A17 :2111 与 A19 :2302 的顶层类型守卫，两处合计 +16/−0",
+   "tl_note": "真实树 748 行，补丁前后都是 0 ERROR / 444 WARN，diff -u 0 行（71.877 -> 71.831 s 属噪声）。队列第 4 位。",
+   "filed_at": "/data/home/lucasbai/dsh_output/163707/w2/proposal.json"
+  },
+  {
+   "id": "163707-w3-d1-text-fidelity",
+   "lane": "w3",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "发布器写端把作者的 indent=2 排版整份重排：1321/2245 个写目标会因一次 stamp 而被 ~63.6 行触及，其中 ~85% 是纯重排",
+   "one_variable": "_record_indent() + _dump_record_like()：按原记录的缩进重写，只加 published 块",
+   "tl_note": "纠正了早期「42->12」的数字（实测极端例 6->14）；生产路径 100% no-op（merged == block 早退）。写端改动半径大于只读 verifier，队列第 0 位（新队首）。",
+   "filed_at": "/data/home/lucasbai/dsh_output/163707/w3/proposal.json"
+  },
+  {
+   "id": "163707-w4-kv-pad-nan-causal",
+   "lane": "w4",
+   "status": "rejected",
+   "verdict": "CAUSE CONFIRMED under a recycled-pool condition; NATURAL REPRODUCTION REFUTED",
+   "title": "KV pad lane 的 NaN 只在池被污染过时到输出；干净 CPU 进程里 torch.empty 拿到零页，0 个非有限值，argmax 785 = solo",
+   "one_variable": "无（只读调查）。候选修改三条：(a) 池清零 (b) 屏蔽 K/V pad 行 (c) nan_to_num",
+   "tl_note": "推翻上一轮 §7.319.F/G5 的「真实模型缺陷」结论，已在 §7.320.I 做 append-only 更正；(b) 是唯一真修。不单独开轮，并入 §7.320.K2。",
+   "filed_at": "/data/home/lucasbai/dsh_output/163707/w4/proposal.json"
+  },
+  {
+   "id": "163707-w5-greedy-finiteness-design",
+   "lane": "w5",
+   "status": "needs_design",
+   "verdict": "NEEDS_DESIGN",
+   "title": "greedy 的 nan_to_num 有三处洞（:146、:207，本轮新发现 :207 是混合 batch 的第三处），且成本不可证",
+   "one_variable": "greedy 中选值的有限性口径；候选 B（host 同步）与 C（w4 的变量）已被证伪",
+   "tl_note": "全有限行 20/20 位相同，但 greedy b1 0.2505->0.3796 ms（perf_index 0.66）、b32 0.9304->1.0848（0.858），CPU-only 无法证明不退化。不许为「对」付不可证的税。",
+   "filed_at": "/data/home/lucasbai/dsh_output/163707/w5/proposal.json"
+  },
+  {
+   "id": "163707-w6-frozen-errata",
+   "lane": "w6",
+   "status": "deferred",
+   "verdict": "accept_with_placement_variant",
+   "title": "v009/v010/v011 的 README.md:8 全部印 `8 版`（应为 9/10/11），且没有既有 errata 约定",
+   "one_variable": "errata 的落位：versions/ERRATA.md（扫描面为零）vs index.json（两个整文件写者，否）vs versions/vNNN/ERRATA.json（3 条 A13 ERROR，否）",
+   "tl_note": "**过程违规**：w6 把文件直接写进了真实仓库（只读 lane 不许写），已自行删除，工作树干净，本轮未采纳。9/10/11 是推出来的而不是机器见证的 -> 队列第 3 位，且此后一律提案内带内容。",
+   "filed_at": "/data/home/lucasbai/dsh_output/163707/w6/proposal.json"
+  },
+  {
+   "id": "163707-w7-run-tree-sha-v2",
+   "lane": "w7",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "run-tree-sha/1 的 refs_containing 是照片却被读成断言：历史 3 行带该字段，3/3 已漂移（纯增长，lost=[]），但 0 个判决消费者",
+   "one_variable": "契约常量升 run-tree-sha/2 + 声明快照语义；durable 不变量是 final_head 可达",
+   "tl_note": "无消费者 -> 无可观测收益；回填被否。队列第 5 位。",
+   "filed_at": "/data/home/lucasbai/dsh_output/163707/w7/proposal.json"
+  },
+  {
+   "id": "163707-w8-accepted-row-test-evidence",
+   "lane": "w8",
+   "status": "approved",
+   "verdict": "PATCH_READY",
+   "title": "accepted 行的 G1_tests 从不被复核：只查 G2/G3，红/缺测试的轮次照样乘进链",
+   "one_variable": "check_release_state.py 的复核口径：TEST_EVIDENCE_SINCE 之后的 accepted 行必须 G1_tests is True（+29/−0 实落）",
+   "tl_note": "本轮唯一变量。可达性 11/11（合成 G1_tests=false 的 accepted 行在 HEAD 上仍然 ok:true）；TL 亲验 5 passed + 74 passed 邻居 + 真实仓库 problems []。",
+   "filed_at": "/data/home/lucasbai/dsh_output/163707/w8/proposal.json"
+  }
+ ],
+ "lanes": [
+  "w1",
+  "w2",
+  "w3",
+  "w4",
+  "w5",
+  "w6",
+  "w7",
+  "w8"
+ ]
+}

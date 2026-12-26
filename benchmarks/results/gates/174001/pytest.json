@@ -1,0 +1,16 @@
+{
+  "passed": 1176,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1173,
+  "summary": "1176 passed, 1 warning in 41.73s",
+  "raw": "1176 passed, 1 warning in 41.73s",
+  "command": "python3 -m pytest tests -q",
+  "new_tests": [
+    "tests/test_scheduler_unaccounted_step.py::test_a_dropped_prefill_is_reprefilled_not_decoded",
+    "tests/test_scheduler_unaccounted_step.py::test_a_dropped_decode_is_reprefilled_from_the_cached_prefix",
+    "tests/test_scheduler_unaccounted_step.py::test_the_normal_path_still_decodes_one_token_and_hashes_the_prompt"
+  ],
+  "note": "full suite on the patched prerelease tree (600d504): 1176 passed, 0 failed -- the base 1173 plus the three new cases. The scheduler test files together are 24 passed."
+}

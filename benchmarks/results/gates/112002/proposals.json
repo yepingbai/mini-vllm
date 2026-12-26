@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "量已跟踪字节与 .git 体积",
+  "id": "archive-size-census",
+  "measured": "4612 tracked files, 29236990 bytes; .git 132320143 bytes",
+  "variable": "measure-only",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "排最大的十份已跟踪文件",
+  "id": "archive-size-census-w2",
+  "measured": "index.html 2326505 / check_evidence.py 1473785 / v011 dashboard 891611 / live-cycles-data.js 778172 / ... / gate_registry.json 268304",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "数大文件的提交次数",
+  "id": "archive-size-census-w3",
+  "measured": "index.html 1218, dashboard.json 1218, live-cycles-data.js 1158, PERF_TREND.md 929, CYCLE_RUNBOOK.md 121",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "量工作树里的字节码",
+  "id": "archive-size-census-w4",
+  "measured": "596 .pyc / 15246725 bytes: tests 509/11892483, scripts 11/2331926, mini_vllm 63/597114, benchmarks 11/415100",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "查 .gitignore 是否覆盖字节码",
+  "id": "archive-size-census-w5",
+  "measured": "10 lines, rules __pycache__/ and *.py[cod] on lines 1-2; git ls-files -ci empty, status clean",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "对照 benchmarks/results 磁盘与已跟踪字节",
+  "id": "archive-size-census-w6",
+  "measured": "disk 21504942 vs tracked 21473207 (diff 31735); tests disk 14139909 vs tracked 2247426",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "对照检查脚本与文档字节",
+  "id": "archive-size-census-w7",
+  "measured": "check_evidence.py 1473785 > all 39 docs/*.md 683892",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "其它候选：A13 bundle 字节核对、dashboard 六文件字节",
+  "id": "archive-size-census-w8",
+  "measured": "A13_BUNDLE_FILES check_evidence.py:143 covers only versions/vNNN fixed list; dashboard byte counts already counted in 7.88",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

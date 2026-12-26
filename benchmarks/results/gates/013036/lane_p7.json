@@ -1,0 +1,62 @@
+{
+ "id": "013036-r7",
+ "lane": "Correctness / tests",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "Nothing NEW remains in this lane that is both live and not already closed. Re-examined the three named hazard surfaces on the timed path (b8 dense mirror, block-table padding, prefix-cache=False semantics) and three named test sites: (a) the M=2 pad branch at linear.py:99-127 is unreachable for Qwen3-0.6B because the panel plan fires first, so test_linear_single_row_fallthrough.py pins a branch no gate row can enter; (b) the b8 mirror read is coherent because plan_kv_mirror commits filled[row]==end only after every row is accepted, the ragged case bails, and hole/mid-batch-release rows are gathered via mirror_rows; (c) the -1 block-table padding cannot alias block 0 because prepare_block_tables emits int32 so the decode path's .to(torch.long).clamp_(min=0) mutates a copy, and the uniform branch that skips key_mask only runs when every sequence has the same length hence the same block count; (d) the sampler's ban-then-scrub-then-argmax order is exact-identity on finite rows and is pinned. The only dead pin still standing is the head 4-panel literal, and the lever it forbids is CLOSED_DOORS #5 at an already-measured 1.0085-1.0147.",
+ "single_variable": "none (read-only falsification lane; no variable proposed)",
+ "files": [
+  "mini_vllm/layers/linear.py:43-63",
+  "mini_vllm/layers/linear.py:99-127",
+  "mini_vllm/layers/sampler.py:168-228",
+  "mini_vllm/layers/attention.py:87-104",
+  "mini_vllm/layers/attention.py:323-361",
+  "mini_vllm/engine/model_runner.py:485-494",
+  "mini_vllm/engine/model_runner.py:539-566",
+  "mini_vllm/engine/model_runner.py:577-580",
+  "mini_vllm/engine/model_runner.py:672-682",
+  "tests/test_linear_layout.py:105-141",
+  "tests/test_linear_panel_dispatch_pin.py:44-79",
+  "tests/test_kv_mirror_mixed_length.py:53-60",
+  "tests/test_kv_mirror_plan_atomic.py:1-30"
+ ],
+ "expected_effect": "0 tok/s. No timed-path change is proposed; the lane's output is that the remaining test-side dead pin protects the FASTER branch at rows=8 (4 panels 27.7 ms vs 8 panels 16.7 ms is the opposite direction from the b1 rows==1 result), and its removal cannot be paired with an index above 1.0147, below the 1.03 bar.",
+ "risk": "None: no file is touched. Residual risk is a false negative from the read-only budget: the suite was not run, so 'no new hazard' is a static reading of the mirror/block-table/sampler invariants, not an engine A/B.",
+ "test_plan": "If a later lane wants to overturn this: (1) engine A/B b8 with MINI_VLLM_KV_MIRROR_MB=0 vs 300 on the gate geometry, require 12/12 exact; (2) probe plan_kv_mirror with a seq whose filled[row] == start but whose mirror row was never written and assert it bails or rebuilds; (3) mirror the head-panel lever only as a paired 4-vs-8 engine run against CLOSED_DOORS #5's 1.0085-1.0147 ceiling.",
+ "ceiling_estimate": "1.0 (parity). Bar needs r_b1*r_b8*r_pre = 1.092727; #5's measured in-situ delta is 2.0-3.42 ms on a 79.74 ms step => r_b1 1.026-1.045 => index 1.0085-1.0147, and the head's rows==8 direction is the reverse, so no pairing of the pinned literal reaches 1.092727.",
+ "measurements": {
+  "b8_tok_s": 78.7643590802359,
+  "b8_ms_per_step": 101.57,
+  "b1_ms": 63.4455,
+  "prefill_ms": 876.6,
+  "four_round_mde": 1.0423,
+  "mirror_landing_index": 1.0436,
+  "closed_door_5_delta_ms": 3.42,
+  "closed_door_5_index_range": [
+   1.0085,
+   1.0147
+  ],
+  "head_microbench_ms": {
+   "panels4_m8": 27.7,
+   "panels8_m8": 16.7
+  },
+  "pytest_invocations": 0
+ },
+ "evidence": [
+  "mini_vllm/layers/linear.py:50-60 (panel plan predicate)",
+  "mini_vllm/layers/linear.py:108-127 (panel branch precedes the rows==1 pad)",
+  "tests/test_linear_single_row_fallthrough.py:57-96 (branch needs a synthetic weight)",
+  "tests/test_linear_layout.py:130-141 (head 4-panel literal = the only dead pin)",
+  "tests/test_linear_panel_dispatch_pin.py:44-46, :71-79",
+  "docs/CLOSED_DOORS.md:5 (panel lever closed at 1.0085-1.0147)",
+  "mini_vllm/layers/attention.py:323-344, :355-361 (mirror read, uniform mask-free branch)",
+  "mini_vllm/engine/model_runner.py:485-494 (ragged bail)",
+  "mini_vllm/engine/model_runner.py:539-566 (reserve-then-commit)",
+  "mini_vllm/engine/model_runner.py:577-580 (block tables int32 => clamp_ writes a copy)",
+  "mini_vllm/layers/attention.py:142 (mirror write skipped silently on index mismatch; unreachable without a mixed warmup prefill)",
+  "scripts/run_gate.py:470-476 (--no-prefix-cache keeps the rebuild path off the timed path)",
+  "tests/test_linear_panel_plan_cache.py:25-31 (known shape-incomplete key, strict xfail, off the timed path)"
+ ],
+ "patch_sketch": "none. If a future round wants the only dead pin, the edit is to delete the 4-panel expectation at tests/test_linear_layout.py:140 and tests/test_linear_panel_dispatch_pin.py:44-46 and retune _BMM_PANELS_LARGE at mini_vllm/layers/linear.py:52 -- but that lands in CLOSED_DOORS #5's 1.0085-1.0147 band, so it must not be paired with a gate round on this bar.",
+ "red_first": "n/a -- no patch is proposed, so there is no red test. The test that would have to go red to justify a proposal (not run, per lane budget) is tests/test_kv_mirror_mixed_length.py::test_mixed_length_batch_is_bit_identical_to_the_gather or a new b8 mirror-off vs mirror-on 12/12 exact A/B; both are expected green by construction.",
+ "transcribed": false
+}

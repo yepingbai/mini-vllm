@@ -1,0 +1,36 @@
+{
+  "run_id": "162815",
+  "cycle": "162815",
+  "branch": "bench-dev-improved-162815-agent1",
+  "base_sha": "6bcdc9e492e13e573a4e9ebfb79d7208cb828466",
+  "filed": [
+    "162815-p1",
+    "162815-p2",
+    "162815-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "162815-p1",
+    "title": "Every ref a publish receipt names must contain its head",
+    "landed": {
+      "commit": "096d8032",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_published_refs_contain_the_head_they_name.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "162815-p2",
+      "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+    },
+    {
+      "id": "162815-p3",
+      "reason": "a new column would change every published trend page and the floor reading, which no reader can verify from within one cycle"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:162815-p1",
+  "decided_at": "2026-12-22T16:30:01+08:00"
+}

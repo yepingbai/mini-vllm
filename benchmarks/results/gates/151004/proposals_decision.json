@@ -1,0 +1,57 @@
+{
+ "approved": {
+  "cycle": "151004",
+  "id": "env-var-surface-census",
+  "note": "10 读 4 键、8 写 6 键；线程口径三种写法；报表 omp/mkl 自证"
+ },
+ "cycle": "151004",
+ "filed": [
+  "env-var-surface-census",
+  "env-var-surface-census-w2",
+  "env-var-surface-census-w3",
+  "env-var-surface-census-w4",
+  "env-var-surface-census-w5",
+  "env-var-surface-census-w6",
+  "env-var-surface-census-w7",
+  "env-var-surface-census-w8"
+ ],
+ "record": {
+  "agent": "agent1",
+  "approved": "env-var-surface-census",
+  "approved_variable": "tooling/env_surface",
+  "cycle": "151004",
+  "filed": 8,
+  "note": "release-safety: 未构建性能变量，未开门禁",
+  "tl_signoff": "SIGNED:151004"
+ },
+ "refuted": [
+  {
+   "id": "env-var-surface-census-w2",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "env-var-surface-census-w3",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "env-var-surface-census-w4",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "env-var-surface-census-w5",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "env-var-surface-census-w6",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "env-var-surface-census-w7",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "env-var-surface-census-w8",
+   "reason": "refuted: folded into the approved w1 lane"
+  }
+ ]
+}

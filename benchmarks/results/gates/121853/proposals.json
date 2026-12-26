@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-121853-agent1",
+ "cycle": "121853",
+ "filed_at": "2026-12-24T12:19:36+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T12:19:36+08:00",
+   "id": "121853-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "docs/CYCLE_RUNBOOK.md 反引号八位 id -> 本克隆能打开的对象",
+   "title": "回放章节引到的提交必须是本仓能打开的对象",
+   "measured": {
+    "binds": 887,
+    "breaks": 1,
+    "detail": "679 节引 887 个不同八位 id（884 提交 + 2 blob），886 个能打开，唯一打不开的 d0d9f4ff 是分支被删后的产物提交"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T12:19:36+08:00",
+   "id": "121853-p2",
+   "lane": "methodology",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "benchmarks/results/*.md 与 dashboard/*.html 里的 figs/*.svg 引用 -> 磁盘上的图",
+   "title": "趋势页引到的图必须存在",
+   "measured": {
+    "binds": 4,
+    "breaks": 0,
+    "detail": "4 处引用全部存在，只有 4 处，覆盖面太小，不足以立一条臂"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T12:19:36+08:00",
+   "id": "121853-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "benchmarks/results/gate_registry.json summary/by_decision -> entries",
+   "title": "登记表的汇总必须数到自己带的条目",
+   "measured": {
+    "binds": 1752,
+    "breaks": 0,
+    "detail": "1752 条与汇总一致，但已由 `_gate_registry_tally_unbound`(2831 行)读同一关系，重复"
+   }
+  }
+ ]
+}

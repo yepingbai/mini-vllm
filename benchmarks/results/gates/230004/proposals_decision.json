@@ -1,0 +1,38 @@
+{
+ "run_id": "230004",
+ "cycle": "230004",
+ "branch": "bench-dev-improved-230004-agent1",
+ "base_sha": "958b4da53911ca5b38330de29b86eb4851662f26",
+ "filed": [
+  "230004-p1",
+  "230004-p2",
+  "230004-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "230004-p1",
+  "title": "同一形状下，KV 缓存占比必须按请求数分摊后是同一个数",
+  "landed": {
+   "commit": "a30331c0",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_cache_share.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "230004-p2",
+   "reason": "30 个里有 1 处不符（S6on_B4：反推 12089，其余 29 个是 4090–4103）——那正是开了前缀缓存的那份 trace（页被共享），所以这条要成立就得先按缓存开关分组，而分组之后它和 p1 是同一读法（同一形状的占比是同一个数），只是把分母换成 token 数；同族不重复占名额。附带发现已记入 runbook：S3_B1_L2048 反推容量 4094.5，即每条请求 2080 token = 2048+32，与 BENCHMARK.md:152 记的 1536 不符"
+  },
+  {
+   "id": "230004-p3",
+   "reason": "4 处全部单调（128→0.039 < 512→0.133 < 2048→0.508），但占比对 prompt 长度的单调性就是 p1 那条比例关系的推论（同场景同容量下占比 ∝ prompt+output），而「排序类」读法已在 212248 被拒；不占名额"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:230004-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T23:02:26+08:00"
+}

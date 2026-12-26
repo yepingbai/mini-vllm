@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "073001",
+  "id": "docs-reference-source-mix",
+  "note": "39 docs carry 1118 inbound references: 712 from gate dirs, 209 from ledger rows, 86 doc-to-doc, 64 from benchmarks, 35 tests, 12 scripts; 28 of 39 docs never appear in scripts/ or tests/, and only 4 hard-coded docs paths exist"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "1ada269edc1ba718e15ac4c0d632cc2a2134538d",
+ "branch": "bench-dev-improved-073001-agent1",
+ "cycle": "073001",
+ "decision": "rejected",
+ "filed": [
+  "docs-reference-source-mix",
+  "docs-reference-source-mix-w2",
+  "docs-reference-source-mix-w3",
+  "docs-reference-source-mix-w4",
+  "docs-reference-source-mix-w5",
+  "docs-reference-source-mix-w6",
+  "docs-reference-source-mix-w7",
+  "docs-reference-source-mix-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/073001/proposals.json",
+ "run_id": "073001"
+}

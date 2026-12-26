@@ -1,0 +1,79 @@
+{
+  "id": "183422-c2",
+  "lane": 2,
+  "verdict": "NO-PROPOSAL",
+  "hypothesis": "Every attention+KV byte that the CPU eager path reads per step is already read exactly once, from a zero-copy, exact-length, per-row-contiguous layout (dense mirror for b8, _cache_view for b1), and the one remaining pass (the SDPA K/V read) already runs at 92-97% of the pure-read rate for the same bytes and thread count. There is no numerically-identical byte reduction or pass elimination left: the b8 KV read is 264,241,152 B = 1.0000x the unique KV bytes (block padding already avoided), b1 is 33,030,144 B = 1.0000x and contiguous, and prefill's KV bytes are 2.3 ms of a 69.2 ms arithmetic-bound attention sub-bound. Therefore no lever in this lane can pay the 1.03 gate.",
+  "single_variable": "The KV read access pattern only (bytes touched per step and number of passes over them, with dtype, arithmetic, thread count and numerics frozen) -- measured at 1.0000x unique bytes and 1.027-1.088x pure-read time, i.e. the variable has ~0-8% of headroom, not the >=9.27% in one case (or ~3% in all three) the gate demands.",
+  "files": [
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/models/qwen3.py",
+    "mini_vllm/config.py",
+    "benchmarks/bench_gate.py",
+    "benchmarks/results/hw.json"
+  ],
+  "expected_effect": "Best realisable effect of the strongest surviving variable = cbrt-level perf_index 1.0046, computed: b8 KV read 8 seq x 144 tok x 28 layers x 2 (K,V) x 8 kv-heads x 128 dim x 4 B = 264,241,152 B; that is 5.264 ms of the 101.57 ms step at the measured 50.2 GB/s floor and 3.880 ms at the box's pure-read peak of 68.1 GB/s (benchmarks/results/hw.json), so the whole recoverable delta is 1.384 ms -> r_b8 = 101.57/100.186 = 1.0138. b1: 33,030,144 B, already contiguous and exact-length, 0.658 ms of 61.63 ms at 50.2 GB/s; its measured 2.1 ms SDPA total is per-call dispatch/mask overhead, not bytes, so the byte lever is 0 (r_b1 = 1.000). prefill_512: attention KV bytes = 512 x 229,376 = 117,440,512 B = 2.34 ms against a 69.2 ms arithmetic-bound attention sub-bound of a 919.9 ms case (r_pre = 1.0026, i.e. inside noise). perf_index = cbrt(1.0138 x 1.000 x 1.000) = 1.0046 << 1.03. For reference, deleting the ENTIRE attention+KV block at every case (not a byte lever, and mostly banned as faster arithmetic) would only be cbrt(101.57/91.72 x 61.63/59.53 x 919.9/850.7) = cbrt(1.2396) = 1.0742, so even that fantasy leaves only 40% of its headroom above the gate.",
+  "risk": "None taken: read-only investigation, no code change proposed, no repo file touched. Residual risk if a later round pursues the 1.0046 read-efficiency sliver: (a) it is inside the +-3-5% noise band, so it cannot be proven at today's loadavg 37-51 and would need a quiet window (loadavg < 8) plus ABBA interleaving; (b) any attempt to make the KV read cheaper by changing the mirror/paged layout re-opens the numerically-identical-but-racy mirror admission logic (model_runner.py:463-566 reserve-then-commit) which has already produced wrong tokens once (mixed-length batch, model_runner.py:485-494); (c) the only lever with a >=3% per-case shape would be prefill attention arithmetic, which is out of this lane and largely banned by G2.",
+  "test_plan": "What was run here: (1) op/pass census of one steady-state b8 decode step with torch.profiler(CPU, record_shapes) on the gate's exact config (benchmarks/bench_gate.py:217-228: block_size=32, max_model_len=2048, 256 blocks, enforce_eager=True, fp32, 8 threads) -- load-immune, used for the byte/pass claims. (2) Interleaved same-instant ratio probe: SDPA x28 over mirror-geometry K/V (264,241,152 B) alternating with an 8-thread pure read of the same byte count, 2 rounds, process_time medians (time.process_time is the only clock that survives this load). (3) 1-thread vs 8-thread pure read to prove the window is DRAM-oversubscribed, so every absolute wall-clock number was discarded. Validation a real proposal in this lane would have to pass: byte/pass probe green BEFORE the patch (it already is), then scripts/ci_local.sh-style ABBA at loadavg<8 with 8 threads on all three cases, b1/b8 >= 0.98x, prefill <= 1.0526x, golden 12/12 exact.",
+  "ceiling_estimate": "perf_index 1.0046 if the KV read reached the box's pure-read peak (68.1 GB/s) instead of the measured 50.2 GB/s floor, with b1 and prefill contributing 0 (1.0042 if instead you only take the measured 1.027-1.088x SDPA/pure-read gap: 0.42 ms of 101.57 ms). The lane cannot exceed 1.0046 with a byte/pass-only single variable; its absolute (out-of-lane, arithmetic-included) upper bound is 1.0742. Gate bar 1.03 is 6.5x above the realisable ceiling.",
+  "measurements": [
+    {
+      "what": "Pass/byte census of one b8 decode step (does any KV byte get read twice, is there a materialization copy?)",
+      "how": "torch.profiler(activities=[CPU], record_shapes=True) around one engine.step() after 3 warm decode steps, gate config (8 seqs x 128-token prompts, max 16 new tokens, kvcache_block_size=32, eager, fp32, Qwen3-0.6B, 8 torch threads); op counts and input shapes are load-immune",
+      "result": "exactly one aten::_scaled_dot_product_flash_attention_for_cpu per layer (n=28) consuming k=v=[8,8,131,128] straight off the mirror view (aten::view [8,160,8,128]) -- no full-size k/v copy_ anywhere, the 264 MB is touched once; per layer only 2 scatters: paged store aten::index_copy_ [8192,8,128] n=56 (3.70 ms) and mirror store aten::index_copy_ [1280,8,128] n=56 (1.36 ms). So: KV read = 1 pass; KV written twice (paged + mirror) for 4 KB per layer",
+      "loadavg": "[39.2, 49.8, 33.3] during the profile"
+    },
+    {
+      "what": "Is the 5.19 ms KV-read floor a floor? SDPA read rate vs a pure read of the same bytes at the same thread count",
+      "how": "interleaved in one process: SDPA x28 over real mirror-geometry K/V (8 x 144 tokens, 8 kv heads x 128 dim fp32 = 264,241,152 B) vs 8-thread numpy sum of a 264 MB buffer, 2 alternating rounds, process_time median of 3-5 reps",
+      "result": "round 0: SDPA 48.06 ms vs pure read 44.17 ms = 1.088x; round 1: 48.51 vs 47.22 ms = 1.027x. The attention K/V read therefore runs at 92-97% of an identical-volume pure read, so at most 3-8% of the 5.264 ms floor is recoverable (0.16-0.42 ms) -> r_b8 <= 1.0042",
+      "loadavg": "[39.2, 49.84, 33.3] and [37.58, 49.33, 33.22]"
+    },
+    {
+      "what": "Byte accounting: bytes actually read vs unique KV bytes (is there block/padding waste left to remove?)",
+      "how": "arithmetic from the measured shapes plus the code path (attention.py:340-341 mirror slice [:max_len]; attention.py:196-221 _cache_view exact length), load-immune counter",
+      "result": "b8 @ len 144: 8 x 144 x 28 x 2 x 8 x 128 x 4 = 264,241,152 B read = 1.0000x unique bytes (the paged fallback would read ceil(144/32)*32 = 160 tokens = 1.111x, already removed by the mirror); b1 @ len 144: 33,030,144 B read = 1.0000x, contiguous ascending run. No padding, no re-read, nothing left to shave",
+      "loadavg": "n/a (counter, not clock)"
+    },
+    {
+      "what": "Is this window's wall clock trustworthy at all?",
+      "how": "1-thread vs 8-thread numpy read of the same 264 MB buffer, interleaved twice",
+      "result": "24.88 ms vs 44.17 ms and 25.59 ms vs 47.22 ms: 8 threads are 1.8x SLOWER than 1 thread, i.e. the box is DRAM-oversubscribed (loadavg 37-51). Every absolute latency above is inflated ~4x and discarded per the +-3-5% rule; only same-instant ratios and op/byte counts were used",
+      "loadavg": "[39.2, 49.84, 33.3] / [37.58, 49.33, 33.22]"
+    },
+    {
+      "what": "b1 path: is its 2.1 ms SDPA total bytes or overhead?",
+      "how": "read the b1 decode path + SDPA x28 on b1 geometry (1 x 16 q heads, kv 8 x 144 x 128) vs the 33.0 MB byte floor; 2 rounds, process_time",
+      "result": "SDPA x28 = 7.83-8.23 ms in this contended window (in-engine quiet-window value is 2.1 ms) vs a 0.658 ms byte floor at 50.2 GB/s, ratio 2.10 and 0.80 in the two rounds -> the probe is noise-dominated here, but the floor/measured gap cannot be closed by bytes (the read is already a single contiguous exact-length view), only by per-call dispatch/mask overhead = out of lane",
+      "loadavg": "[14.06, 39.44, 31.01]"
+    },
+    {
+      "what": "Does the b8 case even take the cheap path this lane would optimise, and does prefill_512 bypass it?",
+      "how": "read _kv_mirror_plan/plan_kv_mirror and compute the geometry",
+      "result": "stride=160, per_token=229,376 B, rows = floor(300 MiB / (160*229376)) = 8 -> the 8-sequence b8 batch fits exactly and reads the mirror (confirmed by the [8,160,8,128] view in the profile); prefill_512 (512 > 160) bails to the paged/gather path by model_runner.py:518-519, and b1 decode is skipped on purpose at model_runner.py:479-484, so the mirror lever cannot touch either of the other two cases",
+      "loadavg": "n/a (code + geometry)"
+    }
+  ],
+  "evidence": [
+    "mini_vllm/layers/attention.py:331-344 (mirrored branch: k = k_mirror[:batch, :max_len], zero-copy, no gather, no padding)",
+    "mini_vllm/layers/attention.py:352-354 (q_b/k_b/v_b are pure transposes/unsqueeze views -- no materialization of the 264 MB K/V)",
+    "mini_vllm/layers/attention.py:305-315 (b1 decode: _cache_view zero-copy when the block table is one ascending run)",
+    "mini_vllm/layers/attention.py:196-221 (_cache_view refuses fragmentation and reads exactly `length` tokens -- no block rounding)",
+    "mini_vllm/layers/attention.py:184-193 (_gather_cached is the only padding/aliasing path, and it is not taken when a view exists)",
+    "mini_vllm/layers/attention.py:87-104 (_store_kvcache_mirror: one index_copy_ per K/V per layer = the second write seen in the profile)",
+    "mini_vllm/layers/attention.py:61-84 (paged store: index_copy_ into flat_k/flat_v, the other write)",
+    "mini_vllm/engine/model_runner.py:62-63,326-341 (mirror stride 160, 300 MiB budget -> rows = 8, so b8 fits exactly and b1 is deliberately excluded)",
+    "mini_vllm/engine/model_runner.py:479-494 (b1 no-mirror and mixed-length bail-outs: the mirror can never serve b1 or a ragged batch)",
+    "mini_vllm/engine/model_runner.py:518-519 (end > stride -> whole step falls back to the paged gather; prefill_512 cannot use the mirror)",
+    "mini_vllm/engine/model_runner.py:354-363 (mirror tensor is (2, layers, rows, stride, kv_heads, head_dim): K and V in separate slabs, rows contiguous in token order -- already the per-row-contiguous layout a byte lever would want)",
+    "mini_vllm/engine/model_runner.py:641-661 (decode mirror_index = row*stride + len-1, one contiguous row per sequence)",
+    "mini_vllm/models/qwen3.py:44-46,77-82 (q_size 2048 / kv_size 1024 per K and V, split then view -- confirms 2*8*128*4 = 8192 B per token per layer is the real KV byte cost)",
+    "mini_vllm/config.py:45 (kvcache_block_size default 256; the gate overrides it to 32, so the paged gather would waste 11% -- already avoided by the mirror, not by this lane)",
+    "benchmarks/bench_gate.py:217-228 (gate engine config: fp32, 8 threads, block_size=32, 256 blocks, eager -> mirror live on CPU)",
+    "benchmarks/bench_gate.py:239-242 (decode_b8 = 8 prompts, 16 new tokens -> context length 129..144, all <= mirror stride 160)",
+    "benchmarks/results/hw.json:1-8 (read_gbs 68.1, memcpy_gbs 52.2 -- the pure-read peak used in the ceiling arithmetic)"
+  ],
+  "patch_sketch": "",
+  "red_first": "A proposal in this lane needs a probe that is RED on HEAD and green after the patch. The two candidate probes are both already green or unreachable: (1) `kv_bytes_read(step) <= 0.9 * unique_kv_bytes` -- on HEAD the measured read is exactly 264,241,152 B vs 264,241,152 B unique at b8 len 144 (ratio 1.0000) and 33,030,144 vs 33,030,144 at b1, so it is green before any change and no byte-identical layout can make it red-then-green; (2) `sdpa_28layers <= 0.95 * pure_read_same_bytes_same_threads` -- on HEAD this is 1.027-1.088x (red by 3-8%), i.e. it caps the prize at 0.42 ms = perf_index 1.0042, and it cannot be driven to 0.95x without changing the arithmetic (banned). Nothing else in the access order (padding, re-read, stridedness, prefill/decode reuse) is red on HEAD: the padding is already removed by the mirror, there is exactly one read pass per step (profile: one flash-attention op per layer, no K/V copy_), and the prefill_512/b1 paths cannot use the mirror at all (model_runner.py:479-494, :518-519).",
+  "transcribed": false
+}

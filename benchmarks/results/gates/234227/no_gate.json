@@ -1,0 +1,120 @@
+{
+ "cycle": "234227",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-234227-agent1",
+ "base_sha": "89899e1",
+ "approved_proposal": "correctness-234227",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle: the change is one guard in an archived-JSON validator plus five assertions.",
+ "one_variable": "whether a gate artifact that claims decision=passed while carrying no usable perf_index is an error. B4 only speaks about a perf_index that IS a number below 1.03: num() is isinstance(int,float) and not bool, so null/str/list/dict/bool never reach the comparison, and every comparison against NaN is False, so a NaN or +Inf value passes it too. Measured on the base commit: a modern gate dir with decision=passed, passed=true and perf_index = null / \"0.95\" / NaN / true made the validator print 'ERRORS: 0' and 'RESULT: PASS' with exit 0 -- the contract's mandatory last check certifying a pass it never examined. One new clause, B5, under B4's exact precondition (verdict passed, and gate_invoked is not False) requires the value to be a finite number; it is modern-only so the 32 pre-180002 dirs that legitimately carry no perf_index stay exempt. One variable, one file, plus its tests.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence.py",
+  "benchmarks/results/gates/234227/no_gate.json",
+  "benchmarks/results/gates/234227/pytest.json",
+  "benchmarks/ledger/234227.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 89899e1 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py is empty (0 lines): the change is the read-only archived-JSON validator plus its tests",
+  "check_evidence.py writes nothing -- it opens gate dirs, builds a report list and prints; scripts/run_gate.py, benchmarks/bench_gate.py, benchmarks/check_accuracy.py and benchmarks/make_dashboard.py are unmodified"
+ ],
+ "reason": "The validator contradicted the standard it enforces. docs/RELEASE_STANDARD.md requires a non-finite perf_index to fail outright, but the artifact validator treated 'not a number' as 'no opinion' and passed it. Three cycles have now hardened this one file (232819 made a missing evidence file an error, 233439 pinned that a below-bar number is rejected), and this is the remaining hole in the same clause: after 233439 a number below 1.03 cannot be recorded as passed, but a row could still claim 'passed' while publishing no number at all -- which is the exact class the contract's last step exists to catch, since the whole point of running check_evidence.py before the ledger commit is to refuse a self-contradictory record. It is fail-closed, threshold-free, confined to scripts/ plus tests/, and cannot move perf_index.",
+ "defect_provenance": [
+  "scripts/check_evidence.py:91-94 -- B4's `num(d.get(\"perf_index\"))` half is a type test, so a null/str/list/dict/bool perf_index silently skips the whole clause",
+  "scripts/check_evidence.py:31 -- num() is isinstance(int,float) and not bool: True for NaN/+Inf, but `NaN < 1.03` and `Inf < 1.03` are both False, so a non-finite value also walks through",
+  "scripts/check_evidence.py:15 -- REQUIRED asserts only that the perf_index KEY exists, never that its value is usable; A5 type-checks timed_path_untouched and changed_files only",
+  "tests/test_check_evidence.py -- after 233439 the file's 16 tests pin '<' vs '<=', the escape clause and deletion, but every fixture passes a real float, so no test ever fed a malformed perf_index"
+ ],
+ "correctness_evidence": {
+  "bite": "Proven by mutation in a detached worktree at 89899e1 (/tmp/bite234227, removed after). Unmutated: 21 passed. Delete the B5 block: 2 failed. Drop the isfinite half (num() only): 2 failed. Drop the gate_invoked escape: 1 failed. Drop the `modern and` guard: 1 failed. Each mutation is caught by exactly the test that names it and only by that one, and the last two were caught only after this cycle added their pins -- the first mutation run left both clauses unpinned, which is the same defect class this lane exists to close.",
+  "before_after": "before: `python3 scripts/check_evidence.py <modern dir, decision=passed, perf_index=null|\"0.95\"|NaN|true>` -> 'ERRORS: 0', 'RESULT: PASS', exit 0. after: -> 'B5-perf-index-not-finite', exit 1. Both directions measured on the same fixture set.",
+  "positive_control": "the real tree's verdict is unchanged: 64 evidence dirs scanned, 0 errors, the same 4 pre-existing E1-pytest-int warnings (115006/125347/130009/131730), RESULT: PASS, exit 0. All 32 modern dirs carry a real float (1.0 for no_gate rows), so no historical dir is retro-invalidated.",
+  "regression_matrix": [
+   "modern, decision=passed, perf_index null -> B5, exit 1",
+   "modern, decision=passed, perf_index \"1.31\" / [1.31] / {v:1.31} / true -> B5, exit 1",
+   "modern, decision=passed, perf_index NaN / +Inf -> B5, exit 1",
+   "modern, decision=passed, perf_index -Inf -> B4 (below bar) and B5 (not finite), exit 1",
+   "modern, decision=passed, perf_index 1.05 -> clean, exit 0",
+   "modern, decision=passed, perf_index null, gate_invoked false -> clean (the no-gate escape is honoured), exit 0",
+   "pre-GEN2 dir 120804 with no perf_index and decision=passed -> clean, exempt, exit 0"
+  ]
+ },
+ "test_suite": {
+  "passed": 653,
+  "failed": 0,
+  "baseline": 648,
+  "raw": "653 passed, 1 warning in 19.13s",
+  "artifact": "benchmarks/results/gates/234227/pytest.json",
+  "note": "5 new tests in tests/test_check_evidence.py (21 in file, up from 16); no existing assertion changed"
+ },
+ "proposals": [
+  {
+   "id": "correctness-234227",
+   "lane": "correctness",
+   "verdict": "approved",
+   "gist": "B4 is a no-op for a malformed perf_index: null/str/list/dict/bool never reach the comparison and NaN/+Inf fail every <. Measured: decision=passed with perf_index=null exits 0 with RESULT: PASS. One guard under B4's exact precondition closes all of it; 5 tests, 4 mutations each caught."
+  },
+  {
+   "id": "verification-234227",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "check_release_state.py:41-42 counts accepted with a weaker predicate than accepted_cycle() and never re-derives the chain. Measured three false-greens: flipping G2_accuracy on 172002 keeps exit 0/accepted=8 while canonical gives 7 and chain 2.111805 -> 2.023666; a perf_index tamper 1.043554 -> 1.06 keeps the count at 8 and is invisible to any count check. Fix is ready: import load_cycles + re-derive chain vs dashboard/manifest; fixture needs a metrics block."
+  },
+  {
+   "id": "release-234227",
+   "lane": "release",
+   "verdict": "deferred",
+   "gist": "deleting a whole modern gate dir still exits 0 (scan set is the directory listing). Measured on a /tmp copy: rm -rf gates/233439 -> PASS exit 0 with ledger row 233439 pointing at a vanished artifact. Fix binds the scan set to the append-only ledger and emits A0-path-missing; 5 tests, real tree unchanged at 64 dirs."
+  },
+  {
+   "id": "attn-kv-234227",
+   "lane": "attn-kv",
+   "verdict": "deferred",
+   "gist": "tests/test_attention_kv.py:23-30 builds its reference from the same _gather_cached/_sdpa calls the code under test makes, so it is f(x)==f(x); a probe shows the helper silently returning 96 rows for 128 and the test staying green. New file with a token-exact float64 per-KV-head oracle staged and mutation-killed five ways; 1 non-strict xfail for the malformed-table truncation."
+  },
+  {
+   "id": "prefill-sched-234227",
+   "lane": "prefill-sched",
+   "verdict": "deferred",
+   "gist": "nine mutants over the scheduler surface, eight died; the only survivor is scheduler.py:144 appendleft -> append, because the sole ordering test asserts on a one-element queue. Real but bounded (retry deferred behind the backlog, not a hang) and it pins correct behaviour, so it is a pin rather than a defect fix."
+  },
+  {
+   "id": "memory-capacity-234227",
+   "lane": "memory-capacity",
+   "verdict": "rejected",
+   "gist": "bench_gate.py IS the timed process and its :356 literal is post-timing and unreachable in --serve mode, so the gate artifact records no KV capacity at all; the landable remnant is two source-text pins (recorded literal must equal the requested kwarg, every kwarg must be a real Config field). Source-text pins are brittle and the real gap needs a timed-path edit."
+  },
+  {
+   "id": "decode-sampling-234227",
+   "lane": "decode-sampling",
+   "verdict": "rejected",
+   "gist": "measured end-to-end: a 500/400 or a mid-run disconnect makes S9 write status=ok, n_requests=0, out_tok_s=0.0 and make_report publishes it as a normal row. Nothing landable: the assertion is red at HEAD, no extractable helper, SUMMARY_COLUMNS has no 4xx/5xx field, and the 11-line fix edits the timed file."
+  },
+  {
+   "id": "gemm-linear-234227",
+   "lane": "gemm-linear",
+   "verdict": "rejected",
+   "gist": "empty: the carried '171 unfused params / norm finite=False' claim does not reproduce at HEAD (tiny fixture 19/19, real Qwen3-0.6B 227/227 params, 0 warnings, all finite; RMSNorm init is ones so it cannot be non-finite). The tied double copy is in __init__, outside the timed region. The exact proposed finiteness test is green today, so it pins nothing."
+  }
+ ],
+ "deferred_findings": [
+  "verification-234227: check_release_state canonical predicate + chain re-derivation, fix and tests already measured (~15 min) -- top of the queue",
+  "release-234227: ledger-bound scan set + A0-path-missing, 5 tests already measured (~15 min)",
+  "attn-kv-234227: independent float64 oracle file staged and mutation-checked (~12 min)",
+  "prefill-sched-234227: preemption re-queue order pin, kills the only surviving mutant (~12 min)",
+  "decode-sampling-234227: S9 status=ok on HTTP 400/500, measured end-to-end -- needs a ruling because the 11-line fix edits the timed file",
+  "memory-capacity-234227: the gate artifact records NO KV capacity; llm_engine.py:36-37 still drops unknown kwargs silently (measured 256 -> 128 blocks) -- mini_vllm/ wall",
+  "CORRECTION to the carried gemm-linear claim: 171 unfused params / norm finite=False does not reproduce at HEAD; do not re-propose it as a red pin",
+  "CORRECTION to the carried protocol.py:9 claim: the line is `_LENIENT = {\"extra\": \"allow\"}`; `allow_inf_nan` appears nowhere in the repo",
+  "memory-capacity-234227 side finding: BENCHMARK.md:166 claims S8 sweeps num_kvcache_blocks 8->64, but bench_cpu.py:892-901 sweeps only (8, 32) with the pool fixed at 128",
+  "verification-232819: check_release_state.py:41-42 two-line count fix (superseded by verification-234227's full fix)",
+  "attn-kv-232819: block-table invariant pin",
+  "figs/perf_trend.svg two-writer collision (make_trend 5420 B vs make_dashboard ~37.6 KB, dashboard wins; both fed by the ledger so not dishonest)",
+  "k225 correctness backlog: 11 queued fixes behind the RELEASE_STANDARD.md:224 mini_vllm/ wall"
+ ],
+ "main_touched": false
+}

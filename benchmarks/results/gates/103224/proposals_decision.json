@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "103224-p1",
+  "landed": {
+   "commit": "af80c4ce",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_runbook_pass_counts.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "收尾段引用的通过数必须是那一轮记录的数"
+ },
+ "base_sha": "59e721f031cc50d6c5cc7cc0faf61a8c0d233342",
+ "branch": "bench-dev-improved-103224-agent1",
+ "cycle": "103224",
+ "decided_at": "2026-12-24T10:34:10+08:00",
+ "filed": [
+  "103224-p1",
+  "103224-p2",
+  "103224-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "103224-p2",
+   "reason": "117 行偏离角色词表是历史写法，立臂即背 117 个祖父项，收益不抵成本"
+  },
+  {
+   "id": "103224-p3",
+   "reason": "唯一命中的 aa_calibration 是校准目录而非轮次，判据不成立"
+  }
+ ],
+ "run_id": "103224",
+ "tl_approval": "APPROVED:103224-p1",
+ "tl_signoff": "APPROVED"
+}

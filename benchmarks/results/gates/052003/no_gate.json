@@ -1,0 +1,85 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "052003",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-052003-agent1",
+ "base_sha": "ea90e355ef0f91c7be4fecc90f2b7a0789501ffd",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "no_gate: the round's best candidate (a redundant first-decode KV-mirror rebuild worth 233 MB / 65 ms) does not exist under the gate wiring -- an instrumented decode_b8 generate calls _rebuild_mirror_row 0 times -- and every other priced lane tops out below the 1.092727 product; the landed change is documentation, no gate burned",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:052003-y8",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "052003-y8",
+ "approved_proposal": "052003-y8",
+ "one_variable": "只改文档里「套件有多大、跑多久」这一句广告：`README.md:252` 的 `5219 个测试` → `5253 个测试`，`README.md:284` 的 `502 个 test_*.py`、`5,219 个用例`、`约 15-90 秒` → `509`、`5,253`、`约 21 分钟`，`docs/CLOSED_DOORS.md:392` 的 `5219 个测试` → `5253 个测试`；全部按本轮实测（`pytest --collect-only -q` = 5253 tests collected、`ls tests/test_*.py` = 509），不碰任何源码、测试、口径或历史记录。",
+ "proposals": {
+  "filed": [
+   "052003-y1",
+   "052003-y2",
+   "052003-y3",
+   "052003-y4",
+   "052003-y5",
+   "052003-y6",
+   "052003-y7",
+   "052003-y8"
+  ],
+  "approved": "052003-y8",
+  "record": "benchmarks/results/gates/052003/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "reused published B8 median (no gate run this round): benchmarks/ledger/033005.json records candidate decode_b8 primary_tok_s 78.7643590802359. perf_index 1.0 is parity-by-assumption, not a measurement: the landed edit touches only README.md and docs/CLOSED_DOORS.md, so no throughput claim is made either way.",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/052003/timed_path_proof.json",
+ "changed_files": [
+  "README.md",
+  "docs/CLOSED_DOORS.md",
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/ledger/052003.json",
+  "benchmarks/results/gates/052003/lane_p1.json",
+  "benchmarks/results/gates/052003/lane_p2.json",
+  "benchmarks/results/gates/052003/lane_p3.json",
+  "benchmarks/results/gates/052003/lane_p4.json",
+  "benchmarks/results/gates/052003/lane_p5.json",
+  "benchmarks/results/gates/052003/lane_p6.json",
+  "benchmarks/results/gates/052003/lane_p7.json",
+  "benchmarks/results/gates/052003/lane_p8.json",
+  "benchmarks/results/gates/052003/no_gate.json",
+  "benchmarks/results/gates/052003/proposals.json",
+  "benchmarks/results/gates/052003/proposals_decision.json",
+  "benchmarks/results/gates/052003/pytest.json",
+  "benchmarks/results/gates/052003/timed_path_proof.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/052003/pytest.json",
+  "passed": 125,
+  "failed": 0,
+  "suite": [
+   "tests/test_check_evidence_readme.py",
+   "tests/test_check_evidence_readme_test_count.py",
+   "tests/test_check_evidence_readme_references.py",
+   "tests/test_check_evidence_docs_commands.py",
+   "tests/test_make_report.py"
+  ]
+ },
+ "probe_dir": null,
+ "note": "上一轮把「prefill 后首步重建 233 MB / 65 ms」排成第一优先。本轮 y1 与 y4 各自把它证伪：`scheduler.py:260` 在下一步之前就把采样出的 token 追加进序列，所以第一个 decode 步的 `len(seq)` 已是 129，`start = 128` 正好等于 `filled[row]`，守卫不触发。我在真实引擎上给 `_rebuild_mirror_row` 打了计数桩（enforce_eager、prefix cache 关、8×128 prompt、max_tokens=16）：整条 generate 里 **0 次**调用；树里唯一的重建发生在 prefix-cache 命中的**prefill** 步，它是必需的（行是空的），而且是 22.0 MB 不是 233 MB。y2 即便按幻影算也只到 perf_index 1.0137（需要 137.9 ms 而非 65 ms），y3 把 body+head 全部 GEMM 一次性提速 10% 也只有 1.0183，y1 的调度尾部上界 0.09 ms/步。y5 看似例外——把 prefill 处 311 MB 的 `nan_to_num` 改成惰性——我按它的方案改了、跑了 80 条采样测试、并在真实 prefill_512 上 A/B：引擎的 LM head 已把 M 收窄到 `num_prefill_seqs`，采样器拿到的是 `[1, 151936]`，整段 scrub 只有 ~1.2 MB（prefill_512 中位 917.96 ms → 909.54 ms，落在 876–938 ms 的噪声里），于是**回滚**，本轮留下的结论是这条证伪而不是代码。y8 的文档纠错是本轮唯一在就地复测后仍成立的提案：HEAD 上 `5253 tests collected`、509 个 `test_*.py`，而 README 写着 5219/502/15-90 秒。y6 澄清了两件事：`A274` 这个 id 已被 `check_evidence.py:22395` 占用，且 `A274_ENFORCE_FROM=\"051003\"` 不成立（id 是 HHMMSS，每天重复，300 行里有 220 行会误触发），grandfather 必须走 `scripts/evidence_baseline.json`。"
+}

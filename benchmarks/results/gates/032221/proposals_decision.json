@@ -1,0 +1,24 @@
+{
+ "run_id": "032221",
+ "approved": {
+  "id": "032221-reader-round-position-balance",
+  "landed": {
+   "commit": "48508e94",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_rounds_balance_the_position.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "032221-perf-attention-tile",
+   "reason": "the perf route is measured exhausted: fourteen rounds of this kind have landed under the 1.03 bar."
+  },
+  {
+   "id": "032221-bench-ttft-series",
+   "reason": "run_gate.py is the instrument the index is measured with; a round cannot change it and still claim comparability."
+  }
+ ],
+ "one_variable": "one reader variable: a hundred-and-eightieth read-only reader arm. No timed file is read or written."
+}

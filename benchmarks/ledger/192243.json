@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "192243",
+  "created_at": "2026-12-01T20:05:12+0800",
+  "branch": "bench-dev-improved-192243-agent1",
+  "proposal_id": "harness-since-192243",
+  "agent": "agent1",
+  "tl_approval": "SIGNED:harness-since-192243",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "Harness evidence-integrity round: check_evidence.py --since could scan zero evidence dirs and still report RESULT: PASS (A9 read the pre-filter dir list). Rejected under the release standard because no gate pass exists (perf_index is a declared 1.0 sentinel, not a measurement); the change is harness-only and inert on every timed path.",
+  "notes": "One variable, +9/-0 predicate in scripts/check_evidence.py plus a new 122-line 4-case test; default full-archive output byte-identical (md5 ebc8cdd6...), benchmarks/ 742-file manifest unchanged, 12/12 accuracy, full suite green. Chose this over api-server semantics, bench provenance, stop-id residuals, docs errata, the 185431 test re-pin, prefill HoL (livelock without ageing) and the 1024-line landing tool, each recorded as a deferred finding.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/192243/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": "exact",
+    "git_commit": "aa9cfb69189af1b60185c0d895af2d0ca92cc6cb",
+    "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

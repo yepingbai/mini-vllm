@@ -1,0 +1,28 @@
+{
+ "run_id": "125922",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-config-bar-125922",
+  "landed": {
+   "commit": null,
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_config_bar.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "arm-has-a-citing-test",
+   "why": "84 of 84 hold, but the test modules import the arm by name so a missing arm already fails at import"
+  },
+  {
+   "id": "doc-line-citations-in-range",
+   "why": "1590 citations, 0 out of range, but the file the runbook cites most grows every cycle, so the arm would red immediately"
+  },
+  {
+   "id": "gate-scope-count-matches-files",
+   "why": "the scope file is not on the tree; the only on-tree copy is the files list itself"
+  }
+ ]
+}

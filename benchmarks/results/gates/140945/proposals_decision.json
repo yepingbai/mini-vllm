@@ -1,0 +1,44 @@
+{
+ "schema_version": 1,
+ "cycle": "140945",
+ "run_id": "140945",
+ "agent": "agent1",
+ "base_sha": "de83d44697157a75ff2984599eae45813792d97a",
+ "branch": "bench-dev-improved-140945-agent1",
+ "filed": [
+  "140945-r1",
+  "140945-r2",
+  "140945-r3",
+  "140945-r4",
+  "140945-r5",
+  "140945-r6",
+  "140945-r7",
+  "140945-r8"
+ ],
+ "lane_count": 8,
+ "dispatched_in_one_message": true,
+ "tl_approval": null,
+ "approved": null,
+ "one_variable": "none - no lane filed an admissible proposal, so this round spends no variable and no gate run. All eight lanes were read-only falsification probes on de83d446.",
+ "rejected": [
+  "140945-r1",
+  "140945-r2",
+  "140945-r3",
+  "140945-r4",
+  "140945-r5",
+  "140945-r6",
+  "140945-r7",
+  "140945-r8"
+ ],
+ "reject_notes": {
+  "140945-r1": "REJECTED - ceiling 1.0: b8 GEMM already runs at 94% of the 35.2 GB/s streaming wall; the 1.502 counterfactual needs bytes deleted, which is not bit-exact",
+  "140945-r2": "REJECTED - ceiling 1.0: prefill is at 94-100% of measured fp32 sgemm peak; the residual is the ~20% non-GEMM share",
+  "140945-r3": "REJECTED - the 1.0674 r_b1 cannot coexist with a b8 win: opposite settings of one knob = two variables, already ruled forbidden",
+  "140945-r4": "REJECTED - the archive's best single-variable index is 1.0239 and the bar is 1.0303, above the drift floor 1.0321",
+  "140945-r5": "REJECTED - KV layout is byte-tight and the 1.88 GB pool is untouched capacity; 0 removable bytes",
+  "140945-r6": "REJECTED - estimator lane, no variable: rounds 4 certifies 1.0453 at 81% but the bar 1.0303 only at 50%",
+  "140945-r7": "REJECTED - adjudicator lane, no variable: nearest miss 170725 at 1.02778 needs a second orthogonal variable",
+  "140945-r8": "REJECTED - release lane, no variable: 1340/1340/1340 consistent, no blocker"
+ },
+ "note": "All eight lanes returned NO_ADMISSIBLE, so the TL approves nothing. filed lists the eight lane ids so this record and no_gate.json's proposals.filed describe the same dispatch (A18); it is the filing, not an approval. approved is null rather than an object because there is no proposal id to bind: fabricating one would freeze G0_scope true (record_ledger.py:288-300) on evidence that does not exist. Precedent for the null/no-gate shape is gates/230536/no_gate.json; precedent for filed + approved:null in a proposals_decision.json is gates/130438/proposals_decision.json and gates/134526/proposals_decision.json."
+}

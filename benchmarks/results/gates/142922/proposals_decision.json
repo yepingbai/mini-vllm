@@ -1,0 +1,28 @@
+{
+ "run_id": "142922",
+ "tl": "lead",
+ "approved": {
+  "id": "pytest-command-scope-142922",
+  "landed": {
+   "commit": "22702686",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_command_scope.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "decision-partitions-proposals-142922",
+   "why": "311 of 370 decision files never enumerate the rejected proposals"
+  },
+  {
+   "id": "approved-id-is-a-proposal-142922",
+   "why": "8 of 368 approved ids are in no proposal file"
+  },
+  {
+   "id": "landed-files-echo-the-proposal-142922",
+   "why": "035303 landed a narrower pair, so equality would red on a legitimate narrowing"
+  }
+ ]
+}

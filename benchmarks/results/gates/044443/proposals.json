@@ -1,0 +1,32 @@
+{
+  "run_id": "044443",
+  "agent": "agent1",
+  "base_sha": "9b5c0fc4b482815c4d349b0bb51c14e842bcbe28",
+  "proposals": [
+    {
+      "id": "044443-reader-chain-dates",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "the release chain's dates must rise with its ranks",
+      "why": "index.json is a chain: entry N builds on N-1; the label arm reads where an entry sits and the row arm reads its date against its ledger row, but nothing reads the dates against each other, so an entry inserted under an older version could carry a date before the release it lands after",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_index_chain_is_dated_in_rank_order.py"
+      ]
+    },
+    {
+      "id": "044443-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "044443-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

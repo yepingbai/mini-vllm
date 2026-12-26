@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "011001-r3",
+  "id": "dashboard-four-projections",
+  "note": "只读对账看板 4 份投影的行集/字段数/空值/自述提交号，量出 194 倍字节差与 head_sha 慢一拍，不构建性能变量"
+ },
+ "filed": [
+  "dashboard-four-projections",
+  "dashboard-four-projections-w2",
+  "dashboard-four-projections-w3",
+  "dashboard-four-projections-w4",
+  "dashboard-four-projections-w5",
+  "dashboard-four-projections-w6",
+  "dashboard-four-projections-w7",
+  "dashboard-four-projections-w8"
+ ],
+ "record": "benchmarks/results/gates/011001-r3/proposals.json",
+ "refuted": [
+  "dashboard-four-projections-w2",
+  "dashboard-four-projections-w3",
+  "dashboard-four-projections-w4",
+  "dashboard-four-projections-w5",
+  "dashboard-four-projections-w6",
+  "dashboard-four-projections-w7",
+  "dashboard-four-projections-w8"
+ ]
+}

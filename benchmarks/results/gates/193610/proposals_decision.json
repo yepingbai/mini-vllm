@@ -1,0 +1,36 @@
+{
+ "run_id": "193610",
+ "cycle": "193610",
+ "branch": "bench-dev-improved-193610-agent1",
+ "base_sha": "dba070db8d98ae59e7adc19fc951195c7736421a",
+ "filed": [
+  "193610-p1",
+  "193610-p2",
+  "193610-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "193610-p1",
+  "title": "A decision's base is the base its round was cut from",
+  "landed": {
+   "commit": "714e204a",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_base_is_the_base_its_round_was_cut_from.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "193610-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+  },
+  {
+   "id": "193610-p3",
+   "reason": "the lane is prose metadata the decision already files beside the approved id; requiring the decision to restate it is a style rule"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:193610-p1",
+ "decided_at": "2026-12-22T19:38:02+08:00"
+}

@@ -1,0 +1,77 @@
+{
+  "branch": "bench-dev-improved-165252-agent1",
+  "cycle": "165252",
+  "filed_at": "2026-12-25T16:55:00+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T16:55:00+08:00",
+      "id": "165252-p1",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "记录的 note 要写一句话",
+      "relation": "gates/*/*.json 的 note 值 -> 非空字符串",
+      "measured": {
+        "binds": 4429,
+        "breaks": 3,
+        "detail": "4429 处 note 里 2 处是空串、1 处是数字，故『note 非空字符串』被档案自己否掉；note 是自由散文，早期轮次留过空行"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T16:55:00+08:00",
+      "id": "165252-p2",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "提案的 variable 要写一句非空的话",
+      "relation": "gates/*/proposals.json 的 variable 值 -> 非空字符串",
+      "measured": {
+        "binds": 1769,
+        "breaks": 37,
+        "detail": "1769 处 variable 里 21 处空串、16 处 null，故『variable 非空字符串』不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T16:55:00+08:00",
+      "id": "165252-p3",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "delta 要是数字",
+      "relation": "gates/*/*.json 的 delta 值 -> JSON number",
+      "measured": {
+        "binds": 930,
+        "breaks": 2,
+        "detail": "930 处 delta 里 1 处字符串、1 处对象，故『delta 是数字』有 2 破，不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T16:55:00+08:00",
+      "id": "165252-p4",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "expected_effect 是字符串",
+      "relation": "gates/*/proposals.json 的 expected_effect 值 -> 字符串",
+      "measured": {
+        "binds": 520,
+        "breaks": 32,
+        "detail": "520 处里 29 处是对象、2 处 null、1 处数字（提案里 148 处有 23 处对象），形状本就多样，不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T16:55:00+08:00",
+      "id": "165252-p5",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "写了 gist 的收据要写一句非空的话",
+      "relation": "gates/*/no_gate.json|gate.json 的 gist 值 -> 非空字符串",
+      "measured": {
+        "binds": 807,
+        "breaks": 0,
+        "detail": "807 份收据写了 gist（799 份 no_gate.json、8 份 gate.json），全是非空字符串、0 破；这个键在 check_release_state.py 里从未被读过（既有臂只读收据的 id、计数、verdict、文件与 regenerated 产物），空串或 null 会让看板与 runbook 引到一行空白，而档案把这句话留着。未判：没写这个键的收据"
+      }
+    }
+  ]
+}

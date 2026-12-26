@@ -1,0 +1,26 @@
+{
+  "filed": [
+    "laneA-121713-evidence-timed-path-audit",
+    "laneB-121713-attrib-classifier",
+    "laneC-121713-exact-rows-234-thread-stable",
+    "laneD-121713-rope-cache-device-key",
+    "laneE-121713-greedy-band-contract",
+    "laneF-121713-a161-unparseable-stamp",
+    "laneG-121713-seed-replay-teeth",
+    "laneH-121713-publish-source-tree"
+  ],
+  "required": 8,
+  "approved": "laneH-121713-publish-source-tree",
+  "lane_verdicts": {
+    "laneA-121713-evidence-timed-path-audit": "REJECTED_QUEUED",
+    "laneB-121713-attrib-classifier": "REJECTED_QUEUED",
+    "laneC-121713-exact-rows-234-thread-stable": "REJECTED_QUEUED",
+    "laneD-121713-rope-cache-device-key": "REJECTED_QUEUED",
+    "laneE-121713-greedy-band-contract": "REJECTED_QUEUED",
+    "laneF-121713-a161-unparseable-stamp": "REJECTED_QUEUED",
+    "laneG-121713-seed-replay-teeth": "REJECTED_QUEUED",
+    "laneH-121713-publish-source-tree": "APPROVED"
+  },
+  "proposal_dir": "/data/home/lucasbai/dsh_output/121713",
+  "note": "八份提案原文各自保留在 `dsh_output/121713/lane{A..H}/proposal.json`，filed 列的是 id；verdicts 按 id 记。七条被否的 lane 全部记了具体理由（见 `proposals_decision.json` 的 `rejected_reasons` 与各 lane 的 proposal.json）。"
+}

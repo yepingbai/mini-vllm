@@ -1,0 +1,172 @@
+{
+ "cycle": "042613",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-042613-agent1",
+ "base_sha": "57deece",
+ "approved_proposal": "rel-042613",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing is claimed: the change is confined to four archive renderers (benchmarks/make_dashboard.py, benchmarks/make_trend.py, benchmarks/make_live_cycles.py, scripts/prelease_publish.py) and a new test file. benchmarks/bench_gate.py never imports any of them, so the timed path cannot observe this code.",
+ "one_variable": "Replacing the published-evidence predicate: every renderer that decided 'this cycle has a measurement' by testing `entry['perf_index'] is not None` now tests `isinstance(entry.get('metrics'), dict) and bool(entry['metrics'])` (has_measurement), because record_ledger writes the perf_index 1.0 sentinel for governance-only rows (kind=no_gate, metrics=null). dashboard.json additionally exports the flag so a machine consumer of the published archive can tell a constructed 1.0 from a sample. No number in the ledger changed, no accepted cycle's perf_index changed, and the cumulative index is arithmetically unchanged.",
+ "changed_files": [
+  "benchmarks/make_dashboard.py",
+  "benchmarks/make_trend.py",
+  "benchmarks/make_live_cycles.py",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_measured_predicate.py",
+  "benchmarks/results/gates/042613/no_gate.json",
+  "benchmarks/results/gates/042613/accuracy.json",
+  "benchmarks/results/gates/042613/pytest.json",
+  "benchmarks/ledger/042613.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "grep -rn 'make_dashboard\\|make_trend\\|prelease_publish\\|make_live_cycles' benchmarks/bench_gate.py scripts/run_gate.py  # no match: the gate drives LLMEngine/AsyncLLMEngine and the gate harness only",
+  "git diff --stat 57deece..HEAD  # four renderers + one new test + regenerated artifacts; nothing under mini_vllm/",
+  "python scripts/prelease_publish.py --check  # exit 0 on the built tree",
+  "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out benchmarks/results/gates/042613/accuracy.json  # PASS: exact=12/12, token_agreement=1.0000, invalid=0"
+ ],
+ "reason": "The published archive overstated how much of its own chain was measured. record_ledger writes perf_index 1.0 with metrics: null for a governance-only cycle, and every renderer tested perf_index for nulliness, so the summary line, PERF_TREND.md, the dashboard dots and the live-cycles page all published 148 measurements while 39 rows carry a sample -- 109 constructed 1.0s were indistinguishable from samples, including in dashboard.json, the machine-readable export. A reader (or a later TL) deciding 'this chain is backed by 148 measurements' was reading a number the archive never measured. The fix is one predicate applied to every publisher, changes no ledger row, no accepted perf_index, no cumulative value (a sentinel multiplies by exactly 1.0), and it costs nothing at run time. It also deletes a false signal rather than adding one: after the change the archive says 39 measured / 8 accepted, which is the truth, and the trend chart plots 39 dots instead of 148.",
+ "defect_provenance": [
+  "scripts/record_ledger.py -- writes perf_index 1.0 and metrics: null for a no_gate cycle, making 'perf_index is not None' true without any sample",
+  "benchmarks/make_dashboard.py (base, load_cycles/perf chart) -- gated the plotted points on `cycle['perf_index'] is None`, so 109 sentinel rows were plotted as measurements",
+  "benchmarks/make_trend.py (base) -- `entry.get('perf_index')` decided which accepted rows build the cumulative chain and which rejected rows get a cell, so sentinel rows published a 1.0 cell",
+  "benchmarks/make_live_cycles.py (base) -- the live-cycles page filtered `perf_index != null`, so its KPI reported 148 measured and its last-10 median was dragged to 1.000",
+  "scripts/prelease_publish.py (base, summarise) -- printed 'measured 148' in the publish summary that a human reads at the end of every cycle"
+ ],
+ "correctness_evidence": {
+  "bite": "On the untouched base 57deece, with the real 198-row archive: `summarise(load_cycles())` prints 'cycles 198 · accepted 8 · measured 148 · 累计 2.112×', while only 39 rows carry a non-empty metrics block; 109 rows carry a non-null perf_index and no sample, and 107 of those are exactly 1.0. The live-cycles page ships 148 non-null perf_index entries and no measured key at all, so its own count and its dots disagree with its tail-gap note. Two rows (163446 0.999997235957, 172746 0.9999946680136543) carry a real ratio with no metrics block, which is why a value-based predicate would have said 41 -- the predicate must be the metrics block, not the number.",
+  "before_after": "before: summary 'measured 148', PERF_TREND.md published a 1.0 cell for 109 governance rows, the dashboard and live-cycles pages plotted 148 dots and reported 148 measured, dashboard.json exposed perf_index with no way to tell a sentinel. after: summary 'measured 39', 39 dots, 39 numeric cells, dashboard.json exports measured:true/false per row with 39 true and 109 false, and the live page's unmeasured share reads 80.3% instead of 25.3%. Cumulative stays 2.112× because every one of the 8 accepted rows is a real sample and no accepted row is a sentinel.",
+  "positive_control": "No accepted cycle is a sentinel (8 accepted, 8 measured, none exactly 1.0), so the cumulative product is bit-identical at 2.1118050198979734 and the drift check does not move. min_tokens=... n/a. The whole suite is 993 passed, unchanged from the pre-change run on the same tree except the four new pins.",
+  "red_first": "With the four renderers stashed back to 57deece the new test module cannot even import the predicate (ImportError: cannot import name 'has_measurement' from benchmarks.make_dashboard) -- a collection error, not a subtle assertion, because the mechanism did not exist. The behavioural red is recorded from the base generators directly (measured 148 vs 39 with a sample) rather than through the test, since a predicate cannot be asserted before it exists.",
+  "regeneration_gap": "An intermediate full-suite run after changing the renderers showed 7 failures in tests/test_prelease_check.py and tests/test_prelease_trend_check.py. They were the committed derived artifacts being stale against the new generator (publish --check listed 4 stale files), not a defect in the change: after regenerating those 4 artifacts the same 7 pass (32 passed across those two files) and publish --check exits 0. This is worth remembering as a property of this repository: changing a renderer makes its own committed outputs stale, and the suite says so."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "passed": 993,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 989,
+  "new_tests": 4,
+  "artifact": "benchmarks/results/gates/042613/pytest.json"
+ },
+ "accuracy": {
+  "artifact": "benchmarks/results/gates/042613/accuracy.json",
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": 0
+ },
+ "proposals": [
+  {
+   "id": "rel-042613",
+   "lane": "release-engineering",
+   "verdict": "approved",
+   "gist": "The published-evidence predicate (see one_variable). Specialist count, verified first-hand on the 198-row archive: 39 rows carry a metrics block, 148 carry a non-null perf_index, 109 of those are unmeasured (107 exactly 1.0), 0 measured rows equal 1.0, and 2 rows carry a real ratio with no metrics. Delivered as two patches: the four-renderer predicate (applied, d481f2d) and the remaining publisher benchmarks/make_live_cycles.py (+17/-12), which still shipped 148 non-null perf_index entries with no measured key.",
+   "why_approved": "Worst defect a reader of this repository can hit inside one variable: the archive's own measure of how much it measured was wrong by 3.8x, in the summary that a human reads every cycle and in the machine-readable export a consumer would sum. Cost is one predicate and 0 us at run time; no ledger row, accepted perf_index or cumulative value moves.",
+   "measurements": [
+    {
+     "name": "measured_rows",
+     "value": 39,
+     "unit": "rows with a non-empty metrics block",
+     "measured_first_hand": true
+    },
+    {
+     "name": "perf_index_non_null",
+     "value": 148,
+     "unit": "rows",
+     "measured_first_hand": true
+    },
+    {
+     "name": "sentinel_rows",
+     "value": 109,
+     "unit": "non-null perf_index with no sample (107 exactly 1.0)",
+     "measured_first_hand": true
+    },
+    {
+     "name": "measured_rows_equal_to_1.0",
+     "value": 0,
+     "unit": "rows",
+     "measured_first_hand": true
+    },
+    {
+     "name": "live_page_unmeasured_share",
+     "value": 80.3,
+     "unit": "% after the fix (25.3% before)",
+     "measured_first_hand": true
+    }
+   ],
+   "proposal_path": "dsh_output/cycle-042613/rel/proposal.json"
+  },
+  {
+   "id": "smp-042613",
+   "lane": "sampling",
+   "verdict": "deferred",
+   "gist": "Proved the carried straddling-stop fix is landable and characterised its cost: 9 test instances / 8 functions / 21 assertion sites in 2 files, every one either a pin on the deleted _floor_prefix/_floor_len mechanism (AttributeError, including the memoisation oracle) or a pin that a stop inside the min_tokens window must not fire and must appear in the completion -- which contradicts README.md:199 and vLLM's StopChecker, so no legitimate contract flips. Live: 213/288 streaming and 212/288 non-streaming leak on base, 0/288 and fired 288/288 after; min_tokens=0 byte-identical 400/400. Added CPU +1.10 to +4.48 us/step, while deleting a 1.5/22.7/167.7 us prefix decode.",
+   "why_deferred": "Only one variable may be approved per cycle and rel-042613 was already built and verified when this landed. Nothing is left to decide: the next cycle should build it first, with the 21 assertion sites rewritten as the mechanical consequence, not as a second variable.",
+   "proposal_path": "dsh_output/cycle-042613/smp/proposal.json"
+  },
+  {
+   "id": "sched-042613",
+   "lane": "scheduler",
+   "verdict": "no_lever",
+   "gist": "Derived from code alone the condition the previous cycle left unmeasured. With prefix cache off, can_allocate is `free >= ceil(P/32)`; residents r = min(16, floor(256/q)); each grows to h = ceil(min(P+T,2048)/32) blocks; can_append can fail only when the pool is empty, so preemption iff r*h > 256. For 4 x 2016 (q=63) r*h = 4*64 = 256 = M exactly, so the branch is dead: the 4 free blocks are consumed on the first decode step and max_model_len stops at 2048, making T=32/64/128 the same run (length_limit = min(T, 32)). Gate exposure 0.000% -- peak demand 5/40/16 blocks of 256, zero preemptions, zero recomputed tokens.",
+   "why_no_lever": "The unmeasured pattern does not open the branch, and the true frontier it identified (P <= 1632 with max_tokens >= 2017-P, or M=255 where the same input self-preempts to 1.625x) is unreachable in every gate case. Nothing to build.",
+   "proposal_path": "dsh_output/cycle-042613/sched/proposal.json"
+  },
+  {
+   "id": "gem-042613",
+   "lane": "linear",
+   "verdict": "deferred",
+   "gist": "Challenged the lane's own closure and moved its ceiling: the step is 61.30 ms (itl_p50, gate 231304), not the 94-110 ms the previous closure divided into, so a perfect linear layer (2.3839 GB at the archived 52.34 GB/s floor = 52.83 ms) gives perf_index 1.051, not 1.013. A b1 step touches 2.42 GB, not 1.644 GB: the 622.33 MB tied LM head (+37.9%) was absent from the ledger. Hitting 1.03 needs 5.20 ms of the 8.47 ms gap. The one unmeasured assumption that decides 1.035 vs 1.051 is the head's in-situ cost (26% of linear bytes, 15.85 ms as a single call), checkable with two perf_counter calls around compute_logits in an ordinary gate run.",
+   "why_deferred": "Its own number is still below the bar and below this host's noise envelope, and the decisive measurement (head cost in situ) is a next-cycle probe, not a one-line change.",
+   "proposal_path": "dsh_output/cycle-042613/gem/proposal.json"
+  },
+  {
+   "id": "akv-042613",
+   "lane": "attention-kv",
+   "verdict": "deferred",
+   "gist": "Found a 28x unit error in its own lane's closure: 105 us is per LAYER (99.79 us), not per step -- attention is 2.1-2.8 ms/step, 3.4-4.4%, not the 8.7% the closure assumed. Confirmed the 29,589,504 B/step K+V read exactly (94.8% of step bytes), and corrected the 2.22x: it is a time ratio, not extra traffic. The 1.8x prize 74.82/41.92 is defensible but the 1.831 cost ratio is inflated (an honest 1.218). One real lever it had missed: the shipped dense KV mirror is token-major, and a head-major mirror would buy the premade-contiguous layout for free -- 0.92-1.17 ms b1, ~1.40 ms b8, perf_index 1.009-1.011, bit-exact.",
+   "why_deferred": "2.6x short of the bar, and perfect attention caps the index at 1.0136 -- below 1.03 and inside the 0.97-1.03 noise envelope.",
+   "proposal_path": "dsh_output/cycle-042613/akv/proposal.json"
+  },
+  {
+   "id": "mem-042613",
+   "lane": "memory",
+   "verdict": "deferred",
+   "gist": "Derived the allocator's peak RSS from source: W(dtype) + N*block_bytes + Mirror(max_num_seqs) + Act(max_num_batched_tokens) + Overhead, with block_bytes = 7,340,032 B at bs32 and N_auto = min(ceil(mml/bs)*max_num_seqs, int(available*min(0.5,util)) // block_bytes). Gate config peaks at 4.82 GiB; N_auto 1024 gives 10.07 GiB. An oversized explicit configuration is catchable only above MemTotal: --num-kvcache-blocks 1024 at the CLI default 256 is a 56.00 GiB pool, peak 59.07 GiB under 62.29 GiB MemTotal, so it is ACCEPTED and then SIGKILLed at the first KV write (exit 137, no traceback). Config itself accepts 10,000,000 blocks (68,359 GiB). The bail-out message's quoted limit is not the binding one.",
+   "why_deferred": "Its own verdict: this class has been rejected three times at perf_index 1.0 by construction, and the fix (a pre-flight bound plus an honest message) belongs in a governance round, not in a cycle that already spent its one variable.",
+   "proposal_path": "dsh_output/cycle-042613/mem/proposal.json"
+  },
+  {
+   "id": "api-042613",
+   "lane": "api",
+   "verdict": "deferred",
+   "gist": "No proposal reached the TL before the row was recorded; the lane's open items (the 549 ms /v1/tokenize response that is 90% jsonable_encoder deep copy, logprobs/echo accepted and silently ignored, /v1/detokenize inline decode) remain as characterised last cycle.",
+   "why_deferred": "Nothing to adjudicate; carried unchanged.",
+   "proposal_path": null
+  },
+  {
+   "id": "ver-042613",
+   "lane": "evidence-archive",
+   "verdict": "deferred",
+   "gist": "No proposal reached the TL before the row was recorded; the A16 gate_artifact_sha256 check (forward-only, tested last cycle) remains apply-ready and unbuilt.",
+   "why_deferred": "Nothing to adjudicate; carried unchanged.",
+   "proposal_path": null
+  }
+ ],
+ "deferred_findings": [
+  "smp-042613 is now fully decidable and should be built FIRST next cycle: the fix exists as an approved patch (3cfc627, smp-010139), live matrix takes 213/288 streaming and 212/288 non-streaming leaks to 0/288, min_tokens=0 stays byte-identical (400/400), and the whole breakage surface is 9 test instances / 8 functions / 21 assertion sites in 2 files, every one of which pins either the deleted mechanism or the leak itself. Added CPU +1.10 to +4.48 us/step. No remaining decision is needed -- only the mechanical rewrite.",
+  "gem-042613 moved its own ceiling to 1.051 and named the single measurement that settles it: the tied LM head's in-situ cost (622.33 MB, 26% of linear bytes) measured with two perf_counter calls around compute_logits in an ordinary gate run. If that head runs at ~39 GB/s rather than the 52.34 GB/s floor, the ceiling is 1.035; it is the only cheap probe that can reopen the lane.",
+  "akv-042613: perfect attention caps the index at 1.0136 and the head-major dense mirror is worth 1.009-1.011 (bit-exact, 0.92-1.17 ms b1). Recorded so no future cycle re-derives the 28x per-layer/per-step confusion: 105 us is per layer, attention is 2.1-2.8 ms of a 61.3 ms step.",
+  "mem-042613: an explicit --num-kvcache-blocks above the auto sizer is not catchable and SIGKILLs at the first KV write (exit 137) -- the bail-out messages quote limits that do not bind. Also confirmed: at gate geometry one KV block is 7,340,032 B and the 94-vs-64 block question is 2.9% of the sizer's grant, a scheduler-liveness question with no memory lever.",
+  "sched-042613 closed form worth keeping: preemption iff r*h > 256 with r = min(16, floor(256/q)), h = ceil(min(P+T,2048)/32). Frontier: P <= 1632 with max_tokens >= 2017-P; at M=255 the same 4x2016 input self-preempts (20170 tokens, 1.625x). Gate exposure is exactly 0.000%.",
+  "rel-042613 leaves two things unbuilt by design: the 109 sentinel rows themselves (a no_gate cycle genuinely has no sample, so the honest label is 'not measured', which is now what the archive says) and backfilling gates for them. Changing a generator also makes its committed outputs stale and the suite says so (7 failures in test_prelease_check/test_prelease_trend_check until the 4 artifacts are regenerated) -- expect that on any future renderer change.",
+  "rel-041759's measured-predicate patch had been sitting apply-ready in the deferred queue for two cycles, and two of its numbers were wrong when it finally ran (147/106/108 vs the true 148/109): a queued patch is a hypothesis, not a fact -- re-derive its counts against the archive it will actually touch.",
+  "api-042613 and ver-042613 delivered nothing this cycle; their carried items (549 ms tokenize response, logprobs/echo silently ignored, A16 artifact-hash check) are still open and were not re-measured."
+ ],
+ "main_touched": false
+}

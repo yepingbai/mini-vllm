@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini-vllm paged KV 分配器（engine/block_manager.py，221 行）的九条记录（只读探针：直接构造 BlockManager/Sequence，驱动 allocate/can_allocate/may_append/hash_blocks/deallocate，读 block_table/ref_count/free_block_ids/hash_to_block_id/num_cached_tokens，不加载模型、不碰 GPU）：（1）can_allocate 的返回值是'可共享块数或 -1'，两种语义共用一个 int；allocate(seq, -1) 通过 range(-1, num_blocks) 为一个 1 块序列追加 2 条表项、把 num_cached_tokens 写成 -4 并多占一块；allocate(seq, 99) 抛裸 KeyError（:169）；num_blocks=0/-1 构造成功而 kv_cache_usage 是 1-0/0 → ZeroDivisionError（:75）；（2）末块永不共享（for i in range(seq.num_blocks - 1)，:150）：4 token（=1 块）prompt 的 can_allocate 恒 0，尽管哈希索引里有 1 条登记；最坏情况下同前缀请求每次多付一个块；（3）can_allocate 对'常驻但已释放'的前缀收费：num_new_blocks 只在 block_id in used_block_ids 时减一（:157-158），2 块池里前缀 KV 全在、free 只剩 1、请求要 2 时返回 -1（假性拒绝）；_handoff_hash 只救'有活 twin'的 owner，救不了已释放无 twin 的常驻块；（4）may_append 不查 can_append 也不查表长：满池抛 IndexError: pop from an empty deque（:115），未 allocate 的 10-token 序列只补 1 块（表 1 vs num_blocks 3）；（5）hash_blocks 完全信任 num_cached_tokens + num_scheduled_tokens：超表登记抛 IndexError（:217），start==end 时静默 no-op；10 token 满 prefill 只登记 2 块、末块 hash=-1/token_ids=[]；分块 prefill（4/4/4）登记 1→2→3 条，num_cached_tokens 是唯一进度游标；（6）compute_hash 的定义域比 Sequence 宽：np.asarray(..., int64) 把 True 和 1.5 都截成 1，所以 [True]/[1.5]/[1] 同 hash；2**70 抛 OverflowError；空列表与 prefix=0 是两个命名空间（17241709254077376921 vs 3803688792395291579）；（7）哈希索引交接/回收语义正确：owner 释放时有活 twin 则条目改指（{h:0}→{h:1}，被释放块保留 hash/token_ids），无 twin 则保留到回收、回收时 _retract_hash 删空并重置为 (-1, [])；但 _handoff_hash 是 O(num_blocks) 全表扫且只比 hash 不比 token_ids（:94-97）；（8）ref_count 只在 deallocate 里下行：共享块 refs [2,1]→释放 owner→[1,1]（free 不变），全部释放后 free 8、used 空、哈希条目留 2 条；重复 deallocate 是静默 no-op（表已 clear，:189），没有 assert/幂等检查；（9）共享收益只体现在 kv_cache_usage 按物理块计数：8 token 两条序列共享块 0，used {0,1}→{0,1,2}、usage 0.25→0.375、free 6→5，省下 1 块；没有'多少块被共享'的计数器。tests/ 对正向契约有 22 条覆盖（test_block_manager.py 14 条 + 三份前缀索引专项 8 条），但负数 num_cached_blocks、num_blocks=0/-1、may_append 越界、hash_blocks 超表、compute_hash 的 bool/float 截断、末块常驻块不再利用这六项零覆盖。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "mini-vllm BlockManager 的分配/引用/前缀哈希账本（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "block-manager-allocator-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

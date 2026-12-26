@@ -1,0 +1,35 @@
+{
+ "id": "023039-r3",
+ "agent": "lane-r3",
+ "role": "linear",
+ "proposal": null,
+ "measured_ceiling": {
+  "perf_index": 1.0063,
+  "derivation": "The only removable linear-lane overhead is the panel reorder copy `out.transpose(0,1).reshape(...)`: cold (28-layer, 1.762 GB) it costs 0.48 ms of the rows=1 body (33.41 -> 32.92 ms bmm-only) and 1.13 ms of the rows=8 body (55.75 -> 54.62 ms), so r_b1 = 63.4455/(63.4455-0.48) = 1.0076, r_b8 = 101.57/(101.57-1.13) = 1.0113, r_pre = 1.0 -> cbrt(1.0076*1.0113*1.0) = 1.0063; that is 1/6th of the 1.03 bar and below the rounds=4 resolution floor 1.0423. Every larger candidate measured inside the host's own run-to-run noise.",
+  "confidence": "derived"
+ },
+ "reason_if_null": "No legal single variable in linear/GEMM/bmm can reach 1.03. The b8 gap is inside MKL's M=8 sgemm kernel, not in the call shape: cold same-bytes body is 33.41 ms/52.7 GB/s at rows=1 vs 55.75 ms/31.6 GB/s at rows=8 (rows=2 43.26/40.7, rows=4 51.29/34.3), i.e. the M dimension itself costs 22.3 ms per b8 step while the reorder copy is only 1.13 ms. All three legal knobs that touch this - panel count, operand layout, call granularity - were re-measured and are noise or decisively negative (see findings/doors). Fixing it needs either a pre-transposed 1.76 GB duplicate weight (the closed transpose door) or a custom fp32 rank-8 streaming kernel (not a single verifiable variable, and quantisation-free custom kernels are out of scope for a read-only round).",
+ "new_findings": [
+  "Cold 28-layer body panel/row matrix (1.762 GB, 8 threads): rows=1 P=8 33.41 ms (52.7 GB/s), rows=2 43.26 (40.7), rows=4 51.29 (34.3), rows=8 55.75 (31.6). The M=8 penalty is 22.3 ms of a 101.57 ms b8 step and is entirely inside torch.bmm/MKL - the panel-reorder tax is only 1.13 ms of it.",
+  "Pure-stream baseline in THIS container is 22.2 GB/s for a 1.762 GB copy_ (79.2 ms, i.e. 44 GB/s read+write); the archive's 69.7 GB/s same-bytes stream is not reproducible here. So b8's 32.4 GB/s is 61% of the 52.7 GB/s the same code already reaches at rows=1, i.e. the honest headroom is ~1.6x, not the 2.15x implied by 33 vs 69.7.",
+  "Panel sweep at rows=8 re-measured twice per P (ms): P=4 59.0/56.7, P=8 54.6/61.3, P=16 56.3/57.1, P=32 57.6/57.4. Spread is +-10% with no monotone winner, so the b8 panel door is genuinely below the noise floor (confirms the +-3% record); an earlier single-pass run that showed P=16 at 47.7 ms did not reproduce.",
+  "Two correctness-preserving alternatives to the current bmm form are decisively worse, not neutral: swapped-operand `mm(W, x.t())` (M=out) is 156.1 ms vs 53.0 ms at rows=8 and 92.1 vs 27.8 at rows=1; per-panel `mm(..., out=out[:, c*n:(c+1)*n])` is 112.4 ms vs 53.0 at rows=8, 105.1 vs 27.8 at rows=1. Materialising the broadcast A (`x.repeat(P,1,1)` instead of `x.expand`) costs 10% (58.4 vs 53.0 rows=8, 31.2 vs 27.8 rows=1), so expand is already optimal.",
+  "Prefill (876.6 ms) is ~70% linear GEMM and MKL is already efficient there: one layer's four M=512 GEMMs are 21.75 ms at 16 threads (741 GFLOPS) and 22.05 ms at 24 (730 GFLOPS) -> x28 = 609-617 ms, leaving >=260 ms non-linear (SDPA/norm/rope). A 10% prefill-linear win would need ~815 GFLOPS at M=512, only 53% of the 16-core fp32 peak, so the residual headroom is <10% and lives in the BLAS kernel, not in a call shape. Caveat for the lead (not my lane): the gate's single-512-token prompt takes the wide=24 path, and on these four layer shapes 24 threads is 1.4% SLOWER than 16 (22.05 vs 21.75 ms/layer) - worth a look by whoever owns the prefill thread policy.",
+  "Predicted linear share of each frozen case: b1 = 33.4 (body P=8) + 11.4 (head P=8) = 44.8 ms of 63.4455; b8 = 55.8 + 19.1 (head P=4) = 74.9 ms of 101.57. The remaining 18.6 ms (b1) / 26.7 ms (b8) is attention/norm/rope/python, i.e. ~26-29% of each decode step is outside the linear lane - that is where a 1.03 has to come from."
+ ],
+ "closed_doors_rechecked": [
+  "Head rows==1 4->8 panels: re-measured cold P=4 14.22 ms vs P=8 11.40 ms (11.36 at P=16) at rows=1 - the isolated delta is real (2.8 ms = 4.4% of b1) but the folded index 1.0085-1.0147 is on record; not re-proposed.",
+  "_BMM_PANELS_LARGE 4->2 on the head: head rows=8 P=4 19.13 ms (32.5 GB/s) vs P=8 35.50 (17.5 GB/s) - direction confirmed far outside noise, 4 remains correct at rows=8, P=2 stays clamped.",
+  "b8 body panel variants (4/8/16/32): inside +-10% run-to-run (see findings); door stays closed.",
+  "rows==1 body panels: P=8 52.7 GB/s vs P=16 51.0 GB/s - 8 panels is already the best and saturated; confirms 'body at rows==1 already runs 8 panels'.",
+  "Transpose/layout variants: pre-transposed or swapped-operand GEMMs measured 2.0-3.3x slower, so the door is closed as negative, not merely neutral.",
+  "Batch-1 pad-to-2-rows: still unreachable once panels apply (panel branch returns before the pad), consistent with the record; no new measurement needed.",
+  "oneDNN: not re-tested - the stock bmm reproduces the recorded 32-33 GB/s b8 rate, so there is no new evidence that could reopen it."
+ ],
+ "lane": "linear/quantization",
+ "verdict": "NO-PROPOSAL",
+ "transcribed": false,
+ "raw_text": "lanes/lane_r3_raw.txt",
+ "cycle": "023039",
+ "record": "benchmarks/results/gates/023039/lane_p3.json"
+}

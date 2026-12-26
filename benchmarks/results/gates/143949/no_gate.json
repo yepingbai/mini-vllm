@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "handwritten-decision-schema",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "32078f7f",
+ "branch": "bench-dev-improved-143949-agent1",
+ "changed_files": [
+  "benchmarks/ledger/143949.json",
+  "benchmarks/results/gates/143949/no_gate.json",
+  "benchmarks/results/gates/143949/pytest.json",
+  "benchmarks/results/gates/143949/proposals_decision.json"
+ ],
+ "cycle": "143949",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "The last two rounds documented the TL-approval binding without ever exercising it. This round files the first hand-written no_gate record in the shape the validator reads: `proposals_decision.json` carries `run_id`, `base_sha`, `branch`, `filed` (the eight proposal ids this round actually filed), `lane_count` and `approved{id,cycle,note}`, and `no_gate.json` carries the matching `proposals{approved,filed,record}` block, so `A18` (:2200-2235) and `A108` (:10519-10590) compare the two documents instead of classifying the round as pre-schema and skipping it (:2194-2198). Nothing measured: the round is a release-engineering record, and perf_index stays 1.0.",
+ "one_variable": "handwritten-decision-schema",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "handwritten-decision-schema",
+  "filed": [
+   "handwritten-decision-schema",
+   "handwritten-decision-schema-w2",
+   "handwritten-decision-schema-w3",
+   "handwritten-decision-schema-w4",
+   "handwritten-decision-schema-w5",
+   "handwritten-decision-schema-w6",
+   "handwritten-decision-schema-w7",
+   "handwritten-decision-schema-w8"
+  ],
+  "record": "benchmarks/results/gates/143949/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: The last two rounds documented the TL-approval binding without ever exercising it. This round files the first hand-written no_gate record in the shape the validator reads: `proposals_decision.json` carries `run_id`, `base_sha`, `branch`, `filed` (the eight proposal ids this round actually filed), `lane_count` and `approved{id,cycle,note}`, and `no_gate.json` carries the matching `proposals{approved,filed,record}` block, so `A18` (:2200-2235) and `A108` (:10519-10590) compare the two documents instead of classifying the round as pre-schema and skipping it (:2194-2198). Nothing measured: the round is a release-engineering record, and perf_index stays 1.0.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/143949/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on this cycle's tree: 4489 passed, 1 warning; re-run after the merge to confirm",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 32078f7f..HEAD lists only the ledger row and this gate directory: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true
+}

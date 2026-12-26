@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "220435",
+    "id": "cli-argparse-defaults-engine-kwargs-dispatch",
+    "note": "文档记录：argparse 拒绝面与默认值、_engine_kwargs 12 键翻译（取反与哨兵）、main 返回值透传与日志级别兜底、两条命令体的构造参数与输出格式"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

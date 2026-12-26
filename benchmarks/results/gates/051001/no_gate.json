@@ -1,0 +1,45 @@
+{
+ "cycle": "051001",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-051001-agent1",
+ "base_sha": "be3683c",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "approved_proposal": "051001-comparison-sample-pairing",
+ "proposals": {
+  "filed": [
+   "051001-comparison-sample-pairing"
+  ],
+  "approved": "051001-comparison-sample-pairing",
+  "record": "benchmarks/results/gates/051001/proposals_decision.json"
+ },
+ "one_variable": "one variable: a pooled side's repetition budget is now checked against its own vectors. A155 requires each pooled side stating samples to hold exactly that many entries in primary_tok_s_values and ttft_values, and both sides of a block to state the same count. No threshold, no golden byte and no measurement path changed.",
+ "reason": "one variable: a pooled side's repetition budget is now checked against its own vectors. A155 requires each pooled side stating samples to hold exactly that many entries in primary_tok_s_values and ttft_values, and both sides of a block to state the same count. No threshold, no golden byte and no measurement path changed.",
+ "changed_files": [
+  "benchmarks/results/gates/051001/proposals_decision.json",
+  "benchmarks/results/gates/051001/pytest.json",
+  "benchmarks/results/gates/051001/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_comparison_sample_pairing.py",
+  "README.md",
+  ".orchestrator/proposals/051001/",
+  "benchmarks/ledger/051001.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/051001/pytest.json",
+  "baseline": 2461,
+  "passed": 2470,
+  "failed": 0,
+  "delta": 9,
+  "raw": "2470 passed, 1 warning",
+  "note": "9 new tests for A155 (a pooled side's repetition budget); the rest of the archive is unchanged."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_comparison_sample_pairing.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "note": "A155 closes the last identity of the pooled side: A148 asks for a positive integer samples and A149 for non-empty vectors, but neither divides the count into the vectors, and A66's version of that identity reads the ledger row's primary vector only. 207 blocks, 828 series checks, 207 pair checks, 0 drifted. Next unowned surface seen while measuring: the pooled block's cv fields against the stated vectors (A66 covers the row, not the comparison side), and comparison.provenance.cpu_count against the env snapshots."
+}

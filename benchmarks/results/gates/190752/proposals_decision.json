@@ -1,0 +1,28 @@
+{
+ "run_id": "190752",
+ "tl": "lead",
+ "approved": {
+  "id": "pytest-scope-file-agreement-190752",
+  "landed": {
+   "commit": "b8931d7d9b243212abb8026c4718cc2b0596158a",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_scope_file_agreement.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "scope-file-inside-the-tree-190752",
+   "why": "all 24 scope files live under /tmp by convention (the runbook writes them there); demanding one in-tree would red every record for a path choice, and the approved arm already compares the content when the file is readable"
+  },
+  {
+   "id": "scope-file-required-190752",
+   "why": "1380 of 1404 records predate the field, so requiring it would red history for a convention it never had"
+  },
+  {
+   "id": "scope-file-order-190752",
+   "why": "5 of 24 records list the same set in a different order; the order is a spelling of the same scope and says nothing about what ran, which is why the approved arm compares sets"
+  }
+ ]
+}

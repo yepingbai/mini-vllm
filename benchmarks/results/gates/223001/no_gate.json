@@ -1,0 +1,56 @@
+{
+ "approved_proposal": "the test count README advertises must be the count the suite collects",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "80b6d22",
+ "branch": "bench-dev-improved-223001-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "README.md",
+  "tests/test_check_evidence_readme_test_count.py",
+  "benchmarks/results/gates/223001/proposals_decision.json",
+  "benchmarks/results/gates/223001/pytest.json",
+  "benchmarks/results/gates/223001/no_gate.json",
+  ".orchestrator/proposals/223001/",
+  "benchmarks/ledger/223001.json"
+ ],
+ "cycle": "223001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: README.md's advertised test count now equals what the suite collects -- 1 claim, 1 matching, 0 off (504 corrected to 2176).",
+ "one_variable": "whether README.md's `N 个测试` equals what the suite collects: the page advertised `504 个测试` while the suite collects 2168, a number written by hand and re-read by nothing -- A117 binds the sampling defaults, A118 the command lines and file table, A13 the frozen bundle README to its manifest, but the live README's claim about its own suite was trusted. The arm collects the suite and requires the advertised count to equal the collected count (understatement and overstatement both flagged); 1 claim read, 1 matching, 0 off; README corrected to 2176; 8 tests; no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "223001-readme-test-count",
+  "approved_round": "release-safety",
+  "filed": [
+   "223001-readme-test-count"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "test_suite.artifact path / sibling pytest.json agreement: already owned -- A34/A48/A59 read the sibling artifact, and the three PENDING dirs (001511, 010139, 214206) are already advisories.",
+   "trend.json and the frozen dashboard vs the manifest: already bound by A13/A87.",
+   "the .github/workflows/ci.yml bench smoke command: it runs bench_cpu.py, not run_gate.py, so it carries no gate setting (perf-gate.yml is bound by A115).",
+   "README's '3 个 Python 版本' vs the CI matrix: only 1 claim, too thin to arm on its own.",
+   "the .github/workflows/ci.yml matrix vs pyproject requires-python: only 1 claim, too thin to arm.",
+   "documented analysis counts in docs (e.g. the historical '366 条账本行'): REFUSED -- frozen history, not a current claim.",
+   "A113 numeric extension and gate paths in b8_basis: REFUSED again -- 12 quotes, the single tolerant-set miss names a different source in the sentence, and the 18 gate paths all resolve."
+  ],
+  "record": "benchmarks/results/gates/223001/proposals_decision.json"
+ },
+ "reason": "whether README.md's `N 个测试` equals what the suite collects: the page advertised `504 个测试` while the suite collects 2168, a number written by hand and re-read by nothing -- A117 binds the sampling defaults, A118 the command lines and file table, A13 the frozen bundle README to its manifest, but the live README's claim about its own suite was trusted. The arm collects the suite and requires the advertised count to equal the collected count (understatement and overstatement both flagged); 1 claim read, 1 matching, 0 off; README corrected to 2176; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/223001/pytest.json",
+  "baseline": 2168,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-223001-agent1 with the README test-count arm in place (2176 = 2168 baseline, which already carries A77-A118, + 8 new tests).",
+  "passed": 2176,
+  "raw": "2176 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched scripts/check_evidence.py, one new test file and one README line; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. No engine, gate, golden case or benchmark harness file was written.",
+ "timed_path_untouched": true
+}

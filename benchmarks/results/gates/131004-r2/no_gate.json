@@ -1,0 +1,48 @@
+{
+ "cycle": "131004-r2",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-131004-r2-agent1",
+ "base_sha": "1f4337e",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the standard's frozen benchmark must be what the gates ran",
+ "one_variable": "whether the frozen benchmark docs/RELEASE_STANDARD.md 4.1 states -- model, dtype, threads and the three cases -- is what every gate ran and every version bundle declares, six tests covering a matching gate, an altered case list, an altered thread count, a bundle with another dtype, a matching bundle and a document with no table, no measurement.",
+ "reason": "whether the frozen benchmark docs/RELEASE_STANDARD.md 4.1 states -- model, dtype, threads and the three cases -- is what every gate ran and every version bundle declares, six tests covering a matching gate, an altered case list, an altered thread count, a bundle with another dtype, a matching bundle and a document with no table, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "131004-r2-standard-contract"
+  ],
+  "approved": "131004-r2-standard-contract",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/131004-r2/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_standard_contract.py",
+  "benchmarks/results/gates/131004-r2/proposals_decision.json",
+  "benchmarks/results/gates/131004-r2/pytest.json",
+  "benchmarks/results/gates/131004-r2/no_gate.json",
+  ".orchestrator/proposals/131004-r2/",
+  "benchmarks/ledger/131004-r2.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/131004-r2/pytest.json",
+  "baseline": 1731,
+  "passed": 1737,
+  "failed": 0,
+  "delta": 6,
+  "raw": "1737 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-131004-r2-agent1 with the standard-contract arm in place (1737 = 1731 baseline + 6 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "release-safety lane: contract.dtype had no witness anywhere -- the ledger records no dtype -- so the standard's paragraph is now compared with 69 comparison configs and 11 bundle contracts; 0 drift today."
+}

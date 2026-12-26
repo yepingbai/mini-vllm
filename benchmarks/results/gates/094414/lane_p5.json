@@ -1,0 +1,25 @@
+{
+  "id": "094414-y5",
+  "lane": "y5-a119-exact-equality-ratchet",
+  "verdict": "DEFERRED (quantified)",
+  "hypothesis": "A119 requires README's advertised count to equal the collected count exactly, so adding a case is always a two-file change; the fix belongs on the page side (a generated number), not in the predicate.",
+  "single_variable": "Whether the README count is a hand-kept number or a rendered one.",
+  "files": [
+    "README.md",
+    "scripts/check_evidence.py"
+  ],
+  "expected_effect": "A round that adds a test stops paying for it twice.",
+  "risk": "Medium: the comparison is pinned by a boundary-case test; 5288 -> 5294 is the fifth round bitten.",
+  "test_plan": "Not proposed: this round pays the ratchet (README follows in the same refresh).",
+  "ceiling_estimate": "perf_index_max 1.000.",
+  "measurements": {
+    "rounds_bitten": 5,
+    "count_now": 5294
+  },
+  "evidence": [
+    "benchmarks/results/gates/093047/lane_p5.json"
+  ],
+  "patch_sketch": "n/a (deferred).",
+  "red_first": "n/a (deferred).",
+  "transcribed": false
+}

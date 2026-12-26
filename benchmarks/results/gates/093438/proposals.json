@@ -1,0 +1,32 @@
+{
+  "run_id": "093438",
+  "agent": "agent1",
+  "base_sha": "6f143bf6e751f272abcdd3dc8621c2bd3dbb7199",
+  "proposals": [
+    {
+      "id": "093438-reader-trend-cumulative",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "each point a bundle plots must carry the product of the rounds before it",
+      "why": "trend.json states a cumulative beside every point and no arm multiplies the chain, so a snapshot could print a product no sequence of its own points reaches",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_trend_cumulative_is_the_product_of_its_accepted_points.py"
+      ]
+    },
+    {
+      "id": "093438-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "093438-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

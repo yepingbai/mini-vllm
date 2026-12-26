@@ -1,0 +1,32 @@
+{
+  "run_id": "054802",
+  "agent": "agent1",
+  "base_sha": "e89739f3ddf5a4fd6b33aebfc067fc8d5806d747",
+  "proposals": [
+    {
+      "id": "054802-reader-landed-files",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a decision's landed files must be the ones the round declares",
+      "why": "proposals_decision.json records approved.landed.files and no arm read it at all; a decision could land a file the round's own changed_files never declares, so the record would carry a change no reader of the round can see",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_landed_files_are_declared_by_the_round.py"
+      ]
+    },
+    {
+      "id": "054802-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "054802-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

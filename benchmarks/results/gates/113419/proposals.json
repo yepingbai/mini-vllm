@@ -1,0 +1,32 @@
+{
+  "run_id": "113419",
+  "agent": "agent1",
+  "base_sha": "ac740d71f0431094c0a487b73af862910ebe5a29",
+  "proposals": [
+    {
+      "id": "113419-reader-board-bundle",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "the board's headline must be the readings of the bundle it calls latest",
+      "why": "dashboard.json prints the latest index and B1/B8/prefill, and versions/index.json names the bundle they come from, yet no arm compares the headline with that snapshot",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_dashboard_summary_reads_the_bundle_it_names.py"
+      ]
+    },
+    {
+      "id": "113419-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "113419-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

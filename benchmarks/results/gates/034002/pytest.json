@@ -1,0 +1,11 @@
+{
+ "passed": 1295,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1295,
+ "raw": "1295 passed, 1 warning in 46.62s",
+ "command": "python -m pytest -q",
+ "new_tests": [],
+ "note": "Same count as the merged tree (b345d6a); this cycle changed no runtime or test file, so no new test was added."
+}

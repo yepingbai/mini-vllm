@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "run_id": "010325",
+ "created_at": "2026-12-20T01:07:16+0800",
+ "branch": "bench-dev-improved-010325-agent1",
+ "proposal_id": "artifact-citation-scope",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:artifact-citation-scope",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling, zero tok/s. The counts an artifact quotes are bound to the file its citation names, but nothing asked whose file it is.",
+ "notes": "Suite 1104 = 1089 + 15 new cases; timed roots untouched. Pre-publish scoped run: 1103 passed + the known A6 changed-file-missing red; post-publish green.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/010325/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "010325",
+ "base_sha": "06800dd3",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_citation_scope.py",
+  "benchmarks/ledger/010325.json",
+  "benchmarks/results/gates/010325/proposals.json",
+  "benchmarks/results/gates/010325/proposals_decision.json",
+  "benchmarks/results/gates/010325/no_gate.json",
+  "benchmarks/results/gates/010325/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/010325/pytest.json",
+  "command": "python -m pytest -q <80 files>",
+  "passed": 1104,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1089
+ },
+ "one_variable": "an artifact's suite citation resolves inside its own run directory: 1104 citations, 0 outside"
+}

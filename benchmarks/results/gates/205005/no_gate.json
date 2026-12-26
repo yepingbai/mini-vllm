@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "the front board's headline strip is re-derived from the archive",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 82.34,
+ "base_sha": "ec0cc3b",
+ "branch": "bench-dev-improved-205005-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_index_kpis.py",
+  "benchmarks/results/gates/205005/proposals_decision.json",
+  "benchmarks/results/gates/205005/pytest.json",
+  "benchmarks/results/gates/205005/no_gate.json",
+  ".orchestrator/proposals/205005/",
+  "benchmarks/ledger/205005.json"
+ ],
+ "cycle": "205005",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Not a perf round: whether the front board's headline strip is a projection of the archive. benchmarks/results/dashboard/index.html is the page a reader opens first, and make_dashboard fills its six kpi-value cells from the same build model that writes dashboard.json. A21 binds the same six cells on each versions/vNNN/dashboard.html card page and A13 binds the badge and vcard, but nothing parsed the front board, so the first page a reader meets was the one page whose numbers had no witness -- a publish left behind, or an edit, still read as a correct board. A27 strips each cell's trailing delta badge and re-derives five of the six: the cumulative chain from the newest bundle manifest, the accepted/total pair from the bundle and ledger row counts, and B1/B8/prefill from the newest ledger row that measured any case under make_dashboard's own _fmt_num rule. The sixth cell names the publish commit and is deliberately not bound -- its witness is git, not the archive -- and that exception is stated in the print line and in the docstring. Measured after publish, on 421 rows: 1 board, 5 values re-derived, 5 matched, 0 findings. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+ "one_variable": "whether index.html's six-cell headline strip is re-derived from the archive, or trusted as a page the reader can only read back -- six tests, no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "205005-index-board-strip",
+  "approved_round": "release-safety",
+  "filed": [
+   "205005-index-board-strip"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/205005/proposals_decision.json"
+ },
+ "reason": "The front board is the first page a reader opens and no arm had read its numbers. A27 re-derives five of its six cells from the bundle, the ledger rows and make_dashboard's own formatting, and states the sixth as unbound. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/205005/pytest.json",
+  "baseline": 1520,
+  "delta": 6,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-205005-agent1 with the index-board arm in place (1526 = 1520 baseline + 6 new tests).",
+  "passed": 1526,
+  "raw": "1526 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/205005/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

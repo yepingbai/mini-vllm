@@ -1,0 +1,121 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "135744",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-135744-agent1",
+ "base_sha": "b63557d5d277c3c57fc89e3de5ae34a170f73376",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）。本轮唯一变量是 `tests/test_live_dashboard.py:191` 那条恒真断言（`assert \"lower_is_better\" not in html or True`）能否失败——修前它对「页面是否仍然声明 ratio 已按方向归一」零约束，是全仓库唯一的守卫，所以删掉那句话、把它说反、或把 `metrics.csv` 的原始方向词泄进表头，整套套件照样全绿。修法是换成三条真谓词（正文含该片段、整页不含方向词、`CASES` 里 `prefill_512` 仍是 `better:'low'`），文件仍只有 22 个测试节点。改动面只有 `tests/test_live_dashboard.py` 一个文件（+35/−2），`mini_vllm/`、`scripts/`、`benchmarks/` 逐字节未动，`benchmarks/bench_gate.py` 的 sha256 仍是冻结值，不构建任何可跑门禁的性能变量，因此本轮不起门禁、`perf_index` 写占位的 1.0。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:lane7",
+ "tl_signoff": "SIGNED:135744",
+ "tl_approved": true,
+ "tl_proposal_id": "lane7",
+ "approved_proposal": {
+  "id": "lane7",
+  "lane": "lane7",
+  "title": "tests/test_live_dashboard.py:191 `assert \"lower_is_better\" not in html or True` is a BooleanOp with a literal True, so test_prefill_direction_is_documented degenerates to its line-190 `assert \"prefill_512\" in html` and cannot fail on the ratio-direction contract it is named after. It is the only executable guard on that contract: no other test asserts the direction-normalisation sentence, so a page that drops it or says the opposite (or leaks the raw metrics.csv vocabulary that would tell a reader to invert the ms column) passes the whole suite.",
+  "verdict": null
+ },
+ "one_variable": "`tests/test_live_dashboard.py::test_prefill_direction_is_documented` 这条守卫**能不能失败**：同一个测试、同一个 fixture、同一个生成器，只把断言表达式从 `assert \"lower_is_better\" not in html or True`（带字面量 `True` 的 BooleanOp，恒真）换成三条真谓词——正文（剥掉 `#seed` JSON 之后）里必须有 `ratio 已按方向归一` 的片段；整页任何位置都不得出现原始 `metrics.csv` 方向词 `lower_is_better`；`CASES` 里 `prefill_512` 必须仍是 `better:'low'`。",
+ "change_scope": [
+  "tests/test_live_dashboard.py",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/135744.json",
+  "benchmarks/results/gates/135744/no_gate.json",
+  "benchmarks/results/gates/135744/proposals.json",
+  "benchmarks/results/gates/135744/proposals_decision.json",
+  "benchmarks/results/gates/135744/pytest.json",
+  "benchmarks/results/gates/135744/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "tests/test_live_dashboard.py"
+ ],
+ "proposals": {
+  "filed": 8,
+  "filed_lanes": [
+   "lane1",
+   "lane2",
+   "lane3",
+   "lane4",
+   "lane5",
+   "lane6",
+   "lane7",
+   "lane8"
+  ],
+  "not_filed": [],
+  "lane_count": 8,
+  "approved": "lane7",
+  "record": "benchmarks/results/gates/135744/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：没有构建性能变量。改的是一条测试断言，不在任何一步 forward、也不在 tokenizer/采样路径上，不产生、不消费任何 logits，所以 12 条 golden 的输入分布没有变化。`acc -/12` 是本轮的如实写法，不是「跑过了没掉」。"
+ },
+ "model": null,
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/135744/timed_path_proof.json",
+ "authored_files": [
+  "benchmarks/ledger/135744.json",
+  "benchmarks/results/gates/135744/no_gate.json",
+  "benchmarks/results/gates/135744/proposals.json",
+  "benchmarks/results/gates/135744/proposals_decision.json",
+  "benchmarks/results/gates/135744/pytest.json",
+  "benchmarks/results/gates/135744/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "tests/test_live_dashboard.py"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/135744/pytest.json"
+ ],
+ "changed_files_rule": "changed_files = authored_files ∪ regenerated_artifacts_by_publish；publish 步骤（prelease_publish.py）会重写后者这 10 个文件，它们不逐条进 changed_files。",
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "83fd61b0ca2f76c00ea6fd70ce0d6b08ff60d14a",
+  "passed": 4757,
+  "failed": 0,
+  "duration_s": 1142.66,
+  "artifact": "benchmarks/results/gates/135744/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "runbook_section": "§7.348",
+ "runbook_heading": "一条 `or True` 让「方向归一」的承诺永远不会失败（而它今天本来就是对的）",
+ "probe_dir": "/data/home/lucasbai/dsh_output/135744",
+ "notes": [
+  "8 个车道全部落盘，TL 批准恰好 1 条（lane7）、其余 7 条 DEFER、0 REJECT——没有一条被判定为伪命题，只是这一轮只能搬一块砖。提案 mtime 是 14:01:50–14:07:09，裁决文件 2026-12-12T14:08:20+0800，B1 在 14:08:51：**这一轮的顺序是对的：提案 → 裁决 → 施工**。`proposals_decision.json` 因此写 `proposals_written_after_b1: false`、`decision_precedes_b1: true`，依据都是上面三个时钟而不是自述。",
+  "全量套件 `4757 passed, 1 xfailed, 1 warning in 1142.66s (0:19:02)`（干净 B1 树，`FULL_SUITE_EXIT=0`）。这一轮的「红」不可能出现在 pytest 里：被修的断言 `assert \"lower_is_better\" not in html or True` 恒真，**删掉它守的那句话、把它说反、往表头塞原始方向词，套件都照样全绿**——所以 RED 证据只能是变异体逃逸：`mutate.log` 里五个变异体 `mutants=5 escaped_shipped=5 caught_replacement=5`，修前的表达式 5/5 放过、修后的谓词 5/5 抓住（`MUTATION_EXIT=0`）。这一点在提案、裁决、台账三处都写明了，不许把它说成「先写了一个失败的测试」。",
+  "修后同一条命令在 B1 树上 `22 passed in 1.50s`（`B1_TEST_EXIT=0`），与修前的 22 passed 相同：这次改的是「能不能失败」，不是「跑不跑得过」，测试节点数前后都是 22。相邻回归（同一次调用跑 `tests/test_dashboard.py` 与 `tests/test_live_dashboard.py`）`46 passed in 5.26s`（`REGRESS_EXIT=0`）。",
+  "改动面是**可数的**：`git show --numstat` 只有 1 个文件、**35 增 / 2 删**，就是 `tests/test_live_dashboard.py`；生成器里的断言要求没有任何路径以 `mini_vllm/`、`scripts/`、`benchmarks/` 开头，所以「只动测试」是机器判过的，不是自我描述。新增内容是一个 `_page_body()` 辅助函数（把 `#seed` JSON 剥掉，让「只在数据里出现」不能冒充「页面对读者说过」）加三条谓词；删掉的是恒真表达式和一句注释。",
+  "坠落半径是**静态可证**的，而且我把「为什么不用跑探针」写进了 `timed_path_proof.json`：`git grep -l test_live_dashboard mini_vllm/` 输出为空，`tests/` 从来不在门禁计时 tuple 里，本轮 `benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`。不碰 logits、不碰 tokenizer、不碰 KV cache、不碰阈值、不碰 golden。",
+  "`timed_path_untouched: true` 是这么来的，不是抄上一轮：本轮全部改动文件（authored ∪ publish 重生成共 18 个路径）与 `benchmarks/bench_gate.py` / `mini_vllm/engine/llm_engine.py` / `mini_vllm/engine/async_engine.py` / `mini_vllm/layers/` / `mini_vllm/models/` 逐条前缀匹配，交集为空数组。注意 `mini_vllm/engine/model_runner.py` **不在** tuple 里，`scripts/` 与 `tests/` 也从来不在——这不是「本轮运气好」，是 tuple 的写法决定的。",
+  "TL 亲验、不是自报的数字：这条断言是全仓库唯一一处 `or True`（`git grep -n \"or True\" -- \"*.py\"` 只剩它，B1 之后为空）；那句话确实在生成器 `benchmarks/make_live_dashboard.py:533` 且被写进已提交的 `live.html:477`；`CASES` 里 `prefill_512` 确实是 `better:'low'`；三条待加谓词在真实页面上确实成立；五个变异体确实是 5/5 逃逸、5/5 被抓（`mutate.log`，TL 自己跑的脚本）。worker 自报、TL 未重跑的数字：lane1 的 28 步饥饿复现、lane3 的 `3.202483e-03` 表误差、lane4 的 `RuntimeError` 堆栈、lane5 的 +7.2/+10.8 µs、lane8 的 `RC=1` 与 2 passed 修法探针。它们只用于「是否值得开工」的判断，没有一条进台账数字。",
+  "为什么只批这一条：本轮是**没有性能变量**的轮次，能安全落地的只有「不可能改变任何运行行为」的改动。7 条 DEFER 里，lane8（发布原子性）是行为缺陷里最强的一条，但它改的正是本轮发布要用的 `prelease_publish.py`——用同一个脚本发这一轮的版、同时改它的写盘顺序，是没必要的风险，已列在下一轮队列首位；lane1（Scheduler 连续 prefill-only 上界）形状最像性能变量，改的是准入策略，提案例自己也要求门禁在两种 prefix-cache 模式下重跑，所以留给真门禁轮；lane3（`rotary_embedding.py` 的 fp32 表）落在计时 tuple 里，需要专门的 dtype 轮；lane6（`bench_gate_sha256` 进 provenance）作者自己承认今天**零判别力**（`bench_gate.py` 历史上只有两个内容且都等于 HEAD），价值是前瞻性，输给一条「现在是死的」守卫。",
+  "**A103 仍然只是 WARN**：方向反转现在**可见**（多五条 `A103-release-threshold-drift`），但 `RESULT: PASS`、exit 0，**不拦发布**。`WARN`→`ERROR` 是队列里的独立一项，本轮明确不做；任何「反转现在会让 release 失败」的说法都是错的。同一类失明还有 A64（`check_evidence.py:6416-6421` 把 `≥/≤` 硬编码在正则里，方向一反转 `compared` 从 5 变 0 就静默跳过），它登记在 `queue_carried` 里。",
+  "`perf_index` **1.0 是占位、不是实测**：本轮没有测量任何时间，台账与本行都不含加速/变慢主张；`b8_tok_s 78.76` 是复述 v011 的基准值，`accuracy.passed: null` 与 `acc -/12` 是如实写法。台账按事实写 `decision: \"rejected\"`、`kind: \"no_gate\"`、`rounds: 0`——这不是「提案被拒」，而是「本轮没有跑门禁、没有性能结论」的既有写法（与 §7.346、§7.347 同形）。",
+  "`gates/135744/` 在全量套件跑完之后才落树（`tests/test_check_evidence*.py` 的真实归档用例会扫 `benchmarks/results/gates/`，半成品目录会被扫到并让整套变红）。文档改动在套件之后、再重跑 6 个读文档的测试文件；`gen_artifacts.py` 里对「此刻只有 `docs/CYCLE_RUNBOOK.md` 与 6 个新文件是脏的」有一条断言，防止别的东西在这期间被改。"
+ ],
+ "created_at": "2026-12-12T14:32:04+0800"
+}

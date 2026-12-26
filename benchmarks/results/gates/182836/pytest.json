@@ -1,0 +1,29 @@
+{
+  "base_sha": "a8a7b678cffb55836fca9fd8e707afd6d4a2a3f1",
+  "baseline": {
+    "files": 454,
+    "passed": 7085
+  },
+  "branch": "bench-dev-improved-182836-agent1",
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope182836.txt)",
+  "errors": 0,
+  "exit_code": 0,
+  "failed": 0,
+  "files": 455,
+  "new_tests": 11,
+  "note": "455 个文件、7096 个用例（7085 + 11 个新用例）：看板重生成后全量一次跑到 7092 passed + 4 failed，4 处全部只因 pytest.json 尚未落盘而红；落盘后该 4 个模块复跑转绿",
+  "passed": 7096,
+  "predicted": 7096,
+  "run_id": "182836",
+  "scope_file": "/tmp/scope182836.txt",
+  "skipped": 0,
+  "suite_size": 7096,
+  "published": {
+    "final_head": "251ab9c8039b0ed3adac9600226d7cf14a58322a",
+    "final_tree": "6974fcacec31ed0aad1e721fc5f311af684fa62e",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-182836-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

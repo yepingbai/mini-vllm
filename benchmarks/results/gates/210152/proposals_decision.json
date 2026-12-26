@@ -1,0 +1,38 @@
+{
+ "run_id": "210152",
+ "cycle": "210152",
+ "branch": "bench-dev-improved-210152-agent1",
+ "base_sha": "be714a0f7ad04c6e6eb9d79849c6e4e3a4778379",
+ "filed": [
+  "210152-p1",
+  "210152-p2",
+  "210152-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "210152-p1",
+  "title": "raw 文件名写的坐标，必须是文件里那条记录测的那个点",
+  "landed": {
+   "commit": "f60c76c3",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_coordinates.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "210152-p2",
+   "reason": "读法与已落地的 191214 臂相同（页面/文档说重复几次，归档就得有几份），只是把页面换成文档；同一读法不重复占名额，本轮再次记录在案"
+  },
+  {
+   "id": "210152-p3",
+   "reason": "16 个点都能重算，但既有的 summary.csv 速率恒等式（wall_s/out_tok_s）与 A319 凭据复算已经覆盖同一条恒等式；同类不重复占名额"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:210152-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T21:03:59+08:00"
+}

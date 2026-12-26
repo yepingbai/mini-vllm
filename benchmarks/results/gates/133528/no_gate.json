@@ -1,0 +1,55 @@
+{
+  "base_sha": "e0b5bb37a570fa94978b3d6f643d119e8c218f54",
+  "branch": "bench-dev-improved-133528-agent1",
+  "changed_files": [
+    "benchmarks/ledger/133528.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/133528/no_gate.json",
+    "benchmarks/results/gates/133528/proposals.json",
+    "benchmarks/results/gates/133528/proposals_decision.json",
+    "benchmarks/results/gates/133528/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "cycle": "133528",
+  "decision": "rejected",
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "none built: every relation measured this cycle was already armed or broke on immutable history",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": null,
+    "filed": [
+      "133528-p1",
+      "133528-p2",
+      "133528-p3",
+      "133528-p4"
+    ],
+    "record": "benchmarks/results/gates/133528/proposals_decision.json"
+  },
+  "reason": "construction timeout: the lock was taken at 13:35:28 and the T+6min box expired at 13:41:28 with no variable left to build -- the four relations measured this cycle were either already read by an existing arm (_gate_document_cycle_unbound at line 1384, the standalone timed-path arm) or contradicted by immutable history (6 rounds decided their proposals 2 minutes before they were filed; 1848 of 1868 proposals predate the single_variable/hypothesis keys), so nothing was edited and the timed path is untouched",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/133528/pytest.json",
+    "failed": 0,
+    "files": 448,
+    "passed": 7003
+  },
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

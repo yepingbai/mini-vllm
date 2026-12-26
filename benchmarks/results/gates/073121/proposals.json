@@ -1,0 +1,50 @@
+{
+ "branch": "bench-dev-improved-073121-agent1",
+ "cycle": "073121",
+ "filed_at": "2026-12-24T07:33:24+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T07:33:24+08:00",
+   "id": "073121-p1",
+   "lane": "release",
+   "measured": {
+    "binds": 16,
+    "breaks": 0,
+    "detail": "16 处引用、12 个不同文件，文件都在树上、行号都在文件内，0 悬空"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "RELEASE_STANDARD.md 的 `路径:行号` 引用 -> 树里的文件与该文件的行数",
+   "title": "发布标准点到的行必须还在树上"
+  },
+  {
+   "filed_at": "2026-12-24T07:33:24+08:00",
+   "id": "073121-p2",
+   "lane": "methodology",
+   "measured": {
+    "binds": 486,
+    "breaks": 470,
+    "detail": "486 条里只有 8 条的清单等于今天的 8 个投影，9/10/15/16 条的旧清单遍地，而产物不可改；立臂要背 470 个祖父项"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "历史 gate 产物里这份清单 -> prelease_publish.py 的投影清单",
+   "title": "归档的 regenerated_artifacts_by_publish 必须等于发布会话真会重写的文件集"
+  },
+  {
+   "filed_at": "2026-12-24T07:33:24+08:00",
+   "id": "073121-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 1,
+    "breaks": 0,
+    "detail": "整页只有 1 个 json 代码块且合法，绑定面太薄"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "```json 代码块 -> json.loads",
+   "title": "发布标准里的 json 代码块必须是合法 json"
+  }
+ ],
+ "run_id": "073121"
+}

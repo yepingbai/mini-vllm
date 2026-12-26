@@ -1,0 +1,51 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-201007-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T20:10:07+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/201007/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "Step 9's record_ledger usage string advertised --decision <accepted|rejected> while the same document's step 7 tells the operator to record a timebox overrun as timeout, and record_ledger.py:326 has accepted five values all along. The archive proves timeout is a live ending: 834 rows = rejected 797, timeout 17, accepted 11, inconclusive 9; row 015003 is a timeout carrying failure_reasons ['construction_timeout'] with a no_gate.json that stays 'rejected' (RELEASE_STANDARD.md:361). The line now reads <accepted|rejected|timeout> and states which values are writable (inconclusive exists only to replay old rows, skipped has zero rows and no bookkeeping meaning, RELEASE_STANDARD.md:369-373). It also records that a version bundle is not tied to the run being published: the freeze takes the newest accepted row that has no bundle yet (prelease_publish.py:379), so a rejected cycle's publish can still emit an older vNNN. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "decision-set-timeout",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: Step 9's record_ledger usage string advertised --decision <accepted|rejected> while the same document's step 7 tells the operator to record a timebox overrun as timeout, and record_ledger.py:326 has accepted five values all along. The archive proves timeout is a live ending: 834 rows = rejected 797, timeout 17, accepted 11, inconclusive 9; row 015003 is a timeout carrying failure_reasons ['construction_timeout'] with a no_gate.json that stays 'rejected' (RELEASE_STANDARD.md:361). The line now reads <accepted|rejected|timeout> and states which values are writable (inconclusive exists only to replay old rows, skipped has zero rows and no bookkeeping meaning, RELEASE_STANDARD.md:369-373). It also records that a version bundle is not tied to the run being published: the freeze takes the newest accepted row that has no bundle yet (prelease_publish.py:379), so a rejected cycle's publish can still emit an older vNNN. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "201007",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:warn-census",
+ "tl_approved": true,
+ "tl_proposal_id": "decision-set-timeout",
+ "tl_signoff": "SIGNED:decision-set-timeout"
+}

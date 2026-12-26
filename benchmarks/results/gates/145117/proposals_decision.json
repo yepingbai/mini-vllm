@@ -1,0 +1,18 @@
+{
+ "schema_version": 1,
+ "run_id": "145117",
+ "cycle": "145117",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-145117-agent1",
+ "base_sha": "ccc34b76be1e23a46d445b901ef913aa69a2396d",
+ "tl_approval": "",
+ "tl_signoff": "REJECTED",
+ "approved": null,
+ "approved_proposal": null,
+ "filed": [],
+ "lane_count": 0,
+ "dispatched": 8,
+ "rejected": [],
+ "one_variable": "none spent, and for the first time in seven rounds nothing was even filed. All eight read-only lanes returned no_admissible and proposals.json's filed list is empty, so there is no approved variable and no gate to run. The lanes did not fail to find a candidate for lack of looking: they were dispatched to attack the only door the b8 census leaves open - the 76.1 ms weight stream, 72% of the step - from four independent directions, and each direction was closed by a measurement rather than by an opinion. g1 killed the latency theory (58.414 ms chained vs 57.859 ms independent over the identical 112 GEMMs and 1.76 GB, ratio 1.0096); g4 found the one layout that actually streams the 622 MB lm_head 11.2% faster than the shipped path and killed it on bit-identity (max|diff| 6.68e-06); g6 priced the bar and showed that no single segment of the step contains the 8.990741 ms it needs. What the round retires is therefore a hypothesis class, not one hypothesis.",
+ "note": "Zero filed, zero approved, no gate. lane_count is 0 because no lane filed a proposal - A18 compares it against len(filed), and A220 has no non-empty approved list to check. All eight lanes' ceilings and closures are in proposals.json; the four that carry measured numbers (g1 1.0277, g4 1.0379, g6 1.0277, g5 1.0) are all under the 1.0927 single-case bar before any correctness question. file d: lane_p1..p8.json, proposals.json, pytest.json (466 passed), timed_path_proof.json."
+}

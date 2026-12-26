@@ -1,0 +1,304 @@
+{
+ "id": "153245-c6",
+ "lane": 6,
+ "verdict": "PROPOSED",
+ "hypothesis": "The gate-noise numbers in docs/SCHEDULED_CYCLE_PROMPT.md (noise appendix) and docs/RELEASE_STANDARD.md §4.2 are a hand-maintained second copy of two deterministic artifacts they themselves name -- benchmarks/results/gates/aa_calibration/summary.json and benchmarks/results/gates/065005/gate_resolution.json. 18 numbers are printed from those two files; 6 of them contradict the files. The worst are the null pass rate: the standard prints the 4-round cell as 0.003 (that is the artifact's 8-ROUND cell) and 0.000 for 8 rounds (no such value exists; the artifact says 0.0030), while the prompt prints the same statistic as ~0.185 in two places -- 9.9x the artifact's 0.0186 and 62x the standard's own 0.003. Nothing in scripts/check_evidence.py opens gate_resolution.json (grep: 0 hits) and no arm reads the §4.2 table or the 0.185/0.59 sentences (A64 guards §1 thresholds only, A106 guards the perf-index bar/rounds/accuracy, A83 replays summary.json's internals but never the documents), so a cycle that steers by 'a null gate almost never passes (0.003)' and one that steers by 'a null gate passes 18.5% of the time' can both cite the same two documents and never be contradicted.",
+ "single_variable": "Where the printed noise/resolution numbers come from: hand transcription -> recomputation of the two artifacts the documents name (one new read-only arm A324 + the four printed values corrected to it). Nothing else changes: no timed path, no gate, no estimator, no threshold.",
+ "files": [
+  "docs/SCHEDULED_CYCLE_PROMPT.md:52-67,75-80,84,177-180 (noise appendix; 0.185/0.59 at :77 and :179-180, centre/sd at :58, :701 at :84)",
+  "docs/RELEASE_STANDARD.md:170-192 (A/A table),203-227 (§4.2 Monte-Carlo table + MDE)",
+  "benchmarks/results/gates/aa_calibration/summary.json (runs[4], estimator_comparison, per_case_null)",
+  "benchmarks/results/gates/065005/gate_resolution.json + gate_resolution.py (the frozen MC artifact)",
+  "scripts/check_evidence.py (new arm A324, modelled on A83 :9138 and A112 :11623)"
+ ],
+ "expected_effect": "A324 reports 9 violations on HEAD (6 transcription, 3 mis-attribution/stale) over 47 recomputable cells and 0 after the four one-line corrections; mutating any covered cell re-reds it. The documents then agree with the artifacts they cite, so the two live decisions that read them ('1.02 is noise', 'the bar is inside the noise') rest on numbers that are actually in the archive.",
+ "risk": "(1) The corrections touch the same two documents A64 (:7065-7122), A106 (:11215) and A101/A116 read, but disjoint cells: A64 reads the §1 threshold rows, A106 the perf_index bar / --rounds / 12-12 fraction, A116 only that 'run_gate.py:701' resolves to an existing line -- all verified untouched by these four edits. (2) docs/CYCLE_RUNBOOK.md:46226 and :46258 quote 0.185/0.003 as 'what the live documents print' (y6); after the fix those sentences describe a past state -- they are historical cycle records and no arm parses them, but the landing note must say so or the runbook becomes the next hand-copy. (3) The arm must READ gate_resolution.json, not hardcode 1.0423/0.0186 -- hardcoding re-creates the defect it fixes. It must NOT re-run the Monte Carlo (200k x 12 cells = ~60 s here, 63 s for a 2M-draw replica); it compares the artifact's frozen numbers and adds one closed-form cross-check (4-round median-of-4 sd = 0.55*sigma; 1-Phi(ln1.03/0.0143) = 0.0192 vs 0.0186 stored). (4) gate_resolution.py's two bisections emit 1.0423 (monte_carlo) and 1.0422 (robustness.gaussian) for the same MDE; the arm must compare each printed number against its own field, and the duplicate should be collapsed in the script (same depth) rather than in the prose.",
+ "test_plan": [
+  "python scripts/check_evidence.py | grep -c A324-noise-prose-drift  ->  9 on HEAD (6 ERROR + 3 WARN), today 0 because the arm does not exist",
+  "apply the four doc edits, rerun the same command  ->  0",
+  "mutate one covered cell (RELEASE_STANDARD.md:211 0.003 -> 0.004)  ->  1, then revert",
+  "mutate aa_calibration/summary.json's per_case_null.decode_b8.sd by +0.001  ->  A324 fires on the prompt's 5.07pp claim (proves the arm reads the archive, not a literal)",
+  "pytest tests/ -q on the doc-reading files (A324 is additive; no existing arm's count may change)  ->  unchanged",
+  "no gate is run: the change has no timed path, so no A/A evidence is needed (same shape as 112847/115119)"
+ ],
+ "ceiling_estimate": "perf_index 1.0000 by construction: 0 files under mini_vllm/, 0 lines in benchmarks/bench_gate.py or in run_gate.py's measured path, no gate burned. The only quantity a cycle reads differently after landing is the doc's own printed null pass rate, which moves 0.185 -> 0.019 (prompt) and 0.003/0.000 -> 0.0186/0.003 (standard). The instrument is untouched; only its label changes.",
+ "measurements": {
+  "recompute_script": "/data/home/lucasbai/dsh_output/l6-153245/recompute.py (63 s, numpy, seed 20261203)",
+  "raw_output": "/data/home/lucasbai/dsh_output/l6-153245/recompute.json",
+  "corpus": {
+   "ledger_rows": 1324,
+   "comparison_json_scanned": 1291,
+   "aa_calibration_runs": 4,
+   "eight_run_pool": 8,
+   "b8_cv_cells": 160
+  },
+  "cells_covered_by_the_guard": 47,
+  "cells_failing_at_head": 9,
+  "of_which_transcription_errors": 6,
+  "of_which_misattribution_or_stale": 3,
+  "the_six_transcription_errors": [
+   "RELEASE_STANDARD.md:211 col 4-round = 0.003, artifact 0.0186 (this is the 8-round value)",
+   "RELEASE_STANDARD.md:211 col 8-round = 0.000, artifact 0.0030",
+   "SCHEDULED_CYCLE_PROMPT.md:77 ~0.185, artifact 0.0186",
+   "SCHEDULED_CYCLE_PROMPT.md:180 ~0.185, artifact 0.0186",
+   "SCHEDULED_CYCLE_PROMPT.md:77 ~0.59, artifact 0.5014",
+   "SCHEDULED_CYCLE_PROMPT.md:179 ~0.59, artifact 0.5014"
+  ],
+  "the_three_attribution_or_stale": [
+   "SCHEDULED_CYCLE_PROMPT.md:58 centre ~1.008 (= the n=8 mean; the cited four-run mean is 1.006212)",
+   "SCHEDULED_CYCLE_PROMPT.md:58 '1.26 x sd' (= n=8; the cited four-run z is 0.913)",
+   "SCHEDULED_CYCLE_PROMPT.md:84 ':701' (= :719 at HEAD; correct at edac2a31)"
+  ],
+  "mc_replica": {
+   "sigma_per_round_log": 0.0259466,
+   "sigma_pct": 2.6286,
+   "p_pass_4r_effect1.000": 0.0186,
+   "p_pass_8r_effect1.000": 0.002839,
+   "p_pass_4r_effect1.020": 0.245158,
+   "p_pass_4r_effect1.030": 0.499388,
+   "p_pass_4r_effect1.040": 0.75283,
+   "p_pass_8r_effect1.040": 0.8184865,
+   "mde4": 1.0423105,
+   "mde8": 1.0392326,
+   "mde4_if_gate_sd_were_the_observed_8run_sd": 1.0452468,
+   "p_single_gate_ge_1.03_under_8run_sd": 0.1032949
+  },
+  "claims": [
+   {
+    "n": 1,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:56",
+    "claim": "the four same-sha A/A perf_index values",
+    "stated": "0.9695 / 1.0074 / 1.0189 / 1.0290",
+    "recomputed": "0.9694504025481641 / 1.0074437353449233 / 1.018932026867865 / 1.0290213670611388 (aa_calibration/*/comparison.json)",
+    "verdict": "holds"
+   },
+   {
+    "n": 2,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:58",
+    "claim": "centre of that distribution is ~1.008",
+    "stated": "~1.008",
+    "recomputed": "mean of the four cited runs = 1.006212 (summary.json estimator_comparison.pooled_median.mean); per-round-geomean estimator 1.005002. 1.008 is the EIGHT-run mean (1.007949), mis-attributed to the four-run paragraph",
+    "verdict": "drifts (0.0018 = 18% of that set's sd)"
+   },
+   {
+    "n": 3,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:58",
+    "claim": "1.03 lies ~1.26 sample-sd outside the null",
+    "stated": "1.26 x sd",
+    "recomputed": "for the four runs the sentence cites: sd 0.0260448, z = 0.023788/0.026045 = 0.913 -- 1.03 is INSIDE one sd. 1.263 is the n=8 pool (mean 1.0079487, sd 0.0174595), which RELEASE_STANDARD.md:185 states correctly",
+    "verdict": "drifts (0.913 vs 1.263)"
+   },
+   {
+    "n": 4,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:63 / RELEASE_STANDARD.md:184",
+    "claim": "eight-run mean, sample sd, population sd",
+    "stated": "1.0080 / 1.75pp (0.017459) / 1.63pp (0.016332)",
+    "recomputed": "1.0079487 / 0.01745948 / 0.01633185 over the eight named comparison.json files",
+    "verdict": "holds (all three to the printed digits)"
+   },
+   {
+    "n": 5,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:63",
+    "claim": "0 of 8 reaches 1.03",
+    "stated": "0/8",
+    "recomputed": "max 1.0290214 < 1.03; 0/8",
+    "verdict": "holds"
+   },
+   {
+    "n": 6,
+    "doc": "RELEASE_STANDARD.md:170",
+    "claim": "every row is the same model sha f47f71177f32",
+    "stated": "f47f71177f32",
+    "recomputed": "model_sha256 is identical in 8/8: f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "verdict": "holds"
+   },
+   {
+    "n": 7,
+    "doc": "RELEASE_STANDARD.md:186",
+    "claim": "protocol mix: gate_aa rounds=3, gate_aa3 rounds=2, the other six rounds=4",
+    "stated": "3 / 2 / 6x4",
+    "recomputed": "config.rounds = 3,2,4,4,4,4,4,4 across the eight named files; the n=6 rounds=4 subset is mean 1.012530, sd 0.009004",
+    "verdict": "holds"
+   },
+   {
+    "n": 8,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:71",
+    "claim": "b1 leg: mean 1.0221, sd 0.92pp, all four > 1",
+    "stated": "1.0221 / 0.92pp / 4-of-4>1",
+    "recomputed": "summary.json per_case_null.decode_b1 = mean 1.022096763, sd 0.009185376, min 1.008954312 > 1",
+    "verdict": "holds"
+   },
+   {
+    "n": 9,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:72",
+    "claim": "b8 leg: mean 0.9936, sd 5.07pp, range 0.9222-1.0353",
+    "stated": "0.9936 / 5.07pp / 0.9222-1.0353",
+    "recomputed": "per_case_null.decode_b8 = 0.993552728 / 0.005074225 / [0.922198027, 1.035317268]",
+    "verdict": "holds"
+   },
+   {
+    "n": 10,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:73",
+    "claim": "prefill leg: mean 1.0002, sd 0.44pp",
+    "stated": "1.0002 / 0.44pp",
+    "recomputed": "per_case_null.prefill_512 = 1.000216892 / 0.000438795",
+    "verdict": "holds"
+   },
+   {
+    "n": 11,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:75,177",
+    "claim": "estimator spread 2.60pp vs 1.90pp, i.e. 27% of the floor",
+    "stated": "2.60 / 1.90 / 27%",
+    "recomputed": "pooled_median.sd 0.0260448, per_round_geomean.sd 0.0189699 -> 1-1.8970/2.6045 = 27.2%",
+    "verdict": "holds"
+   },
+   {
+    "n": 12,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:87-91",
+    "claim": "cube-root arithmetic of the 1.03 bar",
+    "stated": "1.0927 / 1.0453 / -8.5% / -4.34% / -2.9%",
+    "recomputed": "1.03**3 = 1.092727, 1.03**1.5 = 1.045336, 1-1/1.092727 = 8.486%, 4.337%, 2.913%",
+    "verdict": "holds"
+   },
+   {
+    "n": 13,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:66",
+    "claim": "null band 0.97-1.03",
+    "stated": "0.97-1.03",
+    "recomputed": "observed envelope 0.9695-1.0290 (n=4), max 1.0290 (n=8)",
+    "verdict": "holds (edges rounded)"
+   },
+   {
+    "n": 14,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:67 / RELEASE_STANDARD.md:188",
+    "claim": "B8 single-sample CV ~9%",
+    "stated": "CV ~9%",
+    "recomputed": "aa_calibration/gate_aa4/comparison.json metrics.decode_b8.primary_tok_s_cv = 0.0862 (baseline) / 0.0899 (candidate) -- verbatim; but it is the 3rd/4th highest of 160 archived b8 CV cells, median 0.0201, so ~9% is the worst case not the typical",
+    "verdict": "holds (value) / over-generalised (label)"
+   },
+   {
+    "n": 15,
+    "doc": "RELEASE_STANDARD.md:187-188",
+    "claim": "the +-4-6% band holds only on the rounds=4 subset (n=6)",
+    "stated": "+-4-6%, n=6",
+    "recomputed": "b8 per_case_null sd 5.07pp (n=4 pooled null) and the six rounds=4 gate indices span 1.0037-1.0290 (0.90pp); the +-4-6% is a per-CASE figure, not an index figure",
+    "verdict": "holds (with the case/index distinction already stated)"
+   },
+   {
+    "n": 16,
+    "doc": "RELEASE_STANDARD.md:211",
+    "claim": "P(pass | true effect 1.000), 4 rounds",
+    "stated": "0.003",
+    "recomputed": "0.0186 -- both the frozen artifact (gate_resolution.json monte_carlo.rows[0].p_pass_4_rounds = 0.0186) and an independent 2,000,000-draw replica (0.0186). The printed 0.003 is exactly the artifact's EIGHT-round cell",
+    "verdict": "drifts (x0.16)"
+   },
+   {
+    "n": 17,
+    "doc": "RELEASE_STANDARD.md:211",
+    "claim": "P(pass | true effect 1.000), 8 rounds",
+    "stated": "0.000",
+    "recomputed": "0.0030 (artifact p_pass_8_rounds = 0.003; replica 0.002839). No archived computation yields 0.000",
+    "verdict": "drifts (no source)"
+   },
+   {
+    "n": 18,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:77 and :180",
+    "claim": "zero-change pass rate of the shipped 4-round gate",
+    "stated": "~0.185",
+    "recomputed": "0.0186 (artifact + replica). 0.185 is 9.9x that; no archived model produces it (normal single-gate with the 8-run sd gives 0.103; 4-run sd 0.125; the artifact's own 8-round value is 0.003). The prompt's other cited pool, summary.json findings, says 'roughly 8%' for a different (per-round-geomean) estimator",
+    "verdict": "drifts (x9.9)"
+   },
+   {
+    "n": 19,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:77 and :179",
+    "claim": "pass rate when the true effect is exactly +3%",
+    "stated": "~0.59",
+    "recomputed": "0.4994 (2M-draw replica) / 0.5014 (artifact) / 0.501 (same document, RELEASE_STANDARD.md:214). +18% high, and it contradicts the table three pages away",
+    "verdict": "drifts (+0.09 abs)"
+   },
+   {
+    "n": 20,
+    "doc": "RELEASE_STANDARD.md:219 / SCHEDULED_CYCLE_PROMPT.md (MDE)",
+    "claim": "80%-power MDE, 4 and 8 rounds",
+    "stated": "1.0423 / 1.0393",
+    "recomputed": "1.042311 / 1.039233 from a 2,000,000-draw replica of the shipped rule (median of n rounds >= 1.03, sigma = stdev of the 12 archived per-round log ratios = 0.0259466 = 2.63%/round). Closed form: 1.03*exp(0.8416*sigma/sqrt(n)) = 1.0402/1.0372, and the artifact's own reference point P(pass|1.03)=0.5014 matches the replica's 0.4994",
+    "verdict": "holds (arithmetic reproduces to 4 dp)"
+   },
+   {
+    "n": 21,
+    "doc": "RELEASE_STANDARD.md:226",
+    "claim": "the same MDE printed twice in the artifact (1.0423 vs 1.0422)",
+    "stated": "1.0423 ... (高斯 1.0422)",
+    "recomputed": "gate_resolution.json monte_carlo.mde_at_80pct_power_4_rounds = 1.0423 but robustness.gaussian.mde_at_80pct_power_4_rounds = 1.0422 -- one quantity, two bisection depths (40 vs 30), same seed",
+    "verdict": "drifts (artifact-internal, 1e-4)"
+   },
+   {
+    "n": 22,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:84",
+    "claim": "the per-round cube root is at run_gate.py:701",
+    "stated": ":701",
+    "recomputed": ":701 is now the comment '# round.  Alternate the pattern per round as well.'; the formula is at :719. At edac2a31 (the commit that last touched the prompt) :701 WAS the formula -- it drifted by three later commits to run_gate.py",
+    "verdict": "drifts (stale ref; A116 passes it because the line exists)"
+   },
+   {
+    "n": 23,
+    "doc": "RELEASE_STANDARD.md:371,430 / archive counts",
+    "claim": "ledger row count and the 'skipped' decision",
+    "stated": "818 rows then / 772 rows then / 0 rows use decision=skipped",
+    "recomputed": "ledger/*.json = 1324 files (rejected 1277, timeout 27, accepted 11, inconclusive 9); decision=skipped = 0. The 818/772 are explicitly past-tense snapshots, and the 'skipped' claim still holds in the stronger current form",
+    "verdict": "holds (snapshot wording) / 1324 is the current count"
+   },
+   {
+    "n": 24,
+    "doc": "RELEASE_STANDARD.md:300",
+    "claim": "11 landed versions; the four carrying 'rounds' are 172002/091641/033005/082254",
+    "stated": "11 versions, exactly those four",
+    "recomputed": "versions/index.json count 11; v001-v011 = 11 dirs; ledger.jsonl rows with rounds != null = {172002, 082254, 091641, 033005}; the other seven = {20261130-004831, 011820, 031005, 040006, 042006, 044012, 081008} exactly as written",
+    "verdict": "holds (11/11 and 7/7 named correctly)"
+   },
+   {
+    "n": 25,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:45",
+    "claim": "ledger 192001's '14 fewer / 392 per step' and the 1.037 ratio",
+    "stated": "14 fewer ATen calls / 392 per step / 1.037",
+    "recomputed": "gates/192001/candidate_dispatch_merge.patch:107 has 'a single RoPE call cover both -- 14 fewer ATen'; no_gate.json:66 has 'the earlier 1.037 / 1.022 ... are withdrawn'; '392' occurs 0 times in ledger/192001.json and 0 times in gates/192001/*.json",
+    "verdict": "drifts (1 of 3 numbers absent from the cited row)"
+   },
+   {
+    "n": 26,
+    "doc": "SCHEDULED_CYCLE_PROMPT.md:178",
+    "claim": "~25% of null gates are falsely killed by the CV guard",
+    "stated": "~25%",
+    "recomputed": "the named owner analysis docs/ANALYSIS_CV_FALSE_REJECT.md:1 headlines 7 of 15 same-code draws killed = 46.7%; its table has a 25% cell, so the prompt quotes a conditional column, not the rate. The CV values quoted (8.62%/8.99%) do check out verbatim at gate_aa4",
+    "verdict": "unverifiable as worded (ambiguity, not error)"
+   }
+  ],
+  "tally": {
+   "holds": 17,
+   "drifts": 8,
+   "unverifiable": 1
+  }
+ },
+ "evidence": [
+  "docs/SCHEDULED_CYCLE_PROMPT.md:56-58 -- the four values and 'centre ~1.008, 1.03 at ~1.26 sd'; the cited file is aa_calibration/summary.json, whose four runs give mean 1.006212 and sd 0.0260448 (z 0.913)",
+  "docs/SCHEDULED_CYCLE_PROMPT.md:62-63 -- 'mean 1.0080, sample sd 1.75pp (population 1.63pp), 0/8 at 1.03'; recomputed 1.0079487 / 0.01745948 / 0.01633185 / 0-of-8: exact",
+  "docs/SCHEDULED_CYCLE_PROMPT.md:71-73 -- per-case null; recomputed against summary.json per_case_null: 1.0220968/0.0091854, 0.9935527/0.0050742, 1.0002169/0.0004388: exact",
+  "docs/SCHEDULED_CYCLE_PROMPT.md:77,179-180 -- '~0.59 / ~0.185'; the only archived computation of that statistic is gate_resolution.json rows[0] = 0.0186 (4r) and 0.003 (8r), reproduced here at 2M draws",
+  "docs/RELEASE_STANDARD.md:211 -- '| 1.000（A/A） | 0.003 | 0.000 |'; artifact rows[0] = {p_pass_4_rounds: 0.0186, p_pass_8_rounds: 0.003}",
+  "docs/RELEASE_STANDARD.md:213-217 -- the other six rows (1.010/1.020/1.030/1.040/1.050/1.060) match the artifact to 3 dp (0.083/0.244/0.501/0.754/0.913/0.978 and 0.033/0.179/0.498/0.818/0.965/0.997), so the defect is isolated to the 1.000 row",
+  "docs/RELEASE_STANDARD.md:219,226 -- MDE 1.0423/1.0393; reproduced 1.0423105/1.0392326",
+  "benchmarks/results/gates/065005/gate_resolution.py:54-70 -- the generator: sigma = stdev of 12 pooled per-round logs (df=11), 200k draws, seed 20261203, bisection on P(pass)=0.80; the shipped rule is median(round perf_index) >= 1.03 (the 'and > 1.0' conjunct is vacuous)",
+  "benchmarks/results/gates/065005/gate_resolution.json:monte_carlo -- the frozen cells the documents transcribe",
+  "benchmarks/results/gates/aa_calibration/summary.json:estimator_comparison,per_case_null,runs -- the other artifact; A83 (scripts/check_evidence.py:9138) replays its INTERNALS but never the documents",
+  "scripts/check_evidence.py -- grep 'gate_resolution' = 0 hits; A64 (:7065-7122) guards the §1 threshold rows, A106 (:11215) the perf_index bar/--rounds/12-12, A83 the summary.json blocks, A116 (:11626-29500) only that a cited line number exists. No arm reads the §4.2 table, the 0.185/0.59 sentences, or the centre/sd sentence",
+  "scripts/run_gate.py:418 (pooled cube root) and :719 (per-round cube root); at edac2a31 the latter was :701 -- 'git show edac2a31:scripts/run_gate.py | awk NR==701' prints the formula",
+  "docs/CYCLE_RUNBOOK.md:46226 and :46258 -- prior filings of this same drift (y6, rejected as 'not this cycle' three times: 110549, 112847, 115119), with two different cell counts (17/3 and 14/2+4); my recount is 18 printed artifact cells / 6 wrong, inside a 47-cell recomputable surface",
+  "benchmarks/ledger/*.json -- 1324 rows: rejected 1277, timeout 27, accepted 11, inconclusive 9; decision=skipped 0 (RELEASE_STANDARD.md:371's claim still holds)",
+  "benchmarks/results/versions/index.json count=11; versions/v001-v011 ledger.jsonl rows: rounds present in exactly {172002, 082254, 091641, 033005} (RELEASE_STANDARD.md:300 exact)",
+  "benchmarks/results/gates/aa_calibration/gate_aa4/comparison.json metrics.decode_b8.primary_tok_s_cv = 0.0862/0.0899 (the prompt's '8.62%/8.99%' verbatim); median of 160 archived b8 CV cells is 0.0201",
+  "benchmarks/results/gates/105009/comparison.json md5 c07b9a85b69ba22caa447619fab3a165 == aa_calibration/gate_aa105009/comparison.json (RELEASE_STANDARD.md:182's 'c07b9a8... byte copy, run_id=aa-105009, not a 9th run' holds)"
+ ],
+ "patch_sketch": "1) scripts/check_evidence.py: new arm A324 next to A83, same shape as A112 (docs/BALLOT_GATE.md:table cells -> ballot_cost.json) but read-only and artifact-bound. It (a) parses docs/RELEASE_STANDARD.md §4.2's seven '| effect | p4 | p8 |' rows and the MDE sentence, (b) parses docs/SCHEDULED_CYCLE_PROMPT.md's four-value list, centre/sd/z sentence, eight-run summary, per-case null bullets, estimator sentence, cube-root table, and the two 0.185/0.59 sentences (prose regexes anchored on the numbers, not on line numbers), (c) loads gates/065005/gate_resolution.json and aa_calibration/summary.json, (d) compares at half-ulp of the printed precision (5e-4 for 3dp, 5e-5 for 4dp), (e) for the two summary-derived dispersion claims recomputes mean/sd from the four runs' pooled_perf_index rather than trusting the block, (f) reports 'A324-noise-prose-drift' ERROR for a bare value mismatch and WARN for an attribution mismatch (a number that is a real archive number but of a different pool), (g) is skipped, not failed, when either artifact or either document is unreadable. 2) docs/RELEASE_STANDARD.md:211: '| 1.000（A/A） | 0.003 | 0.000 |' -> '| 1.000（A/A） | 0.019 | 0.003 |'. 3) docs/SCHEDULED_CYCLE_PROMPT.md:77 and :179-180: '~0.59' -> '~0.50', '~0.185' -> '~0.019'. 4) docs/SCHEDULED_CYCLE_PROMPT.md:58: keep the four values but move the centre/sd sentence to the eight-run paragraph, i.e. '四次那组 sd 2.60pp（1.03 只在 0.91 倍 sd 处）；八次池的中心 1.0080、sd 1.75pp，1.03 在 1.26 倍 sd 之外'. 5) docs/SCHEDULED_CYCLE_PROMPT.md:84: ':701' -> ':719', and have the arm resolve it as loc('scripts/run_gate.py', '(1.0 / 3.0)') so it cannot rot again. 6) 065005/gate_resolution.py: run the robustness bisection at the same depth as the headline one so the artifact stops publishing 1.0423 and 1.0422 for one number (do NOT change the draw count or seed; the artifact is what the docs are checked against).",
+ "red_first": "Write A324 first, add no doc edit, run 'python scripts/check_evidence.py | grep A324-noise-prose-drift'. On HEAD it must print 9 lines: 6 ERROR (0.003, 0.000, 0.185 x2, 0.59 x2) and 3 WARN (centre 1.008, 1.26 sd, :701). Today the same grep prints 0 lines because no arm exists -- that 0 is the red. Then apply the four doc edits: the same grep must print 0. Then mutate one covered cell (RELEASE_STANDARD.md:211 0.003 -> 0.004) and the count must return to 1; revert. Then mutate summary.json per_case_null.decode_b8.sd by 0.001 and A324 must fire on the prompt's '5.07pp' bullet -- this proves the arm reads the archive instead of a literal. Nothing else in check_evidence.py may change its count (A64/A83/A106/A116 are disjoint by construction).",
+ "transcribed": false
+}

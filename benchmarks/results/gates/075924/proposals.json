@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-075924-agent1",
+ "cycle": "075924",
+ "filed_at": "2026-12-25T08:00:35+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T08:00:35+08:00",
+   "id": "075924-p1",
+   "lane": "evidence",
+   "measured": {
+    "binds": 2,
+    "breaks": 0,
+    "detail": "93 个 measured 条目里 measured_entries_that_move=0、true_to_false=0，与逐条目重算一致；但 check_release_state.py 里没有臂读这两个数，而 scripts/check_evidence.py:30671 的 A47 台账计数臂已经逐条目重算同一对数字，施工会与它重复"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gate_registry.json summary.measured_entries_that_move / true_to_false -> entries 重算",
+   "title": "登记表汇总里的\"有实测却改判\"与\"真→假\"两个计数必须等于它自己那批条目"
+  },
+  {
+   "filed_at": "2026-12-25T08:00:35+08:00",
+   "id": "075924-p2",
+   "lane": "release",
+   "measured": {
+    "binds": 24,
+    "breaks": 0,
+    "detail": "4x6 共 24 格里 6 列之和 61/32/0/1689/0/23 与 by_status 逐项相等，0 破；但 _gate_registry_tally_unbound（scripts/check_release_state.py:2958-2966）已经逐格重扫 entries 校验，同一个不变式再加一条只是重复"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gate_registry.json by_decision(4) x by_status(6) 十字表 -> 边际列和",
+   "title": "分类十字表的每一列之和必须等于 by_status 的边际"
+  },
+  {
+   "filed_at": "2026-12-25T08:00:35+08:00",
+   "id": "075924-p3",
+   "lane": "verification",
+   "measured": {
+    "binds": 26,
+    "breaks": 0,
+    "detail": "1805 行台账的 26 个键里 25 个已有臂读，只剩 notes；notes 是自由文本（\"登记表 ledger_digest 读取臂；只读工具轮…\"），没有可判读的口径，写成臂只能判非空，不成不变式"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "benchmarks/ledger/*.json 行键 -> 是否有只读臂读它",
+   "title": "台账行的每个键都必须有一个读取端"
+  }
+ ]
+}

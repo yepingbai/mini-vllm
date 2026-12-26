@@ -1,0 +1,52 @@
+{
+ "cycle": "063015",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-063015-agent1",
+ "base_sha": "283d110",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 84.57,
+ "b8_basis": "unchanged; not re-measured。本轮无候选代码，未跑门禁。",
+ "one_variable": "none built。本轮把 062016 的「在位/孤立 2 倍差」定量成机制（在位每个 dispatch ≈6 µs，16.9 ms ≈ 2800 次 dispatch），并测到读取上界 70.3 GB/s（b1 已在 88%），据此关闭「写法级微优化」与「带宽」两条路线；下一轮唯一施工变量 = RMSNorm dispatch 合并（6→2 次，scope mini_vllm/layers/layernorm.py）。",
+ "changed_files": [
+  "docs/CLOSED_DOORS.md",
+  "benchmarks/results/gates/063015/no_gate.json",
+  "benchmarks/results/gates/063015/b1_headroom.json",
+  "benchmarks/results/gates/063015/bw_ceiling.json",
+  "benchmarks/results/gates/063015/bw_ceiling.py",
+  "benchmarks/results/gates/063015/b1_smallop_probe.json",
+  "benchmarks/results/gates/063015/b1_smallop_probe.py",
+  "benchmarks/results/gates/063015/dispatch_cost.json",
+  "benchmarks/results/gates/063015/dispatch_cost.py",
+  "benchmarks/results/gates/063015/transition_cost.json",
+  "benchmarks/results/gates/063015/transition_cost.py",
+  "benchmarks/results/gates/063015/insitu_norm_decomp.json",
+  "benchmarks/results/gates/063015/insitu_norm_decomp.py",
+  "benchmarks/results/gates/063015/pytest.json",
+  "benchmarks/ledger/063015.json",
+  ".orchestrator/proposals/063015/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 1295,
+  "failed": 0,
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning in 46.82s",
+  "artifact": "benchmarks/results/gates/063015/pytest.json",
+  "note": "分支树 = 283d110，无源码改动，与基线同数。"
+ },
+ "timed_path_proof": [
+  "git diff --stat 283d110 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/063015/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "所有数字来自引擎内部 trace 与模块级/进程级探针，mini_vllm 只被 import，未被编辑"
+ ],
+ "reason": "两条剩余路线同时被测量关闭。(1) 读取上界：同进程 8 线程下 1.76 GB 的 sum 是 70.3 GB/s（25.0 ms），0.6223 GB head 的 panel8 bmm 是 69.4 GB/s（8.97 ms = 上界 99%）；b1 在位 linear_small 62 GB/s（88%）、head 58 GB/s（83%）⇒ 权重流式地板 39 ms 只剩 12% 余量，且单层 25 MB 的 273 GB/s 是 L3 驻留，一步 2.38 GB 用不上。(2) 剩下 16.9 ms 小算子类：在位 RMSNorm 36.7 µs/次 = 6 次 dispatch × ≈6 µs，单个 mul 在位 9.7 µs vs 孤立 2.6 µs，empty_like 4.0 µs；排除线程唤醒（bmm 后 tiny op 3.7 µs；tiny op 在 1/2/4/8 线程下都是 2.4-2.6 µs）。换写法实测：F.rms_norm 省 0.5 ms（4.84→4.33 / 113 次），去 cat 的 RoPE 反而慢 0.4 ms，都在 0.65 ms 轮间噪声内。算术：过 1.03 需 b1 ≤51.16 ms（砍 4.74 ms = 小算子类的 28.1%），单变量最好 2.9 ms → index 1.0179；即使违规地再把 rope 砍掉（4.4 ms）也只 1.0277。本轮没有能收敛的单变量施工，按只读轮记账：不跑门禁、不合并、不分配版本（最新仍是 v011）。main 未触碰。",
+ "correctness_evidence": {
+  "bite": "过去六轮里同一个错误换了三次说法：以为 b1 还有带宽/内核/写法余量。现在三条都钉住了——读取上界 70.3 GB/s（已在 88%）、每 dispatch ≈6 µs 且与线程数/写法无关、单变量最好 2.9 ms。",
+  "before_after": "before: 'b1 的小算子还有 16.9 ms，改写法总能拿几 ms，凑够 4.74 ms 就过线。' after: '小算子成本 = dispatch 数 × ≈6 µs，写法只值 0.5 ms；4.74 ms 需要砍掉整类的 28%，单变量规则下不存在该杠杆——1.03 在 b1 上不可达，需要改阈值或改评测口径。'"
+ },
+ "next_variable": "RMSNorm dispatch 合并（6 次 → 2 次，mini_vllm/layers/layernorm.py），投影 2.9 ms / index 1.0179（记录：即使通过也 < 1.03）",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；CLOSED_DOORS 新增第 15 行。"
+}

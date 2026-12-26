@@ -1,0 +1,38 @@
+{
+ "run_id": "161001",
+ "cycle": "161001",
+ "branch": "bench-dev-improved-161001-agent1",
+ "base_sha": "c8b2a41",
+ "lane_count": 1,
+ "filed": [
+  "161001-round-completeness"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "161001-round-completeness",
+  "kind": "release-safety",
+  "single_variable": "whether every stored round carries each case the row declares as a finite positive ratio and a finite perf_index -- 60 rows, 240 round entries, 960 identities compared, 0 drift; 9 tests covering two complete rounds, a round that lost a case, a non-positive ratio, a missing index, an entry that is not an object, a declared case no round states, the metrics fallback for a row without config, a row without rounds and a row without declared cases; no measurement",
+  "why": "A65 divides a round's ratios but skips any round that lost a case, so an incomplete round is the one entry no arm reads while it still counts toward the four passes the verdict is drawn from. A80 counts and numbers the entries, A11 replays only pooled metrics of accepted rows; nothing asserted an entry is complete.",
+  "tl_approval": "approved as the cycle's single construction; the round A65 silently skips had no owner.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_round_completeness.py"
+   ],
+   "commit": "b8c6d2e57ec45ee53a5a11e4c9386bce4fd509ab",
+   "tests_added": 9,
+   "predicate": "for every stored round: each case in config.cases (else the metrics keys) is a finite positive number and perf_index is finite; a row with neither declaration is skipped",
+   "archive": "60 rows with rounds, 240 entries, 960 identities, 0 drift"
+  }
+ },
+ "carried": {
+  "one-direction": "the arm proves each round states a usable ratio; it cannot prove the ratio was computed from the passes (A69 traces the kept values into raw.json where one survives).",
+  "skip-closed": "the check exists because A65 documents its skip: completeness is the precondition that skip assumed.",
+  "immutable": "a disagreement is a WARN: the row cannot be repaired and the archive must not turn red."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

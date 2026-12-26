@@ -1,0 +1,26 @@
+{
+ "baseline": {
+  "files": 385,
+  "passed": 6175
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope091341.txt)",
+ "errors": 0,
+ "failed": 0,
+ "files": 386,
+ "new_tests": 16,
+ "note": "385 + 1 = 386 files; 6175 + 16 = 6191; the new module is the 386th file",
+ "passed": 6191,
+ "predicted": 6191,
+ "run_id": "091341",
+ "scope_file": "/tmp/scope091341.txt",
+ "skipped": 0,
+ "suite_size": 6191,
+ "published": {
+  "final_head": "9e96351b0664ea36f4ae9e88da1a4e4c55bfbed9",
+  "final_tree": "04a4a106f1a1dd0a5690b096af3f269bd0bac006",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-091341-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

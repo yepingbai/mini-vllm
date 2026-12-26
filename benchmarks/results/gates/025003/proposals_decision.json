@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "025003",
+  "id": "flat-test-suite-census",
+  "note": "文档记录：测试套件结构普查，无 perf 变量"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

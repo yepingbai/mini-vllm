@@ -1,0 +1,52 @@
+{
+ "approved_proposal": "",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "82d6c4d",
+ "branch": "bench-dev-improved-001001-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/001001/proposals_decision.json",
+  "benchmarks/results/gates/001001/pytest.json",
+  "benchmarks/results/gates/001001/no_gate.json",
+  ".orchestrator/proposals/001001/",
+  "benchmarks/ledger/001001.json"
+ ],
+ "cycle": "001001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "construction timeout: four candidate subjects measured before the deadline, all owned, empty or false; nothing built, archive unchanged at 2240 tests.",
+ "one_variable": "construction timeout: no construction commit inside the T+6 window (acquired 00:10:01, deadline 00:16:01). Measured and refused, in order: (1) each ledger row's created_at against the clock time its six-digit run_id encodes -- measured, 485 rows carry both and 2 rows (235754, 235932) were written after midnight for a cycle that began before it, so a date-agnostic comparison is false; (2) the bundle manifest files inventory against the directory -- already owned by A13_bundle_files, which compares the declaration as a set against the six bundle artifacts; (3) a ledger row's per-case ratio against its own baseline/candidate pair (the A125 class extended from frozen bundles to measured rows) -- measured, no-gate rows carry no metrics at all and the 99 rows that do carry them store ratio_tok_s / ratio_ttft_base_over_candidate with no re-divisible cell, so there is nothing to arm; (4) doc test-count claims outside README (grep over docs/*.md and Makefile found none; A119 owns the one in README).",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "",
+  "approved_round": "",
+  "filed": [
+   "001001-ledger-metric-ratio"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "row created_at vs the clock time in its run_id: measured, 2 midnight-crossing rows make the comparison false.",
+   "bundle manifest files inventory vs the directory: already owned -- A13_bundle_files.",
+   "ledger per-case ratio vs its own pair: measured, no re-divisible cell exists in the archive.",
+   "doc test-count claims outside README: grep found none; A119 owns the README one.",
+   "a cycle's new_tests against its own changed_files: landed in 000001 as A127.",
+   "a bundle's stored ratio and the cumulative chain: landed in 233001 (A125) and 234001 (A126)."
+  ],
+  "record": "benchmarks/results/gates/001001/proposals_decision.json"
+ },
+ "reason": "construction timeout: no construction commit inside the T+6 window (acquired 00:10:01, deadline 00:16:01). Measured and refused, in order: (1) each ledger row's created_at against the clock time its six-digit run_id encodes -- measured, 485 rows carry both and 2 rows (235754, 235932) were written after midnight for a cycle that began before it, so a date-agnostic comparison is false; (2) the bundle manifest files inventory against the directory -- already owned by A13_bundle_files, which compares the declaration as a set against the six bundle artifacts; (3) a ledger row's per-case ratio against its own baseline/candidate pair (the A125 class extended from frozen bundles to measured rows) -- measured, no-gate rows carry no metrics at all and the 99 rows that do carry them store ratio_tok_s / ratio_ttft_base_over_candidate with no re-divisible cell, so there is nothing to arm; (4) doc test-count claims outside README (grep over docs/*.md and Makefile found none; A119 owns the one in README).",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/001001/pytest.json",
+  "baseline": 2240,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-001001-agent1 with no construction in the tree (2240 = 2240 baseline + 0 new tests).",
+  "passed": 2240,
+  "raw": "2240 passed, 1 warning"
+ },
+ "timed_path_proof": "Nothing was built: git status --porcelain shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. No engine, gate, golden case, checker, test or benchmark harness file was written.",
+ "timed_path_untouched": true
+}

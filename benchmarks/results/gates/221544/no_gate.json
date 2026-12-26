@@ -1,0 +1,35 @@
+{
+ "cycle": "221544",
+ "run_id": "221544",
+ "kind": "no_gate",
+ "reason": "rejected: no unread variable survived the lane's census -- the gate artifact's test_suite counts are already read by _artifact_suite_counts_unbound and the ledger row's branch by _branch_names_own_run, so no code change landed and the timed path is untouched",
+ "decision": "rejected",
+ "perf_index": null,
+ "changed_files": [
+  "benchmarks/results/gates/221544/proposals.json",
+  "benchmarks/results/gates/221544/proposals_decision.json",
+  "benchmarks/results/gates/221544/no_gate.json",
+  "benchmarks/results/gates/221544/pytest.json",
+  "benchmarks/ledger/221544.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 3694,
+  "failed": 0,
+  "artifact": "benchmarks/results/gates/221544/pytest.json"
+ },
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "failure_reasons": [
+  "no_unread_variable"
+ ]
+}

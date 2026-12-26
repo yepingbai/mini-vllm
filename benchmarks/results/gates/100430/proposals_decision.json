@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "none -- no lane survived measurement inside the timebox",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "04b76414",
+ "branch": "bench-dev-improved-100430-agent1",
+ "changed_files": [
+  "benchmarks/ledger/100430.json",
+  "benchmarks/results/gates/100430/no_gate.json",
+  "benchmarks/results/gates/100430/proposals_decision.json",
+  "benchmarks/results/gates/100430/pytest.json",
+  ".orchestrator/proposals/100430/"
+ ],
+ "cycle": "100430",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety cycle that ran out of its construction box while measuring: seven candidate universes were measured and every one died on the measurement (45 anchored patterns with only 6 lacking (?m) and only 2 scanned over text, 0 named-group replacements, 21 reverse sorts with 0 negated keys, 4 captured subprocesses and all deliberate, 0 literal zip truncations, 0 literal dict subscripts with a missing key, 54 unmatched prose symbols of 179 and almost all JSON keys or vllm methods), so no arm was landed and no timed path is touched",
+ "one_variable": "none built. Seven candidate lanes were measured and each turned out to be already bound, too small, or noise.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 0,
+  "filed": 8,
+  "record": ".orchestrator/proposals/100430/proposals.json"
+ },
+ "reason": "construction timeout: no proposal was approved and no code was written, so the evidence archive is unchanged. Measured and refused this cycle, in order: (1) a pattern that anchors with ^/$ but is scanned across a body of text without (?m) or re.MULTILINE -- 45 anchored patterns survive a character-class strip, 6 of them have no MULTILINE flag, and only 2 are used with findall/finditer/sub/split, which is too few for a guard and the two remaining sites read a single line each; (2) a regex replacement naming a group the pattern does not define -- 0 literals with a named group in the scanned scope; (3) sorted/min/max with reverse=True and a key that negates -- 21 calls with a key, 0 negated; (4) a subprocess capturing output without text=True -- 4 sites, all deliberate: two decode the --batch protocol bytes themselves, one redirects to DEVNULL and one ignores the pipe; (5) a literal zip() that truncates -- 0 calls; (6) a module-level literal dict subscripted with a key it does not hold -- 0 subscripts; (7) a docstring naming a symbol the repo no longer defines -- 179 references, 54 unmatched and almost all JSON field names, dunders, dict keys or methods of the vllm/ package the scan does not parse. Every lane died on measurement rather than on taste, so the cycle stops construction inside its box instead of landing a two-site guard or a duplicate arm.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/100430/pytest.json",
+  "baseline": 4363,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-100430-agent1: 4363 passed, unchanged -- this cycle wrote no code, only artifacts.",
+  "passed": true,
+  "raw": "4363 passed, 1 warning"
+ },
+ "timed_path_proof": "No code was written at all this cycle: git status --porcelain shows only benchmarks/results/gates/100430/, .orchestrator/ and (after publish) the regenerated derived artifacts and the ledger row. Nothing under vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

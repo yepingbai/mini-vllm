@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-110607-agent1",
+ "cycle": "110607",
+ "filed_at": "2026-12-24T11:06:40+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T11:06:40+08:00",
+   "id": "110607-p1",
+   "lane": "methodology",
+   "measured": {
+    "binds": 473,
+    "breaks": 0,
+    "detail": "322 组产物/记录里 473 个计数（151 组 files、322 组 suite_size）全部一致；既有 suite 臂只读四种结果计数与 baseline，files/suite_size 从未对过旁边那份记录"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/<run>/{no_gate,gate}.json test_suite.{files,suite_size} -> 同目录 pytest.json",
+   "title": "产物引用的切片规模必须是它旁边那份记录的数"
+  },
+  {
+   "filed_at": "2026-12-24T11:06:40+08:00",
+   "id": "110607-p2",
+   "lane": "release",
+   "measured": {
+    "binds": 1550,
+    "breaks": 769,
+    "detail": "769 行两侧写的是不同的话（一侧写本轮变量、一侧写收尾说明），是历史写法，立臂即背 769 个祖父项"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/<run>/*.json reason -> benchmarks/ledger/<run>.json reason",
+   "title": "产物 reason 必须与台账 reason 同侧"
+  },
+  {
+   "filed_at": "2026-12-24T11:06:40+08:00",
+   "id": "110607-p3",
+   "lane": "verification",
+   "measured": {
+    "binds": 11,
+    "breaks": 11,
+    "detail": "11 行 accepted 的 gates 里有 false（早期只记 G1），判据对历史行不成立"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "benchmarks/ledger/<run>.json decision=accepted -> gates.*",
+   "title": "accepted 行的 gates 必须全为真"
+  }
+ ]
+}

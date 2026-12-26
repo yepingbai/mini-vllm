@@ -1,0 +1,129 @@
+{
+ "run_id": "170621",
+ "cycle": "170621",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-170621-agent1",
+ "base_sha": "5f7bb1ba9b8b9cd93865b78a2865b28ded1271e7",
+ "decided_at": "2026-12-12T17:27:46+08:00",
+ "decided_clock": "17:27:46",
+ "decision_precedes_b1": true,
+ "proposals_written_after_b1": false,
+ "proposals_written_after_b1_note": "proposal.json 的 mtime 最晚是 17:28:50（lane8 那次重写），B1 `96b130ec` 在 17:30:18 提交：8 份提案全部早于施工，所以这一项写 false。",
+ "decision_precedes_b1_note": "裁决文件落盘 2026-12-12T17:27:46，B1 在 17:30:18 提交：裁决确实在施工之前写好，不需要倒填任何时间戳。",
+ "proposals_written_after_decision": [
+  "lane8"
+ ],
+ "proposals_written_after_decision_note": "这一项如实写，不是空数组：lane8 的 proposal.json 在裁决（17:27:46）之后 64 秒被重写过一次（mtime 17:28:50）。裁决时读到的那一版落盘于 17:26:58，其 id / single_variable / files / test_plan 与现在这一版一致，裁决文件引用的是那一版的内容；但 17:26:58 的字节副本已被覆盖，无法逐字比对，所以既不说「镜子没动过」，也不假定重写只改了 notes。其余 7 条提案的 mtime 是 17:11:16–17:12:14，全部早于裁决。",
+ "decision_conditions_quote_implementation": false,
+ "code_existed_at_decision_time": "被改的三处 A103 add(...) 与 tests/test_check_evidence_release_thresholds.py 的既有 7 条用例在 base `5f7bb1ba` 上就有，裁决引用的是既有的 `:10248/:10257/:10266` level 字面量、`main()` 的 `hard = [f for f in rep if f[\"level\"] == \"ERROR\"]`（:31094）与 `return 1 if bad else 0`（:31102）；B1 之后新增的只有三个字面量的取值与一条用例本身。",
+ "approved": {
+  "id": "170621-lane8-a103-warn-to-error",
+  "lane": "lane8",
+  "why": "APPROVED：A103 的三处 level 字面量从 WARN 升到 ERROR，同时补一条「level 真的折进退出码」的断言。硬理由三条：(1) 它今天就零 findings（真树 release-thresholds: 5 threshold(s) stated, 5 compared, 0 drift，exit 0），升级不会烧历史行；(2) 判别力是实测的：同一份真实档案、只把 A103_DOC 指向漂移副本（doc T_b8 >= 0.97 vs 门禁 0.98），当前代码 exit 0/ERRORS 0/PASS，三个字面量翻转后 exit 1/ERRORS 1/FAIL，而未改动文档仍是 exit 0/PASS；(3) 它落在 scripts/，不在计时 tuple 内，无需门禁，是一个能在本轮真正落地的发布安全变量，且正是 §7.351 K.2 排定的队列第 2 项。",
+  "one_variable": "scripts/check_evidence.py A103 三处 level 字面量 'WARN' -> 'ERROR'（:10248/:10257/:10266），外加一条断言 level 折进退出码的用例；消息、计数、阈值键、正则、baseline 一字节不动。",
+  "queue_order_note": "队列第 1 位是 lane2（attention.py:343 写穿），队列第 2 位是本轮批的 lane8。跳过第 1 位的理由写在 decisions.lane2.reason：它在计时 tuple 内、perf 中性 ⇒ 按 runbook 只能走门禁，而门禁下界 1.03 结构性不可达，本轮没有 gate-inert 通道，批准它等于交一条注定 rejected 的记录而缺陷仍敞着。"
+ },
+ "filed_clocks": {
+  "lane1": "17:12:14",
+  "lane2": "17:12:05",
+  "lane3": "17:11:16",
+  "lane4": "17:11:32",
+  "lane5": "17:12:10",
+  "lane6": "17:12:10",
+  "lane7": "17:11:38",
+  "lane8": "17:26:58"
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1": "96b130ec3bd5bdd9cabfeab6cc16d4c187fadf0d",
+ "b1_clock": "17:30:18",
+ "verdicts": {
+  "lane1": {
+   "lane": "lane1",
+   "proposal_id": "170621-lane1-prefill-guard-headroom-inert",
+   "worker_verdict": "DEFER",
+   "verdict": "defer",
+   "reason": "DEFER: 探针证明守卫的 headroom 子句在 26 块池里恒为 False（常驻者连续 24 步零 token、streak 24），但这正是 161031 有意留下的策略取舍——同一形状多给 1 块（27 块）就在第 9 步/streak 8 触发，且 tests/test_scheduler.py:426 已经把这条取舍钉住（assert suppressed >= 1）。改它要动「谁的块预留先让」，必须做完整形状扫描，不是本轮的一行变量。",
+   "filed_clock": "17:12:14"
+  },
+  "lane2": {
+   "lane": "lane2",
+   "proposal_id": "170621-lane2-attn-blocktable-copy-writethrough",
+   "worker_verdict": "DEFER",
+   "verdict": "defer",
+   "reason": "DEFER（含硬理由）：写穿复现无误（int64 切片是视图、同一 data_ptr()，5x5 探针翻转 7 个 -1、测试夹具重建翻转 11 个；int32 翻 0），修法值等价（ids 与 decode 输出 max_abs_diff 0.0）且对 int32 免费（交错中位比 0.996）。但 mini_vllm/layers/ 在计时 tuple 内 ⇒ gate_required，而一个 perf 中性的安全拷贝按构造到不了 perf_index>=1.03（scripts/run_gate.py:117），本轮没有 gate-inert 落地通道（docs/PROPOSAL_NON_PERF_LANDING.md 仍是 DRAFT）。批准它只会换来一条注定 rejected 的记录、缺陷仍然敞着，所以不占本轮唯一的名额。",
+   "filed_clock": "17:12:05"
+  },
+  "lane3": {
+   "lane": "lane3",
+   "proposal_id": "170621-lane3-linear-anchor-repoint",
+   "worker_verdict": "BUILD",
+   "verdict": "defer",
+   "reason": "DEFER：真问题、可落地，但纯散文 + 一条 assert 文案（7 处 / 6 个文件，真门在 linear.py:99），perf_index 按构造 1.0，属于「doc-only 槽位」，按 TEAM_PROTOCOL 排在代码变量之后；A116 只扫 docs/*.md + README，管不到这里（实测 citations=1794 resolved=1783 fired=11，11 条全在 CYCLE_RUNBOOK 的仓库外引用，0 条在 linear.py）。",
+   "filed_clock": "17:11:16"
+  },
+  "lane4": {
+   "lane": "lane4",
+   "proposal_id": "170621-lane4-kvcache-zero-alias-comment",
+   "worker_verdict": "DEFER",
+   "verdict": "defer",
+   "reason": "DEFER：worker 自评也是 DEFER。0 与 -1 逐位同义（唯一分派 model_runner.py:233 的 <= 0），本轮实测 64 块（bare runner）/128 块（真实 LLM）对两者都一样，若真做成两种语义会把池子从 128 缩到 32 块、必须单独走门禁；纯注释又落在没有落地通道的位置。附带更正：config.py:86 与 :94-95 自相矛盾，前者对、后者错（真值是 ceil(max_model_len/block)*max_num_seqs，正好差 max_num_seqs 倍）。",
+   "filed_clock": "17:11:32"
+  },
+  "lane5": {
+   "lane": "lane5",
+   "proposal_id": "170621-lane5-sampler-tail-hole-mask",
+   "worker_verdict": "BUILD",
+   "verdict": "defer",
+   "reason": "DEFER（但证据升级）：洞是活的——真实 Qwen3-0.6B logits 上 greedy 安全（0/1 行，洞内概率质量 5.0277e-04），而真实 Sampler 在 T=1.0/top_p=1.0 下 4096 次抽样吐出 3 个洞内 id（如 151716，decode 返回空串）；见证是直接的（抬高第 151669 列就原样返回）。修法必须动 layers/sampler.py 与 llm_engine.py，两者都在计时 tuple 内 ⇒ 同样撞上 lane2 的 1.03 墙（掩码是纯成本 0.0144 ms，占 174.4 ms 生成的 0.0159%），所以继续排队等 gate-inert 通道，先把见证测试写出来。",
+   "filed_clock": "17:12:10"
+  },
+  "lane6": {
+   "lane": "lane6",
+   "proposal_id": "170621-lane6-bench-gate-digest-paired-with-a73-reader",
+   "worker_verdict": "BUILD",
+   "verdict": "defer",
+   "reason": "DEFER：BUILD 级，但不在本轮唯一名额上。它只有一个变量（provenance 增记 bench_gate_sha256 + A73 把硬编码的 (field,path) 泛化成映射），实测 1181 行里 60 行把 gate_script_sha256 嵌在 provenance 下且全部可解析、0 行有 bench_gate_sha256，所以加法读取器不会烧历史行；工作量约 1 行 run_gate.py + 30-40 行 A73 helper。排在 lane8 之后（队列第 3 位），下一轮第一顺位。",
+   "filed_clock": "17:12:10"
+  },
+  "lane7": {
+   "lane": "lane7",
+   "proposal_id": "170621-lane7-kv-mirror-tautology",
+   "worker_verdict": "BUILD",
+   "verdict": "defer",
+   "reason": "DEFER：BUILD 级、可落地（tests/ 之外一字节不动），但判别力弱于本轮选中的 lane8：`20 < 35` 已是常量折叠（字节码 LOAD_CONST 20; ...; LOAD_CONST 35; COMPARE_OP <），变异 160->88 时该文件 6 passed -> 5 failed 但 :301 从中不失败（:287 先中止）；把中项改成 `20 * MIB < ROW_BYTES` 才有真判别力。队列第 7 位，按协议排在代码/规则变量之后。",
+   "filed_clock": "17:11:38"
+  },
+  "lane8": {
+   "lane": "lane8",
+   "proposal_id": "170621-lane8-a103-warn-to-error",
+   "worker_verdict": "BUILD",
+   "verdict": "approved",
+   "reason": "APPROVED：A103 的三处 level 字面量从 WARN 升到 ERROR，同时补一条「level 真的折进退出码」的断言。硬理由三条：(1) 它今天就零 findings（真树 release-thresholds: 5 threshold(s) stated, 5 compared, 0 drift，exit 0），升级不会烧历史行；(2) 判别力是实测的：同一份真实档案、只把 A103_DOC 指向漂移副本（doc T_b8 >= 0.97 vs 门禁 0.98），当前代码 exit 0/ERRORS 0/PASS，三个字面量翻转后 exit 1/ERRORS 1/FAIL，而未改动文档仍是 exit 0/PASS；(3) 它落在 scripts/，不在计时 tuple 内，无需门禁，是一个能在本轮真正落地的发布安全变量，且正是 §7.351 K.2 排定的队列第 2 项。",
+   "filed_clock": "17:26:58"
+  }
+ },
+ "verdict_field_note": "verdict 只有 approved / deferred 两种取值；worker 自评的 DEFER 也记 deferred，原始自评保留在 worker_verdict。",
+ "queue_carried": [
+  "1 lane2 mini_vllm/layers/attention.py:343 `.to(torch.long, copy=True)`（一行、值等价、对 int32 免费；在计时 tuple 内 ⇒ 必须 gate，等 gate-inert 通道 PROPOSAL_NON_PERF_LANDING 定稿）",
+  "2 lane5 采样器词表洞掩码（真实 Sampler 4096 抽样吐 3 个洞内 id；config.py 新字段 + llm_engine.py + layers/sampler.py，两者都在计时 tuple 内 ⇒ 也要 gate；先补见证测试）",
+  "3 lane6 scripts/run_gate.py 增记 bench_gate_sha256 + A73 泛化成 field→path 映射（一个变量；benchmarks/bench_gate.py 一字节不动）",
+  "4 lane1 守卫 headroom 子句对 chunked head 的处理（要么承认取舍、要么改谁的块预留先让，需完整形状扫描）",
+  "5 lane3 七处 linear.py:NN 陈旧锚点（6 个文件，真门 :99；纯散文 + 一条 assert 文案）",
+  "6 lane4 config.py:86 与 :94-95 自相矛盾的 num_kvcache_blocks 注释（真值 ceil(max_model_len/block)*max_num_seqs，本轮实测 64/128 而非旧记录的 1024/32）",
+  "7 lane7 tests/test_kv_mirror_budget.py:301 常量中项（改成 20 * MIB < ROW_BYTES 才有判别力；只动 tests/）",
+  "8 check_evidence.py A64（:6476-6477）静默跳过——同类失明的第二处，排在 A103 之后"
+ ],
+ "note_process": "本文件在 B1 之前落盘（17:27:46 vs B1 17:30:18）。7 条提案在其之前落盘（17:11:16–17:12:14），lane8 的提案文件在裁决后 64 秒被替换 worker 重写了一次，见 proposals_written_after_decision_note。裁决内容只引用提案原文与 base `5f7bb1ba` 上既有的代码行，不引用任何施工后新增的行号。",
+ "census": {
+  "BUILD": 5,
+  "DEFER": 3,
+  "REJECT": 0,
+  "DROP": 0
+ },
+ "notes": [
+  "8 份提案全部在裁决之前落盘（mtime 见 decisions[*].proposal_mtime），裁决早于 B1。",
+  "worker 自评 5 BUILD / 3 DEFER；TL 只批准 1 个（lane8），其余 7 条各有一条硬理由，写在 decisions[*].reason。",
+  "本轮 lane8 的原 worker 一度卡住（11 分钟无新产物、未落盘），由替补 worker 在 lane8/ 既有产物（run_real.txt、check_evidence_patched.py）上收尾落盘；两份都在裁决之前。"
+ ]
+}

@@ -1,0 +1,37 @@
+{
+  "run_id": "113139",
+  "cycle": "113139",
+  "branch": "bench-dev-improved-113139-agent1",
+  "base_sha": "10afc24a580ef83f0e4e1e5afbf572e8595334d4",
+  "filed": [
+    "113139-p1",
+    "113139-p2",
+    "113139-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "113139-p1",
+    "title": "raw 记录写的配置必须是它文件名里编码的那次运行",
+    "landed": {
+      "commit": "d72d581f",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_raw_filename.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "113139-p2",
+      "reason": "历代提案 id 是自由命名的（gate-record-schema-surface、p-000158-lane-a），只有后来的轮次才带前缀，2308 处按定义就不符"
+    },
+    {
+      "id": "113139-p3",
+      "reason": "行里的 perf_index 是三例比值的几何中位数而非逐轮中位数，65 行全不等，关系本身错了"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:113139-p1",
+  "decided_at": "2026-12-23T11:33:56+08:00"
+}

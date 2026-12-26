@@ -1,0 +1,15 @@
+{
+  "kind": "pytest",
+  "cycle": "121236",
+  "branch": "bench-dev-improved-121236-agent1",
+  "command": "python -m pytest -q",
+  "passed": 1028,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "duration_s": 37.60,
+  "result": "1028 passed, 1 warning in 37.60s",
+  "baseline": 1028,
+  "new_tests": [],
+  "note": "Run on 00079bc + this cycle's single approved change (the additive post_freeze_same_sha block in benchmarks/results/gates/aa_calibration/summary.json, +12/-0 lines). No test asserts on that archive's shape, so the count is identical to the base (1028); the change was validated instead by re-running check_evidence.py, whose output is byte-identical before and after (181 dirs, 230 rows, 0 ERROR, 17 WARN, PASS)."
+}

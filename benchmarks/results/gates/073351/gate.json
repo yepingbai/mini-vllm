@@ -1,0 +1,145 @@
+{
+ "kind": "gate",
+ "schema_version": 1,
+ "cycle": "073351",
+ "run_id": "073351",
+ "base_sha": "84d5ed28e5780c5de7c51579161260f7bf7ac4b0",
+ "branch": "bench-dev-improved-073351-agent1",
+ "commit": "b8d6e56",
+ "approved_proposal": "meth-073351-accuracy-batch-arm",
+ "decision": "rejected",
+ "perf_index": 0.9923065184863648,
+ "min_perf_index": 1.03,
+ "passed": false,
+ "failure_reasons": [
+  "perf_index=0.992<1.03",
+  "rounds_not_consistent:0.986,0.990,0.999,0.989"
+ ],
+ "reason": "This cycle's variable is harness validity, not throughput: it adds a second arm to the golden accuracy gate so the b>1 decode path and mixed-length chunked prefill are actually executed. It touches no timed code (it runs after the benchmark passes, and its only runtime cost is ~3.5 s of the accuracy pass), so a perf_index of 0.9923 with all three cases below 1.0 is the ordinary null and not a regression; the branch stays unmerged because the bar is 1.03. The value is a closed false-accept hole, proved by fault injection: the OLD checker PASSES a candidate whose batched decode is broken (12/12, agreement 1.0000), the NEW checker fails it at batched=2/12.",
+ "one_variable": "Add a batched arm to benchmarks/check_accuracy.py: after the twelve sequential generations, drive the same twelve golden prompts through ONE engine.generate() call (batch=12, max_tokens=16, greedy) and require the batched token ids to be exactly equal to the sequential goldens; the gate's verdict becomes sequential_passed AND batched_passed, and the artifact gains a 'batched' block plus arms/sequential_passed/batched_passed.",
+ "timed_path_untouched": true,
+ "timed_path_evidence": "benchmarks/check_accuracy.py runs only under run_gate.py's --accuracy step, after every benchmark process has exited; no engine or model code is touched, and the diff is confined to the checker plus a new test file. The gate's own numbers confirm it: b8 0.9891, b1 0.9810, prefill 1.0070 all inside paired noise, rounds 0.986-0.999.",
+ "perf": {
+  "perf_index": 0.9923065184863648,
+  "decode_b8": {
+   "baseline_tok_s": 81.09769843048514,
+   "candidate_tok_s": 80.2158056533992,
+   "ratio": 0.9891255511049815,
+   "cv_baseline": 0.016407519724848066,
+   "cv_candidate": 0.008481724561851213,
+   "samples_per_side": 8
+  },
+  "decode_b1": {
+   "baseline_tok_s": 16.395891148026855,
+   "candidate_tok_s": 16.084696358032026,
+   "ratio": 0.981019952670747,
+   "cv_baseline": 0.038278046446932563,
+   "cv_candidate": 0.03903807013467015,
+   "samples_per_side": 8
+  },
+  "prefill_512": {
+   "baseline_ttft_p50_ms": 1317.4049640074372,
+   "candidate_ttft_p50_ms": 1308.3110935986042,
+   "ratio_base_over_candidate": 1.0069508471290416,
+   "cv_baseline": 0.02384602900984497,
+   "cv_candidate": 0.023233812005945,
+   "samples_per_side": 8
+  },
+  "rounds": [
+   0.9863522890327753,
+   0.9902287841927507,
+   0.9992143553559595,
+   0.988689854828258
+  ],
+  "rounds_median": 0.9894593195105044,
+  "accuracy": {
+   "mode": "exact",
+   "exact": 12,
+   "total": 12,
+   "token_agreement": 1.0,
+   "invalid_token_ids": [],
+   "passed": true,
+   "batched_exact": 12,
+   "batched_total": 12,
+   "batched_token_agreement": 1.0
+  },
+  "loadavg_at_gate_end": [
+   7.09130859375,
+   8.5947265625,
+   9.62060546875
+  ],
+  "duration_s": 235.06173715554178
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "mode": "exact",
+  "token_agreement": 1.0,
+  "artifact": "benchmarks/results/gates/073351/accuracy.json",
+  "arms": [
+   "sequential",
+   "batched"
+  ],
+  "batched": {
+   "exact": 12,
+   "total": 12,
+   "batch_size": 12,
+   "max_new_tokens": 16,
+   "token_agreement": 1.0,
+   "passed": true
+  },
+  "note": "Both arms 12/12. The batched arm is the first gate step that ever executed the b>1 decode branch; it adds ~3.5 s to a 14.35 s accuracy pass."
+ },
+ "pytest": {
+  "passed": 995,
+  "failed": 0,
+  "errors": 0,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "artifact": "benchmarks/results/gates/073351/pytest.json"
+ },
+ "test_suite": {
+  "baseline_passed": 989,
+  "new_tests": 6,
+  "red_first": "6 failed in 0.09s",
+  "red_first_detail": "Base checker has no compare_batched (AttributeError on all six). End-to-end: with the b>1 fault injected, old checker PASS 12/12 vs new checker FAIL batched=2/12.",
+  "green_after": "995 passed, 1 warning in 34.94s"
+ },
+ "changed_files": [
+  "benchmarks/check_accuracy.py",
+  "tests/test_accuracy_batched_arm.py"
+ ],
+ "cycle_notes": [
+  "Lock taken at 07:33:51 (run_id 073351, base_sha 84d5ed2) after cycle_guard.py start; pre-gate loadavg 2.27 9.98 10.23 (the 5/15-min averages still carried the eight lanes' probes), gate-end 7.09 8.59 9.62; every case CV stayed under 4.2%.",
+  "8 read-only lanes ran; 3 submitted a proposal (meth, corr, samp, rel -- four in fact), 4 returned a measured no_lever with arithmetic (lin, attn, sched, mem). Nothing in the repo was edited by a lane; every probe wrote under dsh_output/cycle-073351/<lane>/.",
+  "Only meth-073351 was approved, and it is the first time this cycle series has spent its variable on the gate itself rather than on a defect it found. Rationale: the accuracy gate only ever ran batch == 1, so the b>1 decode branch -- exactly where a b8 throughput win is bought -- was never executed by any gate step in 200+ cycles. corr-073351 (/metrics never returns to idle after an abort) and samp-073351 (out-of-vocabulary stop ids silently never match) are both real, both red-first proven, and both still unclaimed; they are lower-consequence than a gate that cannot see the path it rewards, and the single-variable rule allows one build.",
+  "The approved change is provably additive to the gate's power: the twelve batched generations reproduce the sequential goldens exactly on the pristine tree (12/12), so it adds no tolerance and no false-failure surface that the current model cannot satisfy, while a candidate that breaks batched decode now fails instead of merging.",
+  "The rejected gate is not a verdict on the proposal: the proposal never claimed a speedup (projected_perf_index 1.0) and the branch is kept unmerged so a human can land the arm on its merits."
+ ],
+ "errata": [
+  {
+   "target": "docs/RELEASE_STANDARD.md + every gate.json before 073351 (accuracy gate description)",
+   "error": "The accuracy gate was documented and treated as covering the b8 path because it uses the same model and the same golden tokens.",
+   "correction": "It did not: all 12 cases ran as single-prompt generate() calls, so batch == 1 for every one of them. meth-073351 measured the consequence -- 54.4% statement coverage of the batched region, 17 statements in attention.py:253-292 reachable only at b>1, and model_runner.py:401 skipping the mirror whenever len(seqs) < 2 -- and then proved it by fault injection: q[1:] *= 1.5 in the b>1 branch passes the old gate 12/12 with token_agreement 1.0000. From this cycle on, an accuracy PASS means both arms passed; older ledgers' 12/12 rows should be read as sequential-arm-only."
+  },
+  {
+   "target": "benchmarks/results/gates/064432/gate.json (harness_finding)",
+   "error": "The 0.9% false-pass probability derived from 21 near-neutral archived gates.",
+   "correction": "Selection on the outcome: the +/-5/5/3% band keeps 53.6% of pure A/A draws and shrinks sd from 2.26 pp to 1.02 pp. Honest null sd is 1.3-1.7 pp, P(pass|null) 5.9-12.9%, 1.03 == true +2.61%. Unchanged from 065907/072201."
+  },
+  {
+   "target": "benchmarks/results/gates/073351/accuracy.json (git_dirty)",
+   "error": "Still records git_dirty=true while comparison.json records candidate.dirty=false at the same commit.",
+   "correction": "rel-073351 re-took the census this cycle: 41/77 archived accuracy squares say dirty and 13/32 paired dirs self-contradict (the delta from 072201's 40/76 and 12/31 is 072201 and 073351 themselves). git_dirty has exactly two writers and zero readers in scripts/, benchmarks/, tests/, docs/ and the dashboard, so the value is decision-inert and archive arithmetic cannot move; 0/212 ledger rows carry it. The one-token fix (--untracked-files=no) is still unclaimed by all refs and remains deferred. Read the dirty bit from comparison.json."
+  }
+ ],
+ "deferred_next": [
+  "rel-073351: the one-token benchmarks/check_accuracy.py:171 fix (--untracked-files=no), red-first proven again this cycle, still unclaimed. It is now the oldest unlanded one-line defect in the queue and it lives in the very file this cycle edited, so landing it next cycle would be cheap.",
+  "corr-073351: /metrics never returns to idle after an abort -- _refresh_stats() is only called at the bottom of the busy branch (async_engine.py:290), so _finish retires the request with no later step and the last busy snapshot (running=1, kv 0.0156) is published forever while a completed request self-heals. Red-first proven (1 failed in 9.10 s) and the one-call fix was verified sufficient in scratch.",
+  "samp-073351: no vocabulary bound on stop_token_ids anywhere (SamplingParams, the HTTP schema, prepare_bans, the scheduler's matcher). Out-of-vocabulary or negative ids are accepted and then can never match, so the request silently runs to max_tokens: 17 failed / 3 passed red test on 84d5ed2, 20 passed with the two-file patch, 0.085 us/request guard.",
+  "meth follow-on (do not bundle): the sequential arm still cannot see the b>1 KV-mirror fallback with a non-identity mirror_rows, because a 12-case batched request never releases a row mid-batch; and no gate compares b>4 output against b=1 on the real model except this new arm.",
+  "meth-073351 needs a human decision, not another cycle: lower min_perf_index to something this machine can demonstrate (measured headroom on every lane is ~1.01) or raise the round count until the honest null sd makes 1.03 mean what it says.",
+  "Stranded correctness work is now 17 approved-but-unmerged branches (065907 sequence release, 072201 reissue ordering, 073351 batched accuracy arm are the three newest). Two live defects -- 065907's sequence leak and 072201's reissue race -- are still on prerelease because both are gate-inert by construction."
+ ],
+ "harness_finding": "The bar is not the only binding constraint any more: the accuracy gate was measuring the wrong batch size, and this is the first cycle to repair the instrument instead of shopping for a candidate. Two facts now bound the situation. (1) Throughput: 9th consecutive block (053641, 055510, 060435, 062041, 063119, 064432, 065907, 072201, 073351); honest null sd 1.3-1.7 pp, P(pass|null) 5.9-12.9%, 1.03 == true +2.61%, and every lane priced its own ceiling below the +9.27% one case needs -- lin 6.09% measured headroom (index 1.0212), attn's non-SDPA sum 3.66/6.48 ms (1.069/1.070), sched 1.0096 after deleting all non-GEMM/non-SDPA prefill work, mem 1.0099 at zero faults. (2) Validity: until 073351 the gate could not see the b>1 decode branch at all, so the one place a b8 win is bought was also the one place a break would go unnoticed; a q[1:]*=1.5 fault scored 12/12. A gate that rewards b8 and cannot observe b>1 is worse than a high bar: it can convert a false speedup into a merged regression. That hole is now closed with an exact, tolerance-free arm that costs 3.5 s."
+}

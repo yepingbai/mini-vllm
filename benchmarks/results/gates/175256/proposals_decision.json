@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "175256-p5",
+    "landed": {
+      "commit": "870085f7e",
+      "files": [
+        "benchmarks/ledger/175256.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/175256/no_gate.json",
+        "benchmarks/results/gates/175256/proposals.json",
+        "benchmarks/results/gates/175256/proposals_decision.json",
+        "benchmarks/results/gates/175256/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_ledger_schema_version.py"
+      ]
+    },
+    "title": "写了 schema_version 的行要写这个读者认识的那个版本"
+  },
+  "approved_proposal": "175256-p5",
+  "base_sha": "0fe038ed979dd48ac01df43ded05c02a2d9f892e",
+  "branch": "bench-dev-improved-175256-agent1",
+  "cycle": "175256",
+  "decided_at": "2026-12-25T17:56:00+08:00",
+  "filed": [
+    "175256-p1",
+    "175256-p2",
+    "175256-p3",
+    "175256-p4",
+    "175256-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "175256-p1",
+      "reason": "641/1822 行 notes 是空串，档案自己否掉"
+    },
+    {
+      "id": "175256-p2",
+      "reason": "97 空串 + 16 null，且写法不一"
+    },
+    {
+      "id": "175256-p3",
+      "reason": "80 行 kind 为 null，另有第三方写法"
+    },
+    {
+      "id": "175256-p4",
+      "reason": "120 行 reason 缺失或非非空字符串"
+    }
+  ],
+  "run_id": "175256",
+  "tl_approval": "APPROVED:175256-p5",
+  "tl_signoff": "REJECTED"
+}

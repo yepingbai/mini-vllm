@@ -1,0 +1,27 @@
+{
+ "id": "031135-p6",
+ "lane": "bench-methodology/ledger",
+ "hypothesis": "scripts/run_gate.py:135 declares --keep-servers (action=store_true, help 'debug: leave server logs open'), but no line in the tree reads args.keep_servers. The teardown closed every BenchServer unconditionally after each measured pass (:705-706 before this round), so the one documented escape hatch for keeping gate server stderr alive was a parsed-but-dead flag: a timed-out or failed gate discarded the only server-side log, and both the flag's help string and docs/CYCLE_RUNBOOK.md:4785 advertised a behaviour the code never performed. A static probe over all 20 run_gate add_argument flags (regex add_argument(\"--x\") vs args.x) reports exactly one flag with zero reads: keep-servers.",
+ "single_variable": "the per-pass teardown in run_gate.main() (the 'for server in servers.values(): server.close()' loop) is routed through a new close_servers(servers, keep) helper called with args.keep_servers; no other line, threshold or recorded field changes.",
+ "files": [
+  "scripts/run_gate.py:135",
+  "scripts/run_gate.py:556-575 (close_servers helper inserted before main)",
+  "scripts/run_gate.py:721-722 (teardown call site)"
+ ],
+ "expected_effect": "With the default (flag absent, store_true -> False) the close path is byte-for-byte unchanged, so comparison.json/gate.json bytes and every archived verdict are unchanged; with --keep-servers the logs the flag promises survive teardown. Zero rows change, zero gates flip.",
+ "perf_index_max": 1.0,
+ "below_bar": true,
+ "ceiling_basis": "By construction, not measurement: the only edited statements are behind args.keep_servers, whose default is False (run_gate.py:135), so no sample, ratio, threshold (run_gate.py:40 CASE_FLOORS, :44-48 CONSISTENCY_RULE/THRESHOLD/MIN_ROUNDS_FOR_CONSISTENCY) or verdict input on the timed path changes; perf_index is identical to the pre-change value.",
+ "measurements": [
+  "scripts/run_gate.py:135 - help text 'debug: leave server logs open' is the only claim the flag makes; docs/CYCLE_RUNBOOK.md:4785 repeats it ('--keep-servers 会留下没关的进程').",
+  "Static probe over run_gate.py: 20 add_argument('--...') flags, 1 with zero args.<name> reads: keep-servers.",
+  "The teardown loop was not conditioned on any flag, so a --keep-servers run behaved exactly like a default run.",
+  "scripts/check_evidence.py holds 308 check_* functions and 308 are called (AST probe); 301 *_counts counters are all subscripted and printed (0 orphans), so the dead-flag class is isolated to this one run_gate option.",
+  "record_ledger.py:664 writes main_touched as the literal False, but that path is NOT zero-reach (main_touched appears in 1090 of 1251 gate dirs), so A248 and the row/artifact pairing can still fire - checked and rejected as a candidate.",
+  "CONSISTENCY_THRESHOLD (run_gate.py:45) vs the literal 'median(values) <= 1.0' was checked and rejected as already queued (docs/CYCLE_RUNBOOK.md:31758, :31979, DEFER ids 083443-lane6, 091810-lane6)."
+ ],
+ "risk": "Low and self-contained: a guard around an existing close loop in one file. Material risk is semantic: if any test asserted the flag was accepted but inert, that test is the one the new test replaces; leaving server processes alive must stay opt-in, which store_true guarantees. No ledger row, gate bit or archived verdict is touched.",
+ "test_plan": "tests/test_gate_keep_servers_teardown.py: fake BenchServer recording close() calls, driven twice (keep False -> every server closed, today's behaviour preserved; keep True -> close never called), plus argparse assertions that --keep-servers reaches args.keep_servers, plus a source-level guard that the teardown is wired to the helper. Single-file unit test, no model load, no benchmark.",
+ "agent": "r6-031135",
+ "transcribed": true
+}

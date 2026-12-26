@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "113136-p1",
+  "landed": {
+   "commit": "932292c8",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_ledger_row_cycle.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "台账行写下的 cycle 必须是它文件名指的那一轮"
+ },
+ "base_sha": "453e3bdf45fa515162f5fd2e08df63fc8e953746",
+ "branch": "bench-dev-improved-113136-agent1",
+ "cycle": "113136",
+ "decided_at": "2026-12-24T11:32:05+08:00",
+ "filed": [
+  "113136-p1",
+  "113136-p2",
+  "113136-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "113136-p2",
+   "reason": "已被 manifest decision 臂覆盖，重复立臂无新读取面"
+  },
+  {
+   "id": "113136-p3",
+   "reason": "21/78 的批准戳早于行戳 1-3 秒是正常时序，判据不成立"
+  }
+ ],
+ "run_id": "113136",
+ "tl_approval": "APPROVED:113136-p1",
+ "tl_signoff": "APPROVED"
+}

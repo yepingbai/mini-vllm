@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "run_id": "184351",
+ "cycle": "184351",
+ "created_at": "2026-12-23T18:49:53+08:00",
+ "branch": "bench-dev-improved-184351-agent1",
+ "proposal_id": "184351-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:184351-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reporting surface only: one more reader arm on the recommendations table (each cited figure must be the measurement row it cites); no runtime or scheduling change, so no perf claim and no version bump",
+ "notes": "arm `_results_recommendations_cite_the_measurement_unbound`: RESULTS.md §12.3's R1-R5 evidence cells (previously read by no arm) print 13 figures -- MFU ceiling 10.7%, fastest single-stream ITL 56 ms, 32-thread oversubscription slowdown 85%, CPU utilisation 0.98, KV occupancy 1.0 at concurrency 8, stalled TTFT 32.9 s, prefix-cache TTFT 4,241 -> 490 ms (8.7x), KV 0.53 -> 0.18, short/long prompt TTFT 0.36 / 4.46 s -- and each is re-derived from its cited summary.csv row, hw.json peak GEMM and the page's own 596M parameter estimate: 13 binds, 0 breaks; scope 355 -> 356 files; 5647 + 17 = 5664; runbook sections 8.126 (arm) and 8.127 (result) added this round",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/184351/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "757c1c9951e66b71ce6e8ff31199270fa0e9bf46",
+ "changed_files": [
+  "benchmarks/ledger/184351.json",
+  "benchmarks/results/gates/184351/no_gate.json",
+  "benchmarks/results/gates/184351/proposals.json",
+  "benchmarks/results/gates/184351/proposals_decision.json",
+  "benchmarks/results/gates/184351/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_recommendations.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "184351-p1",
+  "filed": [
+   "184351-p1",
+   "184351-p2",
+   "184351-p3"
+  ],
+  "record": "benchmarks/results/gates/184351/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 356,
+  "passed": 5664,
+  "failed": 0
+ }
+}

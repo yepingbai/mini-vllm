@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "cycle": "103610",
+ "measured": false,
+ "measured_this_round": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/103610.json",
+  "benchmarks/results/gates/103610/no_gate.json",
+  "benchmarks/results/gates/103610/proposals.json",
+  "benchmarks/results/gates/103610/proposals_decision.json",
+  "benchmarks/results/gates/103610/pytest.json",
+  "benchmarks/results/gates/103610/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/layers/linear.py",
+  "tests/test_linear_shard_extent.py"
+ ],
+ "timed_path_intersection": [
+  "mini_vllm/layers/linear.py"
+ ],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> 121851 -> 134302 -> 145004 -> 154705 -> 163707 -> 171344 -> 181235 -> 191000 -> 194332 -> 203845 -> 211602 -> 215620 -> 223042 -> 230802 -> 234634 -> 002315 -> 005918 -> 020039 -> 023757 -> 033606 -> 041015 -> 044611 -> 052914 -> 062311 -> 071059 -> 083443 -> 091810 -> 100024 -> 103610",
+  "what_changed_on_the_timed_path": "本轮改到的 `mini_vllm/` 文件是 `mini_vllm/layers/linear.py`（+26），它**在** `timed_path_files` 的 `mini_vllm/layers/` 之下——这就是 `timed_path_intersection` 非空、`timed_path_untouched` 写 false 的原因。被改的两个函数是 `ColumnParallelLinear.weight_loader` 与 `RowParallelLinear.weight_loader`，它们只在 `mini_vllm/utils/loader.py:316` 的 `param.weight_loader` 被调用，而那条路径只在 `load_model()` 里走一次；`forward`、`_linear`、分块 GEMM 一条都没改。实测（`shard_extent_probe.py`，真实 0.6B）：加载期间 guard 调用 112 次全部接受，同一引擎 greedy 生成 8 个 token 期间调用 0 次。",
+  "what_a243_does_with_this_row": "`scripts/check_evidence.py` 的 A243（`check_no_gate_parity`，`:23079`）只检查 `timed_path_untouched is True` 的行，并要求 `perf_index == 1.0`、witness 的 `timed_path_intersection` 为空。本行是 false，因此**不被这条检查覆盖**：它既不报错也不背书。此处写明这一点，免得读者以为「检查器没报错」等于「时间路径未被触碰」——后者是本文件 D 段的实测，不是检查器的结论。",
+  "licence_is_not_a_speed_claim": "不跑门禁的许可来自「本轮没有构建任何性能变量 + 被改的加载器在一步生成里执行 0 次」，不是「这段代码不可能变快」。guard 在 112 次加载调用上的代价本轮没有测量，不写数字。",
+  "counting_method": "`changed_files_this_cycle` = 本轮全部改动文件（authored ∪ publish 重生成），与 no_gate.json:changed_files 同一集合；`timed_path_intersection` 是它与 `timed_path_files` 的交集，非空，如实列出唯一命中的文件。"
+ },
+ "reachability_probe": {
+  "script": "/data/home/lucasbai/dsh_output/103610/shard_extent_probe.py",
+  "log": "/data/home/lucasbai/dsh_output/103610/shard_extent_probe.log",
+  "method": "monkeypatch mini_vllm.layers.linear._require_full_shard with a counter, build a real mini_vllm.LLM on Qwen3-0.6B (which runs the real weight loaders), then run generate(max_tokens=8) on the same engine and read the counter again",
+  "guard_calls_during_load": 112,
+  "guard_calls_during_generation": 0,
+  "load_seconds": 1.6,
+  "generation_tokens": "[3764, 3, 9, 2, 9, 2, 9, 2]",
+  "generation_seconds": 0.5,
+  "loader_call_site": "mini_vllm/utils/loader.py:316 (param.weight_loader)"
+ },
+ "note": "no gate was run this round; the B8 figure is the last published median, not a measurement. The change adds an upper-bound extent check inside two checkpoint weight loaders. Those loaders live in a file the repo counts as timed-path (mini_vllm/layers/linear.py) but run only once at load time -- 112 calls observed during a real 0.6B load, 0 during an 8-token generation. The licence for not gating is that no performance variable was constructed, not that the change cannot be faster."
+}

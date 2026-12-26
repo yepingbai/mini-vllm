@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "090007",
+  "created_at": "2026-12-03T09:17:07+0800",
+  "branch": "bench-dev-improved-090007-agent1",
+  "proposal_id": "",
+  "agent": "",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "两件事，都是只读。(1) 未合并分支清点：357 个 head 里 355 个是周期分支，其中只有 83 个仍带未落地代码（git cherry patch-id 判定），33 个只剩台账提交，239 个补丁已在 prerelease 里；[1.02,1.03) 这一档只有 3 个真实候选（另 1 次是同 sha 空跑 aa-105009 读到 1.029），把「降 bar 能捞回多少」量化成个位数轮次而非一批；27 次清过 1.03 bar 却被拒的轮次里 12 次是线程加宽（已是测死杠杆，不得复活）。(2) 把 E/H 放进真判决函数里重放：用 58 次档案的 round-block 重采样到 4/8/16 轮，原样重放 decide()，发现 CV 触顶率对轮数完全免疫（0.294/0.300/0.305，档案实测 0.339，R=4 重采样对上），即约 30% 的取样被一条与轮数无关的有效性规则判死，E/H 修不了它；而加轮次确实把空跑假通过从 1.17% 压到 0.19%（E 的 1.02 bar 从 3.49% 到 0.63%），空跑 sd 只降 26% 而非 1/sqrt2。未改阈值/脚本/schema，不合并、无新版本（v011）。",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/090007/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

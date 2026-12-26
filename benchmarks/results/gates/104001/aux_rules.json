@@ -1,0 +1,234 @@
+{
+  "bar_clearers": [
+    "001005",
+    "002004",
+    "003246",
+    "004224",
+    "010202",
+    "011837",
+    "013045",
+    "014232",
+    "015313",
+    "021313",
+    "030001",
+    "031012",
+    "210135",
+    "215701"
+  ],
+  "summary": {
+    "bar_clearers_not_accepted": 14,
+    "counterfactuals": {
+      "ignore_all_aux": {
+        "net": 14,
+        "rescue_per_cost": null,
+        "rescued_ids": [
+          "001005",
+          "002004",
+          "003246",
+          "004224",
+          "010202",
+          "011837",
+          "013045",
+          "014232",
+          "015313",
+          "021313",
+          "030001",
+          "031012",
+          "210135",
+          "215701"
+        ],
+        "rescued_would_be_winners": 14,
+        "wrongly_accepted_ids": [],
+        "wrongly_accepted_nulls": 0
+      },
+      "ignore_all_cv": {
+        "net": 6,
+        "rescue_per_cost": null,
+        "rescued_ids": [
+          "011837",
+          "014232",
+          "015313",
+          "021313",
+          "030001",
+          "031012"
+        ],
+        "rescued_would_be_winners": 6,
+        "wrongly_accepted_ids": [],
+        "wrongly_accepted_nulls": 0
+      },
+      "ignore_baseline_cv": {
+        "net": 2,
+        "rescue_per_cost": null,
+        "rescued_ids": [
+          "011837",
+          "031012"
+        ],
+        "rescued_would_be_winners": 2,
+        "wrongly_accepted_ids": [],
+        "wrongly_accepted_nulls": 0
+      },
+      "ignore_candidate_cv": {
+        "net": 0,
+        "rescue_per_cost": null,
+        "rescued_ids": [],
+        "rescued_would_be_winners": 0,
+        "wrongly_accepted_ids": [],
+        "wrongly_accepted_nulls": 0
+      },
+      "ignore_floors": {
+        "net": 1,
+        "rescue_per_cost": null,
+        "rescued_ids": [
+          "003246"
+        ],
+        "rescued_would_be_winners": 1,
+        "wrongly_accepted_ids": [],
+        "wrongly_accepted_nulls": 0
+      },
+      "ignore_rounds": {
+        "net": 0,
+        "rescue_per_cost": null,
+        "rescued_ids": [],
+        "rescued_would_be_winners": 0,
+        "wrongly_accepted_ids": [],
+        "wrongly_accepted_nulls": 0
+      },
+      "ignore_tok_s_cv": {
+        "net": 0,
+        "rescue_per_cost": null,
+        "rescued_ids": [],
+        "rescued_would_be_winners": 0,
+        "wrongly_accepted_ids": [],
+        "wrongly_accepted_nulls": 0
+      },
+      "ignore_ttft_cv": {
+        "net": 2,
+        "rescue_per_cost": null,
+        "rescued_ids": [
+          "011837",
+          "030001"
+        ],
+        "rescued_would_be_winners": 2,
+        "wrongly_accepted_ids": [],
+        "wrongly_accepted_nulls": 0
+      }
+    },
+    "draws": 53,
+    "note": "string-based counterfactual; assumes failure_reasons is exhaustive for each draw.",
+    "null_draws_true_below_1.0": 16,
+    "ranking_by_net": [
+      [
+        "ignore_all_aux",
+        14,
+        14,
+        0
+      ],
+      [
+        "ignore_all_cv",
+        6,
+        6,
+        0
+      ],
+      [
+        "ignore_baseline_cv",
+        2,
+        2,
+        0
+      ],
+      [
+        "ignore_ttft_cv",
+        2,
+        2,
+        0
+      ],
+      [
+        "ignore_floors",
+        1,
+        1,
+        0
+      ],
+      [
+        "ignore_tok_s_cv",
+        0,
+        0,
+        0
+      ],
+      [
+        "ignore_candidate_cv",
+        0,
+        0,
+        0
+      ],
+      [
+        "ignore_rounds",
+        0,
+        0,
+        0
+      ]
+    ],
+    "sole_blocker": {
+      "ignore_all_aux": {
+        "ids": [
+          "001005",
+          "002004",
+          "003246",
+          "004224",
+          "010202",
+          "011837",
+          "013045",
+          "014232",
+          "015313",
+          "021313",
+          "030001",
+          "031012",
+          "210135",
+          "215701"
+        ],
+        "sole_blocker_for": 14
+      },
+      "ignore_all_cv": {
+        "ids": [
+          "011837",
+          "014232",
+          "015313",
+          "021313",
+          "030001",
+          "031012"
+        ],
+        "sole_blocker_for": 6
+      },
+      "ignore_baseline_cv": {
+        "ids": [
+          "011837",
+          "031012"
+        ],
+        "sole_blocker_for": 2
+      },
+      "ignore_candidate_cv": {
+        "ids": [],
+        "sole_blocker_for": 0
+      },
+      "ignore_floors": {
+        "ids": [
+          "003246"
+        ],
+        "sole_blocker_for": 1
+      },
+      "ignore_rounds": {
+        "ids": [],
+        "sole_blocker_for": 0
+      },
+      "ignore_tok_s_cv": {
+        "ids": [],
+        "sole_blocker_for": 0
+      },
+      "ignore_ttft_cv": {
+        "ids": [
+          "011837",
+          "030001"
+        ],
+        "sole_blocker_for": 2
+      }
+    }
+  }
+}

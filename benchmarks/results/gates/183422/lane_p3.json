@@ -1,0 +1,148 @@
+{
+  "id": "183422-c3",
+  "lane": 3,
+  "verdict": "NO-PROPOSAL",
+  "hypothesis": "Lane-3 premise: non-weight memory traffic (KV cache access at b8, logits/sampling buffers, prefill activation temporaries, peak RSS during prefill) still hides recoverable bytes and unnecessary page touches. Measured, the premise fails in the gate's real configuration. (a) The KV read path is already zero-copy: with the gate's --no-prefix-cache FIFO allocation the b1 block table is a single ascending run ([62,63,64,65,66]) so _cache_view succeeds on 28/28 layers and _gather_cached is called 0 times; b8 is served by the dense mirror with 0 gathers. The 2.405 ms/step, 30 MB/step fragmented gather I found first is an artifact of running bench_gate.py without --no-prefix-cache -- with prefix caching on, the table fragments to [0,1,2,55,56] and _cache_view silently degrades, but scripts/run_gate.py:475 turns that off. (b) Peak RSS during 512-token prefill is fully explained: weights 2,384,199,680 B + KV pool 1,879,048,192 B = 4.26 GB of pre-allocated retained memory; the prefill step itself adds 16 MB of RSS and does not move the high-water mark. (c) Prefill is compute-bound, not traffic-bound: its GEMMs stream 1.76 GB of weights in 176 ms = 10 GB/s, 4.7x below the 46-51 GB/s read floor, and num_cached_tokens=0 so it performs no KV gather at all. (d) The only in-lane bytes left at b8 are the KV store (~4.2 ms of index_copy_) and the logits buffers (~0.5 ms), together under 5% of a 101.57 ms step. There is no memory-traffic lever in this lane that reaches the 1.03 index bar.",
+  "single_variable": "The single strongest candidate I evaluated to its numeric ceiling: replace the b1 per-layer KV copy with the zero-copy contiguous view, i.e. make _cache_view tolerate a non-ascending block table (or keep decode allocations contiguous) so the fragmented _gather_cached path is never taken. It is the only thing in this lane that is both a discrete change and measurable at b1.",
+  "files": [
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/engine/block_manager.py",
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/layers/embed_head.py",
+    "benchmarks/bench_gate.py",
+    "scripts/run_gate.py"
+  ],
+  "expected_effect": "Zero in the gate's measured configuration. The gather this addresses never executes there (0/28 layers, 0 bytes, verified twice with counters). If the gate were run with prefix caching enabled the same change would recover 2.073 ms of a 61.63 ms b1 step, i.e. perf_index 1.013 -- and even a free gather only reaches 1.0134. For the record the b8 in-lane ceiling, removing the entire KV store and every logits pass, is 101.57/96.87 = 1.0485 -> cbrt = 1.016. Neither is a 1.03 lever, and neither would be single-variable.",
+  "risk": "Low technical risk, but non-zero semantic risk if it were ever pursued: _cache_view assumes the block table maps to one contiguous run, so a relaxed version (index_select-based strided view or a gather over runs) must keep the batch==1 q/k/v shapes and the mirror's row ordering intact, or greedy output could change. Rewriting the decode KV path also touches the interaction with _naive_prefill's _gather_cached and the mirror, which is the highest-blast-radius code in the engine for a change whose gate payoff is exactly zero.",
+  "test_plan": "Because the verdict is NO-PROPOSAL there is nothing to land. The verification I did instead: (1) counter-instrumented the three KV path entry points and ran the real engine under both prefix-caching settings, asserting exact per-layer event counts and byte totals rather than timing; (2) ran the standalone gate to confirm the host's numbers are within the expected load-inflated band; (3) profiled one step of each case to confirm the byte budget closes against the static allocation accounting. A future re-open condition: if prefix caching is ever enabled in scripts/run_gate.py, the b1 gather becomes live and worth 3.4% of b1, and the fix should be re-measured with A/B/B/A interleaving -- until then it is untestable through the gate.",
+  "ceiling_estimate": "1.016, and it is not achievable as a single variable. Arithmetic: the whole lane's remaining traffic at b8 is the KV store (aten::index_copy_ 4.202 ms / 112 calls, of which 56 are the mirror and 56 the paged scatter -- both required) plus the logits buffers (nan_to_num 0.045 ms + max 0.329 ms + one 4.86 MB reshape copy). Assume every one of them becomes free: 4.2 + 0.5 = 4.7 ms off the frozen 101.57 ms step = 101.57/96.87 = 1.0485, cbrt = 1.016. The KV read itself cannot be touched: 262 MB of KV must be read once per b8 step, SDPA already does it at 37 GB/s against a 47 GB/s floor, so at most 1.5 ms is available there and it would change the single_case index to 1.010. b1 and prefill contribute 0% (b1 zero-copy, prefill compute-bound). Stacking the best case of everything found in this lane, including the gate-invisible b1 gather at 1.0348: cbrt(1.041 * 1.02 * 1.0) = 1.020, still under the 1.03 gate. The measured, gate-reachable ceiling is 1.0000.",
+  "measurements": [
+    {
+      "what": "KV read-path dispatch per decode step in the gate's real configuration (prefix caching OFF)",
+      "how": "Monkeypatched attention._cache_view / _gather_cached / store_kvcache with counting wrappers (p3b_nopc.py), drove the real engine via bench_gate.build_engine() + case prompts, one counter reset per step. Counters are load-immune (event counts and bytes, not time).",
+      "result": "decode_b1: block_table [62,63,64,65,66] = one ascending run -> _cache_view succeeds 28/28 layers, _gather_cached called 0 times, gather_bytes = 0. decode_b8: block tables e.g. [67,68,69,70,99] (2 runs) but mirror_plan_live=True -> 0 gathers, 28 mirror stores. Fresh 129-token prompt: _cache_view 28/28. Conclusion: in the gate config the KV read path moves the used prefix exactly once and copies nothing.",
+      "loadavg": [
+        60.04,
+        54.45,
+        34.09
+      ]
+    },
+    {
+      "what": "Same probe with prefix caching ON (bench_gate.py's default, NOT what scripts/run_gate.py runs)",
+      "how": "Identical wrapper probe (p3_kvread.py), prefix caching left enabled.",
+      "result": "decode_b1: block_table [0,1,2,55,56] = 2 runs so _cache_view returns None for all 28 layers -> _gather_cached 28 times, 30,048,256 B/step (1048 KiB per copy). decode_b8: still mirror-served, 0 gathers. This is a real defect but it is invisible to the gate, which passes --no-prefix-cache (scripts/run_gate.py:475). Reported as a latent finding, not proposed.",
+      "loadavg": [
+        67.67,
+        55.82,
+        29.84
+      ]
+    },
+    {
+      "what": "Isolated cost of the fragmented-block-table gather that the gate never triggers",
+      "how": "microbenchmark (p4_micro.py, best-of-7): the exact _gather_cached k_cache[ids] pattern over 28 layers, ctx=131, 5 blocks, vs the zero-copy _cache_view slice over the same 28 layers.",
+      "result": "Fragmented gather 2.405 ms/step moving 36.7 MB r+w = 15.3 GB/s; contiguous zero-copy view 0.332 ms. Wasted tail (mirror stride 160 vs ctx 131) 6.65 MB/step; one block in both directions 256 KiB. Even fully removed this is 2.073 ms of a 61.63 ms b1 step = cbrt(61.63/59.225) = 1.013 perf_index.",
+      "loadavg": [
+        38.64,
+        49.93,
+        29.08
+      ]
+    },
+    {
+      "what": "b8 decode step op/memory budget at the gate's thread count",
+      "how": "torch.profiler (CPU activity + profile_memory) around one decode_b8 step of the real engine.",
+      "result": "Self CPU total 99.670 ms: aten::bmm 71.140 ms/113 calls, _scaled_dot_product_flash_attention_for_cpu 7.069 ms/28, aten::index_copy_ 4.202 ms/112, aten::mul 2.268/478, copy_ 2.072/396, silu 1.244, add 0.924, pow 0.897, mean 0.386. Kernels are dominated by weight streaming; the only in-lane traffic is SDPA (262 MB of KV/step = 37 GB/s), the KV store, and the logits buffers. Wall 104-110 ms unprofiled, 139.88 ms profiled.",
+      "loadavg": [
+        5.87,
+        3.55,
+        2.9
+      ]
+    },
+    {
+      "what": "b1 decode step op/memory budget",
+      "how": "Same profiler setup around one decode_b1 step.",
+      "result": "Same 113 bmm calls, SDPA 28, plus aten::index 84 calls which allocated 36.71 MB; 56 of those calls are the 655 KiB _gather_cached copies. minor faults 56/step, major faults 0. Absolute times on this run are ~24x inflated (loadavg 73), so only the op *structure* is used, not the times.",
+      "loadavg": [
+        73.49,
+        52.42,
+        26.62
+      ]
+    },
+    {
+      "what": "Where peak RSS goes during 512-token prefill",
+      "how": "peek RSS + high-water-mark sampled before/after the prefill_512 case inside the real engine (p1_profile.py), plus static accounting of the two big allocations.",
+      "result": "Measured RSS 3538 MB -> 3554 MB across the prefill step (+16 MB) with HWM unchanged at 4193 MB. Static: weights 2,384,199,680 B (227 params / 226 storages; embed_tokens.weight and lm_head.weight share one data_ptr) + KV pool 1,879,048,192 B (256 blocks x 7,340,032 B) = 4.26 GB. Prefill activations (largest transient gate_up [512,6144] fp32 = 12.6 MB) are noise. The prefill peak is entirely retained weights + the pre-allocated KV pool; there is no transient to reclaim.",
+      "loadavg": [
+        5.87,
+        3.55,
+        2.9
+      ]
+    },
+    {
+      "what": "Is prefill_512 bandwidth-bound (i.e. is there any memory lever left there)?",
+      "how": "Profiler on the prefill step of the real engine, standalone gate run for the wall number.",
+      "result": "prefill step wall 309.77 ms; aten::mm self 176.077 ms over 112 calls moving 1.76 GB of weights = 10 GB/s, versus a same-process pure-read floor of 46.2-50.8 GB/s. That is 4.7x below the floor, so the step is compute-bound, not traffic-bound. num_cached_tokens=0, so no KV gather occurs at all. (Frozen prefill_512 = 919.9 ms is inconsistent with 316 ms measured here at 24 wide threads; only ratios are used, never absolutes.)",
+      "loadavg": [
+        5.87,
+        3.55,
+        2.9
+      ]
+    },
+    {
+      "what": "Cheapest available KV-store primitive (the one in-lane write left at b8)",
+      "how": "microbenchmark, best-of-7: 8 rows x 8 heads x 128 dim = 1 MiB per direction.",
+      "result": "index_copy_ 9.60 us vs strided copy_ 5.80 us vs the int32->int64 .to() on the slot mapping 3.68 us. Swapping the primitive and hoisting the 56 dtype conversions per step saves ~0.4 ms of a 101.57 ms b8 step (0.4%).",
+      "loadavg": [
+        36.1,
+        44.2,
+        27.9
+      ]
+    },
+    {
+      "what": "Logits/sampling buffer traffic at b8",
+      "how": "microbenchmark of the exact sampler ops on [8,151936] fp32 (4.86 MB) plus per-step allocation profile.",
+      "result": "nan_to_num (torch.nan_to_num on the whole tensor, sampler.py:204) 0.045 ms and copies 4.86 MB; max(dim=-1) 0.329 ms; the head's panel reshape adds one more 4.86 MB copy. Total ~4 passes = 19.4 MB/step = 0.8% of the 2.38 GB a step streams. Removing 2 of the 4 passes is worth ~0.2 ms (0.2%).",
+      "loadavg": [
+        36.1,
+        44.2,
+        27.9
+      ]
+    },
+    {
+      "what": "Standalone gate run on this host (reference point, not a baseline)",
+      "how": "python benchmarks/bench_gate.py --threads 8 --reps 2, prefix caching at its default (ON).",
+      "result": "decode_b1 9.097 tok/s decode / 98.428 ms ITL; decode_b8 50.564 tok/s decode / 157.986 ms ITL; prefill_512 ttft 316.276 ms; peak_rss 4185.219 MB shared by all three cases. The 1.55x inflation of b8 ITL versus the frozen 101.57 ms is host load, so every number above is used as a ratio or a byte/op count, never as an absolute.",
+      "loadavg": [
+        17.93,
+        7.08,
+        4.14
+      ]
+    }
+  ],
+  "evidence": [
+    "mini_vllm/layers/attention.py:196-221",
+    "mini_vllm/layers/attention.py:184-194",
+    "mini_vllm/layers/attention.py:61-84",
+    "mini_vllm/layers/attention.py:87-104",
+    "mini_vllm/layers/attention.py:107-143",
+    "mini_vllm/layers/attention.py:277-307",
+    "mini_vllm/layers/attention.py:323-344",
+    "mini_vllm/layers/attention.py:224-238",
+    "mini_vllm/layers/linear.py:34-65",
+    "mini_vllm/layers/linear.py:99-119",
+    "mini_vllm/layers/sampler.py:153-218",
+    "mini_vllm/layers/embed_head.py:64-72",
+    "mini_vllm/engine/model_runner.py:223-237",
+    "mini_vllm/engine/model_runner.py:238-308",
+    "mini_vllm/engine/model_runner.py:311-341",
+    "mini_vllm/engine/model_runner.py:343-371",
+    "mini_vllm/engine/block_manager.py:114-135",
+    "mini_vllm/engine/block_manager.py:198-215",
+    "benchmarks/bench_gate.py:217-232",
+    "benchmarks/bench_gate.py:233-268",
+    "scripts/run_gate.py:468-476"
+  ],
+  "patch_sketch": "",
+  "red_first": "Yes on the two findings that would have mattered. (1) My first, most promising result -- b1 paying a 30 MB/step fragmented gather worth 2.4 ms -- was a measurement artifact: I had run benchmarks/bench_gate.py directly, which defaults to prefix caching ON, while the real gate invokes it with --no-prefix-cache (scripts/run_gate.py:475). Re-running the identical counter probe with the gate's flag flipped the answer to 0 gathers, 0 bytes. I kept the checkpoint, re-ran it as the control, and let it kill the finding instead of proposing it. (2) The frozen prefill_512 baseline of 919.9 ms is unreproducible here (316 ms measured under loadavg 17.9 with 24 wide prefill threads); I discarded every absolute prefill time and reasoned only from byte counts and the ratio to the read floor. (3) Loadavg ranged 4-74 on 32 logical CPUs and a profiled b8 step took 139.88 ms against 104-110 ms unprofiled, so no wall-clock claim in this lane is made from a single run; only counters, byte totals and best-of-N microbenchmarks carry the argument.",
+  "transcribed": false
+}

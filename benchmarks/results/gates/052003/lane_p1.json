@@ -1,0 +1,18 @@
+{
+  "lane": "y1-scheduling",
+  "proposal_id": "052003-y1",
+  "hypothesis": "All remaining O(batch) per-step work is host-side scheduling/metadata plus the queued mirror-row rebuild at model_runner.py:514. To pay for itself any such write needs >=9.3% on a gate case (1.03^3 product rule). Driven through the real Sequence/plan_kv_mirror code, the rebuild never fires on a gate decode step: the gate runs --no-prefix-cache, prefill starts at 0 so filled[row] becomes end=128, and the first decode asks start=len(seq)-1=128, so filled==start and the 128-vs-127 premise does not reproduce.",
+  "single_variable": "The state transition at mini_vllm/engine/model_runner.py:514 (plan_kv_mirror's `filled[row] != start` rebuild gate), exercised in both gate wiring (--no-prefix-cache) and warm-prefix-hit wiring; no other code path is varied.",
+  "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/engine/scheduler.py",
+    "mini_vllm/engine/llm_engine.py"
+  ],
+  "expected_effect": "Measured 0 rebuilds: no-prefix-cache prefill 0 rebuilds (filled ends [128]x8), then 15 decode steps each 0 rebuilds. With a warm prefix hit the rebuild fires exactly once per admission (8 rows, start=96, 168 MiB, 4.7 ms at 37.5 GB/s) and it lands in the prefill step, which bench_gate.py's decode-only window excludes; decode steps after it are again 0. b1 decode skips the mirror entirely (model_runner.py:465-470). Net effect on all three cases: 0.000.",
+  "risk": "LOW",
+  "test_plan": "Ran a read-only in-process harness that imports the real Sequence and calls the real ModelRunner.plan_kv_mirror on 8x128-token sequences (block_table 4 blocks, mirror_stride 160, 8 rows) for one prefill + 15 decode steps, once with num_cached_tokens=0 and once with a 96-token prefix hit, counting _rebuild_mirror_row calls; plus a torch copy benchmark of the 168 MiB payload. No repo file was modified.",
+  "verdict": "closed",
+  "ceiling_estimate": "perf_index_max=1.0143 even granting the previous round's own 65 ms/233 MiB claim inside one b8 decode step: b8 ratio 1560.4/1495.4=1.0435, cube root 1.0143 < 1.03; measured rebuilds on the gate path are 0, so the honest value is 1.0000. Scheduling metadata is bounded by the already-closed 0.09 ms/step host lane (ceiling 1.00557), i.e. 103x short of the 9.27 ms a 9.3% b8 write needs.",
+  "evidence": "scripts/run_gate.py:475 forces --no-prefix-cache; benchmarks/bench_gate.py:build_engine sets enforce_eager=True/kvcache_block_size=32/max_num_seqs=16 (mirror live, 8 rows, stride 160); model_runner.py:499-503 sets prefill start=num_cached_tokens=0/end=128 and decode start=len(seq)-1=128; model_runner.py:514 guard then compares 128==128; model_runner.py:462-470 releases finished rows (filled=0) and skips batch-1 decode; model_runner.py:504 bails for end>stride so prefill_512 (512>160) never enters the mirror. Measured harness output: 'no-prefix-cache prefill rebuilds: 0 ... decode rebuilds per step: [0]x15'; 'prefix-cache-on prefill rebuilds: 8 starts: [96] ... decode total: 0'; copy 168.0 MiB 4.7 ms 37.5 GB/s. b8 step 99.69 ms, 15-step decode wall 1495.4 ms.",
+  "transcribed": false
+}

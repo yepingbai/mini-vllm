@@ -1,0 +1,7 @@
+{
+ "passed": 671,
+ "failed": 0,
+ "raw": "671 passed, 1 warning in 19.77s",
+ "baseline": 668,
+ "note": "full suite on branch bench-dev-improved-011824-agent1 after adding A7-pytest-json-missing to scripts/check_evidence.py (a schema-era gate record must ship pytest.json even when changed_files never cites it, so E0-E3 cannot be switched off by omission); 3 new tests in tests/test_check_evidence.py (32 in file, up from 29) and 3 existing A6 tests made additive. Threshold-free: no case count, perf bar, accuracy bar, round/reps/max-cv or benchmarks/golden/ change. Negative control: the same test file run against the unpatched script gives 5 failed / 27 passed (3 additive A6 assertions plus the 2 A7 assertions), and 32 passed against the patched one. Validator-only, so the gate was not invoked and perf_index is recorded 1.0."
+}

@@ -1,0 +1,51 @@
+{
+  "cycle": "221625",
+  "run_id": "221625",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-221625-agent1",
+  "base_sha": "bb95a82b",
+  "approved_proposal": "accuracy-failure-not-a-sweep",
+  "tl_approval": "APPROVED:accuracy-failure-not-a-sweep",
+  "tl_signoff": "SIGNED:221625",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_accuracy_verdict.py",
+    "benchmarks/ledger/221625.json",
+    "benchmarks/results/gates/221625/proposals.json",
+    "benchmarks/results/gates/221625/proposals_decision.json",
+    "benchmarks/results/gates/221625/no_gate.json",
+    "benchmarks/results/gates/221625/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/221625/pytest.json",
+    "command": "python -m pytest -q <68 files>",
+    "passed": 924,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 909
+  },
+  "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "a failed accuracy verdict may not sit beside exact == total: 56 artifacts and 130 rows state a boolean verdict and both counts, none contradict",
+  "reason": "tooling, zero tok/s. A block that says passed:false beside exact:12 of total:12 reports a sweep and a failure in the same breath, and both numbers are in the block, so only an arithmetic reading can catch it.",
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "notes": "no gate: no perf claim, so run_gate.py was not invoked and B8 was not timed. Suite 924 = 909 (220338 post-publish) + 15 new cases; timed roots untouched."
+}

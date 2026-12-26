@@ -1,0 +1,111 @@
+{
+ "cycle": "102652",
+ "run_id": "102652",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-102652-agent1",
+ "base_sha": "f24e89c5e24f61267b6f463453cf9d59391fea36",
+ "approved_proposal": "u1spec -- approved as the round's single main proposal (APPROVED:u1spec). Not the TEAM_PROTOCOL.md:143 test/tool supplement: that slot is +-1 beside a main proposal and this is the only item approved.",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_basis": "not re-measured this cycle. No engine file, no gate file and no golden case changed, so there is nothing to time; the last frozen decode_b8 remains the only honest figure.",
+ "one_variable": "the read-failure normalisation in the two ledger readers; no threshold, no golden file, no thread count, no benchmark load",
+ "reason": "tooling: scripts/ledger_integrity._check guarded path.read_text(encoding='utf-8') with except OSError only, and UnicodeDecodeError is a ValueError, so a row whose bytes are not valid UTF-8 escaped as a bare traceback that could not say which of 1367 rows was corrupt -- contradicting the module docstring one screen above and breaking check_release_state, the only caller that turns LedgerIntegrityError into a reported integrity_problem. scripts/check_release_state.load had the same hole on the other half: it caught (json.JSONDecodeError, OSError) around src.read_text() with no encoding, and its entries map is a bare glob('*.json') that never reaches ledger_integrity. Widened both guards, pinned the encoding, and added three tests that fail on base_sha with a bare UnicodeDecodeError and pass with the patch. No perf claim, no gate, no timed path touched.",
+ "changed_files": [
+  "benchmarks/ledger/102652.json",
+  "benchmarks/results/gates/102652/no_gate.json",
+  "benchmarks/results/gates/102652/proposals.json",
+  "benchmarks/results/gates/102652/proposals_decision.json",
+  "benchmarks/results/gates/102652/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "scripts/ledger_integrity.py",
+  "tests/test_ledger_integrity.py",
+  "tests/test_release_state_load_shape.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat f24e89c5 -- mini_vllm/ prints nothing: no engine source changed this cycle",
+  "git diff --stat f24e89c5 -- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/ prints nothing: harness, thresholds and golden data untouched",
+  "GATE_TIMED_ROOTS at check_evidence.py:24962 is (mini_vllm, benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden); scripts/ledger_integrity.py and scripts/check_release_state.py are not roots, and run_gate.py imports neither -- both are report/publish-time readers only"
+ ],
+ "defect_provenance": [
+  {
+   "id": "ledger-integrity-unicode",
+   "filed_by": "a5alt in cycle 101450, carried with a red-first spec because it arrived after that round's construction box closed",
+   "approved_by": "u1spec in cycle 102652, which reduced it to one guarded line per file and named the second half"
+  }
+ ],
+ "correctness_evidence": "Both changes only convert an already-fatal decode error into the module's own path-naming error; no row that decodes today changes meaning and no caller is bypassed. Measured: the two new ledger tests fail on base_sha with a bare UnicodeDecodeError and pass with the patch (2 failed, 17 passed -> 19 passed); the release-state test asserts the verifier still prints a verdict (ok:false, integrity problem named) rather than dying with a traceback, and a control that keeps the patch but drops the path from the message fails, so the assertions are non-vacuous. u3risk rebuilt make_trend and make_dashboard on both variants and got identical sha256 over 82 generated files, because both abort before writing; the one behaviour shift is prelease_publish.py:1616's 'except ValueError: preflight={}', which today silently skips the G4 preflight on an undecodable row and now aborts the publish -- fail-closed. 152 passed across the 15 test files that name either module; see test_suite.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/102652/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_ledger_integrity.py tests/test_release_state_load_shape.py tests/test_ledger_g1_unreadable.py tests/test_record_ledger_atomic.py tests/test_release_state.py tests/test_check_release_state_stamp_containment.py tests/test_check_release_state_test_evidence.py tests/test_prelease_publish_freeze.py tests/test_check_evidence_dashboard_projection.py tests/test_check_evidence_version_trend.py tests/test_ledger_branch_binding.py tests/test_ledger_signoff_prefix.py tests/test_record_ledger_approval_receipt.py tests/test_trend_canonical_accepted.py tests/test_version_snapshot_ledger_stem.py",
+  "passed": 152,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 149
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "u1spec",
+  "filed": [
+   "u1spec",
+   "u3risk",
+   "u5alt",
+   "u6comply",
+   "u7frozen",
+   "u8red",
+   "l2test",
+   "u4perf"
+  ],
+  "record": "benchmarks/results/gates/102652/proposals_decision.json",
+  "lane_count": 8
+ },
+ "deferred_findings": [
+  {
+   "id": "57f9880e-scoped-prefill-widen",
+   "finding": "gate 57f9880e (run 031012) measured index 1.0994 with a clean candidate arm, 12/12 exact, main_touched false; the diff vs prerelease is a thread-pool scope widen in model_runner.py/platform.py with no buffer or alloc lines, so no memory delta and no CLOSED_DOORS row. Two sibling commits are the same content: 80d7a174 (1.1006, run 011837) and 114a54a6 (1.0935, run 015313). Every refusal is arm-validity noise -- 011837 baseline b8 ttft_cv 0.082; 031012 three baseline CVs 0.080/0.091/0.084 with a clean candidate arm; 015313 five baseline and one candidate CV.",
+   "evidence": "/tmp lane u4perf: 1367 ledger rows scanned for decision != accepted and perf_index >= 1.025 (21 rows), each candidate sha resolved against git. Bar arithmetic re-verified on 050019: cbrt(1.09892*0.99827*0.99363)=1.02917, so one case alone needs +9.27%. Frozen prerelease baselines: b8 82.4812 tok/s -> 90.13, b1 16.8798 -> 18.445, prefill 1.12433 -> 1.22860. 4-round MDE 1.0423.",
+   "blocker": "it needs a gate, and one variable per round: this round had already committed a complete, tested tooling fix inside the construction box",
+   "next": "spend a whole round on it with every subagent idle for the duration: run_gate --baseline-ref prerelease --candidate-repo . --model /data/home/lucasbai/models/Qwen3-0.6B --reps 1 --rounds 4 --accuracy, substituting 80d7a174 or 114a54a6 if the arm is bad"
+  },
+  {
+   "id": "make-trend-null-created-at",
+   "finding": "benchmarks/make_trend.py:219 subscripts the raw created_at, so a present-but-null value aborts the whole report with TypeError; it is the only created_at read in the file that trusts the value to be a string (:34 sorts on `or \"\"`, :182 renders str(... or '')).",
+   "blocker": "unproducible by every writer in the repo (0/1367 nulls; record_ledger stamps unconditionally; ledger_integrity validates only run_id) and the honest form also needs A306 promoted from a no-op WARN to ERROR in scripts/check_evidence.py, the checker whose PASS judges the same cycle",
+   "next": "str(entry.get('created_at') or '')[:19] plus tests/test_bench_trend_null_created_at.py asserting the blank cell AND that the run_id is still named"
+  },
+  {
+   "id": "make-dashboard-non-dict-metrics",
+   "finding": "benchmarks/make_dashboard.py:185 (entry.get('metrics') or {}).get(case) raises AttributeError when metrics is a truthy non-dict; record_ledger.py:973 copies comparison['metrics'] verbatim and the no_gate comparison is hand-authored, so the shape is reachable. It takes down all four derived writers through load_cycles.",
+   "blocker": "filed as an alternative, not approved; the single slot went to the chokepoint fix that covers all four readers at once",
+   "next": "metrics = entry.get('metrics') if isinstance(entry.get('metrics'), dict) else {}, with a no_gate row carrying metrics: [] as the red-first fixture"
+  },
+  {
+   "id": "A306-present-but-null",
+   "finding": "A306-ledger-timestamp fires only on a present-but-non-offset stamp (check_evidence.py:20550-20553); a null or absent created_at is passed silently, so the timestamp gap A23 reproduces is invisible.",
+   "blocker": "edits scripts/check_evidence.py while that checker's PASS judges the round",
+   "next": "its own round, with a fixture row carrying created_at: null and an assertion on the ERROR level, not the message text"
+  },
+  {
+   "id": "095547-branch-reachability",
+   "finding": "095547's published.final_head c85a8b9b is reached only by refs/heads/bench-dev-improved-095547-agent1 and its origin mirror, so A314 would flip to ERROR if that branch were deleted.",
+   "blocker": "not a defect, an obligation: keep the branch",
+   "next": "record the coupling in the runbook when the branch list is next audited"
+  }
+ ],
+ "note": "tooling round: eight read-only lanes, one APPROVED (u1spec), built and committed inside the construction box at commit f4ea5da8. Both halves of the defect ship together because check_release_state's glob('*.json') walk bypasses ledger_integrity. No gate was owed and none was spent; no variable that affects timing was moved. All artefacts live under benchmarks/results/gates/102652/; nothing was stashed or reset.",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

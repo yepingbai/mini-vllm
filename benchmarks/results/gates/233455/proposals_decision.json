@@ -1,0 +1,42 @@
+{
+ "run_id": "233455",
+ "cycle": "233455",
+ "branch": "bench-dev-improved-233455-agent1",
+ "base_sha": "76e6487",
+ "lane_count": 1,
+ "filed": [
+  "233455-readme-accuracy"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "233455-readme-accuracy",
+  "kind": "release-safety",
+  "single_variable": "whether the README's 精度 a/b line is re-derived against the row's accuracy block, or trusted because version_snapshot.py wrote both",
+  "why": "the one line on the frozen page that asserts the candidate was checked was the one line no checker re-read.",
+  "tl_approval": "approved as the cycle's single construction; additive on the archive (209/209), no new code, and it closes the last number on the page A40 already owns.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_version_readme.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 1,
+   "predicate": "per bundle README: '精度：a/b' must equal accuracy.exact/accuracy.total of the ledger row it froze; a row with no accuracy dict counts unreadable",
+   "archive": "11 bundles, 209 values compared with the ledger row, 209 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids"
+  }
+ },
+ "carried": {
+  "bundle-dashboard-cases": "A41 reads each frozen row's decision and gate index, not its per-case cells at one significant digit, its CV cell or its reason string -- those stay unread.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95 and checks the measurement lies inside it; the bootstrap behind 1.903/2.107 is not re-run.",
+  "cv-max-unread": "A40 reads the README's accuracy line but not the CV_max beside it: version_snapshot derives that as the max over the gate record's per-case CVs, an aggregation the ledger row does not restate.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "palette-not-rederived": "A37 requires the heat dot and the timeline chip to agree with each other, not with a palette.",
+  "readme-not-second-source": "A40 binds the README to the archive row, so a row and README wrong in the same commit still passes; A13 is what binds the manifest to the row in the first place.",
+  "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically in the same commit still passes.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

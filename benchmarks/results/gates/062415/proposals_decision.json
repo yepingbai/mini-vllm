@@ -1,0 +1,38 @@
+{
+ "run_id": "062415",
+ "cycle": "062415",
+ "branch": "bench-dev-improved-062415-agent1",
+ "base_sha": "829cc8934b5758c985352da928d4503112cb234b",
+ "filed": [
+  "062415-p1",
+  "062415-p2",
+  "062415-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "062415-p1",
+  "title": "台账勾的门禁必须是发布标准表里那一行",
+  "landed": {
+   "commit": "2dca3946",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_vocabulary.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "062415-p2",
+   "reason": "读法被自己的测量否掉：870 处引用里 6 处是旧路径（`benchmarks/gate_registry.py` 之类早已改名），而 runbook 是追加式、那 6 句不能就地改；一旦立臂就得先背 6 个祖父项，同一页的引用面本轮不值得这样开，不占名额"
+  },
+  {
+   "id": "062415-p3",
+   "reason": "读法被自己的测量否掉：345 个臂里 100 个缺 `Measured:`/`Not judged:`（含 3 个无 docstring），立臂即背 100 个祖父项，等于把「房子风格」变成不能碰的清单，不占名额"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:062415-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-24T06:25:24+08:00"
+}

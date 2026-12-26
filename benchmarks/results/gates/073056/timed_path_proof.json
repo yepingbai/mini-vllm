@@ -1,0 +1,75 @@
+{
+ "schema_version": 1,
+ "cycle": "073056",
+ "timed_path_untouched": true,
+ "timed_tuple": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "timed_tuple_source": "docs/CYCLE_RUNBOOK.md 记的 tuple（benchmarks/bench_gate.py + 两个 engine 文件 + layers/ + models/）",
+ "changed_paths": [],
+ "changed_paths_vs_timed_tuple": [],
+ "authored_plus_regenerated": [
+  "benchmarks/ledger/073056.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/073056/no_gate.json",
+  "benchmarks/results/gates/073056/proposals.json",
+  "benchmarks/results/gates/073056/proposals_decision.json",
+  "benchmarks/results/gates/073056/pytest.json",
+  "benchmarks/results/gates/073056/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/version_snapshot.py",
+  "tests/test_version_snapshot_contract_threads_stated.py",
+  "tests/test_version_snapshot_contract_usability.py"
+ ],
+ "authored_plus_regenerated_vs_timed_tuple": [],
+ "repo_timed_tuple": [
+  "mini_vllm/",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py"
+ ],
+ "repo_timed_tuple_source": "benchmarks/results/gates/075006/nonperf_landing_inventory.py:17",
+ "changed_paths_vs_repo_timed_tuple": [],
+ "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+ "bench_gate_sha_frozen": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+ "guard_check": "sha256 与冻结值逐字节相同；`benchmarks/bench_gate.py` 本轮没有任何进出（`git diff --stat ba2aa128..d9152bf3` 只有四个文件，见 numstat）。",
+ "import_check": "批准物是 `scripts/version_snapshot.py`（发布期写版本的脚本，不被 `mini_vllm/` import，也不被 `bench_gate.py` / `run_gate.py` import）与两份测试文件；`python -c 'import mini_vllm'` 与改动前一致（全绿套件里已覆盖）。",
+ "numstat": {
+  "docs/CYCLE_RUNBOOK.md": {
+   "insertions": 132,
+   "deletions": 0
+  },
+  "scripts/version_snapshot.py": {
+   "insertions": 29,
+   "deletions": 9
+  },
+  "tests/test_version_snapshot_contract_threads_stated.py": {
+   "insertions": 181,
+   "deletions": 0
+  },
+  "tests/test_version_snapshot_contract_usability.py": {
+   "insertions": 13,
+   "deletions": 10
+  }
+ },
+ "files_changed": 4,
+ "insertions": 355,
+ "deletions": 19,
+ "evidence_repair": [],
+ "evidence_repair_note": "本轮没有证据更正：顺带改的两处都在同一个函数里、属同一变量的散文（见 notes #3），不另记一格。",
+ "b1": null,
+ "b1_clock": null,
+ "b1_note": "本轮不跑门禁（批准物不在 TIMED 集合内），所以没有 B1 计时。",
+ "gate_would_be_blind": "本轮的改动全在 `scripts/version_snapshot.py`、`tests/` 与 `docs/CYCLE_RUNBOOK.md`，与两个 timed tuple 的交集都为空（两个列表都是空数组），所以就算起门禁也测不到本轮的任何一行：没有构建性能变量，`perf_index` 只能写占位的 1.0。"
+}

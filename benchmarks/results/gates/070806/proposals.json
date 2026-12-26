@@ -1,0 +1,32 @@
+{
+  "run_id": "070806",
+  "agent": "agent1",
+  "base_sha": "63dd198acd32c7812e634a0a47dc8e86253f3e0f",
+  "proposals": [
+    {
+      "id": "070806-reader-trend-figs",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "every figure the trend page draws must exist beside it",
+      "why": "PERF_TREND.md embeds relative image links and no arm resolves them, so a regenerated page could point at a figure never written and a reader gets a broken image where the trend should be",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_trend_page_figures_resolve.py"
+      ]
+    },
+    {
+      "id": "070806-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "070806-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

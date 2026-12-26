@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "run_id": "040355",
+  "created_at": "2026-12-13T04:49:08+0800",
+  "branch": "bench-dev-improved-040355-agent1",
+  "proposal_id": "lane3-040355-a20-threads-numeric-compare",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:lane3-040355-a20-threads-numeric-compare",
+  "tl_signoff": "APPROVED:lane3-040355-a20-threads-numeric-compare",
+  "decision": "rejected",
+  "reason": "本轮批准的唯一变量是检查器修复，不是性能变量：A20 的 contract-vs-row 线程比较从裸 `!=` 换成 A13 已经在同一对值上使用的数值规则（`_a13_float` 两侧，`scripts/check_evidence.py:2415-2418` 对 `:1166-1168`），任一侧解析不出数字时回落字面量相等（等于 HEAD 行为，不新增静默面）。`scripts/check_evidence.py` 与 `tests/` 都不在 TIMED 集合（`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`）内，按口径不需要门禁，所以 `perf_index` 记 1.0、`kind` 记 `no_gate`、不新增版本快照。\n\n实测（本轮自己跑的，不是 carried）：合成 bundle 把同一份真 `v011/manifest.json` 的 `contract.threads` 写成文本 `\"8\"`、对应行 `config.threads` 是整数 `8` —— HEAD 上 A20 计 `[1,1,0,0,0]` 并报 1 条 `A20-contract-drift` ERROR，同一对值在 A13 里是安静的；打补丁后 `[1,1,1,0,0]`、0 发现，而 `\"4\"` vs `8`、`16` vs `8` 仍然报 1 条漂移（数值规则没有吞掉真实分歧）。真实归档整份 checker：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 503`、`RESULT: PASS`，A20 普查 `11 bundle(s) considered, 4 bindable, 4 matched, 7 legacy skipped, 0 not stating all four keys`，与 HEAD 逐项相同。",
+  "notes": "流程与实测披露（按发生顺序）。\n\n1) 八份只读提案在裁决前全部落盘（`dsh_output/040355/laneN/proposal.json`，mtime 见 `tl/decision.json` 的 `filed_clocks`，最晚 04:11:42，裁决 04:12:34）。裁决文件只写一次，此后没有再改任何提案。8 份全部 `gate_required: false`：4 份是检查器/发布工程卫生提案（lane1/lane2/lane3/lane4），4 份是性能 lane 的自我关闭（lane5/6/7/8）。TL 只批 `lane3-040355-a20-threads-numeric-compare`，理由与其余 7 份的去向逐条写在 `tl/decision.json`。\n\n2) 施工只碰两个文件、一个变量：`scripts/check_evidence.py`（+20/−1，A20 的线程比较改用 `_a13_float`，并在该 arm 的 docstring 与行内注释里写清「有数字就比数字、否则比字面量」）、`tests/test_check_evidence_contract.py`（+59/−0，3 条新用例）。提交 `6fde5356`（`bench(check): A20 compares contract.threads numerically, as A13 already did`），提交后 `git status --porcelain` 为空。`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`，与冻结值相同。\n\n3) **上一轮有两条 carried 断言被本轮实测改正，这里如实记**：\n   (a) §7.363.G#1 说「打补丁后整份 checker 日志逐字节相同」。这只对**不加注释/不多写字面量**的补丁成立。本轮补丁带注释，而 checker 会扫描自己的源码，所以日志在四条自普查计数上必然位移：`id-citation: 1802 → 1807`、`dead-statement: 6664 → 6666`、`host-path: 13971 → 13973`、`call-signature: 11522 → 11524`（新增的 5 条引用/2 个块/2 个字符串/2 个调用全部来自补丁自己的注释文本）。把这四条自普查行排掉后，两份日志**完全相同**：`ERRORS 0 / WARNINGS 503 / RESULT PASS`，A20 普查 `[11,4,4,7,0]` 两侧一致。正确的说法是「发现面逐条相同」，不是「日志逐字节相同」。\n   (b) §7.363.G#3（lane2 的读取端正整数守卫）carried 的 GREEN 元组 `[1,1,0,0,1]` **结构上不可能**：`absent` 分支在 `contract_counts[1] += 1` 之前就 `continue`，所以「可绑定」与「未写全」互斥；lane1 本轮实测补丁后是 `[1,0,0,0,1]`。同一条里 lane2 的 `24 → 9`、`504 → 489` 也被推翻：实测 `24 → 18`、`503 → 488`，且收紧后会有 28 个相邻 span 里的合法 flag 不再被检查（125 行/150 flag → 90 行/107 flag）。两处更正写进 §7.364.D，不改旧节（runbook 只追加）。\n\n4) 三条新用例的形状：`test_a_numeric_text_thread_over_an_int_row_is_not_a_drift`（在父提交 `cb735ddb` 上 **RED**，实测 1 failed / 10 passed）、`test_a_numeric_text_thread_that_really_differs_still_drifts`、`test_threads_that_do_not_parse_as_numbers_still_compare_literally`。后两条在父提交与补丁后都通过，它们钉的是「改动不许扩大静默面 / 不许吞掉真实分歧」。\n\n5) 4 个性能 lane 本轮各自独立地把自己关死，且都给了算术而不是断言：lane5（linear roof）b8 linear 已 129.7 GFLOP/s = 93.2% 平台、b1 线性路径 12.5% 读墙差要拿到 97% 才过线，唯一还挂在线上方的路径是「删除上界 r_b1=1.0961 → index 1.0310」，因此这条 lane 只能被同进程量测关死，列为下一轮量测第一顺位；lane6（SDPA 操作数连续性）即使 SDPA 整块免费、两个 decode case 同时取上界也只得 index 1.0263；lane7（固定开销）实测引擎壳 0.034 ms/step = 0.05%、可摘尾巴 0.287 ms → index 1.00235，差 9.6×/17.2×；lane8（decode 尾巴）与 lane7 同一块预算、index 1.0025，argmax 0.217 ms 不可摘。没有一条被写成「快 x%」。\n\n6) 门禁：本轮没有构建性能变量，`timed_path_proof.json` 里 `changed_paths` 与两个 timed tuple 的交集都为空，所以门禁测不到本轮任何一行；按 §7.363 之后的口径不开空门禁（避免把 CV 噪声写进历史），`kind: no_gate`、`perf_index: 1.0`、`b8_tok_s` 明确标注 carried（仍取 015712 发布行的 78.76，本轮零计时用例）。",
+  "kind": "no_gate",
+  "config": {
+    "device": "cpu",
+    "dtype": "float32",
+    "threads": 8,
+    "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "note": "本轮没有跑任何计时用例；所有实测都是 CPU 上的检查器/单测，与门禁口径一致（8 线程）。"
+  },
+  "provenance": {
+    "kind": "unavailable",
+    "why": "comparison carries config but no provenance object; no gate invocation was recorded to copy argv/script digest from"
+  },
+  "rounds": 0,
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/040355/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮批准的是非计时文件（scripts/check_evidence.py）上的检查器修复；按 TIMED=('mini_vllm/','benchmarks/bench_gate.py','scripts/run_gate.py') 口径不需要门禁，perf_index 记 1.0、不新增版本。"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

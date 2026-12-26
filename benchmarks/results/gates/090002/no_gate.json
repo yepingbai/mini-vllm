@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "090002-proposal-tests-added",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "1045435c",
+ "branch": "bench-dev-improved-090002-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/090002/proposals_decision.json",
+  "benchmarks/results/gates/090002/pytest.json",
+  "benchmarks/results/gates/090002/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_proposal_tests_added.py",
+  "README.md",
+  ".orchestrator/proposals/090002/",
+  "benchmarks/ledger/090002.json"
+ ],
+ "cycle": "090002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A177 binds the last number a proposal asserts about its own work. A174 ties the landed block's commit and files to the history but not to the size of the suite it changed, and the gate evidence records the suite's growth without knowing what any proposal claimed. 39 proposals state a count beside a measured suite; all 39 match the growth exactly.",
+ "one_variable": "one variable: the tests a proposal says it added must be the tests the suite gained. A177 reads landed.tests_added from each filing of a cycle and requires it to equal pytest.json passed-baseline for that cycle. Proposals without an integer count, or cycles without a measured suite, are skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "090002-proposal-tests-added",
+  "filed": [
+   "090002-proposal-tests-added"
+  ],
+  "record": "benchmarks/results/gates/090002/proposals_decision.json"
+ },
+ "reason": "one variable: the tests a proposal says it added must be the tests the suite gained. A177 reads landed.tests_added from each filing of a cycle and requires it to equal pytest.json passed-baseline for that cycle. Proposals without an integer count, or cycles without a measured suite, are skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/090002/pytest.json",
+  "baseline": 2684,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A177 (a proposal's claimed test count must be the suite's growth); the rest of the archive is unchanged.",
+  "passed": 2696,
+  "raw": "2696 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_proposal_tests_added.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,11 @@
+{
+ "approved": {
+  "cycle": "120002-r2",
+  "id": "runbook-code-block-census",
+  "note": "release-safety census of the manual's fenced blocks and their stale output samples"
+ },
+ "cycle": "120002-r2",
+ "filed": 8,
+ "record": "benchmarks/results/gates/120002-r2/proposals.json",
+ "refuted": 7
+}

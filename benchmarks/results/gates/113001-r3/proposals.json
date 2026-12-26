@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "数 conftest 的 fixture",
+  "id": "conftest-path-anchors",
+  "measured": "tests/conftest.py 55 lines, 5 fixtures: 4 session (tiny_model/tiny_llama/tokenizer/prompt_ids) + 1 autouse _no_live_gate_archive; usages 121/7/26/33",
+  "variable": "measure-only",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "列 prelease_publish 的模块级路径常量",
+  "id": "conftest-path-anchors-w2",
+  "measured": "ROOT:54 LEDGER:62 RESULTS:63 DASHBOARD:64 VERSIONS:65 GATES:67 PERF_TREND:107 FIG_DIR:108 REGISTRY_FILES:112",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "实测换 RESULTS 后派生常量是否跟随",
+  "id": "conftest-path-anchors-w3",
+  "measured": "pp.RESULTS=/tmp/x/results leaves FIG_DIR/DASHBOARD/VERSIONS/GATES/PERF_TREND on the real tree",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "数测试里对每个常量的 setattr",
+  "id": "conftest-path-anchors-w4",
+  "measured": "LEDGER 15, GATES 12, VERSIONS 7, RESULTS 1, DASHBOARD 1, PERF_TREND 1, FIG_DIR 0, ROOT 0 across 12 files",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "读 autouse 夹具本体",
+  "id": "conftest-path-anchors-w5",
+  "measured": "conftest.py:53-55 imports scripts.prelease_publish and setattr GATES to /nonexistent/dsh-tests/gates",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "数 pp.main() 调用点",
+  "id": "conftest-path-anchors-w6",
+  "measured": "tests/test_ledger_integrity.py:133 and tests/test_prelease_check.py:131/:138/:251/:255",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "读 :105-106 的 import-anchor 注释",
+  "id": "conftest-path-anchors-w7",
+  "measured": "comment says constants are anchored at import so monkeypatching RESULTS does not redirect the check",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "其它候选：arm 覆盖 7.72、census 7.78",
+  "id": "conftest-path-anchors-w8",
+  "measured": "covered already; fixture-level isolation was the untouched angle",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

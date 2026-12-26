@@ -1,0 +1,32 @@
+{
+ "run_id": "064125",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-registry-tally-064125",
+  "landed": {
+   "commit": "16366dbe",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_registry.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "registry-ledger-digest",
+   "why": "the registry stores one digest string and records neither the join order, the file list nor the newline convention it hashed, so re-deriving it would judge a convention the artifact never states"
+  },
+  {
+   "id": "registry-invariant-recompute",
+   "why": "the invariant's rule is prose about metrics emptiness and a boundary run id, and its violations list is empty by construction: a recomputation would restate the rule rather than test it"
+  },
+  {
+   "id": "registry-status-vs-metrics",
+   "why": "23 entries are status not_assessed with recorded_true_unmeasured true, so status measures the G4 tick and not the presence of a perf_index; the candidate would red every one of them"
+  },
+  {
+   "id": "perf-gate",
+   "why": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+  }
+ ]
+}

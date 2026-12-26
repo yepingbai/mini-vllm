@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "224801",
+  "created_at": "2026-12-01T23:10:28+0800",
+  "branch": "bench-dev-improved-224801-agent1",
+  "proposal_id": "rel-224801",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:rel-224801",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "perf_index=1.0 sentinel round: check_release_state.py now verifies each versions/vNNN bundle against the ledger row it claims to freeze (frozen ledger.jsonl byte-identical to benchmarks/ledger/<run_id>.json, manifest perf_index/decision/accuracy agreeing with the row). No engine bytes; the gate bar 1.03 is unreachable by construction, so the change stays on the branch.",
+  "notes": "8 proposals received; TL approved rel-224801 over ver-224801 (A17 accuracy file) and pfs-224801 (gate workload identity). Red-first 5 failed/2 passed -> 26 passed with tests/test_release_state.py; 187 adjacent release tests green; all 8 archived bundles already byte-consistent; live probe on this repo: versions/v008/ledger.jsonl perf_index -> 1.35 leaves the pristine verifier at exit 0 ok:true, and the patched verifier exits 1 naming the rewritten copy.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/224801/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": null,
+    "git_commit": "360b88b",
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

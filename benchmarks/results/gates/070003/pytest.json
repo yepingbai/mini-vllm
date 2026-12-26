@@ -1,0 +1,11 @@
+{
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "result": "772 passed, 1 warning in 20.81s",
+ "passed": 772,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 767,
+ "delta": 5,
+ "note": "Re-run on the merged prerelease tree after the 070003 ledger row landed: the module's whole-archive pin asserts the real gate archive has no unbaselined error, which is only true once this cycle's own evidence (no_gate.json + pytest.json + ledger row) is complete."
+}

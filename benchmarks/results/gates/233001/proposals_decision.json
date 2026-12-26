@@ -1,0 +1,55 @@
+{
+ "approved_proposal": "a bundle's stored ratio must be the ratio of its own two numbers",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "2b52d2f",
+ "branch": "bench-dev-improved-233001-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "README.md",
+  "tests/test_check_evidence_bundle_ratio.py",
+  "benchmarks/results/gates/233001/proposals_decision.json",
+  "benchmarks/results/gates/233001/pytest.json",
+  "benchmarks/results/gates/233001/no_gate.json",
+  ".orchestrator/proposals/233001/",
+  "benchmarks/ledger/233001.json"
+ ],
+ "cycle": "233001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: every bundle ratio re-derived from its own pair -- 33 ratios, 33 holding, 0 contradicted.",
+ "one_variable": "whether a bundle's stored ratio is the ratio of its own pair: versions/vNNN/manifest.json keeps baseline, candidate and ratio per case, and every reader of ratio_vs_baseline compares one declaration with another (A13 binds csv to manifest, the payload arm binds both to the ledger), so nothing divides the numbers; a retyped ratio or a direction flip agrees with itself everywhere while claiming a speedup the pair does not show. The arm recomputes candidate/baseline for throughput and baseline/candidate for prefill latency; 33 ratios read, 33 re-derived, 0 contradicted; 8 tests; no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "233001-bundle-ratio-arithmetic",
+  "approved_round": "release-safety",
+  "filed": [
+   "233001-bundle-ratio-arithmetic"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "the two records of one decision: landed in 232002-r2 as A124.",
+   "test_suite note arithmetic vs its row: landed in 231001 as A123.",
+   "the pytest.json raw line vs its own tallies: landed in 230001-r2 as A122.",
+   "pytest baseline chaining to the previous cycle's passed: measured, the archive does not chain (285 of 322 breaks), so no invariant exists.",
+   "a row's proposals.approved id appearing in its proposals.filed list: measured, two historical rows approve an id filed elsewhere (151003, 152040), so the form is not universal.",
+   "PERF_TREND.md, its summary line and the dashboard: already re-derived by A23/A13/A87."
+  ],
+  "record": "benchmarks/results/gates/233001/proposals_decision.json"
+ },
+ "reason": "whether a bundle's stored ratio is the ratio of its own pair: versions/vNNN/manifest.json keeps baseline, candidate and ratio per case, and every reader of ratio_vs_baseline compares one declaration with another (A13 binds csv to manifest, the payload arm binds both to the ledger), so nothing divides the numbers; a retyped ratio or a direction flip agrees with itself everywhere while claiming a speedup the pair does not show. The arm recomputes candidate/baseline for throughput and baseline/candidate for prefill latency; 33 ratios read, 33 re-derived, 0 contradicted; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/233001/pytest.json",
+  "baseline": 2216,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-233001-agent1 with the bundle-ratio arm in place (2224 = 2216 baseline, which already carries A77-A124, + 8 new tests).",
+  "passed": 2224,
+  "raw": "2224 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched scripts/check_evidence.py and one new test file; the only other edit is one README number, which A119 requires to follow the collected count. git status --porcelain otherwise shows this cycle's gate artifacts, the ledger row and the gitignored proposal dir. No engine, gate, golden case or benchmark harness file was written.",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,20 @@
+{
+ "approved": {
+  "cycle": "092332",
+  "id": "092332-ledger-proposal-binding",
+  "note": "release-safety 修复：record_ledger.py 在写入前把 --proposal-id 绑到 gates/<run_id>/proposals_decision.json 的 approved.id（镜像 A17 的 exact-or-legacy-prefix 规则），不一致即 refuse 并 exit 1；账本 append-only，坏行不可撤回，所以只能在写入侧拦。+38 行 + 4 条新测试",
+  "landed": {
+   "files": [
+    "scripts/record_ledger.py",
+    "tests/test_record_ledger_proposal_binding.py"
+   ]
+  }
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "approved_count": 1,
+ "deferred": 4,
+ "refuted": 2,
+ "recorded": 1,
+ "note_extra": "1 approved + 4 deferred + 2 refuted + 1 recorded = 8 filed（与 proposals.json 的 8 条逐条对账）。deferred 四条都是 ready 但本轮不批准的变量：config 钳位告警（w2，重提）、max_num_batched_tokens 非正值拒绝（w6）、A243 打开 timed_path_proof 见证（w4）、PERF_TREND 的「8 版」字面量（w3，第三次重提）。refuted 两条是两条车道的干净负结果（Location 改写无可达生产者、真实 BPE 流式 detokenizer 无缺陷）。recorded 一条是 w8 对 082327 的独立复核，给五处 §7.312 订正与五项新发现，已记入 runbook §7.313.J（§7.312 原文不改）。"
+}

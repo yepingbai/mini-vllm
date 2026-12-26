@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "213002-r2-main-touched-record",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "300c91bc",
+ "branch": "bench-dev-improved-213002-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_main_touched_record.py",
+  "README.md",
+  "benchmarks/results/gates/213002-r2/no_gate.json",
+  "benchmarks/results/gates/213002-r2/pytest.json",
+  "benchmarks/results/gates/213002-r2/proposals_decision.json"
+ ],
+ "cycle": "213002-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A248, which requires every gate record publishing main_touched to swear false; no timed path is touched",
+ "one_variable": "main-touched-record",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/213002-r2/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/213002-r2/pytest.json",
+  "baseline": 3565,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A248",
+  "passed": true,
+  "raw": "3579 passed, 1 warning in 201.20s (0:03:21)"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and this gate dir only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

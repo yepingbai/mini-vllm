@@ -1,0 +1,23 @@
+{
+  "baseline": {
+    "files": 475,
+    "passed": 7356
+  },
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope052530.txt)",
+  "cycle": "052530",
+  "failed": 0,
+  "files": 476,
+  "new_tests": 13,
+  "passed": 7369,
+  "recorded_at": "2026-12-26T05:37:46+08:00",
+  "scope": "the 475 files the previous round ran plus tests/test_check_release_state_untouched_intersection.py",
+  "suite_size": 7369,
+  "published": {
+    "final_head": "34ed9be142835a6a25da899cc92b8500687adb78",
+    "final_tree": "51110bb5c34ee74a72b4c6380c0ca549a36ffa45",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-052530-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "run_id": "144001",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-144001-agent1",
+  "base_sha": "856371bebaced7d1102efc7a62c1d4a72df1745f",
+  "generated_at": "2026-11-30T15:22:00+08:00",
+  "gate_invoked": false,
+  "reason": "No perf variable: all four lanes are structurally closed (attention 1.0278 door #1 with no second bit-exact lever >=1.06 after attn-143; scheduling 1.0081 door #11; linear 1.0074 null; memory 1.0167, where deleting the ENTIRE per-step KV movement was 18.16 ms of 128.2 ms -> case 1.165 -> index 1.052 < the 1.06 single-case bar, so no subset can pass). One perf variable per round cannot clear perf_index >= 1.03, so per the escape clause this round records the reason instead of burning gate time.",
+  "loadavg_during_lanes": "8 read-only lanes on a shared box; no timing claim is made and the round is gate-inert.",
+  "proposal_lanes": [
+    {
+      "id": "meth-144",
+      "lane": "methodology",
+      "verdict": "accepted"
+    },
+    {
+      "id": "mem-144",
+      "lane": "memory",
+      "verdict": "deferred, highest priority"
+    },
+    {
+      "id": "samp-144",
+      "lane": "sampling",
+      "verdict": "deferred"
+    },
+    {
+      "id": "lin-144",
+      "lane": "linear",
+      "verdict": "deferred"
+    },
+    {
+      "id": "rel-144",
+      "lane": "release",
+      "verdict": "deferred"
+    },
+    {
+      "id": "corr-144",
+      "lane": "correctness",
+      "verdict": "pending at commit"
+    },
+    {
+      "id": "sched-144",
+      "lane": "scheduling",
+      "verdict": "pending at commit"
+    },
+    {
+      "id": "attn-144",
+      "lane": "attention",
+      "verdict": "no-proposal, door text supplied"
+    }
+  ],
+  "accepted_change": {
+    "proposal": "meth-144",
+    "summary": "Persist the gate's acceptance function and provenance alongside its measurement. comparison.json config now echoes min_perf_index, max_cv, sentinel_min_ratio, sentinel_max_cv, floors (CASE_FLOORS), consistency{enabled,rule,threshold}, burn_in, cooldown, golden, accuracy; a new provenance block records argv, gate_script_sha256, python_version, torch_version, platform, cpu_count. record_ledger.py entries now carry kind, config, rounds, model{path,sha256} and gate_artifact (the --comparison path), so the ledger <-> evidence join is explicit.",
+    "why": "The gate recorded its measurement but not the rule that judged it. Ledger 011820 is an ACCEPTED cycle whose decode_b8 CVs are 0.128/0.115 against the 0.08 default; it passes only because decode_b8 was a --sentinel-cases declaration that survives nowhere but a sentence of free-form prose. 023005's prose cites the all-rounds rule while the implemented median rule passed (1.0515) and failure_reasons holds only the CV breach. 23/59 entries record G4_reproducibility=true with metrics=null. None of this is repairable retroactively (the ledger is append-only), but every future entry is now auditable from the artifact alone.",
+    "write_only": "decide() and its signature are untouched, so no verdict can change; it is pure artifact enrichment (meth-144: 'the recorder is write-only, gate_inert').",
+    "files": {
+      "scripts/run_gate.py": "CASE_FLOORS + CONSISTENCY_RULE/CONSISTENCY_THRESHOLD module constants; decide() now reads floors = CASE_FLOORS so the recorded table is the applied table; config block extended; provenance block added after loadavg; _torch_version() helper (import deferred so run_gate never needs torch at module load).",
+      "scripts/record_ledger.py": "entry gains kind, config, rounds, model{path,sha256}, gate_artifact.",
+      "tests/test_gate_provenance.py": "new, 4 tests: config echoes every decide() parameter; provenance keys present; decide() applies the recorded CASE_FLOORS; a synthetic gate_comparison round-trips through record_ledger.py --out-dir and the entry carries kind/config/rounds/model/gate_artifact."
+    },
+    "hashes": {
+      "scripts/run_gate.py": "e05e64c3b9e07589c9a59f87149c57693d50a20085addae41f1c533ad8f498ca",
+      "scripts/record_ledger.py": "b124dca713cb0acc2536c18aa5424d3968ee6dd6d03304f607b05c4da9e9cc29",
+      "tests/test_gate_provenance.py": "68cf9c61c99bb2d3e0e7a390bff7cc14252abc507fc0e2c82d81dba759c5185c"
+    }
+  },
+  "docs_errata": [
+    "RELEASE_STANDARD.md: the gate-parameter recording contract is now stated where the acceptance rule lives (thresholds + provenance in comparison.json; kind/config/rounds/model/gate_artifact in the ledger).",
+    "README.md, TEAM_PROTOCOL.md, SCHEDULED_CYCLE_PROMPT.md: suite count 375 -> 379."
+  ],
+  "deferred_with_plan": [
+    "mem-144 (NEXT ROUND, fully specified): (a) mini_vllm/config.py after max_model_len resolution: min_blocks = ceil(max_model_len/kvcache_block_size); if 0 < num_kvcache_blocks < min_blocks raise ValueError naming both remedies (the 0 < guard preserves the auto-size sentinel, and the rule must NOT be multiplied by max_num_seqs or it rejects tests/test_benchmarks.py's 128 blocks/32 seqs and build_llm's 64 blocks). (b) mini_vllm/engine/model_runner.py allocate_kv_cache: same predicate AFTER auto-size, as a memory-reality backstop, raising instead of clamping upward. (c) mini_vllm/engine/llm_engine.py add_request: len(prompt) >= max_model_len -> ValueError with the api_server message shape (must stay defense-in-depth; the API guards are the only ones that can emit a real 400 before SSE headers are committed). (d) scheduler.py: delete the provably dead allow_retry retry (line 113 implies self.running is empty), reword :120 to report num_total_blocks, keep the 'KV cache is too small' prefix that tests/test_scheduler.py:259 matches. (e) rewrite tests/test_engine_e2e.py:190-200 (the ONLY existing test that breaks) into a startup-ValueError assertion plus a Scheduler-level test of the :118-125 defensive path. Do NOT put the check in Scheduler.__init__: four tests deliberately over-subscribe the pool, and LLMEngine loads weights before Scheduler exists. Residual, optional follow-up: async_engine.py:157-159 still swallows any step-loop exception and kills the thread, so later requests hang -- a _fatal flag would degrade that to a clear error.",
+    "samp-144: min_tokens is enforced after the draw, not before it. The sampler never sees it (grep: 1 hit in engine code, scheduler.py:144; 0 in sampler.py), so an EOS or stop_token_ids token drawn inside the window is appended by scheduler.py:165 (before the :166 gate), stays in completion_token_ids, is fed back as context, and burns a min_tokens slot -- min_tokens=6 with EOS every step gives [7,1,1,1,1,1], and skip_special_tokens=false renders '<|im_end|>' mid-answer. Validated prototype at /tmp/samp144/repo: _apply_token_bans(logits, ids, mask) applied BEFORE the greedy.all() short-circuit, plus an additive prepare_bans(seqs) in model_runner that returns (None,None) when no row is inside its window; 68 tensor tests pass, bite deletion of the single ban line fails exactly 2.",
+    "lin-144: mini_vllm/utils/loader.py (not models/loader.py) tracks completeness per PARAMETER, not per (parameter, shard): loaded.add(param_name) at :41 means the first arriving shard certifies a whole fused qkv/gate_up parameter, so a checkpoint missing v_proj or up_proj loads silently and leaves torch.empty garbage (~8.17e-39, not necessarily NaN) in the untouched rows. The substring rewrite at :36-38 also turns a checkpoint key 'gate_up_proj.weight' into 'gate_gate_up_proj' (AttributeError, loud). Fix: invert packed_modules_mapping to expected arrivals keyed on the fused name (3 for qkv, 2 for gate_up, TP-independent because every rank reads the same split tensors), match the module path component by EXACT equality (endswith is unsafe: 'gate_up_proj.weight'.endswith('up_proj.weight') is True), accumulate shard ids and compare SETS so duplicates are rejected, raise on 0 < |arrived| < |expected|, keep the existing warning for zero-arrival. New tests/test_loader_shard_accounting.py, 6 tests; no existing test imports load_model, so nothing breaks.",
+    "rel-144: check_release_state.py must assert dashboard.json['git']['head_sha'] is an ANCESTOR of origin/prerelease (never equality: the dashboard is one commit behind by construction, currently 0b7dcbfb vs tip 856371b). Precedent is live: commit cafb9fb published {'branch': 'bench-dev-improved-141216-agent1', 'head_sha': '377fa8ae'}, which exists as a commit but is not an ancestor. Use rev-parse --disambiguate (NOT --verify --quiet, which returns rc=1 for both ambiguous and missing) plus cat-file -t to reject trees, and fail closed on shallow clones with an --unshallow hint. Check BOTH the working-tree dashboard and <ref>:...dashboard.json. Also rewrite CYCLE_RUNBOOK.md 152-160 (record_ledger -> publish -> gate_registry -> one commit -> push -> check_release_state), and note prelease_publish.py's docstring wrongly claims it runs cycle_guard. 10 new tests on the existing 12-test fixture.",
+    "attn-144 (no proposal, ready to paste): CLOSED_DOORS door #14 -- the b8 step is fully accounted (1699 ATen ops, 1615 allocations, 3023.6 MB read, 339.5 MB written; KV payload only 1.84 MB while the paged gather costs 293.6 MB read + 293.6 MB write = 587.2 MB / 12.83 ms = 45.8 GB/s, and SDPA re-reads the same 293.6 MB at 57.5 GB/s = 92% of the wall). Single-case pass needs 10.877 ms; only the gather block is large enough, and its one bit-exact implementation measured 10.10 ms (index 1.0277-1.0295) -- a 0.78 ms gap = 0.61% of the step = 0.35 sigma of the A/A null, so #1 must be reopened by a NEW paired measurement, not by arithmetic. Store 5.33 ms (1.0143), SDPA 5.11 (1.0137) and the residual bucket 5.94 (1.0159) are each below 1.03 even if fully deleted. #1 x #10 would be about 1.036 but is a two-variable combo violating OPTIMIZATION_CHARTER section 5 and washing #10's ceiling into a #1 reopen; if ever attempted it needs its own declared two-variable proposal that beats both row values, and the reopen rule should gain 'may not stack another closed door's gain'."
+  ]
+}

@@ -1,0 +1,42 @@
+{
+ "run_id": "225430",
+ "cycle": "225430",
+ "branch": "bench-dev-improved-225430-agent1",
+ "base_sha": "9c89575f",
+ "proposals": [
+  {
+   "id": "row-run-id-names-its-file",
+   "title": "a ledger row's run_id must name the file it lives in",
+   "status": "approved",
+   "variable": "the ledger row's run_id against its own filename stem",
+   "census": "1417 ledger files, 1417 state a run_id, 0 state a non-string, 0 disagree with their filename",
+   "rule": "for every benchmarks/ledger/*.json that is an object stating a string run_id, that run_id must equal the filename stem",
+   "risk": "none measurable: the population is already unanimous at construction time",
+   "why": "a row IS the round; filing it under a name other than its own run_id means every by-id lookup and every dashboard join silently misses it"
+  },
+  {
+   "id": "artifact-branch-vs-run-name",
+   "title": "the branch field must name the round it was measured in",
+   "status": "rejected",
+   "measured": true,
+   "census": "2152 artifacts state a branch; 8 exceptions: 023003, 102101, 143001-r2, 113627 (=prerelease)",
+   "why_rejected": "2152 stated, 8 measured exceptions that cannot be fixed without rewriting historical artifacts; any arm would need a grandfather set of 8 for a property that is aesthetic (the branch is documentation, not a join key). Rejected in favour of the row/file identity, whose population is unanimous."
+  },
+  {
+   "id": "proposals-status-vs-decision",
+   "title": "proposals.json status must agree with the decision file's classification",
+   "status": "rejected",
+   "measured": true,
+   "census": "72 proposal directories, 0 disagreements",
+   "why_rejected": "clean but the population is 72 and the relation is a subset of the id-membership arm already in the checker; a second arm over 72 documents adds a rule without adding coverage."
+  },
+  {
+   "id": "perf-gate",
+   "title": "raise the pooled perf index above the 1.03 bar",
+   "status": "rejected",
+   "measured": true,
+   "census": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+   "why_rejected": "the perf route is measured closed for this model on this host; no lever remains that moves the index without a gate-clause change, which the protocol forbids."
+  }
+ ]
+}

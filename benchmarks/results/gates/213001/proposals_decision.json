@@ -1,0 +1,43 @@
+{
+ "approved": {
+  "id": "213001-index-cv-reason-cells",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "1 table considered, 424 rows, 1272 cells re-derived (max CV + both reason renderings), 1272 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_index_cv_reason.py"
+   ],
+   "predicate": "the table's max-CV cell must equal max over cases of max(baseline CV, candidate CV) at 1dp percent (or —), and its reason cell body/title must equal reason[:150]+… and the full reason after unescaping",
+   "tests_added": 6
+  },
+  "single_variable": "whether the cycle table's max-CV cell and its two reason renderings are recomputed from the ledger row, or trusted as text the reader can only read back",
+  "tl_approval": "approved as the cycle's single construction; additive on the archive (1272/1272), one code, and it empties the last two unbound cells of the table A29/A30 opened.",
+  "why": "max CV is a cross-case max no metric block holds, and the reason is the cycle's argument restated; neither had a witness."
+ },
+ "base_sha": "9341559",
+ "branch": "bench-dev-improved-213001-agent1",
+ "carried": {
+  "reason-slots-vacuous-today": "every archived row stores reason as \"\" (the text lives in notes), so the two reason slots bind vacuously until a row fills one; the max-CV slot carries signal today.",
+  "index-sha-cell-unbound": "index.html's publish-commit cell stays unbound by design; its witness is git, not the archive.",
+  "index-heat-body-unbound": "the heat table's coloured ratio cells and decision dots stay unparsed; A28 binds the axis, not the palette.",
+  "accepted-rederived-not-bound": "dashboard.json's per-row 'cumulative' chain and its accepted/pending classification stay unbound rather than duplicating make_dashboard's re-derivation.",
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive.",
+  "unread-board-body": "dashboard.html's per-case panels and charts stay unparsed (A13 badge+vcard, A21 six cells).",
+  "unread-trend-prose": "A23 binds the summary block and every table row; the report's prose sections above the table are not parsed."
+ },
+ "cycle": "213001",
+ "filed": [
+  "213001-index-cv-reason-cells"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "213001",
+ "tl_signoff": "agent1 (TL)"
+}

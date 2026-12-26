@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "022005",
+  "id": "bench-cpu-tier-accounting",
+  "note": "写 §7.188：bench_cpu 的 10 族/3 tier 映射、每族采样点数、reps 归属，以及归档 summary.csv 与 env.json 分属不同调用"
+ },
+ "filed": [
+  "bench-cpu-tier-accounting",
+  "bench-cpu-tier-accounting-w2",
+  "bench-cpu-tier-accounting-w3",
+  "bench-cpu-tier-accounting-w4",
+  "bench-cpu-tier-accounting-w5",
+  "bench-cpu-tier-accounting-w6",
+  "bench-cpu-tier-accounting-w7",
+  "bench-cpu-tier-accounting-w8"
+ ],
+ "record": "benchmarks/results/gates/022005/proposals.json",
+ "refuted": [
+  "bench-cpu-tier-accounting-w2",
+  "bench-cpu-tier-accounting-w3",
+  "bench-cpu-tier-accounting-w4",
+  "bench-cpu-tier-accounting-w5",
+  "bench-cpu-tier-accounting-w6",
+  "bench-cpu-tier-accounting-w7",
+  "bench-cpu-tier-accounting-w8"
+ ]
+}

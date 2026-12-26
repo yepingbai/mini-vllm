@@ -1,0 +1,28 @@
+{
+ "id": "143347-r8",
+ "lane": "release-state",
+ "kind": "no_admissible",
+ "variable": null,
+ "bit_exact": "n/a",
+ "measurements": {
+  "ledger_rows": 1341,
+  "registry_rows": 1341,
+  "dashboard_index_rows": 1341,
+  "void_green_squares": 23,
+  "release_checks_exit": [
+   0,
+   0
+  ],
+  "changed_files": 0,
+  "a329_tip": "81493983",
+  "a327_tip": "88722ee5"
+ },
+ "bound": "Registry, ledger and dashboard index agree at 1341 rows, the 23 void green squares are unchanged, gate_registry and prelease_publish both exit 0 and no historical artifact is modified, so a record-only landing is clean. Two branch debts stay parked and non-ancestral: A329 (bench-dev-improved-123951-agent1, tip 81493983) and A327 (bench-dev-improved-101334-agent1, tip 88722ee5) can only be cherry-picked into the first round that clears 1.03, and 123951's single expected A50 changed-file-missing WARN stays unsilenced.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "Verifies the landing target rather than proposing anything.",
+ "evidence": [
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "scripts/prelease_publish.py"
+ ]
+}

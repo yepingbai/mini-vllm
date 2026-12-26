@@ -1,0 +1,32 @@
+{
+ "run_id": "201705",
+ "agent": "agent1",
+ "base_sha": "c5885577639069e5ff54f125f6c57dac7850eb8c",
+ "proposals": [
+  {
+   "id": "201705-reader-gate-primary-rate",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the primary throughput a ledger row files must be the one its gate printed",
+   "why": "perf_index is recomputed from the row's primary_tok_s and the gate's own rate is checked only against its series, so the two published copies were never compared and a row can file a rate its gate never printed",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_primary_rate_is_the_rows_primary_rate.py"
+   ]
+  },
+  {
+   "id": "201705-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "201705-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

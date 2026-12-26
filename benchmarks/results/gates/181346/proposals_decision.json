@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "181346",
+    "id": "detokenizer-holdback-floor-stopid-ledger",
+    "note": "文档记录：stop 串保留窗口与冻结、min_tokens 从 floor 起搜、stop id 的 update 扣留 + finalize 按 reason 裁剪、半字符扣留与 _safe_prefix 的算术、已发文本改写后的重对齐与整体重解码回落"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

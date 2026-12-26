@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "run_id": "073056",
+  "created_at": "2026-12-13T08:08:12+0800",
+  "branch": "bench-dev-improved-073056-agent1",
+  "proposal_id": "laneH-073056-threads-stated-unparseable-refusal",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:laneH-073056-threads-stated-unparseable-refusal",
+  "tl_signoff": "APPROVED:laneH-073056-threads-stated-unparseable-refusal",
+  "decision": "rejected",
+  "reason": "本轮批准的唯一变量是写侧契约判定，不是性能变量：`scripts/version_snapshot.py` 的 `_contract()`（`:336`，改动在 `:361-380`）不再把「行里写了 `threads` 但写的不是正整数」洗成 8 再冻进版本目录。HEAD 上那三行是 `config = cycle.get(\"config\") if isinstance(...) else {}`、`threads = _num(config.get(\"threads\"))`、`if threads is not None: contract[\"threads\"] = int(threads)`，而 `_num()`（`:77`）的职责是「能读成数就读成数」：`\"abc\"`/`\"\"`/`null` 落成 `None` 并由字面量 8 兜底，`\"8\"`/`8.0` 落成 8，`true` 落成 **1**。于是 `_freeze_preconditions` 的正整数检查（`:681-690`）看到的永远是洗干净的 `int`——「行里说了 threads 但说的不是数」这件事不可能在那里被拒绝，它只拦得住 `0`/`-1` 这种洗干净了的坏值。改完之后：若 `config` 是 dict 且**有** `threads` 键，原始值用与读侧 A316 同一个谓词判定（先 `isinstance(raw, bool)`，再 `not isinstance(raw, int)`，再 `raw <= 0`），不合格抛 `BundleError` 并带 `run_id` 与 `repr(raw)`；缺席（v001–v007 的 7 条源行 `config == null`）仍回落字面量 8，`config` 非 dict 仍不是陈述、直接跳过。抛点在 `versions/<vNNN>/` 与 `.tmp-*` 的任何落盘之前（集成测试断言拒绝后目录里没有新增 `v*`、没有 `.tmp-*`、`index.json` 字节不变）。`scripts/version_snapshot.py` 与 `tests/` 都不在 TIMED 集合（`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`）内，按口径不需要门禁，所以 `perf_index` 记 1.0、`kind` 记 `no_gate`、不新增版本快照。\n\n实测（本轮自己跑的，不是 carried）：真实归档全量扫 **1196 行、71 行写了 `threads`、71 行都是 `int 8`、0 行会被拒**，11/11 冻结 bundle 的 `contract.threads` 都是 8（提案里「11 份 bundle 中有人的 threads 不是 8」这个前提是错的，实测全部是 8，但结论不受影响：本轮改的是未来的写侧，不是修历史）。所以自检仍是 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 491`、`RESULT: PASS`，`config-provenance: 1196 / 71 / 67 / 67 / 4` 与 `config-threads: 1196 / 71 / 71 / 0` 与上一轮发布后逐位相同——读侧计数不会因为写侧谓词变化而移动一格。新增 `tests/test_version_snapshot_contract_threads_stated.py`（181 行、17 个节点：`\"abc\"`/`\"\"`/`\" 8 \"`/`\"8\"`、`8.0`/`0.5`、`None`、`True`/`False`、`0`/`-1`/`-8`、缺席→8、非 dict→8、合法 `4`/`8` 照抄、拒绝不留痕、真实档案 sweep 断言 `stating >= 71` 且 `refused == []`）；`tests/test_version_snapshot_contract_usability.py` 只改散文、断言一条没动。自普查位移只来自新增的字符串与测试调用：`host-path 14017→14022`（10 个脚本不变）、`call-signature 11564→11584`（文件 494→495）、`id-citation 1811` / `definition-shadow 800` / `dead-statement 6697` / `regex-literal 271` / `doc-cli-flags [584,727,12]` 全部不变。\n\n本轮五条性能 lane 全部用自己的实测上界关到 1.03 以下，所以没有性能变量：(1) laneA scheduler/batching —— 按门禁口径在进程内给真实引擎打点，整块（`schedule` 0.0112/0.0186 ms、`postprocess` 0.0137/0.0271、`plan_kv_mirror`、`prepare_decode`、`prepare_sample`、seeds、bans 与 `run()` 残差）在 b1 只占 0.2285 ms / 70.33 ms = 0.325%、b8 0.3687 ms / 104.81 ms = 0.352%，全部归零 `r_b1 = 1.00326`/`r_b8 = 1.00353` ⇒ `index ≤ 1.00226`（gate 基线口径 1.00250），唯一可施工的 staging 缓冲 21–25 µs/step（1.00020）；(2) laneB attention/KV —— attention 占 b8 7.72 ms / 99.50 ms = 7.8%，唯一可施工变量（SDPA 操作数 contiguous）是**负的**（读侧 151.7→122.2 µs/层，但拷贝 58.8 µs，b8 净 **+0.82 ms/step** 更慢），带宽恒等式 263 MB / 4.25 ms = 62 GB/s 说明它已在必须读的字节的带宽水平上，零成本（不可能）才 1.0455、最好读侧改法 1.0038；(3) laneC LM-head panel —— 纯读地板 9.008 ms（69.1 GB/s），b1 4 panels 10.823 ms = 83.2% 地板、8 panels 9.048 ms = 99.6%，真实可回收 1.775 ms ⇒ `r_b1 = 1.0288` ⇒ `index 1.0095`（绝对 1.0097），b8 的 M=8 fp32 GEMM 平台只有 175.1 GFLOP/s（地板 14.216 ms）证明 8 panels 在 b8 更慢，族天花板 1.0247；(4) laneD decode 分配 —— 每 step 1533/1564 次 alloc+free = 0.54/0.55 ms，整块白送 `index ≤ 1.0049`，边际分配成本实测 0.324–0.387 µs（上一轮引用的 2.7 µs 来自 prefill 尺寸无关段，属口径错误，本轮更正），唯一可施工的 RMSNorm scratch hoist ≤1.002；(5) laneE greedy argmax 尾巴 —— tail 0.42–0.51 ms、sub-1% ⇒ `index ≤ 1.0040`，`torch.max(...).indices` 微改 1.00075。五条线的数字全是上界或负数，没有一份写成「实测收益」；最高的 1.0095 也低于 1.03 与 MDE 1.0382。两个读侧发现成立但排队：laneF 指出 `docs/ANALYSIS_ROUNDS_VS_REPEATS.md:26` 把估计量说成「逐轮中位」，真实口径是池化样本中位——重放 69 个归档 gate 逐位复现 headline（误差 0.0e+00），两个中心最大差 3.13pp（p90 2.51pp、21/69 超过 1pp），**3/69 会翻转 1.03 结论**（如 210135：1.0311 vs 0.9999），且 `docs/CYCLE_RUNBOOK.md:902` 自己记录「行级 perf_index 等于四轮值为中位」在 0/60 行成立；laneG 指出 A198 的 WARN 文案仍插值行内第一个 `scripts/<name>.py`（`:17593`），而谓词早已按 inline-code span 的 owner 判定，只动消息分支、不动谓词。laneH（写侧）是唯一被批准并施工的一项。",
+  "notes": "流程与实测披露（按发生顺序）。\n\n1) 八份只读提案在裁决前全部落盘（`dsh_output/073056/laneN/proposal.json`，mtime 07:35:02–07:43:20，见 `tl/decision.json` 的 `filed_clocks`；裁决 07:44:18）。裁决文件只写一次，此后没有再改任何提案；施工编辑晚于裁决时间。8 份全部 `gate_required: false`：5 份是性能 lane 的自我关闭（laneA–laneE），2 份是读侧发现（laneF 估计量文档、laneG A198 文案，均排队），1 份是写侧施工（laneH，批准）。TL 只批 `laneH-073056-threads-stated-unparseable-refusal`，其余 7 份的去向逐条写在 `tl/decision.json` 的 `not_approved_ids` / `verdicts`（5 条 `REJECTED_CLOSED`、2 条 `REJECTED_QUEUED`）。\n\n2) 施工只动一个函数里的一块：`scripts/version_snapshot.py`（+29/−9：`_contract()` 的 `if \"threads\" in config:` 原始值判定 + `BundleError`，文档串补一句「说了但不是正整数是拒绝而不是改写」，并把下游 `_freeze_preconditions` 里那段关于 `True` 的注释改成「`_contract` 不再把它洗成 1」的现值说法；谓词本体、`CONTRACT_KEYS`、`_num()`、字面量 8 默认都没改）、`tests/test_version_snapshot_contract_threads_stated.py`（+181/−0，17 个节点，新建文件）、`tests/test_version_snapshot_contract_usability.py`（+13/−10，只改散文：模块文档串与 `bool` 用例上方注释，断言一条没动）、`docs/CYCLE_RUNBOOK.md`（+132/−0，§7.367）。施工提交 `d9152bf3`（树 `3099eeb7`，提交后 `git status --porcelain` 为空，`main..d9152bf3` = 2296）。`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`，`mini_vllm/` 一个字节未动。\n\n3) 一处**顺带更正的口径**写在施工里而不是藏起来：`_freeze_preconditions` 那段注释原本说「`bool` 先判是因为 `True` 是 `int`；`_contract` 今天不可能产出它（`int(_num(True))` 已经是 `1`）」。本轮之后这句话成了假话——`_contract` 现在会拒绝 `True`，所以注释改成「`_contract` 不再把它洗成 1，这条 arm 是手写或旧 bundle 才会遇到的」，同时把「66 行写了 threads」更新为 71（并注明 §7.362 测的时候是 66）。只改注释，谓词与断言零改动。\n\n4) 谓词四个次序细节都钉了测试：bool 先于 int（`True`/`False` 是 `int` 子类）、缺席合法（v001–v007 依赖回落 8，7 条源行 `config == null`）、`config` 非 dict 不是陈述（A315/A316 规则，避免双重指控）、拒绝发生在写之前（集成测试合成 `run_id 999005` + `threads=\"8\"`，断言 `versions/` 无新增 `v*`、无 `.tmp-*`、`index.json` 字节不变）。第一次写那条合成用例时 `FileNotFoundError: versions/index.json`——因为从零构造的行不是「可绑定的未冻结 accepted 行」，`_contract` 根本没被调用；改成用真实 accepted 行做种再覆盖 `config.threads`，才真正走到拒绝分支。\n\n5) **两处瞬时警告，如实记、账本行落盘后应消失**：runbook 追加 §7.367 之后，自检多出 A114（本节引用 `gates/073056/`，但该目录还没写）与 A312（施工提交 `d9152bf3` 自报 cycle 073056，但账本还没有这一行），`WARNINGS 491 → 493`；这两条都是「证据还没落盘」的时序产物，不是新增缺陷。\n\n6) 本轮五条性能 lane 的数字全部是**上界或负数**，没有一条写成「实测收益」：laneA 删光 scheduler+batching 也只有 1.00226（gate 基线 1.00250）、可施工的 staging 只值 1.00020；laneB 的 contiguous 改法本身慢 +0.82 ms/step，62 GB/s 已经是 b8 每 step 必须读的 263 MB KV 的带宽水平；laneC 的 1.775 ms 是真实的、但 `index` 只到 1.0095、族天花板 1.0247；laneD 整块分配白送 ≤1.0049；laneE 整块 tail 白送 ≤1.0040、唯一微改 1.00075。laneD 顺带更正上一轮引用的 2.7 µs/次分配——那是 prefill 尺寸无关段的数字，decode 的边际分配实测 0.324–0.387 µs。\n\n7) laneF 的发现值得单独记一笔：`docs/ANALYSIS_ROUNDS_VS_REPEATS.md:26` 说 gate 的估计器是「一次 draw 内 rounds 轮 perf_index 的中位数」，而真实估计器是三个 case 比值的几何均值、每个比值的中心是全部 8 个样本的**池化**中位数（`run_gate.py:708-714` → `collect()`），这与 `RELEASE_STANDARD.md` §4.2 第 3 步和 A11 一致。重放 69 个归档 gate 逐位复现 headline（误差 0.0e+00），两个中心最大差 3.13pp、p90 2.51pp、均值 0.87pp、21/69 超过 1pp，**3/69 会翻转 1.03 结论**（210135：1.0311 vs 0.9999）；`docs/CYCLE_RUNBOOK.md:902` 自己记录「行级 perf_index 等于四轮中位」在 0/60 行成立。本轮不施工（一轮一变量），排下一轮第一顺位：纯文档 + 一张表。\n\n8) 门禁：本轮没有构建性能变量，`timed_path_proof.json` 里 `changed_paths` 与两个 timed tuple 的交集都为空，开了也测不到本轮任何一行；按 §7.364 之后的口径不开空门禁，`kind: no_gate`、`perf_index: 1.0`、`b8_tok_s` 明确标注 carried（仍取 015712 发布行的 78.76，本轮零计时用例）；版本仍是 v011（11 个快照），只有 accepted 行才会被冻结。\n\n9) 量测环境：8 个只读 worker 并发跑在同一台 32 核机器上（本轮 loadavg 2.8–3.8，比 051401 的 19–62 安静），微秒级计时用 1 线程、同进程配对中位/最小值，所以**比值与占比可用、绝对 ms 仍按上界读**。全量套件 {{SUITE}}、`FULL_SUITE_EXIT={{EXIT}}`，跑在干净的 `d9152bf3` 树上（跑之前 `benchmarks/results/gates/073056/` 尚未创建，§7.364.H 的自伤教训）。",
+  "kind": "no_gate",
+  "config": {
+    "device": "cpu",
+    "dtype": "float32",
+    "threads": 8,
+    "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "note": "本轮没有跑任何计时用例；实测都是 CPU 上的检查器扫描、版本写入与单测，与门禁口径一致（8 线程）。五条性能 lane 的微秒级计时用 1 线程、同进程配对中位/最小值，只用于比值。"
+  },
+  "provenance": {
+    "kind": "unavailable",
+    "why": "comparison carries config but no provenance object; no gate invocation was recorded to copy argv/script digest from"
+  },
+  "rounds": 0,
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/073056/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮五条性能 lane（scheduler/batching、attention/KV、LM-head linear、decode 分配、sampling/postprocess）全部用同进程实测把自己的上界算到 1.03 以下（最高 laneC 的 1.0095，laneB 1.0038、laneE 1.0040、laneD 1.0049、laneA 1.0025）；唯一批准的是非计时文件（scripts/version_snapshot.py）上的写侧契约判定，按 TIMED=('mini_vllm/','benchmarks/bench_gate.py','scripts/run_gate.py') 口径不需要门禁，perf_index 记 1.0、不新增版本。"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

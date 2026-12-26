@@ -1,0 +1,32 @@
+{
+ "id": "084039-y1",
+ "lane": "y1-a113-whole-token-id",
+ "verdict": "PROPOSABLE",
+ "hypothesis": "A113's citation patterns took the first six digits of whatever followed `ledger/`, `row ` or `cycle `, so a timestamp such as `cycle 20261130-113000` handed the arm `202611` as if it named a ledger row, and a seven-digit number was read as its first six. One artifact's prose already carries such a stamp; a `b8_basis` quoting one would report a provenance to a row that cannot exist, which is exactly the defect the arm exists to catch.",
+ "single_variable": "Where a cited row id ends: `(\\d{6})` becomes `(\\d{6})(?!\\d)` in the existence and provenance patterns, so an id is a whole token.",
+ "files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_basis_citations.py",
+  "README.md"
+ ],
+ "expected_effect": "A timestamp or a longer number stops being read as a truncated row id; no real citation changes.",
+ "risk": "Low: the lookahead only removes matches. Measured on the 1303-row archive: 800 -> 801 existence claims and 434 -> 512 provenance claims are the cycle that landed since the last round, not this edit, and the findings stay at 0.",
+ "test_plan": "Two new cases (a timestamp basis yields no citation; a seven-digit number is not a row) fail against the pre-change checker, then the file runs 16 passed. The archive scan must keep its WARN count.",
+ "ceiling_estimate": "perf_index_max 1.000 (validator only).",
+ "measurements": {
+  "existence_claims": 801,
+  "provenance_claims": 512,
+  "new_findings": 0,
+  "suite_cases_before": 14,
+  "suite_cases_after": 16,
+  "readme_count_after": 5277
+ },
+ "evidence": [
+  "scripts/check_evidence.py:11584-11597 (the three A113 patterns)",
+  "tests/test_check_evidence_basis_citations.py:175-196 (the two new cases)",
+  "probe: check_basis_citations over benchmarks/ledger -> [801, 801, 0, 512, 511, 0], 0 findings"
+ ],
+ "patch_sketch": "append (?!\\d) to the id group so the match ends where the number ends.",
+ "red_first": "Replayed against `git show <base>:scripts/check_evidence.py`: `test_a_timestamp_is_not_a_row_citation` and `test_a_longer_number_is_not_a_truncated_row_id` both fail (2 failed, 14 passed), because the old patterns read `202611` and `033005` out of them.",
+ "transcribed": false
+}

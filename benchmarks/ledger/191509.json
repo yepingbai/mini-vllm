@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "run_id": "191509",
+  "created_at": "2026-12-13T20:31:15+0800",
+  "branch": "bench-dev-improved-191509-agent1",
+  "proposal_id": "p-191509-lane-e-greedy-nonfinite-penalty-scrub",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:p-191509-lane-e-greedy-nonfinite-penalty-scrub",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "rejected on the performance bar (perf_index=0.97137 < 1.03), but this was a correctness round with no performance claim -- all eight lanes filed ceiling_index 1.0 -- and the reading is not attributable to the diff: the gate's own params (temperature 0.0, repetition_penalty 1.0 at bench_gate.py:152) hit the early return at sampler.py:51 before the clone/loop/scrub, the host carried loadavg 13.35, and 0.97137 is the lower edge of the archived A/A band 0.97-1.03 (prefill_512, the no-sampling control with 1.7% CV on both sides, reads 0.99378).  Accuracy 12/12 exact, suite green, branch kept unmerged.",
+  "notes": "A non-finite repetition penalty is legal in float64 and +inf after the runner's fp32 cast, and CTRL's rule then computes 0.0 * inf = NaN on a logit of exactly 0.0 at the penalised id.  NaN wins torch.argmax, and both the all-greedy short-circuit (sampler.py:151-153) and the mixed tail (:214) argmax before the file's only finiteness guard (:161, temperature>0 branch), so a greedy request with repetition_penalty=1e40 returned the very id the client asked to suppress -- reproduced on the parent commit: logits [[2.0, 0.0, 1.0]], penalised id 1, row becomes [[2.0, nan, 1.0]], argmax returns 1.  The scrub is placed where the NaN is made (inside the per-row patch, before the assignment), passes +inf/-inf through explicitly (the default nan_to_num would clamp them to +-float32 max and change the degenerate path's support set), and is an exact identity for every finite penalty.  Red first on the parent commit: 3 of the 7 new cases fail (test_infinite_penalty_leaves_no_nan_on_the_penalised_id, test_greedy_inf_penalty_zero_logit_does_not_return_penalised_id, test_mixed_batch_greedy_row_does_not_return_penalised_id) and the 4 identity/guard cases pass, which is what makes the red reading about the defect rather than about the test; the 73 pre-existing sampler tests are green before and after.  Trigger size is measure-zero and that is stated rather than hidden: only a logit of exactly 0.0 becomes NaN (positive logits clamp to 0.0, negative ones to -inf), so this is a reachable but narrow defect -- it was item 1 of §7.379.F, carried from 164343.  Suite: 4931 passed, 1 xfailed, 1 warning in 1245.47s (0:20:45) on 231d0c29b433ef764f463b936454309917973d69 (7 new cases).  Accuracy: 12/12 exact, token_agreement 1.0, mode exact, git_commit 231d0c29b433ef764f463b936454309917973d69.  Gate: perf_index 0.97137 over 4 rounds (0.978, 0.981, 0.975, 0.974) with 8 samples per side, duration_s 214.96, host loadavg 13.35/7.61/4.50.  Branch kept unmerged; prerelease and main untouched.",
+  "kind": "gate_comparison",
+  "config": {
+    "threads": 8,
+    "reps": 1,
+    "rounds": 4,
+    "order": "warm engines, ABBA x rounds, two passes with opposite start order",
+    "prefix_cache": false,
+    "cases": [
+      "decode_b8",
+      "decode_b1",
+      "prefill_512"
+    ],
+    "min_perf_index": 1.03,
+    "min_samples": 2,
+    "max_cv": 0.08,
+    "sentinel_min_ratio": 0.9,
+    "sentinel_max_cv": 0.2,
+    "floors": {
+      "decode_b1": 0.98,
+      "decode_b8": 0.98,
+      "prefill_512": 0.95
+    },
+    "consistency": {
+      "enforced": true,
+      "enabled": true,
+      "rule": "median",
+      "threshold": 1.0
+    },
+    "burn_in": 1,
+    "cooldown": 2.0,
+    "golden": "/data/home/lucasbai/code/mini-vllm/benchmarks/golden/golden.json",
+    "accuracy": true,
+    "sentinel_cases": []
+  },
+  "provenance": {
+    "argv": [
+      "/data/home/lucasbai/code/mini-vllm/scripts/run_gate.py",
+      "--baseline-ref",
+      "prerelease",
+      "--candidate-repo",
+      ".",
+      "--model",
+      "/data/home/lucasbai/models/Qwen3-0.6B",
+      "--reps",
+      "1",
+      "--rounds",
+      "4",
+      "--accuracy",
+      "--out",
+      "/tmp/gate_191509"
+    ],
+    "gate_script_sha256": "cd3846bf3e8e23bc5f0b04732b9e3b0d2f1fd26496a57b5ae0b27cd17a4fbb5e",
+    "python_version": "3.11.6",
+    "torch_version": "2.15.0+cpu",
+    "platform": "Linux-6.6.119-49.27.tl4.x86_64-x86_64-with-glibc2.38",
+    "cpu_count": 32,
+    "env_start": [
+      1.25244140625,
+      2.177734375,
+      2.41455078125
+    ],
+    "env_end": [
+      13.34619140625,
+      7.60595703125,
+      4.49755859375
+    ]
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "order": "ABBA",
+      "start_order": "baseline-first",
+      "decode_b8": 1.0347906066927621,
+      "decode_b1": 0.9024608784011678,
+      "prefill_512": 1.0008558616563128,
+      "perf_index": 0.9777266802182965
+    },
+    {
+      "round": 2,
+      "order": "BAAB",
+      "start_order": "baseline-first",
+      "decode_b8": 0.990403739406562,
+      "decode_b1": 0.9560558722356165,
+      "prefill_512": 0.998502977233495,
+      "perf_index": 0.9814804114474944
+    },
+    {
+      "round": 3,
+      "order": "ABBA",
+      "start_order": "candidate-first",
+      "decode_b8": 0.9409784056076044,
+      "decode_b1": 0.9791181389388803,
+      "prefill_512": 1.0054427191852966,
+      "perf_index": 0.9748190978656666
+    },
+    {
+      "round": 4,
+      "order": "BAAB",
+      "start_order": "candidate-first",
+      "decode_b8": 0.9763532363225321,
+      "decode_b1": 0.9732151538085604,
+      "prefill_512": 0.971854614124822,
+      "perf_index": 0.9738058471609675
+    }
+  ],
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b"
+  },
+  "gate_artifact": "benchmarks/results/gates/191509/comparison.json",
+  "perf_index": 0.9713700740860978,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "231d0c29b433ef764f463b936454309917973d69",
+    "branch": "bench-dev-improved-191509-agent1",
+    "dirty": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "77aca1edae2fbd26636d2d7825d006df39b9f63d",
+    "worktree": "/tmp/mini-vllm-baseline-jj1c55cu/repo"
+  },
+  "metrics": {
+    "decode_b8": {
+      "baseline": {
+        "out_tok_s": 33.03618083867049,
+        "decode_tok_s": 79.15618348529603,
+        "primary_tok_s": 79.15618348529603,
+        "primary_tok_s_values": [
+          74.62541329588704,
+          76.59856658040194,
+          81.40318502453833,
+          84.23961017087076,
+          81.06928708556839,
+          75.796028054116,
+          78.79689289713284,
+          79.5154740734592
+        ],
+        "primary_tok_s_cv": 0.03823134291854175,
+        "ttft_p50_ms": 2294.8037972673774,
+        "ttft_values": [
+          2323.4240766614676,
+          2252.6245918124914,
+          2266.183517873287,
+          2083.504093810916,
+          2804.574990645051,
+          2698.0917640030384,
+          2560.3249445557594,
+          2089.156271889806
+        ],
+        "ttft_cv": 0.10677205044700579,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 33.293996732290445,
+        "decode_tok_s": 77.67903042465505,
+        "primary_tok_s": 77.67903042465505,
+        "primary_tok_s_values": [
+          77.30711376057904,
+          79.17804012210007,
+          82.18172204119853,
+          81.87152172608995,
+          75.65583710336355,
+          71.95103703191104,
+          76.51784475288683,
+          78.05094708873105
+        ],
+        "primary_tok_s_cv": 0.040222839250043906,
+        "ttft_p50_ms": 2374.1948744282126,
+        "ttft_values": [
+          2607.764832675457,
+          2570.378290489316,
+          2333.6665276438,
+          2414.7232212126255,
+          2584.7884342074394,
+          2141.4806358516216,
+          2035.9301045536995,
+          2145.893407985568
+        ],
+        "ttft_cv": 0.08988005136123944,
+        "samples": 8
+      },
+      "ratio_tok_s": 0.9813387533910681
+    },
+    "decode_b1": {
+      "baseline": {
+        "out_tok_s": 12.149938137550436,
+        "decode_tok_s": 16.072502120167876,
+        "primary_tok_s": 16.072502120167876,
+        "primary_tok_s_values": [
+          16.62406836334259,
+          16.851743679007594,
+          15.545403985341755,
+          15.570636539951252,
+          16.574367700384496,
+          16.78072026886998,
+          14.884090841961557,
+          14.920003411286459
+        ],
+        "primary_tok_s_cv": 0.04875490080961062,
+        "ttft_p50_ms": 400.1826290041208,
+        "ttft_values": [
+          393.19449476897717,
+          417.61862114071846,
+          404.51240353286266,
+          331.6179867833853,
+          421.1318027228117,
+          398.64856004714966,
+          401.716697961092,
+          379.1569918394089
+        ],
+        "ttft_cv": 0.06721913482837284,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 11.412380233490929,
+        "decode_tok_s": 15.10530537046587,
+        "primary_tok_s": 15.10530537046587,
+        "primary_tok_s_values": [
+          14.829387041460743,
+          15.381223699470997,
+          14.195153683471883,
+          15.553519581455916,
+          16.152917645767836,
+          16.505654010831243,
+          14.51217493460495,
+          14.49362123819465
+        ],
+        "primary_tok_s_cv": 0.0514241402773948,
+        "ttft_p50_ms": 409.30811781436205,
+        "ttft_values": [
+          429.9260564148426,
+          356.28130100667477,
+          426.11221224069595,
+          400.22204257547855,
+          401.0175634175539,
+          409.9834989756346,
+          408.6327366530895,
+          414.8643799126148
+        ],
+        "ttft_cv": 0.0523254959999134,
+        "samples": 8
+      },
+      "ratio_tok_s": 0.9398228886535122
+    },
+    "prefill_512": {
+      "baseline": {
+        "out_tok_s": 1.097931591048423,
+        "decode_tok_s": null,
+        "primary_tok_s": 1.097931591048423,
+        "primary_tok_s_values": [
+          1.0716878549211424,
+          1.081960253430223,
+          1.0874320938427167,
+          1.1238251220303876,
+          1.1103286933618417,
+          1.0712695524120217,
+          1.1084310882541297,
+          1.115055064626664
+        ],
+        "primary_tok_s_cv": 0.017575811544649864,
+        "ttft_p50_ms": 910.8821656554937,
+        "ttft_values": [
+          933.1026747822762,
+          924.2433812469244,
+          919.5929318666458,
+          889.8139093071222,
+          900.6287530064583,
+          933.4668181836605,
+          902.1713994443417,
+          896.8117870390415
+        ],
+        "ttft_cv": 0.017588832385306345,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 1.0910471589202164,
+        "decode_tok_s": null,
+        "primary_tok_s": 1.0910471589202164,
+        "primary_tok_s_values": [
+          1.0579301752176067,
+          1.0982665465039188,
+          1.1079991614577858,
+          1.0993817300374507,
+          1.0819723225392164,
+          1.111188390504231,
+          1.077079389291025,
+          1.083827771336514
+        ],
+        "primary_tok_s_cv": 0.015309477943328497,
+        "ttft_p50_ms": 916.5855525061488,
+        "ttft_values": [
+          945.2372081577778,
+          910.520575940609,
+          902.522811666131,
+          909.5968138426542,
+          924.2337718605995,
+          899.9333698302507,
+          928.4320920705795,
+          922.6505290716887
+        ],
+        "ttft_cv": 0.015424473109289506,
+        "samples": 8
+      },
+      "ratio_ttft_base_over_candidate": 0.9937775728244235
+    }
+  },
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": "exact",
+    "git_commit": "231d0c29b433ef764f463b936454309917973d69",
+    "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+    "invalid_token_ids": []
+  },
+  "failure_reasons": [
+    "decode_b8.baseline.ttft_cv=0.107>0.08",
+    "decode_b8.candidate.ttft_cv=0.090>0.08",
+    "decode_b1_regressed:0.940",
+    "perf_index=0.971<1.03",
+    "rounds_not_consistent:0.978,0.981,0.975,0.974"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": false,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 214.95772206038237
+}

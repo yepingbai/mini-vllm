@@ -1,0 +1,50 @@
+{
+ "schema_version": 1,
+ "cycle": "112847",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:112847-c7",
+ "approved": {
+  "id": "112847-c7",
+  "approval": "APPROVED:112847-c7",
+  "why": "Three lanes (c1, c4, c7) independently filed the same defect, which is the strongest signal in the batch: `exit()` is irreversible -- it deletes `model_runner` -- yet the `_exited` flag it sets is read only by `exit()` itself, so `add_request()` accepts a request the engine can never serve. Measured damage: the request is accepted (WAITING, `finish_reason` None), the first `step()` charges 3 KV blocks and moves it to RUNNING, and only then dereferences the deleted runner (llm_engine.py:151) with a bare `AttributeError`; nothing ever deallocates, and `generate()` is refused forever by the idle guard because the dead engine is no longer idle. The fix is one predicate on one already-existing attribute, one file, no signature or call-site change, red before green (`3 failed, 1 passed` -> `4 passed`), and the timed path is `add_request`/`step` semantics, not a kernel, so no tok/s number can move. c7 is the filing used: it carries the fullest measured damage probe, the block-accounting invariant and a live-engine control.",
+  "landed": {
+   "files": [
+    "mini_vllm/engine/llm_engine.py",
+    "tests/test_engine_admission_after_exit.py",
+    "README.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "112847-c1",
+   "why": "Same single variable as the approved c7 (post-exit admission), filed independently and measured as well: `3 failed` -> `3 passed`, 94 passed on a 9-file set on both pristine and patched trees, guard cost 0.018 us per admission. Rejected only as a duplicate: one variable per round, and c7 carries the block-accounting assertion plus the live-engine control. Its scheduler fuzz result is kept in the record: 120 seeds x 90 steps, 0 invariant violations, which is why this lane did not file a scheduler fix."
+  },
+  {
+   "id": "112847-c2",
+   "why": "NO-PROPOSAL: the brief's b8 attention/KV budget is stale -- the gather half is already gone with the landed mirror (0 `_gather_cached`, 0 `_cache_view` calls in 420/420 layer-calls). Re-measured in situ, b8 spends 5.4 ms store + 8.1 ms SDPA of a 104.7 ms step; the only bit-exact survivor (head-major mirror layout) is 0.65-0.95 ms/step => r_b8 <= 1.009 => index <= 1.0031, and even erasing the entire KV write in all three cases caps at 1.0252, under the bar."
+  },
+  {
+   "id": "112847-c3",
+   "why": "NO-PROPOSAL: the last bit-exact knob in the linear lane (row-gated 8/16 head panels at rows==1) measures 1.35-1.51 ms of the 63.4 ms b1 step => index 1.007-1.008; applying 8 panels unconditionally turns b8's head from 16.0 to 31.2 ms. A perfect b1 linear still tops out at 1.016-1.025, and the b8 gap (34.1 GB/s against a 61.7 GB/s same-bytes wall) is a kernel efficiency problem that no panel count or layout closes."
+  },
+  {
+   "id": "112847-c4",
+   "why": "Same single variable as the approved c7, independently filed with a `2 failed, 1 passed` red and a measured 0.218 us guard; its green was simulated in-process rather than landed, so c7 is the filing used. Its allocator negative result is kept: 529 steps / 7 invariant families / 0 violations, so the defect is the ownership door, not the allocator core."
+  },
+  {
+   "id": "112847-c5",
+   "why": "NO-PROPOSAL: the detokenizer-table candidate is refuted. The 110549 idle guard keeps the table's key set equal to the call's own admissions, and `Sequence.counter` is a process-global monotonic counter never reset, so a duplicate or stale key is unreachable; 6 probes, 30 requests, 2120 ids, 0 mismatches. The one red it could force (a `trace` callback aborting mid-generate) needs a caller no shipped code has and loses a batch rather than emitting foreign text."
+  },
+  {
+   "id": "112847-c6",
+   "why": "filed, not this round: the published gate power table is a hand-copied second source for a deterministic artifact, and 3 of 17 cells are wrong at HEAD (the 1.000 row prints 0.003/0.000 where `gates/065005/gate_resolution.json` holds 0.0186/0.003, and two live docs print the null pass rate as 0.185, 9.9x high). A real red on current data, but it is doc-plus-checker work and this round has a code invariant on the table -- two variables in one commit is exactly what the protocol forbids."
+  },
+  {
+   "id": "112847-c8",
+   "why": "filed, not this round: A119 reads the README suite size once (`个测试`) and not the second copy (`README.md:284`: 509 modules / 5,253 cases against a tree holding 516 / 5,308). Extending the same arm to the `个 test_*.py` / `个用例` sentence is 0 -> 1 WARN on the uncorrected page, but this round already moves README for the collected count and a second variable in the same commit is out."
+  }
+ ],
+ "one_variable": "whether `LLMEngine.add_request()` refuses admission on an engine whose `exit()` has already run (it is terminal, so it says so at the door) -- or, like HEAD, accepts the request, lets the first `step()` charge 3 KV blocks and strand it RUNNING, and then dies with a bare `AttributeError` on the deleted `model_runner` while nothing ever returns those blocks.",
+ "note": "REJECTED as a performance round: no gate was run, so perf_index is parity by assumption (1.0) and B8 keeps the frozen v011 value. Three lanes converged on the exit-admission defect (c1/c4/c7) and one was approved; c6 and c8 stay filed for the next rounds, and c2/c3/c5 closed their candidates with numbers."
+}

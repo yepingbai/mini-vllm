@@ -1,0 +1,37 @@
+{
+ "index_copy_ms_per_call_vs_rows": {
+  "1": 0.0088,
+  "8": 0.0193,
+  "32": 0.0555,
+  "128": 0.112,
+  "1024": 0.3982
+ },
+ "index_copy_us_per_1024elem_row": {
+  "1": 8.788,
+  "8": 2.412,
+  "32": 1.736,
+  "128": 0.875,
+  "1024": 0.389
+ },
+ "store_ms_per_step_faithful": {
+  "b8_paged_store_faithful": 1.3083,
+  "b1_paged_store_faithful": 0.925,
+  "b8_mirror_store_faithful": 1.1745
+ },
+ "b1_sdpa_ms_per_step_28": {
+  "b1_sdpa_strided": 1.1953,
+  "b1_sdpa_contig": 0.9328,
+  "b1_contig_copy": 0.3658
+ },
+ "b1_sdpa_us_per_call": {
+  "b1_sdpa_strided": 42.69,
+  "b1_sdpa_contig": 33.313,
+  "b1_contig_copy": 13.065
+ },
+ "b8_sdpa_ms_per_step_28": {
+  "b8_sdpa_L144": 7.1425,
+  "b8_sdpa_L160": 7.7597
+ },
+ "prepare_decode_host_ms": 0.0305,
+ "b1_attention_block_ms_per_step": 4.229
+}

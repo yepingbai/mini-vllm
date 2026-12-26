@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "175129",
+    "id": "sampler-topk-topp-ban-contract-ledger",
+    "note": "文档记录：top-k 的值阈值+并列补足、top-p 的边界与单 token 核、重复惩罚正除负乘与三种短路、ban 在贪心短路之前、逐行 generator 的批次无关性、退化行在有限支撑集上的兜底"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

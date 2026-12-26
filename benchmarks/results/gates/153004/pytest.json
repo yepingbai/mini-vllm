@@ -1,0 +1,11 @@
+{
+ "baseline": 3117,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 12,
+ "note": "12 new tests for A214 (a snapshot manifest's case numbers must be its ledger numbers); the rest of the archive is unchanged.",
+ "passed": 3129,
+ "raw": "3129 passed, 1 warning",
+ "skipped": 0
+}

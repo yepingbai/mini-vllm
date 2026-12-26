@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "064003-dirty-flag-pairing",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "6d3597e",
+ "branch": "bench-dev-improved-064003-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/064003/proposals_decision.json",
+  "benchmarks/results/gates/064003/pytest.json",
+  "benchmarks/results/gates/064003/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_dirty_flag_pairing.py",
+  "README.md",
+  ".orchestrator/proposals/064003/",
+  "benchmarks/ledger/064003.json"
+ ],
+ "cycle": "064003",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A164 closes the last field of the identity block A162 pairs. All 69 gate directories that have both files state the same dirty flag, so the artifact and the row agree about whether the numbers belong to a commit (66 clean, 3 dirty, all rejected); 69 flag claims compared, 0 drifted. Next unowned surface seen while measuring: the 9 legacy comparisons whose provenance block is absent altogether.",
+ "one_variable": "one variable: a comparison's candidate.dirty must equal its ledger row's. A164 pairs the boolean the two records both carry for 'was the timed tree modified' -- the field A156 reads against the verdict and A162 skips because it pairs only strings. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "064003-dirty-flag-pairing",
+  "filed": [
+   "064003-dirty-flag-pairing"
+  ],
+  "record": "benchmarks/results/gates/064003/proposals_decision.json"
+ },
+ "reason": "one variable: a comparison's candidate.dirty must equal its ledger row's. A164 pairs the boolean the two records both carry for 'was the timed tree modified' -- the field A156 reads against the verdict and A162 skips because it pairs only strings. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/064003/pytest.json",
+  "baseline": 2543,
+  "delta": 10,
+  "failed": 0,
+  "note": "10 new tests for A164 (a comparison's dirty flag must match its ledger row); the rest of the archive is unchanged.",
+  "passed": 2553,
+  "raw": "PENDING"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_dirty_flag_pairing.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

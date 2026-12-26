@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "153002",
+  "id": "test-assertion-density",
+  "note": "release-safety 文件记录，无性能变量，decision=rejected / kind=no_gate"
+ },
+ "filed": [
+  "test-assertion-density",
+  "test-assertion-density-w2",
+  "test-assertion-density-w3",
+  "test-assertion-density-w4",
+  "test-assertion-density-w5",
+  "test-assertion-density-w6",
+  "test-assertion-density-w7",
+  "test-assertion-density-w8"
+ ],
+ "record": "benchmarks/results/gates/153002/no_gate.json",
+ "refuted": [
+  "test-assertion-density-w2",
+  "test-assertion-density-w3",
+  "test-assertion-density-w4",
+  "test-assertion-density-w5",
+  "test-assertion-density-w6",
+  "test-assertion-density-w7",
+  "test-assertion-density-w8"
+ ]
+}

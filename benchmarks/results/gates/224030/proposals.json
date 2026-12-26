@@ -1,0 +1,28 @@
+{
+ "run_id": "224030",
+ "agent": "agent1",
+ "base_sha": "3f40b73b56891f6a02736114dfec180ffa67aca1",
+ "proposals": [
+  {
+   "id": "224030-reader-version-index-echo",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the version index credits each version to its bundle's run",
+   "why": "the trend page places a release on the timeline by the index run id while the bundle states its own",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_index_echoes_manifest_run.py"
+   ]
+  },
+  {
+   "id": "224030-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "block table reuse across requests",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,57 @@
+{
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "rmsnorm-bf16-dtype-promotion",
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "b8_tok_s": 78.76,
+ "base_sha": "29e4a75c8ae047dea228d64b0bd53b9de0b1e7fa",
+ "baseline": null,
+ "branch": "bench-dev-improved-031002-r2-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/results/gates/031002-r2/no_gate.json",
+  "benchmarks/results/gates/031002-r2/proposals.json",
+  "benchmarks/results/gates/031002-r2/proposals_decision.json",
+  "benchmarks/results/gates/031002-r2/pytest.json",
+  "benchmarks/results/gates/031002-r2/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "031002-r2",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+ ],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "release-safety record: no perf lane is open; runbook §7.193 added",
+ "one_variable": "文档记录：RMSNorm 在 bf16 输入下返回 fp32（type promotion）及其乘法顺序代价",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": 8,
+ "reason": "release-safety record: no perf lane is open",
+ "rounds": 0,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/031002-r2/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning",
+  "suite_size": 4490
+ },
+ "timed_path_proof": "benchmarks/results/gates/031002-r2/timed_path_proof.json",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:rmsnorm-bf16-dtype-promotion",
+ "tl_approved": true,
+ "tl_proposal_id": "rmsnorm-bf16-dtype-promotion",
+ "tl_signoff": "SIGNED:031002-r2"
+}

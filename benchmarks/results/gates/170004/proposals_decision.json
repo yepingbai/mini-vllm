@@ -1,0 +1,39 @@
+{
+  "approved": {
+    "id": "170004-silence",
+    "kind": "release-safety",
+    "landed": {
+      "archive": "archive_proposal_mismatches() still returns exactly 151003",
+      "commit": "78df41e",
+      "files": [
+        "scripts/prelease_publish.py",
+        "tests/test_prelease_proposal_binding.py"
+      ],
+      "predicate": "decision file read in its own try: absent -> None; unparseable -> refusal naming path+error; non-object -> 'is not a decision record'; the row keeps the old tolerance",
+      "tests_added": 2
+    },
+    "single_variable": "does a present-but-unreadable proposals_decision.json refuse the publish, or silently satisfy the approval binding",
+    "tl_approval": "approved as the cycle's single construction; the lane showed the predicate's shared (OSError, ValueError) arm let a corrupt decision file pass, that the archive has no such file today (the pinned 151003 report is unchanged), and that 95 prelease-driving tests stay green.",
+    "why": "This is the same defect the release loaders and the evidence column each had: a file that is present but cannot be read counted as no objection. The approval record is the only thing a published row's proposal_id is checked against, so an unreadable one has to be a refusal, not a shrug -- and the ledger row's tolerance has to stay, because ledger_integrity owns that file."
+  },
+  "base_sha": "ca03be6",
+  "branch": "bench-dev-improved-170004-agent1",
+  "carried": {
+    "artifact-approval-prose": "no_gate.json's approved_proposal is free prose in 58 archived rows, so it cannot be compared to the row's proposal_id without a schema era; measured and dropped rather than guessed.",
+    "binding-belongs-in-check_evidence": "the sweep still reports through publish; the durable home is a check_evidence id with a legacy/modern split and a count contract over 396 rows.",
+    "full-candidate-sha": "the full candidate sha is not in the ledger at all (150001 candidate/baseline are null); adding branch_sha needs a schema decision and ledger_integrity's agreement, not a rushed field.",
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish.py's step 0 and left to check_evidence A15/A0; reopening it needs a refusal whose remedy is not record_ledger.",
+    "record-ledger-blank-proposal": "scripts/record_ledger.py:321 defaults --proposal-id to \"\", the source of 46 blank rows; empty cites nothing, so neither 0e nor the sweep fires on them.",
+    "tl-approval-wording": "the row's tl_approval is 'APPROVED:<id>' or prose in 266 archived rows and legitimately differs from proposal_id, so an intra-row comparison would be a false-positive machine."
+  },
+  "cycle": "170004",
+  "filed": [
+    "170004-silence"
+  ],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. The variable is the one branch 164007-r2/165004 left silent: a present-but-unreadable approval record. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "170004",
+  "tl_signoff": "agent1 (TL)"
+}

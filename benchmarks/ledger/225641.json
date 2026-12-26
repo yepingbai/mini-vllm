@@ -1,0 +1,76 @@
+{
+ "schema_version": 1,
+ "run_id": "225641",
+ "created_at": "2026-12-20T23:02:32+0800",
+ "branch": "bench-dev-improved-225641-agent1",
+ "proposal_id": "225641-reader-version-accepted-round",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:225641-reader-version-accepted-round",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "no perf claim: one read-only reader arm (a version snapshot comes from an accepted round), timed path untouched",
+ "notes": "TL approved 1 of 2 proposals (lane2 perf idea rejected: one variable per round). Pre-publish slice 153 files: 2205 passed / 0 failed in 306.55s. Construction cc16b808 landed 23:02:29, just inside the T+6 23:02:41 box.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/225641/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_unread_variable"
+ ],
+ "gates": {
+  "G0_scope": false,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "da231802ddfc12fedcebd23190d439ef7be95e08",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_version_bundle_is_an_accepted_round.py",
+  "benchmarks/results/gates/225641/proposals.json",
+  "benchmarks/results/gates/225641/proposals_decision.json",
+  "benchmarks/results/gates/225641/no_gate.json",
+  "benchmarks/results/gates/225641/pytest.json",
+  "benchmarks/ledger/225641.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "an eighty-second reader arm: a version snapshot's manifest and the ledger row it names must both record an accepted round. No timed file is read or written.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/225641/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope225641.txt)",
+  "passed": 2205,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": {
+   "passed": 2189,
+   "failed": 0
+  }
+ }
+}

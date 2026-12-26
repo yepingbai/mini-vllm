@@ -1,0 +1,68 @@
+{
+ "schema_version": 1,
+ "run_id": "042831",
+ "cycle": "042831",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-042831-agent1",
+ "base_sha": "5045f564040aed26af4af39d8b2d7e18b96bd060",
+ "tl_approval": "",
+ "tl_signoff": "REJECTED",
+ "approved": null,
+ "approved_proposal": null,
+ "filed": [],
+ "lane_count": 0,
+ "dispatched": 8,
+ "rejected": [],
+ "closed": [
+  {
+   "id": "042831-l1",
+   "lane": "hugepages-page-system",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "Mapping mode settles the file-mmap half outright: the loader copies every safetensors tensor into an anonymous parameter, and a warm mmap of model.safetensors reads at 33.0 GB/s, statistically identical to the anon buffer at 34.4 GB/s. The page-size half is measured null on the applied portion: THP is madvise-only, MADV_HUGEPAGE converted only 14-17% of the buffer, MADV_COLLAPSE failed with ENOMEM, and three interleaved reps give medians that are 1.8-2.9% *slower* with huge pages. Best case +2.85% on 51.55 ms = 1.43 ms, index 1.0143 against a bar of 8.62 ms. What is NOT adopted from this lane is its thread-scaling conclusion ('62.4 GB/s needs 24-32 threads, so 8 threads is capped at 33 GB/s'): three sibling lanes measured 54-68 GB/s pure reads at 8 threads this round, so the 32.7 GB/s figure is this lane's own bench limitation (dependent accumulators), and the gap between the GEMM's 33-38 GB/s and a ~55-62 GB/s 8-thread read is real. The page system is still a dead end, but for the reason l4/l6 give - M-scaling - not because the memory system is saturated."
+  },
+  {
+   "id": "042831-l2",
+   "lane": "numa-socket-placement",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "The topology question has no lever on this machine: numactl reports one node with a single distance entry, lscpu reports one socket, all 32 CPUs are in node 0 and the cgroup allows all of them, so no load can be remote and --interleave=all degenerates to local allocation. The lane's secondary bound (276.6 GB/s) is not adopted: it divides the entire 2,384,199,680 B weight read by the 8.62 ms deletion window, which measures a different quantity than the bar, which asks for 8.62 ms to be *deleted* from a 96-101 ms step. What survives is the structural fact: there is no second node to place onto, so this lane can never be a lever here, and adding mbind/numactl wiring would be a no-op whose A/B arms are literally the same mapping."
+  },
+  {
+   "id": "042831-l3",
+   "lane": "gemm-kernel-selection",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "The dispatch audit settles the mechanism: the panel bmm *is* MKL sgemm, and the panel trick wins by supplying parallelism through the bmm batch dimension because a single M=8 sgemm underfills the intra-op pool. Every bit-exact alternative is the same kernel reached through a worse parallelism strategy and is 1.4-3.5x slower at rows=8. The one genuinely different kernel, oneDNN brgemm, is ~17% faster on the two dominant matrices in the cached A/B and would move the 28-layer step from 48.20 to 36.63 ms, but it is disqualified twice: it is a different accumulation order (torch.equal False everywhere, max abs diff 1.5-2.2e-4) and it regresses rows=1 by 9-11%, and b1 is worth only 4.405 ms per case. Under DRAM-streaming conditions the apparent win inverts (panel 30.76 GB/s vs oneDNN 21.62 on qkv), which also warns that the cached A/B is a cache-resident measurement - consistent with l4's finding that the M=8 kernel is issue-bound, not byte-bound."
+  },
+  {
+   "id": "042831-l4",
+   "lane": "pmu-attribution",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "Three single-variable experiments attribute the gap to the core, not the memory system. (1) Byte rate over byte-identical work falls monotonically with M: 55.4 / 31.5 / 28.8 / 26.4 / 22.1 GB/s for M=1/2/4/8/16 - impossible for a bandwidth-bound kernel and the signature of an issue-bound one. (2) M=1 reaches 55.4-62.3 GB/s through the very same 8-panel strided view the harness calls at 51.55 ms, so the layout, the 4 KiB pages, the single NUMA node and the stream count are all demonstrably able to feed this view at read rate. (3) In cache the same M=8 shape tops out at 269 GFLOP/s, i.e. a weight-consumption ceiling of 67.3 GB/s, so hitting 62.4 GB/s would require running the M=8 sgemm at 93% of its own in-cache best. The arithmetic: M=8 is 4 FLOP/weight-byte, so 62.4 GB/s demands 249.6 GFLOP/s while the kernel delivers 105. The deficit therefore lives in the small-M GEMM's issue rate and its overlap with the load stream. The one repo-reachable lever this lane saw (panel count 8 -> 16) is a kernel-side geometry change that its own author says must be re-measured on the real per-layer shapes; it is named in the runbook as the next pre-registered candidate, not filed here."
+  },
+  {
+   "id": "042831-l5",
+   "lane": "multi-token-verify",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "Refuted by measurement in the exact regime it needs. A verify pass at M=16 costs 1.52x an M=8 weight pass with panels forced (94.02 vs 61.84 ms) and 2.10x through the shipped path, because rows>8 leaves the 8-panel kernel for F.linear - so the weight stream is re-paid with more FLOPs, not amortised. To clear r_b8 1.0927, a *free* draft would need acceptance 0.588 (k=2) or 0.598 (k=4), and a self-draft costs k full passes, a strict loss at every acceptance. The only free drafter (n-gram/prompt lookup) has zero measurements on the gate's 8x128 workload and the accuracy golden cannot supply one because it runs 12 different prompts. Independently, multi-token steps break the engine's central one-token-per-sequence invariant at seven places, including the block manager's missing truncate, so rejected draft KV cannot be rolled back. The lane also confirms the circularity: the verify pass is only free if the small-M kernel wall is already down."
+  },
+  {
+   "id": "042831-l6",
+   "lane": "weight-arena-layout",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "Layout is not the bottleneck on any axis. The 112 allocations are already a dense 64 B-aligned cluster (density 0.9994, zero gaps between consecutive tensors), so the 'scattered' premise is false; forcing them into 2 MiB-aligned arenas moves nothing (rows=8 best +0.13 ms, two variants slower; rows=1 -0.86 ms), and the apparent 2-3% win seen in the first non-interleaved run disappeared under round-robin interleaving. The TLB hypothesis dies directly: the layer set is all 4 KiB pages, MADV_HUGEPAGE really applied (344 MB AnonHugePages) and bought zero. Decisively, the same bytes at rows=1 run at 59-61 GB/s through the same strided view, so layout's share of the 33-38 GB/s gap is zero and the difference is M=8 arithmetic. Paying +74% resident memory for <=0.6 ms is not a trade, and the index bound is 1.0059."
+  },
+  {
+   "id": "042831-l7",
+   "lane": "prefill-lever-census",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "Prefill is at its own wall. The pass is 214 FLOP/byte against an 11.1 FLOP/byte ridge, and its 71%-of-TTFT projection block already runs at 92.6% of the machine's measured 24-thread sgemm peak, leaving <=47 ms of theoretical headroom for the whole block and 0 ms reachable without a kernel substitution. Both suspicions that could have made a lever are measured false: the prefill lm_head is already last-token-only (11.45 ms, not ~370 ms, because ParallelLMHead slices by cu_seqlens_q) and attention is already on the causal SDPA fast path (the explicit chain is 3.3x worse, re-confirming 031204 from the cost side). Chunking is strictly worse because per-shape GEMM throughput falls 37% at M=128 and each chunk adds its own last-token head pass. The largest honest prefill-side knob is 2.09 ms, so r_pre ~= 1.000 and the prefill half of a two-case lever is empty."
+  },
+  {
+   "id": "042831-l8",
+   "lane": "archive-audit-parity",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "Parity holds: the archived comparison still reproduces 83.0376 tok/s (96.3418 ms), 17.1186 tok/s and 881.86 ms to the digit, and the index's frozen denominators are conservative against today's faster step. The archive is consistent (check_evidence PASS, 0 errors, 1348 rows, 0 unreadable), and the two 17-day-old `mini_vllm serve` processes are the documented-preserved pair, not crash residue; they cannot collide with a gate because bench_gate drives LLMEngine in-process and binds no port. The load in this window came from three unbounded `find /` sweeps launched by sibling lanes - a reminder that any future gate must be started on a quiesced box. The audit's product is the closed-door list: placement, block size, shape rearrangement, allocator hoisting, the rows=8 head, attention in three forms, the page tax, the 41-commit drift theory, the guard surface, the norm family, the b1-only panel lever, the M=1 prefill head plan, the sampler tail, host hoists, panel/stream layout, duplicate KV traffic, the pure-b1 direction and isolated-microbench prediction are all closed with numbers; the only openings are the two-case combination (protocol-reserved) and a new kernel behind a bit-exact 62.4 GB/s argument."
+  }
+ ],
+ "tl_judgement": "TL role self-judged under TEAM_PROTOCOL.md because no proposal survived its own lane's bound. Two lane claims were explicitly NOT adopted: (a) l1's '62.4 GB/s needs 24-32 threads, so 8 threads is capped at 33 GB/s' is contradicted by three sibling lanes that measured 54-68 GB/s pure reads at 8 threads this round (l4 62.29, l6 54.18, l8 68.3), so l1's control, not the machine, was the limitation - its page-system null still stands on its own evidence; (b) l2's '276.6 GB/s needed' bound divides the whole 2,384,199,680 B weight read by the 8.62 ms deletion window and measures the wrong quantity - its structural finding (one NUMA node) stands. l4's P=16 lead (25.9 -> 32.3 GB/s on a synthetic 15360x1024 layer) conflicts with 040239 l8's in-situ sweep flat over P=8..32 and was not re-measured on the real per-layer shapes, so it is pre-registered as the next round's first test, not filed.",
+ "note": "Approval bar unchanged: one single-file mini_vllm/ change, verifiable by existing tests, >=3% expected on decode_b8 or decode_b1. No lane reached it with a correctness-preserving single variable."
+}

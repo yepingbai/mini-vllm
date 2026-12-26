@@ -1,0 +1,53 @@
+{
+ "run_id": "010843",
+ "cycle": "010843",
+ "branch": "bench-dev-improved-010843-agent1",
+ "filed_at": "2026-12-24T01:11:50+08:00",
+ "proposals": [
+  {
+   "id": "010843-p1",
+   "lane": "tooling",
+   "title": "页面把 cpu_util 的分母定为逻辑核数，那么 archive 里任何一个点都不能越过 1.0",
+   "relation": "hw.json.logical_cpus=32 + RESULTS.md §13 的口径 -> raw/*.jsonl 与 summary.csv 的每一格 cpu_util",
+   "measured": {
+    "binds": 52,
+    "breaks": 0,
+    "records": 32,
+    "rows": 20,
+    "max": 0.995,
+    "max_at": "S1_B1_L128_out32_T32_r1"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T01:11:50+08:00"
+  },
+  {
+   "id": "010843-p2",
+   "lane": "methodology",
+   "title": "BENCHMARK.md 场景表的扫描轴要包住 archive 真跑过的坐标",
+   "relation": "benchmarks/BENCHMARK.md S1/S2/S3/S9 行的枚举轴 -> raw 文件名里的 threads/batch/L_in/C",
+   "measured": {
+    "binds": 60,
+    "breaks": 1,
+    "detail": "S9 声明 C ∈ {1,4,16,32}，archive 却有 S9_C8（RESULTS.md §8 也按 C=1/C=8 讲）"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T01:11:50+08:00"
+  },
+  {
+   "id": "010843-p3",
+   "lane": "release",
+   "title": "env.json 声明的场景集合要等于 archive 实际持有的场景集合",
+   "relation": "env.json.extra.scenarios -> raw/*.jsonl 的场景前缀集合",
+   "measured": {
+    "binds": 7,
+    "breaks": 1,
+    "detail": "声明里有 S0，但 S0 是硬件探针，产物落进 hw.json 而不是 raw/（BENCHMARK.md 第 184 行）"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T01:11:50+08:00"
+  }
+ ]
+}

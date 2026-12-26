@@ -1,0 +1,35 @@
+{
+ "id": "095437-y1",
+ "lane": "y1-scheduler-single-admission",
+ "verdict": "PROPOSED",
+ "hypothesis": "`Scheduler.add()` is an append with no admission invariant (`mini_vllm/engine/scheduler.py:47-48`). It accepts a Sequence that is already resident and it accepts a Sequence that has already FINISHED, so one row can occupy two batch rows while the two rows write the same KV slot, and an aborted request can be scheduled again. Nothing in the scheduler or the model runner counts admissions.",
+ "single_variable": "whether `Scheduler.add()` refuses a Sequence that is already resident (waiting or running) or already finished -- one admission per request -- or keeps appending it to `waiting` (today), plus the single predicate both callers read.",
+ "files": [
+  "mini_vllm/engine/scheduler.py",
+  "tests/test_scheduler_single_admission.py"
+ ],
+ "expected_effect": "A duplicate admission becomes a refusal instead of a double write: the batch can no longer contain two rows for one seq_id, so a decode step appends one token per request, and a finished request cannot be resurrected. Zero effect on the timed path for single-admission traffic: nothing is admitted that was not admitted before, so tokens are identical and perf_index is 1.000 by construction.",
+ "risk": "`add()` is on the engine's public path, so a refusal must be narrow: only the two shapes measured below (same object already resident, same object already finished). Any caller that legitimately re-adds a *new* Sequence built from the same prompt ids must keep working -- that is a different object and is untouched.",
+ "test_plan": [
+  "one new tests/test_scheduler_single_admission.py over synthetic Sequences and a synthetic Scheduler config (no model, no server): add() of a running sequence raises; add() of a finished sequence raises; add() of two distinct sequences with identical prompt ids still schedules both; the pre-existing single-admission batch shape is unchanged",
+  "re-run tests/test_scheduler*.py and tests/test_block_manager.py on the patched tree"
+ ],
+ "ceiling_estimate": "perf_index_max 1.000 (enforcement, not a lever)",
+ "measurements": {
+  "duplicate_rows_one_step": 2,
+  "distinct_seq_ids_in_batch": 1,
+  "distinct_kv_slots_for_two_rows": 1,
+  "tokens_appended_in_one_step": 2,
+  "finished_request_scheduled_again": true,
+  "same_object_added_twice_before_step": true
+ },
+ "evidence": [
+  "mini_vllm/engine/scheduler.py:47-48 add() is `self.waiting.append(seq)`, with no residency or status test",
+  "probe dsh_output/probe_sched/dupslot.py: after a second add() of a running sequence, `running now: [0, 0]`, decode input_ids [77, 77], positions [5, 5], slot_mapping [5, 5] -> distinct slots 1",
+  "probe dsh_output/probe_sched/dupadd2.py: decode batch rows [(0, 1), (0, 1)], distinct resident seq ids 1 of 2, one step appended [90, 91]",
+  "probe dsh_output/probe_sched/dupadd2.py: a FINISHED (aborted) sequence re-added is scheduled again, batch [(1, 'RUNNING', 4)], tokens [5, 6, 7, 8, 99] with finish_reason abort"
+ ],
+ "patch_sketch": "+def add(self, seq):\n+    if seq in self.waiting or seq in self.running: raise ValueError(...)\n+    if seq.is_finished: raise ValueError(...)\n+    self.waiting.append(seq)",
+ "red_first": "The probes above run unmodified on HEAD (`4fade29d`) and print the defect: two batch rows for one seq_id, one KV slot written twice, two tokens appended in one step, and a finished request scheduled again. No test asserts the invariant today: `grep -c 'already resident' tests/test_scheduler*.py` is 0.",
+ "transcribed": false
+}

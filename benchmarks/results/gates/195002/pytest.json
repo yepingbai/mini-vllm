@@ -1,0 +1,8 @@
+{
+  "command": "python -m pytest tests/ -q -p no:randomly",
+  "elapsed_s": 55.8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-195002-agent1 with the A21 KPI arm in place; 1468 baseline + 9 new tests. Run after this file and the ledger row existed.",
+  "passed": 1477,
+  "summary": "1477 passed, 1 warning"
+}

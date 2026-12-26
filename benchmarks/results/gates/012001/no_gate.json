@@ -1,0 +1,48 @@
+{
+ "cycle": "012001",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-012001-agent1",
+ "base_sha": "c1bc52d",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the registry's G4 headline numbers and violation list must count its own rows",
+ "one_variable": "whether the four G4 headline numbers and the violation list benchmarks/results/gate_registry.json publishes about itself -- how many rows are measured, how many of those move, how many rows move at all, how many move true -> false, and which rows it says break its invariant -- are recounted from the entries in the same file, or trusted because --check compares the file to a rebuild with the writer's own code -- six tests covering a clean recount, a moved headline, an omitted violation, a listed row that breaks nothing, an exemption for a row that does not exist and a missing registry, no measurement.",
+ "reason": "A45 binds each registry entry to its ledger row and A46 recounts the tallies that follow from (decision, status); the four G4 headline numbers and the invariant's violation list were read by nothing. They are arithmetic over entries that carry the columns, and --check compares the file against a rebuild with the writer's own code, so a registry whose rows are right but whose G4 numbers or violation list are not would be published and pass. The arm recounts every one of them from the body, using the file's own exemption list. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "012001-registry-g4-tallies"
+  ],
+  "approved": "012001-registry-g4-tallies",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/012001/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_registry_g4_tallies.py",
+  "benchmarks/results/gates/012001/proposals_decision.json",
+  "benchmarks/results/gates/012001/pytest.json",
+  "benchmarks/results/gates/012001/no_gate.json",
+  ".orchestrator/proposals/012001/",
+  "benchmarks/ledger/012001.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/012001/pytest.json",
+  "baseline": 1642,
+  "passed": 1648,
+  "failed": 0,
+  "delta": 6,
+  "raw": "1648 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-012001-agent1 with the registry-g4 arm in place (1648 = 1642 baseline + 6 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/012001/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: whether the gate registry's G4 headline numbers and violation list count its own rows. A45 had bound each entry to its ledger row and A46 the (decision, status) tallies; the four G4 numbers in summary and the invariant's violation list were still the writer's own arithmetic, re-run by the same publish step that writes the entries. The arm recounts measured_entries, measured_entries_that_move, moves and true_to_false from the entries' metrics/recorded_g4/structural_g4 columns and requires invariant.violations to be exactly the non-exempt rows recorded true with empty metrics, using the file's own exemption list. Read back against the archive after publish, at 446 rows: registry-g4 1 registry, 30 G4 values compared with the rows they count, 30 matched, 0 unreadable; registry-tallies 36/36; registry-projection 1 registry, 1340 values compared with the rows they project, 1340 matched, 0 unreadable; registry-digest 1/1; version-dashboard unchanged at 9969/9969; artifact-row-claim 27/27, 23 matched. check_evidence RESULT: PASS, 0 errors, 21 warnings (unchanged). Honest boundary: the two G4 columns themselves (recorded_g4 / structural_g4) are still the registry writer's derivation, so a registry whose columns were corrupted together with its headlines would satisfy this arm; the 23 exemptions are checked for existence and uniqueness, not for whether they are deserved. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

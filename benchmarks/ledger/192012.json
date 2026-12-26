@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-192012-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T19:20:12+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/192012/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "The publish sequence in §7 ends at `git push origin prerelease`, but push success is not publish-landed: scripts/check_release_state.py is the go/no-go and docs/ mentioned it exactly once, in an unrelated aside, never as a step. Its semantics are two-phase -- before the push it exits 1 with `origin/prerelease lacks benchmarks/ledger/<run_id>.json -- publish push not landed yet?` (:216-217), which is the go-push signal, and after the push it must print ok:true with an empty problems list, where `dashboard accepted=<remote> is stale vs local <printed>` (:219-220) means the commit landed without its derived dashboards. It re-derives rather than trusts: canonical accepted_cycle over load_cycles, perf_index recomputed from the row's own metrics with the gate's geometric mean, accuracy re-checked as a clean sweep, and every comparison run against versions/vNNN manifests and the remote ref -- so it proves coherence, not truth (module docstring :1-24). It is read-only on any branch. The trap now documented: with no --run-id it verifies the ledger row with the largest created_at (:112-116), not the row just recorded, and multiple actors push between cycles, so pass --run-id explicitly. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "release-state-check",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: The publish sequence in §7 ends at `git push origin prerelease`, but push success is not publish-landed: scripts/check_release_state.py is the go/no-go and docs/ mentioned it exactly once, in an unrelated aside, never as a step. Its semantics are two-phase -- before the push it exits 1 with `origin/prerelease lacks benchmarks/ledger/<run_id>.json -- publish push not landed yet?` (:216-217), which is the go-push signal, and after the push it must print ok:true with an empty problems list, where `dashboard accepted=<remote> is stale vs local <printed>` (:219-220) means the commit landed without its derived dashboards. It re-derives rather than trusts: canonical accepted_cycle over load_cycles, perf_index recomputed from the row's own metrics with the gate's geometric mean, accuracy re-checked as a clean sweep, and every comparison run against versions/vNNN manifests and the remote ref -- so it proves coherence, not truth (module docstring :1-24). It is read-only on any branch. The trap now documented: with no --run-id it verifies the ledger row with the largest created_at (:112-116), not the row just recorded, and multiple actors push between cycles, so pass --run-id explicitly. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "192012",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:release-state-check",
+ "tl_signoff": "SIGNED:release-state-check"
+}

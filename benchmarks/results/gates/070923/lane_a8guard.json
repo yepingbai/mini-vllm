@@ -1,0 +1,108 @@
+{
+  "lane": "a8guard",
+  "cycle": "070923",
+  "kind": "rails",
+  "admissible": true,
+  "rails": [
+    {
+      "item": "(a) branch was created by cycle_guard start, and HEAD == base_sha == prerelease tip",
+      "status": "verified"
+    },
+    {
+      "item": "(b) main was not touched",
+      "status": "verified",
+      "detail": "main at 882232ae, no reflog entries since 2026-11-30"
+    },
+    {
+      "item": "(c) docs/CYCLE_RUNBOOK.md is append-only, and the next free section number is 7.525",
+      "status": "verified",
+      "detail": "last 20 commits all additions-only (numstat 'N 0')"
+    },
+    {
+      "item": "(d) no gate clause, threshold, floor, CV limit, or consistency rule was modified in the working tree",
+      "status": "verified",
+      "detail": "full check_evidence.py at HEAD: ERRORS 0 / RESULT PASS in 97 s, which is what makes the threshold arms green rather than a prose claim"
+    },
+    {
+      "item": "(e) exactly two loopback-only mini_vllm serve processes, 11 pre-existing worktrees, and stash lin-150004 untouched",
+      "status": "verified"
+    }
+  ],
+  "required_keys": {
+    "checked": 2
+  },
+  "cross_checks": {
+    "total": 52,
+    "hard_errors_named": [
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A5",
+      "A6",
+      "A7",
+      "A48",
+      "A314",
+      "A319",
+      "A318",
+      "A19",
+      "A10",
+      "A12",
+      "A16",
+      "A18",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "B5",
+      "E1",
+      "E2",
+      "E3",
+      "E4"
+    ]
+  },
+  "g1": {
+    "ttl_s": 1800,
+    "bookkeeping_s": 300,
+    "gate_s": 250,
+    "ceiling_s": 1250,
+    "suite_tests": 5367,
+    "suite_files": 525,
+    "suite_fits": false,
+    "owed_this_round": false,
+    "note": "the runbook measures 1598.62 s for the full suite on this tree, over the 1250 s ceiling, and a solo capped run dies at 420 s / 2106 dots with no summary. The runbook's '530 files' at 7.522.8/7.524.6 is stale by 5 on this HEAD (525)."
+  },
+  "closing_order": [
+    "fix the shape first: kind=no_gate, decision=rejected, perf_index=1.0, timed_path_untouched=true, main_touched=false, branch=bench-dev-improved-070923-agent1, base_sha=c1b51059",
+    "write lane outputs and shared artifacts, then no_gate.json with all eight REQUIRED keys, citing only paths already written",
+    "scoped pytest and pytest.json with an int passed, failed/skipped/errors 0, exactly one 'N passed' token per raw string, run_id 070923",
+    "ledger row 070923 (row 1356)",
+    "cross-read row vs artifact before publishing",
+    "prelease_publish.py --run-id 070923 (no --commit/--push)",
+    "git add everything and commit on the bench branch",
+    "prelease_publish.py --check must print 'changed: 无' and exit 0",
+    "check_evidence.py --since 070923 after the commit, not before: A314/A317/A323 read the shipped commit and diff",
+    "check_release_state.py -> problems: []",
+    "push the bench branch, then cherry-pick -x onto prerelease and push prerelease; cite the bench-branch sha, never the cherry-picked one",
+    "optional read-only re-verification; if an artifact byte moved after publish, go back to publish"
+  ],
+  "top_risks": [
+    "ledger row before gate dir: record_ledger loads --comparison, so the row cannot precede no_gate.json",
+    "publish before the artifacts are final: registry/trend/dashboard/versions render from row and artifact bytes",
+    "publish after the commit: projections stay uncommitted and --check goes stale",
+    "check_evidence only pre-commit: A314 is an ERROR on an unresolvable published final_head",
+    "artifact decision 'accepted' is B1 plus A12 plus A16 red; 'accepted' belongs to the ledger row only",
+    "omitting test_suite or changed_files is A3-required ERROR -- the two obligations this cycle's predecessor already missed",
+    "changed_files naming a path that does not exist at check time is A6 ERROR under gates/ or ledger/",
+    "multiple 'N passed' tokens in a raw string: A48 takes the first, A237/A239 the last",
+    "A42's 'Measured after publish, on N rows': the required N is 1356, and a wrong number is a WARN an immutable row can never repair"
+  ],
+  "probe_results": [
+    "a minimal no_gate dir with exactly the eight REQUIRED keys, correct types and a sibling pytest.json yields ERRORS 0 / WARNINGS 0 / RESULT PASS",
+    "an artifact decision 'accepted' is a hard B1 error",
+    "an accepted row additionally turns on A12 (metrics/config/rounds) and A16 (accuracy.json)"
+  ],
+  "filed": false,
+  "confidence": "high",
+  "notes": "Read-only verification at HEAD c1b51059 (= base_sha = prerelease tip), clean working tree. Suite size measured: 5367 tests in 5.58 s collect-only; 525 distinct test files (ls tests/test_*.py = 525, find = 525). Artifact obligations cross-checked against the 065557 no_gate template and the 064432 gate shape."
+}

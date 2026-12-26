@@ -1,0 +1,12 @@
+{
+  "groups": [],
+  "summary": {
+    "distinct_trees": 53,
+    "flip_examples": [],
+    "ledger_rows_with_live_branch": 53,
+    "max_draws_of_one_tree": 0,
+    "max_perf_index_spread": 0.0,
+    "trees_measured_more_than_once": 0,
+    "trees_with_verdict_flip": 0
+  }
+}

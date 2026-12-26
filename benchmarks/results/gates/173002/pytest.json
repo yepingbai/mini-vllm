@@ -1,0 +1,13 @@
+{
+ "passed": 1955,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1948,
+ "raw": "1955 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_registry_headline.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-173002-agent1: 1955 = 1948 baseline (A77-A88 included) + 7 new tests for the registry-headline arm."
+}

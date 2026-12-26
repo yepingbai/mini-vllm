@@ -1,0 +1,39 @@
+{
+  "run_id": "144814",
+  "cycle": "144814",
+  "branch": "bench-dev-improved-144814-agent1",
+  "filed_at": "2026-12-22T14:48:18+08:00",
+  "proposals": [
+    {
+      "id": "144814-p1",
+      "lane": "correctness",
+      "title": "A gate receipt's command must be a pytest run or a not-run note",
+      "why": "both arms that read the command skip any line without pytest, so a receipt can publish counts from a command that ran something else",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_pytest_command_runs_pytest_or_says_it_did_not.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "144814-p2",
+      "lane": "performance",
+      "title": "Raise decode attention block reuse in the paged kernel",
+      "why": "decode_b8 sits below the 1.03 bar and is the cheapest lever left",
+      "files": [
+        "mini_vllm/attention/paged.py"
+      ],
+      "timed_path_touched": true
+    },
+    {
+      "id": "144814-p3",
+      "lane": "performance",
+      "title": "Widen the prefill micro-batch to 8",
+      "why": "prefill_512 is the weakest case; batching may lift it",
+      "files": [
+        "mini_vllm/scheduler/core.py"
+      ],
+      "timed_path_touched": true
+    }
+  ]
+}

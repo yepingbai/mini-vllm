@@ -1,0 +1,37 @@
+{
+  "passed": 5012,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5001,
+  "raw": "5012 passed, 1 xfailed, 1 warning in 1279.05s (0:21:19)",
+  "command": "python3 -m pytest -q",
+  "duration_s": 1279.05,
+  "new_tests": [
+    "tests/test_check_evidence_index_kpis.py::test_a_page_that_cannot_be_opened_is_a_finding",
+    "tests/test_check_evidence_index_kpis.py::test_a_strip_with_too_few_cells_is_a_finding_not_a_binding",
+    "tests/test_check_evidence_index_kpis.py::test_an_absent_page_stays_silent",
+    "tests/test_check_evidence_index_kpis.py::test_an_absent_versions_root_stays_silent",
+    "tests/test_check_evidence_index_kpis.py::test_an_unlistable_ledger_dir_is_counted_not_accused",
+    "tests/test_check_evidence_index_kpis.py::test_an_unlistable_versions_root_is_counted_not_accused",
+    "tests/test_check_evidence_index_kpis.py::test_one_unparsable_row_is_counted_and_skips_the_dependent_cells",
+    "tests/test_check_evidence_index_kpis.py::test_a_non_object_row_is_counted_and_skips_the_dependent_cells",
+    "tests/test_check_evidence_index_kpis.py::test_an_unparsable_manifest_is_counted_not_accused",
+    "tests/test_check_evidence_index_kpis.py::test_a_non_object_manifest_is_counted_not_accused",
+    "tests/test_check_evidence_index_kpis.py::test_a_manifest_without_a_numeric_cumulative_is_counted_not_accused"
+  ],
+  "note": "full suite on branch bench-dev-improved-144436-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the nine regenerated projections, then the doc/artifact test group). 5012 = 5001 baseline + 11 net new tests, all in the existing tests/test_check_evidence_index_kpis.py (7 -> 18: the strip case that used to pin the fail-open now expects the A27-index-board-unreadable finding, and ten cases were added -- three emitting surfaces, six count-only surfaces and two absent-input silences). The 1 xfailed is pre-existing. This is the only full run and it was taken on the bytes that ship. Red-first reading on the same tests against base bf8d8f5c's scripts/check_evidence.py: '10 failed, 8 passed in 0.56s'. The mutation matrix over the nine changed sites is recorded in no_gate.json. No lane, microbenchmark or gate process was alive during the run.",
+  "published": {
+    "final_head": "bf8d8f5cbedccfde2a8669bbb76acefcfa0367a2",
+    "final_tree": "4ff9eea8b723bf5fd2d3a8b4f752835de39db2c5",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-124747-agent1",
+      "refs/heads/bench-dev-improved-144436-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/bench-dev-improved-124747-agent1",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

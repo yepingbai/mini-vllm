@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "082327",
+  "created_at": "2026-12-11T09:01:55+0800",
+  "branch": "bench-dev-improved-082327-agent1",
+  "proposal_id": "ENVELOPE-ROUTER-404-405-082327",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:ENVELOPE-ROUTER-404-405-082327",
+  "tl_signoff": "SIGNED:082327",
+  "decision": "rejected",
+  "reason": "release-safety record: no perf lane is open",
+  "notes": "错误信封的 exception_handler 由 fastapi 子类改挂 starlette 基类并透传 exc.headers：路由层 404/405（含 OPTIONS/HEAD 与 doc 路由）由 {\"detail\": ...} 变回统一 {\"error\": {...}} 且保留 Allow；40 请求矩阵 23 变 17 不变、0 status/0 Content-Type 变化；+16/-5 行，新增 9 条测试（未修树上 5 条红）；计时路径零改动，无门禁、无性能主张",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/082327/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 的 HTTP 错误面修复（路由层 404/405 统一进错误信封），未构建可跑门禁的性能变量"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

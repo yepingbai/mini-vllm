@@ -1,0 +1,129 @@
+{
+ "kind": "gate",
+ "schema_version": 1,
+ "cycle": "055510",
+ "run_id": "055510",
+ "base_sha": "7417cfb",
+ "branch": "bench-dev-improved-055510-agent1",
+ "commit": "49975e1",
+ "approved_proposal": "corr-055510",
+ "decision": "rejected",
+ "perf_index": 0.9993126724475884,
+ "min_perf_index": 1.03,
+ "passed": false,
+ "failure_reasons": [
+  "perf_index=0.999<1.03",
+  "rounds_not_consistent:0.994,0.992,0.993,1.000"
+ ],
+ "reason": "The gate rejected a bookkeeping change on the close path, and there is no honest way to read this run as anything but an A/A null: all four rounds sit at or below 1.0 (0.9940 / 0.9919 / 0.9930 / 0.9998, median 0.9935), so the run also fails the median round-consistency rule, and the pooled 0.9993 is 3.1 pp under the bar. Every case is within its floor (b8 0.9937, b1 1.0101, prefill 0.9943). This is the cleanest null of the recent cycles because the host was quietest (loadavg 6.23 of 32 cores at the single post-run sample), and it is consistent with the change having zero timed-path content. Accuracy 12/12 exact, suite 991 passed / 0 failed.",
+ "one_variable": "whether the abort/close path settles the same bookkeeping the normal terminal branch performs: AsyncLLMEngine._finish now folds the request's usage into _totals and calls _refresh_stats() before returning, at one call site, so a cancelled request is billed and the cached gauges stop lying. Both halves are load-bearing (refresh-only still failed prompt_tokens == 8, totals-only still failed running == 0) but they are one invariant, not two variables.",
+ "timed_path_untouched": true,
+ "timed_path_evidence": "git diff 7417cfb..49975e1 --stat -- mini_vllm/ is one file, mini_vllm/engine/async_engine.py, +10/-1, all of it inside _finish, which runs only when a request is closed outside the step loop (abort, client hangup, shutdown). benchmarks/bench_gate.py imports LLMEngine only and never imports async_engine, so the patched function is not loaded by the gate at all. No sampler, attention, linear, scheduling or weight-stream code is touched.",
+ "perf": {
+  "decode_b8": {
+   "baseline_tok_s": 81.3274,
+   "candidate_tok_s": 80.8112,
+   "ratio": 0.993652,
+   "baseline_cv": 0.01596,
+   "candidate_cv": 0.00899
+  },
+  "decode_b1": {
+   "baseline_tok_s": 16.3569,
+   "candidate_tok_s": 16.5220,
+   "ratio": 1.010091,
+   "baseline_cv": 0.04259,
+   "candidate_cv": 0.03871
+  },
+  "prefill_512": {
+   "baseline_ttft_p50_ms": 1320.84,
+   "candidate_ttft_p50_ms": 1328.43,
+   "ratio": 0.994281,
+   "baseline_cv": 0.02866,
+   "candidate_cv": 0.02181
+  },
+  "rounds_perf_index": [
+   0.994037,
+   0.991887,
+   0.993030,
+   0.999836
+  ],
+  "host_loadavg": [
+   6.2333984375,
+   4.60107421875,
+   3.82666015625
+  ],
+  "loadavg_provenance_note": "These three numbers are /proc/loadavg (1m, 5m, 15m) read AFTER the measurement loop, not during it: benchmarks/bench_gate.py:268-269 builds env_payload() once at :361 with two back-to-back loadavg() calls, so loadavg_start and loadavg_end are byte-identical and both post-hoc, and run_gate.py adds a third post-run sample. They bound the run from above at best. See the erratum below and meth-055510's proposal for the structural fix.",
+  "null_note": "All four rounds <= 1.0 and the median 0.9935 fails the consistency rule, which is the expected shape for a change that cannot touch a timed byte: the same estimator is well inside the archived A/A envelope (0.9695-1.0290, mean 1.0080, sd 1.75 pp). No part of this run may be cited as evidence that the close-path fix costs or saves performance."
+ },
+ "accuracy": {
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": 0,
+  "artifact": "benchmarks/results/gates/055510/accuracy.json"
+ },
+ "pytest": {
+  "passed": 991,
+  "failed": 0,
+  "baseline": 989,
+  "artifact": "benchmarks/results/gates/055510/pytest.json",
+  "note": "989 on base 7417cfb -> 991. One new file, 2 tests. Red-first on this tree with async_engine.py checked back out to 7417cfb: 2 failed in 0.36 s ('/metrics still reports a decode loop of 1.0 sequence(s)' on an idle engine with every block free, and 'two admitted requests, each with a 4-token prompt, but prompt_tokens is 4' / assert 4 == 8). Patched: 2 passed, full suite 991 passed / 0 failed in 34.43 s on code commit 49975e1."
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/055510/pytest.json",
+  "baseline": 989,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "errors": 0,
+  "failed": 0,
+  "passed": 991,
+  "result": "991 passed, 1 warning in 34.43s",
+  "skipped": 0
+ },
+ "changed_files": [
+  "mini_vllm/engine/async_engine.py",
+  "tests/test_metrics_after_cancel.py",
+  "benchmarks/ledger/055510.json",
+  "benchmarks/results/gates/055510/gate.json",
+  "benchmarks/results/gates/055510/comparison.json",
+  "benchmarks/results/gates/055510/accuracy.json",
+  "benchmarks/results/gates/055510/pytest.json"
+ ],
+ "defect_provenance": [
+  "mini_vllm/engine/async_engine.py:383-409 (base) _finish closes a request without ever reaching the usage fold at :460-461 or the _refresh_stats() call, which is only made after step() at :290",
+  "measured on 7417cfb with active_requests == 0 and every KV block free: requests_total=1, prompt_tokens_total=0, generation_tokens_total=0, running_requests=1, kv_cache_usage_ratio=0.0312, num_free_kvcache_blocks=62, while the scheduler had already released the sequence (engine.stats() reports 0 running, 64 free, 0.0 usage) - only the cached _stats copy was stale"
+ ],
+ "defect_evidence": {
+  "before_after": "before (7417cfb): a cancelled request bills 0 prompt and 0 generation tokens, and the gauges keep reporting the moment the encode loop stopped; after: the request is billed its real 4 prompt and >=2 completion tokens and the gauges return to 0 running / 0 waiting / 0.0 KV with all blocks free, and a second, completed request then bills 8/8 rather than 4/4 - the counters agree about both requests.",
+  "bite": "An autoscaler or health check that reads /metrics sees an idle server as permanently busy with phantom KV occupancy after any client hangup, and every cancelled request silently disappears from the token totals. The engine never steps again, so the stale values are permanent, not transient.",
+  "cost": "none on the timed path: two dict increments and one stats refresh per closed request, on the engine worker thread. benchmarks/bench_gate.py does not import async_engine.",
+  "positive_control": "The second test is the anti-leniency pin: after a cancel, one identical request must complete and bill 8/8, so a 'reset the counters on abort' implementation fails it. Both halves of the fix are independently load-bearing, measured one at a time (refresh-only still failed prompt_tokens == 8, totals-only still failed running == 0).",
+  "red_first": "2 failed / 0 passed with async_engine.py checked back out to 7417cfb; 2 passed with the hunk."
+ },
+ "proposals": {
+  "corr-055510": "approved and built: 1 hunk in mini_vllm/engine/async_engine.py (+10/-1) plus tests/test_metrics_after_cancel.py (2 tests), suite 989 -> 991. Re-validated by its own lane on 7417cfb after the previous cycle: base drift empty (git diff f22ada9 7417cfb -- mini_vllm tests is empty), anchor str.count == 1, and the attacks that failed to break it are recorded (ordering is not load-bearing because stats() merges _stats and _totals from disjoint dicts; teardown goes through _abort_all -> _finish and is therefore covered; _fail/_fail_with are same-shaped but dead-engine/no-usage and are out of scope).",
+  "sched-055510": "deferred, verified with str.count==1 on three anchors: the async facade republishes 5 of the 6 keys Scheduler.stats() returns (scheduler.py:50-58) and drops preemptions (:57, incremented at :140), so the only path the HTTP server uses never sees it and /metrics publishes no preemption series at all. Because /metrics reads .get(..., 0), the missing key reads as a WRONG ZERO - exactly the KV-exhaustion signal RESULTS.md:153 (R3) needs. Model-free red evidence with a real Scheduler+BlockManager; 3 hunks, textually disjoint from the _finish patch so the two compose.",
+  "mem-055510": "deferred, 3 hunks in platform.py, old counts 1/1/1: cgroup_memory_headroom_bytes() is cgroup-v2-only (driven by a '0::' line and memory.max only), so on a v1 or hybrid host it returns None and available_memory_bytes() silently falls back to host-wide MemAvailable - measured on this box (headroom=None, available 44.94 GiB) even though /proc/self/cgroup has a 0:: line, because /sys/fs/cgroup/memory.max does not exist. Independent second half: _cgroup_int(...) or 0 reports the whole limit as headroom when memory.current is unreadable. Red-first with a v1 fixture tree: None / 44.64 GiB on base, 0.100 GiB patched.",
+  "meth-055510": "deferred, and it produced this cycle's erratum: benchmarks/bench_gate.py:268-269 records loadavg_start and loadavg_end from ONE env_payload() call made at :361, after the measurement loop, so the two fields are byte-identical and both post-hoc, run_gate.py adds a third post-run sample, and nothing compares any of them to a threshold. Every load-contaminated gate row (PERF_TREND quotes 5.8 / 7.0 / 14.3 / 47.6) is therefore undetectable from its own artifact. Patch: import-time START_LOADAVG plus loadavg_delta_1m, two ast-level model-free tests, no verdict or timed path touched. Also re-validated the carried median-rule patch (12 hunks, still strictly PASS->FAIL, zero archived PASS reclassified) and kept it deferred for the reason it was deferred before.",
+  "samp-055510": "deferred, three anchors str.count==1: the detokenizer's string-stop floor sits at the END of the min_tokens-th token while scheduler.py:153-155 lets that same token satisfy a stop_token_id, so an id and a string disagree at the same boundary. Docs specify only that an early match must not shadow a later legal one, and SamplingParams bounds 0 <= min_tokens <= max_tokens with no half-open window, so the string behaviour is the outlier. ~20 lines, single file.",
+  "rel-055510": "deferred, carried candidate re-validated on 7417cfb (4 substitutions, every old str.count==1): the published dashboard headline is now 053641 / 1.0237 while ledger/053641.json says rejected and the accepted level is still 172002 / 1.0436, and check_release_state.py:206 compares only summary['accepted'] (invariant under a rejected cycle), returning ok:true with a rejected headline. Strengthened: a remote-vs-local latest_cycle check alone still passes when both copies are stale identically, so the patch also requires latest_cycle to be in the accepted set.",
+  "attn-055510": "deferred, latent only: attention.py:127 dereferences k_mirror in its own guard (anchor str.count==1), so store_kvcache(..., mirror_index=..., k_mirror=None) raises AttributeError instead of degrading to the paged scatter the docstring promises, and the paged write at :126 has already happened. One-line guard reorder, red 1 failed -> 1 passed in ~10 ms. Not chosen because no in-engine path passes mirror_index without a mirror (plan_kv_mirror gates on self.kv_mirror), so it is hardening rather than a reproducible wrong answer.",
+  "lin-055510": "no_lever: 5 probes, 0 surviving defects. _linear fuzz over 300 cells never wrong beyond float rounding (the 72 diverging cells are bmm-vs-GEMM reduction order, tolerance-level); non-contiguous x bit-equal to F.linear; the KV-side floor division at model_runner.py:201/:217 cannot be silent because qwen3.py:33/36 asserts total_num_kv_heads % tp_size == 0 before allocate_kv_cache(); the loader hard-refuses missing/fused-incomplete/tied/duplicate keys; a shard row count that is not a packing-panel multiple is a value-preserving fallthrough already pinned by tests/test_linear_single_row_fallthrough.py:87."
+ },
+ "errata": [
+  "RETRACTION of a claim in benchmarks/results/gates/053641/gate.json: that row says the host 'carried 7.98 of 32 cores at start' and labels its loadavg array 'host_loadavg_during_run'. Both are wrong for a structural reason found this cycle: benchmarks/bench_gate.py:268-269 makes two back-to-back loadavg() calls inside a single env_payload() invoked at :361, AFTER the measurement loop, so every gate row's loadavg numbers are post-hoc and the 'start' and 'end' fields are byte-identical. The 053641 row's [7.98, 5.40, 3.96] is one /proc/loadavg 3-tuple (1m, 5m, 15m) read after the run, not a start sample. The perf_index 1.0237 in that row is unaffected, but the 'under load' explanation for it is weaker than stated: the load during that run is unknown, and the numbers can only bound it from above. This cycle's own gate.json is labelled accordingly. The original bytes of the 053641 row are left untouched - this is an append-only retraction, not a rewrite."
+ ],
+ "deferred_findings": [
+  "ELEVEN approved correctness fixes are now stranded on branches because none can produce a perf_index: api 035026, smp 010139, smp 044045, rel 042613, rel 035026, api 045005, api 050157, rel 051250, sched 052121, mem 053641, corr 055510. This cycle's code lives only on bench-dev-improved-055510-agent1; only the evidence reaches prerelease. Six of this cycle's eight lanes found a real, tested, one-directional defect and every one is priced at 1.000x by construction. The merge rule, not the supply of fixes, is the binding constraint and it needs a human decision.",
+  "This cycle's row is a fresh instance of the dashboard defect: make_dashboard will now publish 055510 / 0.9993 as the current level, below the previous rejected 053641 / 1.0237 and far below the accepted 172002 / 1.0436. A rejected cycle cannot lower the true performance, but it does lower the published headline - the number runs backwards for reasons unrelated to the code.",
+  "sched-055510 should be the next metrics-surface candidate if a cycle wants a cheap, fully model-free fix: preemptions is already computed and already exposed offline, and its absence converts KV pressure into a wrong zero on the only surface operators read.",
+  "meth-055510's loadavg patch is small, verdict-neutral and would make every future gate row self-auditing; it was not built this cycle only because the corr defect was client-visible and one variable per round is the rule.",
+  "The round-consistency rule fired for the first time in recent memory (median 0.9935 < 1.0) and did so correctly: with all four rounds below 1.0 there is no honest reading other than 'no effect'. Note that the same rule passes a 2:2 split, which is meth-055510's argument for the stricter all-rounds rule."
+ ],
+ "repo_state": {
+  "prerelease_before": "7417cfb",
+  "main_sha": "882232a",
+  "main_touched": false,
+  "ahead_of_main": 350,
+  "ledger_cycles_before": 205
+ }
+}

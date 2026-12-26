@@ -1,0 +1,55 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "143245",
+ "run_id": "143245",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-143245-agent1",
+ "base_sha": "26b1a1e267cb6a737dd16efbc6324ff9a061f2f0",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "approved_proposal": "release-143245-ledger-branch-binding",
+ "one_variable": "`scripts/record_ledger.py` 增加 `branch_identity_mismatch(comparison, branch)`：`--branch` 与 `comparison['candidate']['branch']`（`run_gate.py:579/608` 写下的、真正被测的那条分支）不一致时拒写；comparison 没有 string 形式的 candidate.branch（no_gate 行 candidate 为 null）时不作判断、不猜。拒写发生在写盘之前，rejected 路径仍不受回执/分支规则约束。",
+ "main_touched": false,
+ "failure_reasons": [
+  "no_timed_path_change: the round edits scripts/record_ledger.py's branch reader (one new identity predicate, one call site) plus three test files; the intersection with TIMED=('mini_vllm/', 'benchmarks/bench_gate.py', 'scripts/run_gate.py') is empty (timed_path_proof)",
+  "perf_index placeholder 1.0: a no_gate round measures nothing, so the 1.03 bar cannot be met by construction",
+  "the approved defect is a ledger identity check, not a kernel: it changes which rows the writer can write, and moves exactly zero tok/s"
+ ],
+ "lane_verdicts": {
+  "prefill-sched-143245-admission-headroom": "REJECTED_QUEUED",
+  "attention-kv-143245-no-mutating-block-table-clamp": "REJECTED_QUEUED",
+  "linear-143245-panel-plan-shape-complete-key": "REJECTED_QUEUED",
+  "memory-143245-one-budget-pool-first": "REJECTED_QUEUED",
+  "decode-sampling-143245-top-p-row-noop": "REJECTED_QUEUED",
+  "verification-143245-recompute-timed-intersection": "REJECTED_QUEUED",
+  "correctness-143245-ban-row-attribution": "REJECTED_QUEUED",
+  "release-143245-ledger-branch-binding": "APPROVED"
+ },
+ "decided_at": "2026-12-13T14:44:38+0800",
+ "decided_clock": "14:44:38",
+ "decided_at_note": "`.orchestrator/tl/143245.json` 与 `.orchestrator/proposals/143245/*` 的 mtime 都是 `14:44:38`（同一进程写），八份 lane 提案在此之前各自落盘，第一次改仓内文件在其后。所以本轮 `code_existed_at_decision_time` 是 `false`、`decision_precedes_b1` 是 `true`，是实测。",
+ "approved": {
+  "id": "release-143245-ledger-branch-binding",
+  "title": "The ledger writer records a free-form --branch beside a copied candidate block and never compares them",
+  "kind": "ledger identity binding (non-TIMED)",
+  "verdict_reason": "本轮八条提案里五条 TIMED 提案（A/B/C/D/E）都做了实测而不是估算，结论一致：门禁三件套上不存在 >=3% 的单变量（A 用调度器仿真证明 gate 三个几何的 trace 逐字节相同；B 把整条 KV 写路径换成 no-op 只有 1.0277/1.0281，SDPA 换手写 GQA 慢 5.6 倍；C 把 b1 全部剩余线性头寸算到读墙本身也只有 1.0785x、index<=1.0255；D 每步 block-table 构造 33.6us=0.033%；E 整个贪心采样尾巴 244/355us=0.33-0.34%，argmax 全免也只有 1.0022）。所以任何 TIMED 变量这一轮都只能量到 1.000，按第 8 条不能合入，只会留一条 rejected 分支——这正是 133005 的教训。剩下三条非 TIMED 里，F 的 A243 重算把 ERROR 分支校准到 0 行、真正会开火的只有 17 行不可变档案上的新 WARN，而它要动两个测试文件的 22 条精确元组断言并加计数器；G 的两处突变成立、便宜，但只是覆盖不足。H 是唯一有「已发生的错误」实证的一条：在 /tmp 的影子档案上，用 `--branch main` 配 `gates/033005/comparison.json`（candidate.branch=bench-dev-improved-033005-agent1）写出了 decision=accepted、perf_index=1.0995、G2/G3=True、accuracy=12/12 的行，A162/A55/A311/A313/A137 全部沉默（A162 比的是它自己刚复制过去的 candidate.branch，`check_release_state.py:3` 明说 branch 只报告不断言）。accepted 行会被冻成 vNNN，所以「这一行的数字是哪条分支上量的」是版本快照的一部分；而档案影响实测为零（102 条带 candidate 块的历史行 102 条一致，0 条空 branch），拒绝新规不会把任何旧行变成不可发布。非 TIMED、单文件加一个新测试文件，是本轮唯一能合法落地且真的堵住一条已演示漏洞的变量。"
+ },
+ "lane_count": 8,
+ "code_existed_at_decision_time": false,
+ "decision_precedes_b1": true,
+ "code_existed_at_decision_time_note": "如实的 false：纸面（八份提案 + TL 裁决 + 提案索引）mtime 分别为提案落盘与 `14:44:38`，M1 施工提交在其后。",
+ "decision_precedes_b1_note": "如实的 true：裁决 `14:44:38` 早于第一笔施工提交（见 `run_head`）。",
+ "rejection_reasons": {
+  "A": "真的在丢已付的 prefill：仿真在自身 HEAD 复现 17409->16384 prompt token、1->0 次抢占；但同一仿真也证明 gate 三个几何加不加这条策略 trace 完全一致（16/128/15、16/1024/120、1/512/0，0 次抢占，峰值 5/40/17 of 256 块），prefill_512 是 1.76ms/token 的 GEMM 流，所以 TIMED 只能量到 1.000，按第 8 条不能合入。queued：它是本轮唯一「纯工作量消除」的 bug，等一个允许 bit-exact TIMED 走正确性通道的裁决。",
+  "B": "本轮最干净的 bit-exact 修正（int64 表下 `.to(torch.long)` 不复制，`clamp_` 把 -1 哨兵原地写成块 0，28 层每步同一个张量；今天只因 prepare_block_tables 固定 int32 而侥幸），但 TIMED 且中性，量到 1.000 不能合入。更要紧的是它顺带查出的两件事不该塞进 10 分钟窗口：`_cache_view` 在 decode_b1 上 420/420 返回 None（前缀缓存把表打散成 [0,1,2,55,56]），而 model_runner.py:412-413 跳过 batch-1 镜像的理由正是「batch-1 走 _cache_view 零拷贝」——前提是假的，修好它的界是 b1 1.1287x、geomean 约 1.041。这条属于读侧机制，已记录的 1.0257 天花板是否覆盖它需要先做门复核，不能靠「中性」标签混过去。queued 首位，附门复核任务。",
+  "C": "真实缺陷（同一 storage 的窄视图命中旧 plan，静默给 4096 宽而不是 1024），验收已预登记为 strict xfail，修法只三行且 bit-exact，代价实测 +0.349us/call=每步 0.039ms（b1 的 0.062%）。但 TIMED、中性，门禁给 1.000，不能合入。queued。",
+  "D": "超预算属实（池 994 + 镜像 280 对 1000 MiB，最小合法池 62% 超），且提案把继承来的 OOM 叙述纠正了：预算上限是 0.5*available、合法池需要 available>=896 MiB，所以自动定容路径上超的是旋钮契约而不是物理内存——这条纠正本身有价值。但变量在 TIMED 文件里、量到 1.000，且缩小镜像会改变小机器上的真实 b8 读路径，属需要维护者签字的容量行为变更。queued，排在 001511 的既有先例旁。",
+  "E": "本轮最强的正确性发现，也是唯一一条在 TIMED 热路径上今天确实产生错答的（top_p==1.0 行与 top_p<1 行同批时丢 12408/151936 个 id，单独跑一个不掉，机制是 fp32 独占 cumsum 越过 1.0），且用真实模型 logits 复现了。但门禁全用例贪心，sampler.py:145 在 _apply_top_p 之前 return，量到 1.000；它只能走维护者批准的 no_gate 正确性构建，不能当性能变量。queued 第一。",
+  "F": "A243 从 changed_files 自算交集确实堵住「作者写 []」这条自证，且把 17 行历史矛盾按「不可变档案只 WARN」校准——方向对。但它的 ERROR 分支在今天的档案上 0 行命中（35 份作者列表全为空），真正开火的只有 17 条永久 WARN；同时要动两个测试文件的 22 条精确元组断言、加两格计数器，并给 checker 加一个只有档案自己声明过的 tuple 常量。工作量与本轮窗口不匹配，而且它是「本轮的 no_gate 许可」这件事本身，适合单独一轮做干净。queued。",
+  "G": "廉价且真实：prepare_bans 的 rows.append(0) 与 index_put 的 zeros_like(ban_rows) 两处突变在现有 12 条测试和整套 sampler 测试下全绿，却让批内某行的 eos 静默不被抑制（e2e 里还会把 stopper 写进 completion）。只改 tests/、非 TIMED、落地面最小。被否的唯一理由是价值排序：H 堵的是「发布记录可以说谎」，G 补的是「覆盖不足」，本轮只许一个变量，H 更贴近发布链的承诺。queued 第二，下轮若无更强的非 TIMED 候选直接做它。",
+  "H": "本轮唯一被批准的变量：accepted 行的 `--branch` 必须是它 comparison 里 candidate.branch 写明的那条分支。今天 record_ledger.py:471 收 argv 字符串、:540 原样盖章，:559 同时复制了带真分支的 candidate 块，两者从不比较；读者侧也补不上——A162（check_evidence.py:14493）拿复制来的块和自己比，A55/A313 只查 ref 存在，A311 只查周期戳，A137 比的是 accuracy.json 的另一条分支，check_release_state.py:3 直接写明 branch「reported, never asserted」。RELEASE_STANDARD.md:495 的行样本把 branch 当作要读者相信的契约字段，所以这是与 133005 同形的第二个字段。非 TIMED；档案影响实测为空（102/102 一致、0 条空 branch），本轮自己的 no_gate 行 candidate 为 null，按设计跳过、不会被新规误伤。"
+ }
+}

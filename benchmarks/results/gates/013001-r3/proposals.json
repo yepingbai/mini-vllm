@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "--top-p 在 40 份文档里 0 次出现，而 --max-num-seqs 等 9 个开关只出现 1 次",
+  "id": "cli-flag-census",
+  "measured": "27 个开关名的文档出现次数：0 次 1 个（--top-p）/1 次 9 个 /≥2 次 17 个（--model 20 次）",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.183",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "28 次 add_argument 就是 28 个开关",
+  "id": "cli-flag-census-w2",
+  "measured": "去重后 27 个：--model 在 serve 与 generate 各注册一次（:53/:68）",
+  "variable": "无（读数错在未去重）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "12 个引擎开关里有一半是反号映射",
+  "id": "cli-flag-census-w3",
+  "measured": "只有 1 个反号：enable_prefix_caching = not args.no_prefix_caching（:42），其余 11 个同名直传",
+  "variable": "mini_vllm/server/cli.py:32-43",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "命令行覆盖 Config 的全部 16 个字段",
+  "id": "cli-flag-census-w4",
+  "measured": "12 个 kwargs + 位置参数 model = 13，缺 eos/hf_config/served_model_name 三个",
+  "variable": "mini_vllm/config.py vs cli.py:32-43",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "--served-model-name 写进 Config.served_model_name",
+  "id": "cli-flag-census-w5",
+  "measured": "不进 Config，直接传 create_app（:92-98）；:91 只在没给开关时兜底",
+  "variable": "mini_vllm/server/cli.py:91-98",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "api-key 为空串时会静默无鉴权",
+  "id": "cli-flag-census-w6",
+  "measured": "create_app 对 \"\" 与带空白 key 抛 ValueError（:243-253）；不鉴权的唯一入口是默认 None",
+  "variable": "mini_vllm/server/api_server.py:243-253",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "省略 max_tokens 时的默认值来自协议层",
+  "id": "cli-flag-census-w7",
+  "measured": "协议层字段默认 None（protocol.py:15/:58），256 只写在 CLI :61 与 create_app :231",
+  "variable": "mini_vllm/server/protocol.py:15",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "12 个引擎开关只被 serve 注册一次",
+  "id": "cli-flag-census-w8",
+  "measured": "serve 与 generate 各调一次 _add_engine_args（:65/:76），--help 项数 19 与 20",
+  "variable": "mini_vllm/server/cli.py:14-27",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

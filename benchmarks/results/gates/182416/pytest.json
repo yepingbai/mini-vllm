@@ -1,0 +1,16 @@
+{
+ "command": "python -m pytest tests/ -q",
+ "passed": 1033,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "summary": "1033 passed, 1 warning in 33.48s",
+ "base_passed": 989,
+ "new_tests": 44,
+ "new_test_file": "tests/test_config_eos_normalise.py (44 via parametrisation: 21 domain cases, the same 21 declarations through the real prepare_bans stub, 2 engine-construction cases)",
+ "red_before": "Against a `git archive c62b26b` export (dsh_output/cycle-182416/red-before/red_eos.py): prepare_bans(eos=None) -> TypeError: '<=' not supported between instances of 'int' and 'NoneType'; prepare_bans(eos=[1, 7]) -> TypeError: unhashable type: 'list'; engine.config.eos = None where -1 is required -> RED, 3 assertions failed, exit 1. Write-point-only variant (red_eos_engine.py): base publishes None and exits 1, the patched tree publishes -1 and exits 0.",
+ "mutants": "M1 publish verbatim again -> both engine tests fail. M2 drop the bool guard -> 3 domain cases fail. M3 drop the upper vocab bound -> 4 domain cases fail. M4 reduce a list to its first element instead of its first in-vocab element -> 2 domain cases fail. All restored from copies and diff-verified before the suite run; 44 passed afterwards.",
+ "flake_note": "The 9 failures in the first run of this cycle were the archive-state A0-no-evidence error described in no_gate.json's flake_note, not a regression: 1024 passed / 9 failed before the artifact dir held a record, 1033 passed / 0 failed after.",
+ "note": "No gate was run (kind=no_gate). The golden sweep was still executed: 12/12 exact, token_agreement 1.0000 (benchmarks/results/gates/182416/accuracy.json).",
+ "recorded_at": "2026-12-01T18:35:50+08:00"
+}

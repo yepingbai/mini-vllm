@@ -1,0 +1,16 @@
+{
+ "id": "022954-p7",
+ "lane": "audit/evidence",
+ "agent": "q7-audit-22954",
+ "hypothesis": "A43 check_version_metrics_identity (scripts/check_evidence.py:30405) is the only ERROR-severity arm with zero test references, and on a case-identity mismatch it silently skips the whole bundle (:30451-30457) instead of emitting a finding, so a drifted version-metrics bundle can be dropped with no line in the report. The fix emits A43-metrics-identity-drift instead of skipping.",
+ "single_variable": "scripts/check_evidence.py A43: emit A43-metrics-identity-drift on case-identity drift rather than skipping the bundle.",
+ "perf_index_max": 1.0,
+ "below_bar": true,
+ "ceiling_basis": "1.0 by construction: auditor behaviour, not engine behaviour.",
+ "measurements": [
+  "A273 arm-id ownership counts [307, 307, 1] on this tree (the one finding is the known A17 at :2043)",
+  "red-first: 2 failed / 2 passed on base, green after"
+ ],
+ "risk": "new test file tests/test_check_evidence_version_metrics_case_identity.py; A43 is ERROR severity so a false positive would break the publish gate",
+ "transcribed": true
+}

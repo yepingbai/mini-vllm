@@ -1,0 +1,51 @@
+{
+ "cycle": "191001-r3",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-191001-r3-agent1",
+ "base_sha": "4d0db64",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the runbook's documented commands must still be runnable",
+ "one_variable": "whether every scripts/*.py invocation in docs/CYCLE_RUNBOOK.md's bash blocks still names an existing script and a flag its argparse accepts: the arm reads the runbook's fenced bash blocks, joins continuations, collects (script, --flag) pairs and checks each flag against that script's add_argument('--flag') calls, so the instruction set every cycle is told to follow cannot drift away from the code; 5 scripts, 13 flags, 0 drift; 7 tests; no measurement",
+ "reason": "whether every scripts/*.py invocation in docs/CYCLE_RUNBOOK.md's bash blocks still names an existing script and a flag its argparse accepts: the arm reads the runbook's fenced bash blocks, joins continuations, collects (script, --flag) pairs and checks each flag against that script's add_argument('--flag') calls, so the instruction set every cycle is told to follow cannot drift away from the code; 5 scripts, 13 flags, 0 drift; 7 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "191001-r3-runbook-commands"
+  ],
+  "approved": "191001-r3-runbook-commands",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "the same command check for docs/TEAM_PROTOCOL.md and docs/SCHEDULED_CYCLE_PROMPT.md: deferred, so this cycle changes exactly one variable (the runbook).",
+   "summary.csv vs the per-rep medians in benchmarks/results/raw/*.jsonl: still REFUSED (148 of 266 cells disagree, S1/B1/T8 ttft_p50 430.82 vs raw median 326.58); the CSV's aggregation must be read out of bench_cpu.py first.",
+   "root README.md's '504 tests' vs the 2026-test suite: real drift, but the count moves every cycle the suite grows, so the arm would fire by design."
+  ],
+  "record": "benchmarks/results/gates/191001-r3/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_runbook_commands.py",
+  "benchmarks/results/gates/191001-r3/proposals_decision.json",
+  "benchmarks/results/gates/191001-r3/pytest.json",
+  "benchmarks/results/gates/191001-r3/no_gate.json",
+  ".orchestrator/proposals/191001-r3/",
+  "benchmarks/ledger/191001-r3.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/191001-r3/pytest.json",
+  "baseline": 2019,
+  "passed": 2026,
+  "failed": 0,
+  "delta": 7,
+  "raw": "2026 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-191001-r3-agent1 with the runbook-commands arm in place (2026 = 2019 baseline, which already carries A77-A99, + 7 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. docs/CYCLE_RUNBOOK.md and the scripts it names were read, never written by the arm.",
+ "note": "release-safety lane: every command the runbook documents still names a script that exists and flags that script accepts -- 0 drift across 5 scripts."
+}

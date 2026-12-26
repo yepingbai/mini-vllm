@@ -1,0 +1,63 @@
+{
+  "branch": "bench-dev-improved-172259-agent1",
+  "cycle": "172259",
+  "filed_at": "2026-12-25T17:26:00+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T17:26:00+08:00",
+      "id": "172259-p1",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "每份提案都要写 lane",
+      "relation": "gates/*/proposals.json proposals[] -> lane 键",
+      "measured": {
+        "binds": 1897,
+        "breaks": 268,
+        "detail": "1897 份提案里 268 份没有 lane 键（早期轮次按提案名分车道，不写这个键），故『每份都写』是历史格式差异；只能判写了那些"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T17:26:00+08:00",
+      "id": "172259-p2",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "收据里的 what 要写一句话",
+      "relation": "gates/*/*.json 的 what 值 -> 非空字符串",
+      "measured": {
+        "binds": 45,
+        "breaks": 0,
+        "detail": "45 处 0 破，但只有 45 处可判，样本太薄撑不起一条臂"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T17:26:00+08:00",
+      "id": "172259-p3",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "记录里的 finding 要写一句话",
+      "relation": "gates/*/*.json 的 finding 值 -> 非空字符串",
+      "measured": {
+        "binds": 66,
+        "breaks": 0,
+        "detail": "66 处 0 破，同样太薄；且 finding 是长散文，早期轮次把它放进了别的键"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T17:26:00+08:00",
+      "id": "172259-p4",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "title": "写了 lane 的提案要写一个非空的车道名",
+      "relation": "gates/*/proposals.json 的 lane 值 -> 非空字符串",
+      "measured": {
+        "binds": 1629,
+        "breaks": 0,
+        "detail": "1629 处写了 lane 的提案全是非空字符串、0 破；这个键在 check_release_state.py 里从未被读过（既有臂只读提案的 id、标题、relation、文件、计数与 timed 主张），空串或 null 会让这轮记录里出现一份没有作者的提案，而档案把这句话留着。车道词表本身是自由文本（206 种拼法），本臂只判写没写一个车道，不判是哪个"
+      }
+    }
+  ]
+}

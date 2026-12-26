@@ -1,0 +1,11 @@
+{
+ "baseline": 3242,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 13,
+ "note": "13 new tests for A225 (a comparison's headline must be the cube root of its ratios); the rest of the archive is unchanged.",
+ "passed": 3255,
+ "raw": "3255 passed, 1 warning",
+ "skipped": 0
+}

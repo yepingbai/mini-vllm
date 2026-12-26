@@ -1,0 +1,27 @@
+{
+ "run_id": "163340",
+ "scope_file": "/tmp/scope163340.txt",
+ "files": 214,
+ "command": "python -m pytest $(cat /tmp/scope163340.txt) -q",
+ "baseline": {
+  "passed": 3254
+ },
+ "predicted": {
+  "passed": 3273
+ },
+ "passed": 3273,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: previous slice (213 files, 3254) plus the new module (+19).",
+ "published": {
+  "final_head": "506032ba461dfd72318b6feabf59a2b271f05c74",
+  "final_tree": "7659a4023e616a44d0ea777679e7d364825d8dd9",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-163340-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

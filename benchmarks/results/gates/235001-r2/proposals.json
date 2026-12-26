@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "四种并行线性层在 world_size=1 下退化成同一条矩阵乘，切分算术只活在 weight_loader 里",
+  "id": "tp-linear-shard-arithmetic",
+  "measured": "tp=1 时 Replicated/Column/Row 都是 (6,8)，Merged 是 (10,4)，QKV 是 (16,8)",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.172（五种层在 tp=1 的形状）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "除不尽在构造期就 assert，Merged 除总和、QKV 先炸 KV 头数",
+  "id": "tp-linear-shard-arithmetic-w2",
+  "measured": "tp=4：col 6 not divisible by 4；merged 10 not divisible by 4；qkv 2 not divisible by 4；row 变成 (6,2)",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.172（构造期四类爆炸点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "weight_loader 收完整块，本 rank 的片由它窄拷贝，列并行偏置按同一维切",
+  "id": "tp-linear-shard-arithmetic-w3",
+  "measured": "tp=2 列并行 rank0 得 src[0:3]、rank1 得 src[3:6]，逐位相等；bias (3,) 分别是 [0,1,2] 与 [3,4,5]",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.172（列并行 loader 与偏置）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "QKV loader 的契约是完整块加段名，喂本 rank 的片会因形状不匹配而炸",
+  "id": "tp-linear-shard-arithmetic-w4",
+  "measured": "k 段 (4,8) 分给 2 个 rank 各 2 行；喂 (2,8) 抛 RuntimeError size a (4) vs b (2)；坏段名抛无消息 AssertionError",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.172（QKV 三段与短块）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "RowParallelLinear 偏置复制、权重按列切，tp>1 的 forward 依赖进程组",
+  "id": "tp-linear-shard-arithmetic-w5",
+  "measured": "tp=2 两 rank 权重都是 (6,4) 且分别为源列 0:4 与 4:8，bias 都是完整 (6,)；forward 抛 ValueError 未初始化进程组",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.172（行并行偏置与 all_reduce）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "列并行 forward 不 gather，输出宽度就是本 rank 的行数，下游按本地头数切",
+  "id": "tp-linear-shard-arithmetic-w6",
+  "measured": "tp=2 rank0 输出 (2,3) 且等于 F.linear(x, src[0:3])，完整权重下是 (2,6)",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.172（列并行不 gather）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "切分后的行数决定 decode 面板分支，bias 一律关掉面板，面板 cache 按 data_ptr 命中",
+  "id": "tp-linear-shard-arithmetic-w7",
+  "measured": "QKV tp=1 面板计划 (8,16)、tp=2 是 (8,8)；列并行 3 行返回 None；bmm 与 F.linear 差 2.4e-07；cache 1→1→2",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.172（面板资格与 cache）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "tensor_parallel_size 合法面 1..8，而 CPU 上 world_size>1 在 ModelRunner 被拒",
+  "id": "tp-linear-shard-arithmetic-w8",
+  "measured": "tp=1/2/8 构造成功，0/9/-1 抛 ValueError；model_runner.py:82-83 对非 CUDA 抛 NotImplementedError",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.172（TP 合法面与 CPU 拒绝）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

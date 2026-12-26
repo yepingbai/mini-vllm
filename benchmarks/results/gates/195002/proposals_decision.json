@@ -1,0 +1,40 @@
+{
+ "approved": {
+  "id": "195002-dashboard-kpi",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "11 boards considered, 66 headline values compared, 66 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_dashboard_kpi.py",
+    "tests/test_check_evidence_ledger.py"
+   ],
+   "predicate": "each of the six headline KPI cells in versions/<v>/dashboard.html must equal, at the precision the page prints, the value its own manifest.json implies: cases.<case>.candidate, cumulative, int(version[1:]) with the trend's last n, and candidate_sha",
+   "tests_added": 9
+  },
+  "single_variable": "whether the board's headline KPI block is re-read against the manifest it sits beside, or stays six publish-time values nothing checks",
+  "tl_approval": "approved as the cycle's single construction; the arm is additive (66/66 agree on the real archive) and the three ledger tests it disturbed were narrowed rather than loosened -- each still asserts the A13 arm it owns speaks.",
+  "why": "the six numbers a reader quotes first were the only part of the published board no arm read."
+ },
+ "base_sha": "736110c",
+ "branch": "bench-dev-improved-195002-agent1",
+ "carried": {
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "tests-added-delta": "approved.landed.tests_added counts the round's delta, not the file's total, so it cannot be re-derived from the tree without git.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive.",
+  "unread-board-body": "dashboard.html's own tables and charts are still not parsed; A13 binds the badge and version card, A21 the six headline cells, and the per-case panels, cycles table and charts remain unread."
+ },
+ "cycle": "195002",
+ "filed": [
+  "195002-dashboard-kpi"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "195002",
+ "tl_signoff": "agent1 (TL)"
+}

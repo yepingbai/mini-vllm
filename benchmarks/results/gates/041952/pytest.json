@@ -1,0 +1,25 @@
+{
+ "artifact": "benchmarks/results/gates/041952/pytest.json",
+ "passed": 4976,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 4973,
+ "raw": "4976 passed, 1 xfailed, 1 warning in 1226.11s (0:20:26)",
+ "command": "python3 -m pytest -q",
+ "tree": "74ee5983 at base 40e110c8 — code-only tree: the gate dir was parked at /data/home/lucasbai/dsh_output/041952/parked_gates_r1/ while the suite ran",
+ "new_tests": [
+  "tests/test_prelease_g4_refusal_precedes_freeze.py"
+ ],
+ "new_tests_count": 3,
+ "note": "4973 on the base tree (the 031039 count) + 3 new = 4976; the 3 new tests pin the relocated G4 publish refusal. Also inside the suite's coverage: scripts/prelease_publish.py (the 0d-quater block) and docs/CYCLE_RUNBOOK.md §7.388. The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient, present on the base tree too. The suite ran single-track on the code-only tree with the gate dir parked outside the repo; no gate and no microbenchmark ran concurrently. 1226 s is inside the archive's 995-1253 s band; system load was shared with unrelated jobs, reported as load and not offered as a CV cause.",
+ "published": {
+  "final_head": "5f089e769338d11d36cd9ea153e0d57d129cd3c5",
+  "final_tree": "7bd3e541c7fce39dff88f18ab35b976b04569645",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ },
+ "doc_tests_rerun": "89 passed in 171.86s (0:02:51) -- tests/test_check_evidence.py, test_check_evidence_doc_links.py, test_check_evidence_document_references.py, test_check_evidence_markdown_table.py, run on the final tree after the ledger row and after prelease_publish.py regenerated the nine projections. No pre-publish attempt was needed this round: the projections were regenerated first (2.7 s), so the doc tests never saw a stale dashboard."
+}

@@ -1,0 +1,36 @@
+{
+  "approved": null,
+  "approved_proposal": null,
+  "base_sha": "a726072086ac7e00163dd3374436e48ead25c279",
+  "branch": "bench-dev-improved-150756-agent1",
+  "cycle": "150756",
+  "decided_at": "2026-12-25T15:08:00+08:00",
+  "filed": [
+    "150756-p1",
+    "150756-p2",
+    "150756-p3",
+    "150756-p4"
+  ],
+  "lane_count": 4,
+  "rejected": [
+    {
+      "id": "150756-p1",
+      "reason": "已由 _proposal_measurement_counts_its_own_binding_unbound（22544 行）读着，且更严"
+    },
+    {
+      "id": "150756-p2",
+      "reason": "字段形状族，与 p1 同族，一轮只动一个变量"
+    },
+    {
+      "id": "150756-p3",
+      "reason": "424 项非字符串、24 处轮次号不存在，历史形状与引用都不成立"
+    },
+    {
+      "id": "150756-p4",
+      "reason": "319 里 6 处非字符串，形状不成不变式"
+    }
+  ],
+  "run_id": "150756",
+  "tl_approval": "REJECTED:no-unread-variable",
+  "tl_signoff": "REJECTED"
+}

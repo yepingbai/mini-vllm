@@ -1,0 +1,166 @@
+{
+ "id": "131017-c6",
+ "lane": 6,
+ "verdict": "PROPOSED",
+ "hypothesis": "RELEASE_STANDARD.md 的 power 表是 gates/065005/gate_resolution.json 的手抄第二来源；A/A 那一行的两个格子被写成 0.003 / 0.000，而归档是 0.0186 / 0.003 —— 也就是把 8 轮列的值抄进了 4 轮列、再给 8 轮列编了一个归档里不存在的 0.000。后果是把「真效应 1.0 时 4 轮门禁的误判率」低报约 6.2 倍（0.0186→0.003），正是这张表存在的原因（说明门禁的两次类错误）。核对结果：线索里「14 格已有 12 格对」成立，但「只剩 A/A 那一格错」不成立 —— 错的是一整行两格（4 轮格 + 8 轮格），不是一格。",
+ "single_variable": "只改 docs/RELEASE_STANDARD.md 表格行 `| 1.000（A/A） | 0.003 | 0.000 |` 的两个数字，改成归档值 `0.019 / 0.003`；不动阈值 1.03、不动 4 轮/8 轮判决规则、不动噪声模型、不动 MDE 句、不改任何代码或 benchmark 口径。",
+ "files": [
+  "docs/RELEASE_STANDARD.md"
+ ],
+ "expected_effect": "零 tok/s 影响（计时段为空集：文档不被 bench_gate.py / run_gate.py / mini_vllm 导入）。语义效果：A/A 行 4 轮通过率从低报的 0.003 恢复为 0.0186≈0.019，8 轮格从无源的 0.000 恢复为 0.003；表内 14 格与归档逐格一致（diff 由 2 格降为 0 格）。",
+ "risk": "极低。纯文档字符级替换，单行、两处数字；唯一风险是抄错舍入（归档 0.0186 应印成 0.019 而不是 0.0186，以保持与同列其它格的 3 位小数一致），以及顺手扩大范围（例如同轮去改 CLOSED_DOORS.md / 幂表的 0.185 那 4 格）导致多变量。",
+ "test_plan": [
+  "红：只读校验脚本把表格 14 格与归档 monte_carlo.rows 逐格比对（按 3 位小数），今天输出 `correct 12 wrong 2 of 14`，两格是 1.000 行的 4r(0.003 vs 0.0186) 与 8r(0.000 vs 0.003)；归档里 p_pass 恰为 0 的格为 0 个，`0.000` 无来源。",
+  "绿：改后同一脚本输出 `correct 14 wrong 0 of 14`。",
+  "自洽性：同页 MDE 1.0423（4 轮）只在 0.0186 下自洽（0.0186 ⇒ 4 轮 median sd ≈1.44pp ⇒ MDE80 ≈1.0421）；若 4 轮真是 0.003 则 MDE80 会明显更大，页内自相矛盾。",
+  "范围检查：`grep -rn '1.000（A/A）' --include=*.md .` 只命中 RELEASE_STANDARD.md:211 与 CYCLE_RUNBOOK.md:46355 的引述（引述的是错值，属记录，不改）。",
+  "不需要跑门禁、不需要 pytest：文档改动不进计时段，也不被任何测试读取。"
+ ],
+ "ceiling_estimate": "性能上限 1.000（不是性能变量；计时段为空集）。信息论收益：门禁自身的 A/A 误判率在文档上被低报 6.2×（0.0186 vs 0.003），本 patch 归零该处误差。",
+ "measurements": {
+  "source_of_truth": "benchmarks/results/gates/065005/gate_resolution.json",
+  "field_names": {
+   "4_round": "monte_carlo.rows[].p_pass_4_rounds",
+   "8_round": "monte_carlo.rows[].p_pass_8_rounds",
+   "effect_key": "monte_carlo.rows[].true_effect",
+   "aa_row_lines": "gate_resolution.json:34-36 (true_effect 1.0 / p_pass_4_rounds 0.0186 / p_pass_8_rounds 0.003)",
+   "mde": "monte_carlo.mde_at_80pct_power_4_rounds 1.0423, mde_at_80pct_power_8_rounds 1.0393 (json:94-95)"
+  },
+  "cells_doc_vs_archive_14": [
+   {
+    "effect": "1.000",
+    "col": "4轮",
+    "doc": 0.003,
+    "archive": 0.0186,
+    "doc_line": 211,
+    "ok": false
+   },
+   {
+    "effect": "1.000",
+    "col": "8轮",
+    "doc": 0.0,
+    "archive": 0.003,
+    "doc_line": 211,
+    "ok": false
+   },
+   {
+    "effect": "1.010",
+    "col": "4轮",
+    "doc": 0.083,
+    "archive": 0.083,
+    "doc_line": 212,
+    "ok": true
+   },
+   {
+    "effect": "1.010",
+    "col": "8轮",
+    "doc": 0.033,
+    "archive": 0.0327,
+    "doc_line": 212,
+    "ok": true
+   },
+   {
+    "effect": "1.020",
+    "col": "4轮",
+    "doc": 0.244,
+    "archive": 0.2439,
+    "doc_line": 213,
+    "ok": true
+   },
+   {
+    "effect": "1.020",
+    "col": "8轮",
+    "doc": 0.179,
+    "archive": 0.1792,
+    "doc_line": 213,
+    "ok": true
+   },
+   {
+    "effect": "1.030",
+    "col": "4轮",
+    "doc": 0.501,
+    "archive": 0.5014,
+    "doc_line": 214,
+    "ok": true
+   },
+   {
+    "effect": "1.030",
+    "col": "8轮",
+    "doc": 0.498,
+    "archive": 0.4981,
+    "doc_line": 214,
+    "ok": true
+   },
+   {
+    "effect": "1.040",
+    "col": "4轮",
+    "doc": 0.754,
+    "archive": 0.7537,
+    "doc_line": 215,
+    "ok": true
+   },
+   {
+    "effect": "1.040",
+    "col": "8轮",
+    "doc": 0.818,
+    "archive": 0.8183,
+    "doc_line": 215,
+    "ok": true
+   },
+   {
+    "effect": "1.050",
+    "col": "4轮",
+    "doc": 0.913,
+    "archive": 0.9132,
+    "doc_line": 216,
+    "ok": true
+   },
+   {
+    "effect": "1.050",
+    "col": "8轮",
+    "doc": 0.965,
+    "archive": 0.9647,
+    "doc_line": 216,
+    "ok": true
+   },
+   {
+    "effect": "1.060",
+    "col": "4轮",
+    "doc": 0.978,
+    "archive": 0.9784,
+    "doc_line": 217,
+    "ok": true
+   },
+   {
+    "effect": "1.060",
+    "col": "8轮",
+    "doc": 0.997,
+    "archive": 0.9965,
+    "doc_line": 217,
+    "ok": true
+   }
+  ],
+  "counts": {
+   "ok": 12,
+   "wrong": 2,
+   "total": 14
+  },
+  "claim_check": {
+   "12of14_correct": "成立",
+   "only_one_cell_wrong": "不成立 —— 是 A/A 行的两格：doc 4r=0.003 应为 0.019，doc 8r=0.000 应为 0.003（0.003 本身是归档的 8 轮值，被错放到 4 轮列；8 轮列的 0.000 在归档 12 行里无任何来源，实测 p_pass==0 的格数为 0）",
+   "other_tables": "同页无第二份该表；CLOSED_DOORS.md:337 已经印的是正确值 0.0186/0.003（不是待修对象）。runbook 46226/46258 记的「两份活文档把空通过率印成 0.185」是另一张幂表(17 格)的债，本轮不碰（改它就是第二个变量）。"
+  }
+ },
+ "evidence": [
+  "benchmarks/results/gates/065005/gate_resolution.json:34-36 —— true_effect 1.0, p_pass_4_rounds 0.0186, p_pass_8_rounds 0.003（A/A 行真值）",
+  "benchmarks/results/gates/065005/gate_resolution.json:94-95 —— mde_at_80pct_power_4_rounds 1.0423 / 8_rounds 1.0393，与 doc:219-220 印的 1.0423/1.0393 一致",
+  "docs/RELEASE_STANDARD.md:211 —— `| 1.000（A/A） | 0.003 | 0.000 |`（错行）",
+  "docs/RELEASE_STANDARD.md:208-210 —— 表头 `| 真实效应 | P(pass)，4 轮 | P(pass)，8 轮 |`，确认列序未颠倒（错的是 A/A 行内容，不是表头）",
+  "脚本核对（只读）: 12/14 格一致，2 格不一致，均在 doc:211; 归档中 p_pass 为 0 的行数为 0",
+  "docs/CYCLE_RUNBOOK.md:46355 & 46258 —— 前两轮 c6/y6 已独立立案并给出同一对照（0.0186/0.003），且记下 46258 的更强表述「14 个数字格里 2 个是错的」——与本轮逐格复核一致",
+  "docs/CLOSED_DOORS.md:337 —— 同一组数字在另一份文档里已印为 0.0186（4 轮）与 0.003（8 轮），可作为修复后的交叉对照"
+ ],
+ "patch_sketch": "docs/RELEASE_STANDARD.md:211 一行、两处字符级替换：\n-  | 1.000（A/A） | 0.003 | 0.000 |\n+  | 1.000（A/A） | 0.019 | 0.003 |\n（等价的最小 edit：old_string=\"| 1.000（A/A） | 0.003 | 0.000 |\" → new_string=\"| 1.000（A/A） | 0.019 | 0.003 |\"，只动这一行，不改表头/阈值/MDE 句/其它 6 行）",
+ "red_first": "红先于绿、且不需要门禁：一条只读比对（python 读 docs/RELEASE_STANDARD.md:211-217 与 gate_resolution.json 的 monte_carlo.rows）在今天给出 `wrong 2 of 14`，两格 0.003→0.0186、0.000→0.003；打完上面那一行后同一比对给 `wrong 0 of 14`。若把 patch 写成只改 4 轮格（0.003→0.019 而留 0.000），红仍剩 1 格 —— 这正是「只错一格」这个说法要被打回的地方。",
+ "transcribed": false
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "113001",
+  "created_at": "2026-12-03T11:32:12+0800",
+  "branch": "bench-dev-improved-113001-agent1",
+  "proposal_id": "verification",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "只读测量轮：8 份提案全 none，不施工、不跑 run_gate。回答 112156 留下的必答题『多跑几轮能不能买回分辨力』：用档案 8 次 4 轮同码 A/A 的逐轮 perf_index 估两层随机效应 σ_w=1.75%（轮级）/σ_b=0.98%（draw 级），并做两层重抽样（40000 次，固定种子）。m1k4（现行）SD 1.61%、零效应越 bar 3.46%、MDE90 5.06%；1 draw×8 轮只 −4.9%（√k 会给 29%）、×16 轮 −8.4%，k→∞ 撞 σ_b=0.98% 地板——多轮共享同一 200s 窗口，不能互相当证据。加独立 draw 才有效：2 次 −29%、3 次 −42%。但 MDE90 = 3% + 1.2816×SD 是 bar 的算术后果，3 次重复也只把 MDE 降到 4.19%，SD 即使 0.5% 仍有 3.64%，所以真实 +2% 在此门禁下期望值固定 1.02、低于 bar，永远判不出来——这是判据偏移而非功效不足。故 PROPOSAL_GATE_CALIBRATION 只算 bar 一个旋钮不够，下移 bar 必须与多次独立 draw 同时动，决定权在人类。交叉验证：重抽样 SD 1.61% 与 112156 实测 1.51%–1.63% 一致；σ_b≈1% 同时解释 110003/111224 十分钟内 pi 摆动 4pp 与 095007 同补丁 12 次重抽仅 2 次可复现。只钉数，不改 rounds/重复次数/阈值/CV/地板/口径/golden，未合并，无新版本。",
+  "notes": "只读轮；文档 docs/ANALYSIS_ROUNDS_VS_REPEATS.md，证据 benchmarks/results/gates/113001/rounds_vs_repeats.{py,json}；pytest 1295 passed；timed path 未动。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/113001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

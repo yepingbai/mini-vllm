@@ -1,0 +1,58 @@
+{
+  "approved_proposal": "The frozen release bundle records the full commit it measured, not only the 8-char prefix",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "c127e94",
+  "branch": "bench-dev-improved-180001-agent1",
+  "changed_files": [
+    "benchmarks/make_dashboard.py",
+    "scripts/version_snapshot.py",
+    "scripts/check_evidence.py",
+    "tests/test_version_snapshot_full_sha.py",
+    "benchmarks/results/gates/180001/proposals_decision.json",
+    "benchmarks/results/gates/180001/pytest.json",
+    "benchmarks/results/gates/180001/no_gate.json",
+    ".orchestrator/proposals/180001/",
+    "benchmarks/ledger/180001.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "180001",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: which commit a frozen bundle names. load_cycles reduced every row's 40-hex sha to 8 chars for display, version_snapshot froze that prefix as candidate_sha/baseline_sha, and A13 re-truncated the row to the same 8 chars before comparing. Record and witness therefore agreed on the prefix while the tail -- the part that distinguishes two commits -- was never copied and never checked. This was carried across four cycles as needing a schema era; the era is not needed, because the full value can be added beside the prefix that the dashboard reads, and a checker can require a present full value to equal the row's own sha and to start with the prefix in the same bundle. load_cycles now carries sha_full/base_sha_full untouched, build_bundle writes candidate_sha_full/baseline_sha_full beside the prefixes, and A13 verifies both directions, skipping bundles that do not record the key. No archived manifest is rewritten and the prefix comparison is unchanged. Measured: all 11 v001-v011 bundles lack the key and are skipped, and all 11 accepted rows carry full 40-hex shas, so every future freeze records one and no archived verdict moves; check_evidence stays RESULT: PASS. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether the frozen bundle names the commit it measured in full (and A13 checks the full value against the row and against its own prefix), or only the 8-char display prefix whose tail is unverifiable -- six tests, no measurement.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "180001-fullsha",
+    "approved_round": "release-safety",
+    "filed": [
+      "180001-fullsha"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/180001/proposals_decision.json"
+  },
+  "reason": "The only witness the archive keeps of the code a release measured was the 8-char abbreviation of the sha, on both sides of the comparison, so two commits sharing four bytes of hex were indistinguishable and the bundle is immutable. The writer now copies the full sha the row already carries and A13 requires it to match the row and its own prefix, skipping the eleven pre-key bundles; nothing frozen moves, no engine, gate, threshold or golden case changed, and run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/180001/pytest.json",
+    "baseline": 1361,
+    "delta": 6,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-180001-agent1 with the full-sha keys in place (1367 = 1361 baseline + 6 new tests).",
+    "passed": 1367,
+    "raw": "1367 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only benchmarks/make_dashboard.py, scripts/version_snapshot.py, scripts/check_evidence.py and tests/test_version_snapshot_full_sha.py, committed at e5368d1; git status --porcelain otherwise shows only .orchestrator/proposals/180001/, benchmarks/results/gates/180001/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "lock-ttl-heartbeat",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "7348e3e1",
+ "branch": "bench-dev-improved-175005-agent1",
+ "changed_files": [
+  "benchmarks/ledger/175005.json",
+  "benchmarks/results/gates/175005/no_gate.json",
+  "benchmarks/results/gates/175005/pytest.json",
+  "benchmarks/results/gates/175005/proposals_decision.json"
+ ],
+ "cycle": "175005",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "cycle_guard enforces a 30-minute lock TTL (--ttl-min default 30, :471) and ships a heartbeat subcommand to renew it (:431-456, touches the lock dir), yet no doc in docs/ ever mentions either: grep for heartbeat/ttl across docs returns zero hits. acquire() does not refuse an expired lock -- it renames it aside and mkdir's a new one (:174-191), so the previous holder loses the lock silently, and CYCLE_RUNBOOK §7 relies on the lock as the credential for the publish step. A round that runs long (4-round gate + publish + full pytest) can pass 30 minutes without ever being told. §1 now states the TTL, the steal-on-expiry behaviour, heartbeat and status. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "one_variable": "lock-ttl-heartbeat",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "lock-ttl-heartbeat",
+  "filed": [
+   "lock-ttl-heartbeat",
+   "lock-ttl-heartbeat-w2",
+   "lock-ttl-heartbeat-w3",
+   "lock-ttl-heartbeat-w4",
+   "lock-ttl-heartbeat-w5",
+   "lock-ttl-heartbeat-w6",
+   "lock-ttl-heartbeat-w7",
+   "lock-ttl-heartbeat-w8"
+  ],
+  "record": "benchmarks/results/gates/175005/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: cycle_guard enforces a 30-minute lock TTL (--ttl-min default 30, :471) and ships a heartbeat subcommand to renew it (:431-456, touches the lock dir), yet no doc in docs/ ever mentions either: grep for heartbeat/ttl across docs returns zero hits. acquire() does not refuse an expired lock -- it renames it aside and mkdir's a new one (:174-191), so the previous holder loses the lock silently, and CYCLE_RUNBOOK §7 relies on the lock as the credential for the publish step. A round that runs long (4-round gate + publish + full pytest) can pass 30 minutes without ever being told. §1 now states the TTL, the steal-on-expiry behaviour, heartbeat and status. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/175005/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on this cycle's tree: 4490 passed, 1 warning (last run 983.02s)",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 7348e3e1..HEAD lists only the ledger row, this gate directory and CYCLE_RUNBOOK.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true
+}

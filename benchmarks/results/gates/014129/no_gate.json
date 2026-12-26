@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "014129-load-line-citations",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "399c471e",
+ "branch": "bench-dev-improved-014129-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_LOAD_PROVENANCE.md",
+  "benchmarks/ledger/014129.json",
+  "benchmarks/results/gates/014129/no_gate.json",
+  "benchmarks/results/gates/014129/proposals_decision.json",
+  "benchmarks/results/gates/014129/pytest.json",
+  ".orchestrator/proposals/014129/"
+ ],
+ "cycle": "014129",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a doc's file:line pointer must land on the construct it names). ANALYSIS_LOAD_PROVENANCE.md lines 10-11 cited run_gate.py:596 for the pre-gate os.getloadavg() read and :719 for the end-of-gate one. :596 is a comment that mentions comparison[\"loadavg\"]; the call `env_start = _loadavg()` is at :598, with `_loadavg()` defined at :80. :719 is not the assignment; `comparison[\"loadavg\"] = _loadavg()` is at :721, copied into provenance as env_end at :736. Both were off by two. Repaired both pointers and named the construct. Semantics, the 14-draw table and the one-variable scope are unchanged; no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "load-line-citations",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/014129/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. ANALYSIS_LOAD_PROVENANCE.md opened by naming the two load values and their reads: \"`provenance.env_start` -- os.getloadavg() before the gate (run_gate.py:596)\" and \"`comparison.loadavg` -- os.getloadavg() at the end (run_gate.py:719)\". Neither line is that read: :596 is a comment line that only mentions comparison[\"loadavg\"], and :719 is not the assignment. The actual calls are `env_start = _loadavg()` at :598 (`_loadavg()` itself defined at :80) and `comparison[\"loadavg\"] = _loadavg()` at :721, the latter then copied into provenance as env_end at :736. Both citations were off by exactly two, so a reader following them lands on a comment and a blank line. The two pointers are now :598 and :721 and name the neighbouring construct. The paragraph's meaning is unchanged: env_start is pre-gate, comparison.loadavg is end-of-gate and is stored a second time as provenance.env_end (:735-736), which w2 confirmed against the provenance block at :724-737; the 14-draw table still matches the named gate artifacts (110003 0.81/12.14/0.0692, 111224 0.90/11.11/0.0895), and no other doc repeats the pair. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/014129/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 399c471e..HEAD lists docs/ANALYSIS_LOAD_PROVENANCE.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

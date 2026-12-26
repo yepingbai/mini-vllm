@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "123025-test-docstring-arm",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "d4190155",
+ "branch": "bench-dev-improved-123025-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_test_docstring_arm.py",
+  "README.md",
+  "benchmarks/results/gates/123025/no_gate.json",
+  "benchmarks/results/gates/123025/proposals_decision.json",
+  "benchmarks/results/gates/123025/pytest.json",
+  ".orchestrator/proposals/123025/",
+  "benchmarks/ledger/123025.json"
+ ],
+ "cycle": "123025",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "every tests/test_check_evidence_*.py opens by naming the arm it pins, but no arm re-read a docstring; a renamed arm would leave the suite catalogued under an id the checker no longer emits. 183 files read, 183 arm ids resolved, 0 unresolved.",
+ "one_variable": "one variable: a test file's docstring must name an arm the checker still emits. A197 reads each tests/test_check_evidence_*.py opening line, parses the arm id it declares (``A194: `` or ``A194 ``), collects every check label the checker's add(...) calls can produce, and flags a declared id with no such label. A file that declares no single arm id, a missing tests/ directory or a checker with no labels is skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "123025-test-docstring-arm",
+  "filed": [
+   "123025-test-docstring-arm"
+  ],
+  "record": "benchmarks/results/gates/123025/proposals_decision.json"
+ },
+ "reason": "one variable: a test file's docstring must name an arm the checker still emits. A197 reads each tests/test_check_evidence_*.py opening line, parses the arm id it declares (``A194: `` or ``A194 ``), collects every check label the checker's add(...) calls can produce, and flags a declared id with no such label. A file that declares no single arm id, a missing tests/ directory or a checker with no labels is skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/123025/pytest.json",
+  "baseline": 2913,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A197 (a test docstring must name an arm the checker emits); the rest of the archive is unchanged.",
+  "passed": 2925,
+  "raw": "2925 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_test_docstring_arm.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

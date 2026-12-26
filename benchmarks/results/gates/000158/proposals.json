@@ -1,0 +1,66 @@
+[
+ {
+  "id": "p-000158-lane-a",
+  "agent": "agent1",
+  "measured": true,
+  "verdict": "refuted",
+  "variable": "b1 步内算子级预算（proj GEMM / lm_head / attention+KV / norm / rope / 胶水）里还有没有一块可删",
+  "claim": "b1 一步 63.13 ms 的分层计时 + 同窗口纯读对照：proj GEMM 36.20 ms（57.3%，48.7 GB/s）、lm_head 11.86（18.8%，52.5 GB/s）、attention+KV 6.00（9.5%，但 31.4 MB 只跑到 5.2 GB/s，是 launch-bound）、rmsnorm 2.88、rope 2.67、qk_norm 2.16、silu 0.81、尾巴 0.40。同窗口 2.3839 GB 纯读 41.7 ms = 57.1 GB/s，GEMM/读 = 1.243 ⇒ 有效 37.8 GB/s。panel 几何 8 已最优（4 差 20–28%，16/32 相同）。可融合的 aten 胶水最多回收 ≤1.7 ms（index 1.009）。八个 lane 并发跑在共享 32 vCPU 机上（loadavg 8.5–19.3），绝对 ms 不可用，只有成对比值与 op 计数可携带。算法：ceiling 1.022，落在 A/A 空带 0.9694–1.0290 内。"
+ },
+ {
+  "id": "p-000158-lane-b",
+  "agent": "agent1",
+  "measured": true,
+  "verdict": "refuted",
+  "variable": "b1 的 28 层解码线性（1.762 GB fp32 权重）在 M=1 上换内核族/布局/panel 数",
+  "claim": "冷池（>1 GB，避开 64 MB L3）实测：解码线性 34.0–34.6 ms，是同窗口纯读的 93–95%（51.8 vs 55.9 GB/s；争用窗口 44.2 vs 46.6）。112 次/步调用全部走 panel bmm 分支，权重视图按 data_ptr 记忆化，唯一材料化是 8–25 KB 的 [1,N] reshape。7/7 替代族更慢：F.linear M=1 0.362×、torch.mv 0.363×、预转置 0.423×、pad-to-2 0.538×、连续 panel 0.951×（gate_up 单形状 1.057× 但整栈净 0.951×）、panel16 0.998×。唯一值保持的单变量 _BMM_PANELS 8→16/64 = 0.18–0.20 ms（1.003）。过线要 61.5 GB/s，比同窗口读墙还高 18%；把整个栈变成纯读的不可能上限也只有 1.036（折算 1.012）。"
+ },
+ {
+  "id": "p-000158-lane-c",
+  "agent": "agent1",
+  "measured": true,
+  "verdict": "refuted",
+  "variable": "b8 体 linear 的 panel 档位（8 vs 32 vs 64）与 lm_head plan 缓存",
+  "claim": "b8 发货体流 129.8 GFLOP/s（54.29 ms，复现 071007 的 54.35）；P32 138.4、P64 146.8 ⇒ 发货是同字节最优配置的 88.4%，不是某个平台的 93.2%。最好剩余位精确杠杆 = 只在 x.size(0)==8 时把体 panel 8→64：省 5.8–6.3 ms，而 b8 单 case 过 1.03 需要 8.19 ms（96.6→88.4）⇒ index 1.0228。rows=8 时 panel 8/16/32/64 的 maxdiff 全是 0.0，位精确无风险，但 rows==8 守卫必须留着，否则 b1 掉进 64 panel（CLOSED_DOORS #6 已测 8≥16≥32）。lm_head 已是 4 panel、139–140 GFLOP/s，只值 1.0014。linear 合计 71.6–72.2 ms = 96.6 ms 步的 74%。"
+ },
+ {
+  "id": "p-000158-lane-d",
+  "agent": "agent1",
+  "measured": true,
+  "verdict": "refuted",
+  "variable": "b1 的 paged KV 读与 b8 的密排镜像（133419 的 1.0901 能不能再拿一次）",
+  "claim": "b1 的 KV 读是 0 ms：140/140 命中 `_cache_view`（28 层 × 5 步，kvcache_block_size=32），gather 0 次；同一探针记录 b8 侧 calls=0（函数只在 batch==1 分支）。b8 的密排镜像已经在 prerelease 里（prerelease == HEAD == 26b72cbe 已含 28873c66），所以 133419 的 1.0901 已记在基线一侧，再做 A/B 只会量到 1.0；HEAD 也已经用 `if end > stride: return` 拒掉 prefill 的镜像填充（512 > 160），不存在可删的 prefill 回退。即使按「镜像还没进」的旧前提算，上限也只有 1.0292；只删剩下的「冗余分页写」5.33 ms 只有 1.0143。"
+ },
+ {
+  "id": "p-000158-lane-e",
+  "agent": "agent1",
+  "measured": true,
+  "verdict": "refuted",
+  "variable": "解码步的 aten dispatch 数、拷贝/分配、以及 SDPA 的 .contiguous() 与 slot-cast 提前",
+  "claim": "b1 每步 2569 次 aten dispatch（91/层），b8 2510；56 次 torch.cat、0 次 empty/zeros、0 次 .contiguous()，所有缓冲预分配；拷贝+分配占 2.02%（b1）/3.73%（b8）。dispatch 地板约 1.015/步 = 4.28%，但不 compile/不融合就拿不到。ceiling 1.003。已否掉的候选：给 SDPA 加 .contiguous() 在 b1 +3.14 ms、b8 +7.10 ms（超出噪声的回退）；slot-cast 提前 −0.1/+0.45 ms（噪声）。"
+ },
+ {
+  "id": "p-000158-lane-f",
+  "agent": "agent1",
+  "measured": true,
+  "verdict": "refuted",
+  "variable": "仪器本身的 MDE/功率（方法论，无 perf 变量）",
+  "claim": "用归档 A/A 复算：MDE50 = 1.0292（sd_log 0.01749）；1.0309 可复现，但它是未标注的 50% power MDE，不是坏数。225740 lane F 的 1.048–1.052 是 80–90% power 值，其「隐含 sd 0.00068」= 0.0217/√1024，是算术反演。71 个归档 4 轮门禁里 38% 破 ttft_cv，与开跑 loadavg 的相关只有 0.074 ⇒ 不得再把负载当 CV 失败的原因；只有 CV 挂而 perf_index ≥ 1.03 是「判不了」，不是退步。功率：X=1.03 → P(pass) 0.42；1.045 → 0.56；≥1.056 → 0.61（CV 检查封顶 0.62）。决策规则：<1.018 不烧；1.018–1.038 不烧；1.038–1.056 只在有实测单变量且付得起重试时烧；≥1.056 烧。"
+ },
+ {
+  "id": "p-000158-lane-g",
+  "agent": "agent1",
+  "measured": true,
+  "verdict": "approved",
+  "variable": "文档/注释口径：`_cache_view` 的命中率到底在什么配置下测得（docs-only + 一条 pin）",
+  "claim": "「`_cache_view` 0/2100」是 b8 的层-步数（28 层 × 75 步），而函数只在 attention.py:302 的 `if batch == 1` 分支被调用，b8 根本不进这个函数。门禁配置下 b1 实测 140/140 命中、0 gather（tiny 几何 14/14、b8 calls=0），归档 812/812（110009）、1680/1680（133419）、1260/1260（052002）一致。命中要求块表是一段连续升序游程；052002 开前缀缓存后只有 420/1260（第 1 个请求全中，第 2、3 个因 FIFO 块分配拿到 [0,1,2,5,6] 全落空），落空定价 ~1.5 ms/step。所以「#1/#8 关在一个不复现的前提上」作废，两行的 ceiling 与结论一行不改，只把口径写死。"
+ },
+ {
+  "id": "p-000158-lane-h",
+  "agent": "agent1",
+  "measured": false,
+  "verdict": "refuted",
+  "variable": "只读审计：`check_evidence.py` 收口命令序列与陷阱（无 perf 变量）",
+  "claim": "对 225740 收口重跑 `check_evidence.py` 仍 PASS / 0 errors（504 warnings，无一条指向 225740；登记表 1213 条、可引用 clean 59、版本 v011）。给出 accepted / rejected / no_gate 三条命令序列与三个陷阱：门禁目录先于判词提交会触发 A0-no-evidence；published.final_head 是发布时的 HEAD 而不是被测试的提交；--decision 的五个词 vs 产物只允许 passed|rejected。"
+ }
+]

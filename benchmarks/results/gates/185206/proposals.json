@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-185206-agent1",
+ "cycle": "185206",
+ "filed_at": "2026-12-24T18:55:39+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T18:55:39+08:00",
+   "id": "185206-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/lane_p*.json verdict==PROPOSED -> files 非空",
+   "title": "交了提案的 lane 必须写明它要动哪些文件",
+   "measured": {
+    "binds": 82,
+    "breaks": 0,
+    "detail": "82 份 PROPOSED lane 文件全部至少列出一个文件；已有臂只读其 id、编号与聚合引用"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T18:55:39+08:00",
+   "id": "185206-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "ledger/*.json branch -> 含 run_id",
+   "title": "行的分支名必须点出这轮的 run id",
+   "measured": {
+    "binds": 1770,
+    "breaks": 18,
+    "detail": "18 处不合（早期行填 prerelease、143001-r2 后缀、160133 写 153703），模式各异"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T18:55:39+08:00",
+   "id": "185206-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/lane_p*.json id -> 同轮内不重复",
+   "title": "两条 lane 不许交同一个提案号",
+   "measured": {
+    "binds": 504,
+    "breaks": 0,
+    "detail": "同轮 0 重复，但既有「id 必须点出它被归档的 lane 号」臂已隐含此约束，重复必有一侧不合"
+   }
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+{
+  "run_id": "164848",
+  "branch": "bench-dev-improved-164848-agent1",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "perf_index": null,
+  "base_sha": "fc3cb54d0677607df29a1dc97f6a1ef3c3369f34",
+  "changed_files": [
+    "benchmarks/results/gates/164848/proposals.json",
+    "benchmarks/results/gates/164848/no_gate.json",
+    "benchmarks/ledger/164848.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "none: the round closed as a construction timeout after every candidate arm was refused or held by measurement.",
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "reason": "construction timeout: the window closed with nothing built. The perf route stays measured exhausted, so the window went to read-only readers; four candidate relations were measured and every one was refused or held. A decision's approved id inside its filed list: 400 decisions carry both and 4 approve an id the list never carried. A receipt's passed count above its baseline: 194 receipts state both and 3 report no growth. Notes that write their arithmetic ('a + b = c'): 42 of them, all reproducing their own passed count, but too few to arm. File counts above baseline: 35, all growing, also too few. A fifth candidate -- every arm computed in main() is also reported -- measured 259 arms with none unwired, but the box closed before it could be built.",
+  "proposals": {
+    "approved": 0,
+    "filed": 4,
+    "record": "benchmarks/results/gates/164848/proposals.json"
+  },
+  "main_touched": false,
+  "passed": false,
+  "schema_version": 1,
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

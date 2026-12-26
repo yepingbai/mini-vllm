@@ -1,0 +1,56 @@
+{
+  "base_sha": "a8a7b678cffb55836fca9fd8e707afd6d4a2a3f1",
+  "branch": "bench-dev-improved-182836-agent1",
+  "changed_files": [
+    "benchmarks/ledger/182836.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/182836/no_gate.json",
+    "benchmarks/results/gates/182836/proposals.json",
+    "benchmarks/results/gates/182836/proposals_decision.json",
+    "benchmarks/results/gates/182836/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_claim.py"
+  ],
+  "cycle": "182836",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "claim: every record that states a claim states a non-empty line",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "182836-p5",
+    "filed": [
+      "182836-p1",
+      "182836-p2",
+      "182836-p3",
+      "182836-p4",
+      "182836-p5"
+    ],
+    "record": "benchmarks/results/gates/182836/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a record that states claim must state a non-empty line; 562 records, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/182836/pytest.json",
+    "failed": 0,
+    "files": 455,
+    "passed": 7096
+  },
+  "timed_path_untouched": true,
+  "verdict": "rejected",
+  "gist": "claim 非空字符串只读臂：写了 claim 的记录必须写一句非空的话"
+}

@@ -1,0 +1,88 @@
+{
+ "cycle": "001801",
+ "run_id": "001801",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-001801-agent1",
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "approved_proposal": "none -- no APPROVED: was issued; all eight lanes self-priced below the 1.03 bar, so approving one would have meant burning a ~6 min gate on a known sub-bar change",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "not re-measured this cycle. 78.7643590802359 is v011's frozen decode_b8 (row 033005); no engine file, no gate file and no golden case changed, so there is nothing to time.",
+ "one_variable": "none: no construction happened, so no variable was moved",
+ "reason": "timeout (construction_timeout): eight read-only lanes filed inside the window and every lane's own priced ceiling is below the bar -- the highest is p2's 1.0181 (deleting the per-step paged KV scatter, 5.33 ms of the 8.619 ms a pass would need). The bar needs one case at 1.0927x; no lane could name a mechanism worth 8.619 ms, so the TL issued no APPROVED: and the construction box expired with nothing edited. The timed path is byte-identical to base.",
+ "changed_files": [
+  "benchmarks/ledger/001801.json",
+  "benchmarks/results/gates/001801/no_gate.json",
+  "benchmarks/results/gates/001801/proposals.json",
+  "benchmarks/results/gates/001801/proposals_decision.json",
+  "benchmarks/results/gates/001801/pytest.json",
+  "benchmarks/results/gates/001801/lane_p1.json",
+  "benchmarks/results/gates/001801/lane_p2.json",
+  "benchmarks/results/gates/001801/lane_p3.json",
+  "benchmarks/results/gates/001801/lane_p4.json",
+  "benchmarks/results/gates/001801/lane_p5.json",
+  "benchmarks/results/gates/001801/lane_p6.json",
+  "benchmarks/results/gates/001801/lane_p7.json",
+  "benchmarks/results/gates/001801/lane_p8.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 5b905199 -- mini_vllm/ prints nothing: no source file changed this cycle",
+  "git diff --stat 5b905199 -- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py benchmarks/golden/ prints nothing: harness, thresholds and golden data untouched",
+  "git diff --stat 5b905199 -- scripts/ prints nothing: the auditor repair (A221 axis calibration) and the CLOSED_DOORS arithmetic fix are carried, not landed"
+ ],
+ "defect_provenance": [],
+ "correctness_evidence": "no correctness-relevant change: no file under mini_vllm/ was edited. The document quartet (the four check_evidence test files) is green after publish: 89 passed, 0 failed -- see pytest.json, which is the artifact named by test_suite.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/001801/pytest.json",
+  "command": "python -m pytest -q tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py",
+  "passed": 89,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 89
+ },
+ "main_touched": false,
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "proposals": {
+  "approved": null,
+  "filed": [
+   "001801-p1",
+   "001801-p2",
+   "001801-p3",
+   "001801-p4",
+   "001801-p5",
+   "001801-p6",
+   "001801-p7",
+   "001801-p8"
+  ],
+  "record": "benchmarks/results/gates/001801/proposals_decision.json",
+  "lane_count": 8
+ },
+ "deferred_findings": [
+  {
+   "id": "001801-p6",
+   "finding": "the decision sigma this archive actually supports is run-clustered 2.077pp, not the draw-level 1.05%: from 13 archived round x 3-case log-ratio vectors, within-run round sd is 1.677pp (df=9) and between-run sd of run means is 1.901pp, so sigma_est(4)=2.077pp and sigma_est(8)=1.991pp -- adding rounds does not shrink the decision variance, which is the arithmetic origin of the structural floor 1.0391. P(pass | true +3%) = 0.595 for the best admissible estimator (per-round geomean) versus 0.594 for the current pooled median, i.e. a wash; the gain is specificity only (null false-accept ~10% vs ~18%).",
+   "attribution": "the dominant term is side-persistent, not slot order: the candidate is measured in-tree while the baseline is measured from a fresh /tmp worktree, and decode_b1 rho is 1.0090/1.0291/1.0276/1.0227 in all four A/A runs (mean +2.22%). 105009/aa_analysis.json's position-balanced index (1.0158) vs the gate's 1.0290 and the flat order contrast confirm no ABBA-vs-BAAB role asymmetry.",
+   "next": "removing the baseline-worktree asymmetry is a measurement-protocol change, i.e. its own variable, not an estimator swap; the estimator swap itself is a 口径 change and is forbidden."
+  },
+  {
+   "id": "001801-p2",
+   "finding": "b8 decode writes the same new K/V twice: a paged scatter (attention.py:141 -> _store_kvcache_torch index_copy_, :76-77) and a dense mirror append (:143 -> _store_kvcache_mirror, :100-101). The only read path in b8 decode is the mirror (:323-341, zero-copy view), so the paged copy is dead weight inside the step that only prefix-cache reuse/eviction needs.",
+   "ceiling": "deleting the per-step paged scatter removes 5.33 ms/step (133419/131730 three-way split: paged gather 12.83 + KV store 5.33 + SDPA 5.11 = 23.07 ms of a 128.2 ms step), i.e. b8 101.569 -> 96.239 ms = 1.0554x => index 1.0181, still below 1.03, and the 8.619 ms a pass needs cannot come from this lane alone.",
+   "next": "a write-once KV layout (mirror-only write, lazy batch materialisation on block free / prefix-cache handoff) is the strongest carried candidate; it needs a second few-ms attention item to enter the 1.02-1.03 band, and the lazy materialisation must not merely move the 5.33 ms outside the timing window."
+  },
+  {
+   "id": "001801-p8",
+   "finding": "A221's trend-figure arm is dead and the suite cannot see it. _A221_XLBL (scripts/check_evidence.py:18792) matches only bare-digit tick labels and :26863-26866 requires both 200 and 600 in the parsed ticks, but the shipped figure labels its axis 500 and 1k (benchmarks/results/figs/perf_trend.svg), so the parse fails, the guard returns early, figpt_counts[0] += 1 (:26893) is unreachable and the summary line (:32847) has printed '0 figure(s) read' forever. tests/test_check_evidence_trend_figure.py:43-45 synthesises exactly the 200/400/600 tick set the dead code demands, so the green suite is a fixture artefact.",
+   "ceiling": "perf_index 1.0 by construction: A221 is a WARN-only evidence check and sits on no timing path. The repair restores coverage (0 -> 1 figure, 24 claims compared) and nothing more.",
+   "next": "red-first spec is written in proposals_decision.json carried[3] / lane_p8.json: a 500/1k fixture must yield counts==[1,6,6,0], and shifting one accepted point by one cycle must yield an A221 finding whose message names both cycles; counts[0]==1 alone is not a red-first test."
+  }
+ ],
+ "note": "timebox round: the honest reading of eight independent ceilings is that the remaining levers on this host are all in the 1.00-1.02 band, so the round's value is the ceiling census plus p6's sigma re-derivation, not a merge. All artefacts live under benchmarks/results/gates/001801/; nothing was stashed or reset."
+}

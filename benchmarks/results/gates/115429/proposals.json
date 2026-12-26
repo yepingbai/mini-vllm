@@ -1,0 +1,47 @@
+{
+ "run_id": "115429",
+ "cycle": "115429",
+ "branch": "bench-dev-improved-115429-agent1",
+ "filed_at": "2026-12-23T11:57:56+08:00",
+ "proposals": [
+  {
+   "id": "115429-p1",
+   "lane": "correctness",
+   "title": "results 表的一行必须描述同一次运行：百分位不得低于它自己的 p50，单 token 延迟不得高于整请求延迟，请求数必须等于 batch",
+   "relation": "summary.csv: p99 >= p50 (ttft/itl/e2e); tpot_p50 <= e2e_p50; n_requests == batch",
+   "measured": {
+    "binds": 94,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T11:57:56+08:00"
+  },
+  {
+   "id": "115429-p2",
+   "lane": "correctness",
+   "title": "summary 表的每一行都必须能在 raw 归档里找到同配置的 summary 记录",
+   "relation": "summary.csv(row keys) subset of raw/*.jsonl first-line summary keys",
+   "measured": {
+    "binds": 20,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T11:57:56+08:00"
+  },
+  {
+   "id": "115429-p3",
+   "lane": "tooling",
+   "title": "summary 行的 wall_s 必须是它 e2e_p50_ms 的秒数（三位小数）",
+   "relation": "row.wall_s == round(row.e2e_p50_ms / 1000, 3)",
+   "measured": {
+    "binds": 20,
+    "breaks": 5
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T11:57:56+08:00"
+  }
+ ]
+}

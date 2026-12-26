@@ -1,0 +1,14 @@
+{
+  "kind": "pytest",
+  "cycle": "111041",
+  "branch": "bench-dev-improved-111041-agent1",
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "passed": 996,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "duration_s": 43.81,
+  "result": "996 passed, 1 warning in 43.81s",
+  "baseline": 996,
+  "note": "Run on the clean candidate tree at prerelease HEAD f868671 with no diff applied: this round parked the A15 in_flight.json writer patch instead of landing it (verify-111041 blocked it on three defects), so the branch carries evidence only. test-111041 independently validated the same patch against its own 5 red-first tests (5 failed before, 1001 passed after, i.e. +5 over this 996) and confirmed the suite is green in both states, so the count here is the untouched-tree baseline, not a reduction."
+}

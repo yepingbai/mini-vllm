@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "200748",
+  "created_at": "2026-12-12T20:46:19+0800",
+  "branch": "bench-dev-improved-200748-agent1",
+  "proposal_id": "200748-lane8-a64-summary-row-existence",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:200748-lane8-a64-summary-row-existence",
+  "tl_signoff": "SIGNED:200748",
+  "decision": "rejected",
+  "reason": "publish-safety record: A64 只比较「文档写了什么数」，不检查「那行还在不在」。`scripts/check_evidence.py` 的两个 value pass（`STD_THRESHOLD_PATTERNS` 与 `STD_SUMMARY_PATTERNS`）都用 `re.search` 在全文里找数，找不到就 `continue` 当「未陈述」跳过，于是一行被**删掉**和一行从未漂移在读法上完全一样。实测（lane8 用真函数在 /tmp 树上复现）：把 `docs/RELEASE_STANDARD.md:27-28` 的 G3/G4 两行删掉，`stdt_counts` 从 `[10,10,0]` 掉到 `[6,6,0]`、findings 仍是 0、A103 仍是 `[5,5,0]`——审阅者第一眼看的两条门槛可以整体消失而门禁照报 PASS。改法是给这两行加一个**按标签**的存在性维度（`^\\|\\s*G3\\s*\\|` / `^\\|\\s*G4\\s*\\|`，必须 `re.M`，否则 `^` 不是行首、真实文档上恒 False），计入同一个 `[比较, 一致, 冲突]` 三元组、按 ERROR 报告（真实树两行都在，所以这条在真实树上是零噪声，实测 `[12,12,0]`、0 findings）。存在性检查只在 `run_gate.py` 至少读出一个数时才跑，这样「gate 脚本什么都不陈述」的仓库不会被反过来说文档不完整。既有的 10 条 value 比较、它们的 WARN/ERROR 分级、A103 一个字都没动。编号为什么记成 rejected：本轮没有构建性能变量，`perf_index` 是占位 1.0，而账本的 `accepted` 需要一份通过的门禁记录；这是账本口径，不是「这一轮没价值」——判别力由删行探针证明：删除前 0 findings，删除后 2 条 ERROR。一处如实更正：提案说「改 1 个文件、翻转 7 处 `counts == [10,…]`」，实测两处都不精确——`counts == [10, 10, 0]` 字面只有 1 处，是 7 处**首元素为 10** 的断言（`:68`→`[12,12,0]`、`:77/:85/:93/:101/:118`→`[12,11,1]`、`:110`→`[12,10,2]`）；而 `tests/test_check_evidence_standard_thresholds.py` 的 4 条用例的 fixture 本身不带 G3/G4 行，必须一并补行（`[5,5,0]`→`[7,7,0]`、`[5,4,1]`→`[7,6,1]`），否则它们会因为「缺行」误报——这是同一变量的必然连带。另记本轮**发现但未修**的一项：`docs/CYCLE_RUNBOOK.md:34529` 与 `:34578` 把 A64 的 stdout 记成 `5 documented threshold(s)` / `10 documented threshold(s)`，本轮之后同一个计数是 12；runbook 是 append-only，所以不改旧段落，只在本轮 §7.355 里写清新口径。",
+  "notes": "B1 2299f13d：A64 增加 G3/G4 行的按标签存在性检查（ERROR），value 比较与 A103 未动。\n删行探针（修复前）：真文档删掉 :27-28 两行 → stdt_counts [10,10,0]→[6,6,0]，findings 仍 0，A103 仍 [5,5,0]。\n修复后真实树：A64 [12,12,0]、0 findings（零噪声）；删行 → 2 条 ERROR。\n全量 pytest：4774 passed, 1 xfailed, 1157.09s，FULL_SUITE_EXIT=0，干净树上只跑一遍。\n与提案的两处更正：字面 [10, 10, 0] 只有 1 处（7 处是首元素为 10）；standard_thresholds 的 fixture 必须补 G3/G4 行。\n本轮无性能变量：三个 authored 路径都在 timed_path_files 之外，perf_index 记占位 1.0、acc -/12。\n8 份提案 20:12:26–20:21:43 全部早于裁决 20:22:21，更早于 B1 20:24:16。\n已知未修：runbook:34529/:34578 把 A64 的 stdout 记成 5/10 documented threshold(s)，本轮之后是 12；append-only 故不追改。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": "Qwen3-0.6B",
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/200748/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,29 @@
+{
+ "schema_version": 1,
+ "cycle": "063438",
+ "passed": 4837,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "errors": 0,
+ "raw": "4837 passed, 1 xfailed, 1 warning in 1169.10s (0:19:29)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/063438/full_suite.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+ "head": "59d598b9",
+ "run_head": "59d598b9",
+ "note": "实测：`4837 passed, 1 xfailed, 1 warning in 1169.10s (0:19:29)`，`FULL_SUITE_EXIT=0`。这是本轮**唯一**一遍全套件：它跑在干净的已提交树上（`HEAD=59d598b9`，树 `009159974f46ff96c5eb189fc4b8c39d0fccc465`，`git status --porcelain` 为空），`benchmarks/results/gates/063438/` 在跑套件时**尚未创建**（§7.364.H 的教训：先写 gates 目录再跑套件会让 real-archive 用例抓到「目录已存在、账本行还没有」）。`4837 = 4823（051401 的基线）+ 14`，正是本轮新增的 14 条 A316 用例；`xfailed` 仍是那 1 条。第一次起套件时发现 `docs/CYCLE_RUNBOOK.md` 的 §7.366 还没进施工提交，于是杀掉重来、把 §7.366 `commit --amend` 进 `59d598b9` 后再跑——所以这是一遍跑在**最终**树上的套件，不是两遍拼起来的。日志：`/data/home/lucasbai/dsh_output/063438/full_suite.log`。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "one run, green; no test node failed and then passed with the tree unchanged. The first invocation was killed before it finished, by choice, because the construction commit was amended to carry the runbook section; the tree the reported run covers is the final one, and the gate directory did not exist while it ran"
+ },
+ "doc_reading_tests": null,
+ "doc_reading_tests_note": "这一栏沿用前几轮的写法留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮改的是 `scripts/check_evidence.py` 与它自己的测试文件，没有改任何被文档读取测试钉住的契约。",
+ "created_at": "2026-12-13T07:23:34+0800",
+ "published": {
+  "final_head": "59d598b97689a2938cbf8a9bb24e2520c47fd25e",
+  "final_tree": "009159974f46ff96c5eb189fc4b8c39d0fccc465",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-063438-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

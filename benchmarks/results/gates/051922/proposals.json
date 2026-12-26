@@ -1,0 +1,63 @@
+{
+  "run_id": "051922",
+  "agent": "agent1",
+  "base_sha": "6c25deb1",
+  "proposals": [
+    {
+      "id": "versions-index",
+      "lane": "read-only",
+      "kind": "tooling",
+      "claim": "every benchmarks/results/versions/index.json entry must be the entry its own manifest records: same run id and cumulative, same per-case baseline and candidate readings, a ratio that divides those readings the way its case is summarised (candidate over baseline for decode, baseline over candidate for prefill), and a perf_index that is the geometric mean of the three ratios",
+      "scope": {
+        "files": [
+          "scripts/check_release_state.py"
+        ]
+      },
+      "measured": {
+        "versions": 11,
+        "case_cells": 33,
+        "contradictions": 0
+      },
+      "one_variable": "one reader arm over benchmarks/results/versions/index.json"
+    },
+    {
+      "id": "proposal-ids-vs-decision",
+      "lane": "read-only",
+      "kind": "tooling",
+      "claim": "every id in proposals_decision.json appears in the same run's proposals.json",
+      "outcome": "rejected",
+      "measured": {
+        "pairs": 485,
+        "runs_with_unmatched_ids": 135,
+        "examples": [
+          "002955 approves 002955-release-estimator-replay",
+          "004012 approves and rejects 004012-p1..p8",
+          "013036 rejects 013036-r1..r8"
+        ],
+        "note": "the older proposal files name lanes and shorter ids than the decisions that reference them; not judged rather than grandfathered"
+      }
+    },
+    {
+      "id": "decision-rejected-count",
+      "lane": "read-only",
+      "kind": "tooling",
+      "claim": "a run's decision lists one approved proposal plus all the rest as rejected",
+      "outcome": "rejected",
+      "measured": {
+        "pairs": 485,
+        "mismatches": 459,
+        "note": "early rounds recorded a single standing perf-gate rejection beside eight proposals, so the count relation never held in the archive"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "lane": "perf",
+      "kind": "perf",
+      "claim": "raise B8 decode throughput",
+      "outcome": "rejected",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}

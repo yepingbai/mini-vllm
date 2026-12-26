@@ -1,0 +1,18 @@
+{
+  "passed": 1095,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1090,
+  "summary": "1095 passed, 1 warning in 41.17s",
+  "raw": "1095 passed, 1 warning in 41.17s",
+  "command": "python3 -m pytest -x -q",
+  "new_tests": [
+    "tests/test_prelease_version_gate.py::test_check_fails_when_an_accepted_cycle_has_no_bundle",
+    "tests/test_prelease_version_gate.py::test_check_fails_when_the_version_archive_is_refused",
+    "tests/test_prelease_version_gate.py::test_check_passes_when_every_accepted_cycle_is_frozen",
+    "tests/test_prelease_version_gate.py::test_check_passes_on_an_archive_with_no_accepted_cycle",
+    "tests/test_prelease_version_gate.py::test_check_never_creates_the_bundle_or_the_index"
+  ],
+  "note": "full suite on the patched prerelease tree (3244b0d): 1095 passed, 0 failed, which is the base commit's 1090 plus the five new cases. The two refusal cases are the red ones: with the base scripts/prelease_publish.py swapped in, tests/test_prelease_version_gate.py is 2 failed / 3 passed, and the failing assertion is `assert 0 == 1 where 0 = pp.main()` -- i.e. --check still exits 0. The three positive controls passed on the base file too, which is what stops the fix from being 'always exit 1'."
+}

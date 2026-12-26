@@ -1,0 +1,60 @@
+{
+  "run_id": "053528",
+  "agent": "agent1",
+  "base_sha": "e912686a",
+  "proposals": [
+    {
+      "id": "trend-rows",
+      "lane": "read-only",
+      "kind": "tooling",
+      "claim": "every row of benchmarks/results/PERF_TREND.md must be the ledger row it names: the run's ledger row exists, the decision word is that row's decision, the printed perf_index is that row's index at three places, and the B1 and B8 cells are the run's comparison artifact's baseline and candidate primary throughputs at two places",
+      "scope": {
+        "files": [
+          "scripts/check_release_state.py"
+        ]
+      },
+      "measured": {
+        "rows": 1328,
+        "rows_with_ledger": 1328,
+        "decisions_matching": 1328,
+        "indices_matching": 1328,
+        "contradictions": 0
+      },
+      "one_variable": "one reader arm over benchmarks/results/PERF_TREND.md"
+    },
+    {
+      "id": "proposal-ids-vs-decision",
+      "lane": "read-only",
+      "kind": "tooling",
+      "claim": "every id in proposals_decision.json appears in the same run's proposals.json",
+      "outcome": "rejected",
+      "measured": {
+        "pairs": 485,
+        "runs_with_unmatched_ids": 135,
+        "note": "the older proposal files name lanes and shorter ids than the decisions that reference them; not judged rather than grandfathered"
+      }
+    },
+    {
+      "id": "decision-rejected-count",
+      "lane": "read-only",
+      "kind": "tooling",
+      "claim": "a run's decision lists one approved proposal plus all the rest as rejected",
+      "outcome": "rejected",
+      "measured": {
+        "pairs": 485,
+        "mismatches": 459,
+        "note": "early rounds recorded a single standing perf-gate rejection beside eight proposals, so the count relation never held"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "lane": "perf",
+      "kind": "perf",
+      "claim": "raise B8 decode throughput",
+      "outcome": "rejected",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}

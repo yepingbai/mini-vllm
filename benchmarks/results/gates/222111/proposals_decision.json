@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "222111-clearer-cv-figure",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "bfe15a5d",
+ "branch": "bench-dev-improved-222111-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_BAR_CLEARERS.md",
+  "benchmarks/ledger/222111.json",
+  "benchmarks/results/gates/222111/no_gate.json",
+  "benchmarks/results/gates/222111/proposals_decision.json",
+  "benchmarks/results/gates/222111/pytest.json",
+  ".orchestrator/proposals/222111/"
+ ],
+ "cycle": "222111",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a quoted ratio must have a unit, and its numerator must be reachable from the denominator it is written over). docs/ANALYSIS_BAR_CLEARERS.md line 41 read 'CV 触顶（17/14 里带 CV）与点估计地板'. The surrounding paragraph is the 14 rejected bar-clearers, whose ids are gates/103001/design_yield.json's rejected_clearer_ids; re-reading each of those 14 ledger rows: 13 have at least one CV failure reason, 1 (003246) has only decode_b8_regressed:0.975, and the CV breach lines sum to 33. So 17 is not a gate count, not an arm count and not a line count -- the figure never had a unit and is now replaced by the two numbers that do. Verified in the same pass: draws_clearing_bar 18, rejected_among_them 14, accepted_among_them 4, aux_rejection_rate_given_bar 0.778, expected_true_effect_of_rejected_clearers 1.0669, posterior_prob_true_above_bar_rejected_clearers_mean 0.962, posterior_sd_of_true_effect 0.0104 all match the artifact prose. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "clearer-cv-figure",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/222111/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. The section that argues the auxiliary criteria, not speed, killed the gates that cleared the bar sizes that claim with a CV figure written '17/14 里带 CV'. The paragraph's unit is the 14 rejected bar-clearers, so a numerator of 17 is impossible; re-reading benchmarks/ledger/<id>.json failure_reasons for exactly those 14 ids gives 13 gates carrying at least one '*_cv=<x>>0.08' reason and 33 such lines in total, so neither the gate-level nor the arm-level reading produces 17. The sentence now says 13 of 14 with 33 breaches and names 003246 as the one case-floor-only gate, so the figure has a unit a reader can recompute. The 18/14/4 counts, the 77.8% rejection rate, the 1.0669 expected effect, the 96.2% posterior and the id list all re-verified exact against gates/103001/design_yield.json and left untouched. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/222111/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat bfe15a5d..HEAD lists docs/ANALYSIS_BAR_CLEARERS.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

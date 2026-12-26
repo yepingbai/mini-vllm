@@ -1,0 +1,38 @@
+{
+  "run_id": "180532",
+  "tl": "agent1",
+  "tl_approval": "APPROVED:artifact-branch-binding",
+  "approved_scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_artifact_branch.py"
+  ],
+  "approved": {
+    "id": "artifact-branch-binding",
+    "landed": {
+      "commit": "a692e4b7"
+    }
+  },
+  "rejected": [
+    {
+      "id": "strict-branch-equality",
+      "reason": "a retry round puts its suffix last and still denotes the same run; equality would be a spelling rule"
+    },
+    {
+      "id": "require-branch",
+      "reason": "25 published artifacts predate the field"
+    },
+    {
+      "id": "ungrandfathered",
+      "reason": "the two findings are closed published rounds; named grandfathers keep the archive actionable"
+    }
+  ],
+  "rejected_scope": [
+    {
+      "id": "perf-gate",
+      "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+    }
+  ],
+  "one_variable": "an artifact's branch is compared with its own run: 1292 artifacts stamp a branch, 1289 name their own run, two measured grandfathers (023003 empty slot, 102101 names 100430), one retry-last spelling held green; 25 artifacts predate the field",
+  "gate": null,
+  "protocol_note": "Tooling round: one helper, one checker function, one problems-tuple entry, one test module (14 cases); no engine file, no gate file, no golden case. Construction a692e4b7 at 18:06:02 inside the box (start 18:05:32, T+6 18:11:32). No perf claim, so no gate run."
+}

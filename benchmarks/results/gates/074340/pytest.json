@@ -1,0 +1,27 @@
+{
+  "run_id": "074340",
+  "scope_file": "/tmp/scope074340.txt",
+  "files": 179,
+  "command": "python -m pytest $(cat /tmp/scope074340.txt) -q",
+  "baseline": {
+    "passed": 2609
+  },
+  "predicted": {
+    "passed": 2624
+  },
+  "passed": 2624,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "pre-publish: previous slice (178 files, 2609) plus the new module (+15).",
+  "published": {
+    "final_head": "bb294747e4a644479f682e0633d1f4db8c08b157",
+    "final_tree": "8c4f77c4919a9502e11f0dfd08c35519f773a3ae",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-074340-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

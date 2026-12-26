@@ -1,0 +1,103 @@
+{
+ "cycle": "230536",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-230536-agent1",
+ "base_sha": "0fd18f13dac40a4625783bf1cb7581bbaa7e8f46",
+ "approved_proposal": "r230536",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle.",
+ "one_variable": "where a frozen version bundle's ledger evidence comes from: build_bundle/_ledger_path/_ledger_entry take the same ledger_dir the cycle was loaded from, the binding is the exact stem <run_id>.json instead of the first substring glob hit, and a missing file is a hard error instead of a fabricated ledger.jsonl",
+ "changed_files": [
+  "scripts/version_snapshot.py",
+  "tests/test_version_snapshot_provenance.py",
+  "benchmarks/results/gates/230536/no_gate.json",
+  "benchmarks/results/gates/230536/pytest.json",
+  "benchmarks/ledger/230536.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 0fd18f1 -- mini_vllm/ benchmarks/bench_gate.py is empty (0 lines): the change is the version-snapshot writer and its tests, neither of which runs inside the timed loop",
+  "scripts/version_snapshot.py is invoked by hand (or by prelease_publish.py) after the gate has finished; scripts/run_gate.py, benchmarks/bench_gate.py and benchmarks/check_accuracy.py are unmodified"
+ ],
+ "reason": "A version bundle is immutable, and its ledger.jsonl is documented as the raw ledger entry 'byte-for-byte'. snapshot(ledger_dir=...) and --ledger-dir let the tool run against any ledger tree, but the copier globbed the module default benchmarks/ledger: with the same run id present in both trees the bundle froze the DEFAULT file while the manifest claimed the run it was told to snapshot, and with no counterpart it wrote a re-serialization of the in-memory cycle and still exited 0. Both are permanent misattribution of the evidence that justified a merge. Reproduced on this branch: (a) foreign tree carrying 172002 with an identifying marker -> pre-patch frozen bytes are the default-tree file, the marker is absent, and manifest.ledger_entry reads 'benchmarks/ledger/172002.json' although --ledger-dir pointed elsewhere; post-patch the copy is byte-identical to the requested file and the manifest names its absolute path; (b) run id 999536 with no default-tree counterpart -> pre-patch exit 0 with a one-line fabrication and ledger_entry '', post-patch the real file is copied and named; (c) a row whose run id does not match its filename -> post-patch FileNotFoundError naming both the run id and the directory, and no bundle directory is left on disk. The binding is also exact-stem now, because a substring glob silently picks whichever file sorts first when one run id is a prefix of another. Blast radius on the committed archive is zero: all 106 ledger files have stem == run_id, and regenerating all 8 committed bundles with base and patched code gives byte-identical ledger.jsonl/metrics.csv/trend.json and manifests that differ only in snapshot_at; dashboard.html differs only in its embedded timestamp. The README.md drift against the committed bundles (the CHAIN_NOTE sentence) is pre-existing and reproduces identically under the base code.",
+ "defect_provenance": [
+  "scripts/version_snapshot.py:124-132 old _ledger_path(run_id)/_ledger_entry(run_id): globbed the module constant LEDGER for '*{run_id}*.json' and returned the first hit, ignoring the ledger_dir the cycles were loaded from",
+  "scripts/version_snapshot.py:334-338 old build_bundle(): copied from _ledger_path(run_id) and, when that returned None, wrote json.dumps(cycle) as ledger.jsonl under a '# pragma: no cover - ledger files always exist for a loaded cycle' comment that the --ledger-dir flag makes false",
+  "scripts/version_snapshot.py:359/392 old snapshot(): accepted ledger_dir and passed it only to load_cycles, so the evidence source and the cycle source could be two different trees",
+  "tests/test_dashboard.py:_copy_ledger copies the archive under identical filenames, which is why the existing byte-identity test passed while the defect was live: the default-tree file and the requested file happened to be the same bytes"
+ ],
+ "correctness_evidence": {
+  "bite": "Pre-patch on this branch (/tmp/bite230536): arm 1 foreign tree, 172002 with agent=EXTERNAL-LEDGER-MARKER -> exit 0, ledger.jsonl == benchmarks/ledger/172002.json, marker absent, manifest.ledger_entry='benchmarks/ledger/172002.json'; arm 2 run id 999536 with no default counterpart -> exit 0, ledger.jsonl is a single-line re-serialization and manifest.ledger_entry=''. Post-patch: arm 1 copies the requested file byte-for-byte and names its absolute path; arm 2 copies /tmp/.../999536.json byte-for-byte and names it; arm 3 (row run_id 888536 in file 777536.json) -> exit 1 with \"no ledger file for run '888536' in /tmp/bite230536/arm3/ledger; refusing to freeze a version bundle whose evidence is not on disk\" and zero bundle directories written.",
+  "before_after_counts": "patched: 632 passed in the full suite (625 before + 7 new in tests/test_version_snapshot_provenance.py)",
+  "archived_blast_radius": "0 of 106 ledger rows change: every committed file has stem == run_id, and the exact-stem binding returns that same file for every one of them (asserted archive-wide by test_every_archive_row_binds_to_its_own_filename). Regenerating all 8 committed bundles with base and patched code: ledger.jsonl, metrics.csv, trend.json byte-identical; manifest identical modulo snapshot_at; dashboard.html identical modulo one embedded timestamp.",
+  "legal_absence": "an empty _ledger_entry is still returned by _ledger_entry() itself when the file is absent (the manifest field is informational), but build_bundle now refuses before it can write that manifest, so no bundle can exist whose evidence path is empty"
+ },
+ "test_suite": {
+  "result": "632 passed, 1 warning in 18.20s",
+  "baseline": 625,
+  "new_tests": 7
+ },
+ "proposals": {
+  "ran": 8,
+  "fresh": 8,
+  "approved": "r230536",
+  "lanes": [
+   {
+    "id": "s230536",
+    "verdict": "empty",
+    "gist": "scheduler confirm: no new object exists in a b8 step to schedule differently; the lane was already measured at 0.0437 ms/step (b8) and 0.504 ms (b1 host tail), so even deleting all of it is index 1.0028."
+   },
+   {
+    "id": "a230536",
+    "verdict": "empty",
+    "gist": "attention/prefill: prefill SDPA on the real strided q/k/v views is 5.822 ms/layer x 28 = 163.0 ms of the 1336 ms TTFT; making the operands contiguous is bit-exact (maxdiff 0.0) but saves 5.35 ms/step = index 1.0013, and the block ceiling (deleting attention entirely, an impossible lever) is only index 1.0443 while 1.03 needs a 69.6% cut of the block. Head-major paged cache is worth 0.0 ms/step on the gate path because the shipped mirror (rows=8, stride=160) already serves b8 at L=160 and _cache_view already serves b1 at zero gather; sizing it mirror-off gives index 1.0202 < the already-measured mirror 1.0278."
+   },
+   {
+    "id": "l230536",
+    "verdict": "empty",
+    "gist": "prefill GEMM: the 512-token prefill GEMM is compute-saturated at 90-95% of the bit-exact ceiling, so the best attainable prefill index is 1.0158, below the 1.03 bar even before the cube-root dilution."
+   },
+   {
+    "id": "m230536",
+    "verdict": "empty",
+    "gist": "memory: the only cross-process allocation effect is a one-time lazy first touch of anonymous KV pages (55 us/MiB, 98.4 ms for the 1.75 GiB pool); it is charged at block assignment inside prefill, which decode_tok_s excludes, survives only 0.012 ms/step as a block-boundary write, and is common-mode under the ABBA/BAAB within-round ordering because both servers walk the same 256-block deque. Best conceivable deletion is index 1.00283; the honest reading is that this is the CV inflator behind the 0.983-1.050 b8 A/A scatter, not a code lever."
+   },
+   {
+    "id": "k230536",
+    "verdict": "propose",
+    "gist": "correctness: the banked tests/test_sampling_params_nonfinite.py is still green on this branch under the exact CI invocations (29 passed + 5 xfailed; also green under -W error; 659 items collected alongside tests/ with no collision), and no config pins xfail behaviour (no addopts, no xfail_strict, no -W error). The remaining blocker is a written convention: docs/RELEASE_STANDARD.md:50 forbids 'going green via xfail', and this file would introduce strict-xfail as a suite-wide pattern. Verified strict XPASS is exit 1, and pydantic drift is asymmetric (a stricter schema degrades to a reasoned skip, a looser one reds two explicit pytest.raises).",
+    "outcome": "held: landing it needs a governance carve-out for documented-defect markers, which is a human decision, not a code change"
+   },
+   {
+    "id": "t230536",
+    "verdict": "propose",
+    "gist": "methodology: the accepted/rejected disagreement is one duplicated predicate, not three bugs - moving make_dashboard's already-verified derivation into benchmarks/acceptance.py:accepted_cycle and importing it from make_dashboard, make_trend and check_release_state makes every call site refuse the same rows. Measured on the 107-row ledger: 0 verdict flips, 8 accepted, chain exactly 2.1118050198979734; with one forged accepted row the verifier stops exiting 1 and stops blaming the dashboard, and make_trend stops publishing 9/108 and 2.204x. Also flags a fourth copy in benchmarks/make_live_cycles.py:277 (browser JS) that cannot be folded in.",
+    "outcome": "queued for the next cycle (one variable; it also edits make_dashboard, which the human is actively developing in this worktree, and carries a fixture edit in tests/test_gate_tooling.py:85)"
+   },
+   {
+    "id": "v230536",
+    "verdict": "propose",
+    "gist": "docs: CLOSED_DOORS.md row 8's '812/812 hits = 0 ms' is two reading errors, not a measurement error - 812 = 28 layers x 29 b1 decode forwards, and 29 falls on no cell boundary of the default protocol (warm 7 -> burn-in 22 -> 37 -> 52 per serve process), so it is a mid-round truncation, not a whole-round hit rate; and '0 ms' means zero bytes copied, not zero cost (the zero-copy view itself is 0.33 ms/step, index <=1.0017, with a gather fallback of 0.59-0.76 ms/step). Proposes a row rewrite plus a CD8-E1 erratum that also voids m224's '82 steps / 2296 layer-steps' and m225's '7+7+15=29, 29/44' denominators.",
+    "outcome": "queued for the next cycle (docs-only correction, drafted at /tmp/deferred-m225.md + this lane)"
+   },
+   {
+    "id": "r230536",
+    "verdict": "propose",
+    "gist": "release engineering: version_snapshot's evidence copier ignores the ledger_dir it was given, so an immutable bundle can freeze another tree's file while the manifest claims the run it was asked for, or fabricate a ledger.jsonl outright; the substring glob also binds by prefix. Fixed by threading ledger_dir, binding by exact stem, and failing closed when the file is absent.",
+    "outcome": "APPROVED and landed"
+   }
+  ]
+ },
+ "deferred_findings": [
+  "t230536 (ready, next cycle): one shared accepted_cycle predicate in benchmarks/acceptance.py imported by make_dashboard.py, make_trend.py:68 and check_release_state.py:41-42, plus the metrics block in tests/test_release_state.py's ACCEPTED fixture and the gates/accuracy fields in tests/test_gate_tooling.py:85. Residual: benchmarks/make_live_cycles.py:277 keeps a fourth (JS) copy.",
+  "v230536 (ready, docs-only): CLOSED_DOORS.md row 8 rewrite + CD8-E1 erratum; it lowers that door's stated ceiling from '0 ms' to index <=1.0017, which is a lower reopen bar and must be read together with reopen rule #3.",
+  "k230536 (held): tests/test_sampling_params_nonfinite.py cannot land until docs/RELEASE_STANDARD.md:50 gets an explicit carve-out for documented-defect strict-xfail markers. The file is verified 29 passed + 5 xfailed here, and its pydantic coupling degrades to a reasoned skip under a stricter schema.",
+  "structural (unchanged, now eleven queued): the release rule merges only on perf_index >= 1.03, so no correctness fix inside mini_vllm/ has a landing path - k225's three fail-open sampling fields and the other eight queued defects wait on a human decision.",
+  "H2 is now closed in code; the remaining release-tooling item from that audit is H4' (a hand-corrupted manifest whose cycle has left the accepted set can have its version number recycled over stale sibling files), low priority and unreachable without editing the archive."
+ ],
+ "main_touched": false,
+ "gate_duration_s": null
+}

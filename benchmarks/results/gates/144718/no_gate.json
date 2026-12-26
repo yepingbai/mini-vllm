@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "144718",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-144718-agent1",
+  "base_sha": "c42fd7a8ea63b90135e29b07e74d3cc807b230b9",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:block-manager-allocator-ledger",
+  "tl_signoff": "SIGNED:144718",
+  "tl_approved": true,
+  "tl_proposal_id": "block-manager-allocator-ledger",
+  "approved_proposal": "block-manager-allocator-ledger",
+  "one_variable": "文档记录：BlockManager 的块账本——can_allocate 的 -1 哨兵与块数共用 int、末块永不共享、常驻已释放前缀再收一块、append/hash 越界靠裸 IndexError、compute_hash 静默截断 bool/float",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/144718/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/144718/no_gate.json",
+    "benchmarks/results/gates/144718/proposals.json",
+    "benchmarks/results/gates/144718/proposals_decision.json",
+    "benchmarks/results/gates/144718/timed_path_proof.json",
+    "benchmarks/results/gates/144718/pytest.json",
+    "benchmarks/ledger/144718.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/144718/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1072.28s (0:17:52)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.275",
+  "runbook_heading": "`BlockManager` 的块账本实测：`can_allocate` 的 -1 与块数共用返回类型、末块永不共享、常驻已释放前缀会被再收一块、`may_append`/`hash_blocks` 越界靠裸 `IndexError`",
+  "probe_dir": "/data/home/lucasbai/dsh_output/144718/block",
+  "note": "release-safety record: no perf lane is open; runbook §7.275 added（BlockManager 块账本）。（1）生命周期：10 token/bs4/8 块 → can_allocate 0、表 [0,1,2]、refs [1,1,1]、free 8→5、usage 0→0.375，deallocate 后 free 8/usage 0；8 token 恰好 2 块、usage 0.5、满块仍可 append；重复 allocate 撞 assert not seq.block_table（:164，空消息 AssertionError）。（2）共享：8 token 同前缀两次 → can_allocate 1、表 [0,2]、refs [2,1]、num_cached_tokens=4、free 6→5；4 token prompt can_allocate 恒 0（哈希条目 1 条仍在）；释放后再申请同 8 token → can_allocate 1、从 free 摘回块 0；num_blocks=2 且两块常驻已释放、free 剩 1 → can_allocate -1（假性拒绝）；enable_prefix_caching=False → hash_blocks no-op、hash 条目 0。（3）append：4 token 起逐步 +1，_needs_new_block 在 len=5 与 len=9 为真、6/7/8 为假、表 2→3；bs1 每 token 一块（表 1→2→3→4）；num_tokens=0 不申请块；满池 may_append 抛 IndexError: pop from an empty deque（:115）；未 allocate 的 10-token 序列 may_append 后表长 1。（4）hash：empty 17241709254077376921 / empty+prefix0 3803688792395291579 / [1] 11468921228449061269 / [1]+prefix0 6134716232587585787 / 链式 789722305716434177；[True]==[1]、[1.5]==[1]；[-1] 通过；[2**70] OverflowError；[1,2] 与 [2,1] 不同。（5）交接/回收：有活 twin 时 {h:0}→{h:1}、被释放块保留 hash/token_ids、free 3；无 twin 时条目保留，回收顺序 2,3,0 的最后一块触发 _retract_hash → {}、块重置 (-1, [])；把 blocks[0].token_ids 改成 [9,9,9,9] 后 can_allocate 从 1 退化成 0（:154 的 token_ids 兜底比较）。（6）误用：allocate(99) KeyError（:169）且表未变；allocate(-1) 通过、1 块序列得 2 条表项、num_cached_tokens=-4、free 多减 1；num_blocks=0/-1 的 kv_cache_usage ZeroDivisionError（:75）；hash_blocks 在 num_scheduled_tokens=40 时 IndexError（:217）；重复 deallocate 静默 no-op。（7）共享释放：refs [2,1]→[1,1]、free 6、块不进 free 队列；两条都释放 → free 8、used 空、哈希条目 2 条。（8）tests/：test_block_manager.py 14 条 + test_prefix_cache_free_path_handoff.py 3 条 + test_prefix_index_ownership.py 2 条 + test_prefix_cache_surviving_owner.py 3 条覆盖正向契约；上述六项无覆盖；tests/test_block_manager_double_alloc_guard.py 只剩 __pycache__ 没有源文件。探针落 /data/home/lucasbai/dsh_output/144718/block/{block_probe.py,block_probe.json}（23 个用例）；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1072.28s (0:17:52), EXIT=0。"
+}

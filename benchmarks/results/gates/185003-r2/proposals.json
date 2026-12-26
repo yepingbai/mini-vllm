@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "976 个周期分支全部叫 agent1，agent2-8 出现 0 次",
+  "id": "branch-name-ledger-join",
+  "measured": "分支名全量解析",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.142 文本（只读归档，不改评测口径）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "重试后缀有两种词序：968 条 <id>[-rN]-agentN，8 条 <id>-agentN-rN",
+  "id": "branch-name-ledger-join-w2",
+  "measured": "双正则交叉",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.142 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "813 个分支 id 全部能对上 ledger 行，0 条孤儿分支",
+  "id": "branch-name-ledger-join-w3",
+  "measured": "名字与 ledger 文件 join",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.142 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "815 个 ledger 基名里只有 2 个没有同名分支：011820、20261130-004831",
+  "id": "branch-name-ledger-join-w4",
+  "measured": "反向 join",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.142 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "685 个 id 只有 1 条分支，128 个有 >=2 条，最多 4 条",
+  "id": "branch-name-ledger-join-w5",
+  "measured": "分支计数分布",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.142 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "r1/r2/r3/r4 = 812/129/29/6，没有跳过 r2 直接 r3 的 id",
+  "id": "branch-name-ledger-join-w6",
+  "measured": "重试后缀直方图",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.142 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "ledger 971 行落在 815 个基名上，121 个基名有 >1 行",
+  "id": "branch-name-ledger-join-w7",
+  "measured": "ledger 侧同口径",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.142 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "分支多 id 128 与 ledger 多基名 121 差的 7 个：6 个是第二词序 + 本轮 185003",
+  "id": "branch-name-ledger-join-w8",
+  "measured": "集合差分",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.142 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

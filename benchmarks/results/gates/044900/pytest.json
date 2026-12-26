@@ -1,0 +1,22 @@
+{
+  "run_id": "044900",
+  "branch": "bench-dev-improved-044900-agent1",
+  "agent": "agent1",
+  "gate": "not_run",
+  "artifact": "/tmp/scope044900.txt",
+  "command": "python -m pytest -q @/tmp/scope044900.txt",
+  "passed": 1314,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1299,
+  "note": "Suite 1314 = 1299 + 15 new cases; the pre-publish run reds only the registry tests until publish regenerates them.",
+  "published": {
+    "final_head": "5abf567680abcd9adda7b5beb38b6515489840ca",
+    "final_tree": "a90f6ec31242ec7504fccca1053992f24f05c807",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-044900-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

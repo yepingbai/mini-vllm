@@ -1,0 +1,40 @@
+{
+ "cycle": "122819",
+ "base_sha": "96c137b70604ac6c1693ba1905f49c685689fd75",
+ "approved": {
+  "id": "122819-lane7-chat-template-failure-swallowed",
+  "proposal_id": "122819-lane7-chat-template-failure-swallowed",
+  "lane": "correctness / API semantics",
+  "cycle": "122819",
+  "tl_approval": "APPROVED:122819-lane7-chat-template-failure-swallowed",
+  "why": "Approved lane 7 over the three other viable units. (1) It is the only one that fixes a reachable behaviour bug on the served path: a tokenizer whose template rejects a role, needs tools, or raises for any other reason is downgraded to 200 with a prompt that has no BOS/EOS and no generation marker, so an instruct checkpoint answers a question the caller never asked and finish_reason still says stop/length. That is the same class as the previous round's fix (41f530f4: a hard error downgraded to a green-but-wrong run), and it is 6-10 lines inside one helper plus one new test module. (2) lane 2's _cache_view short-table over-read is a real defect too, and it is the next queue head, but no shipped caller emits a short table (prepare_block_tables always writes ceil(length/block_size) ids), so it is defensive rather than reachable. (3) lane 6's 8.2x/8.7x R4 literal is a genuine self-contradiction and lands with a one-line RESULTS.md diff, but it is documentation. (4) lane 3's bmm out= scratch is the only perf-opt, and it does not survive re-measurement: the lane measured 20.19 -> 17.07 ms, an independent 8-thread run of the same shape here measured 15.88 vs 14.72 ms and then 14.92 vs 14.95 ms on the second pass, i.e. the delta is allocator noise between -0.02 and +1.16 ms, not 3.12 ms; at +1 ms on decode_b8 the index moves by ~0.3%, which the A/A null band (0.9694-1.0290) cannot distinguish from zero. lane 1 and lane 4 are documentation errata with new doc-reading tests, lane 5 needs a mask plumbed through four files for a cost it cannot pay back, and lane 8 adds an audit arm whose first run necessarily prints one more WARN (532) -- all four are carried, not rejected.",
+  "changed_files_expected": [
+   "mini_vllm/server/api_server.py",
+   "tests/test_api_server_chat_template_failure.py"
+  ]
+ },
+ "tl_approval": "APPROVED:122819-lane7-chat-template-failure-swallowed",
+ "one_variable": "when the served tokenizer carries a chat template and applying it raises, /v1/chat/completions must return a typed 500 server_error instead of a 200 whose completion was generated from a plain 'role: content' transcript; the no-template transcript fallback and the kwargs retry stay byte-identical",
+ "lanes": 8,
+ "filed": 8,
+ "viable": [
+  "122819-lane1-laneD-ceiling-unreproducible",
+  "122819-lane2-cache-view-short-table",
+  "122819-lane4-s8-capacity-sweep-scope",
+  "122819-lane5-vocab-tail-clamp",
+  "122819-lane6-r4-literal-speedup",
+  "122819-lane7-chat-template-failure-swallowed",
+  "122819-lane8-measurement-block-presence-arm"
+ ],
+ "abstained": [
+  "122819-lane3-bmm-out-scratch"
+ ],
+ "rejected": {
+  "122819-lane1-laneD-ceiling-unreproducible": "viable docs erratum, carried: documentation only, no timed byte moves",
+  "122819-lane2-cache-view-short-table": "viable, next queue head: a real over-read but unreachable from shipped callers",
+  "122819-lane4-s8-capacity-sweep-scope": "viable docs erratum, carried: documentation only",
+  "122819-lane5-vocab-tail-clamp": "viable, carried: four files and a measured -0.018% index cost",
+  "122819-lane6-r4-literal-speedup": "viable, carried: documentation only, one-line RESULTS.md diff",
+  "122819-lane8-measurement-block-presence-arm": "viable, carried: its first run necessarily prints one more WARN"
+ }
+}

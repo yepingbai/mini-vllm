@@ -1,0 +1,61 @@
+{
+  "base_sha": "b178105ee67bed4cfd603d9e1c998ad9f2aa315a",
+  "branch": "bench-dev-improved-144238-agent1",
+  "changed_files": [
+    "benchmarks/ledger/144238.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/144238/no_gate.json",
+    "benchmarks/results/gates/144238/proposals.json",
+    "benchmarks/results/gates/144238/proposals_decision.json",
+    "benchmarks/results/gates/144238/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_record_open.py"
+  ],
+  "cycle": "144238",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "门禁落款不早于开轮的只读臂",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "a gate record is not stamped before its round opened: a comparison's created_at cannot precede the clock its own directory names, so a copied or renamed record cannot reorder the trend",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "144238-p5",
+    "filed": [
+      "144238-p1",
+      "144238-p2",
+      "144238-p3",
+      "144238-p4",
+      "144238-p5"
+    ],
+    "record": "benchmarks/results/gates/144238/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a comparison's created_at is not earlier than the clock its own gate directory names -- 74 records, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "门禁记录不会早于它那一轮开轮：74 份对照 0 破",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/144238/pytest.json",
+    "failed": 0,
+    "files": 491,
+    "passed": 7574
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

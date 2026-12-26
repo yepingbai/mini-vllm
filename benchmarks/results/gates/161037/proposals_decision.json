@@ -1,0 +1,28 @@
+{
+ "run_id": "161037",
+ "tl": "lead",
+ "approved": {
+  "id": "pytest-predicted-baseline-161037",
+  "landed": {
+   "commit": "dd618f508a86fea51c40f7dad8890744aeb38986",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_predicted_baseline.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "proposals-base-sha-shape-161037",
+   "why": "32 of 128 proposal files record a truncated base sha"
+  },
+  {
+   "id": "decision-rejection-count-161037",
+   "why": "36 of 98 decisions list fewer rejections than proposals"
+  },
+  {
+   "id": "artifact-run-id-161037",
+   "why": "3277 gate artifacts record no run_id"
+  }
+ ]
+}

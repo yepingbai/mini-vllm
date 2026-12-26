@@ -1,0 +1,48 @@
+{
+ "run_id": "230004",
+ "cycle": "230004",
+ "branch": "bench-dev-improved-230004-agent1",
+ "filed_at": "2026-12-23T23:02:26+08:00",
+ "proposals": [
+  {
+   "id": "230004-p1",
+   "lane": "tooling",
+   "title": "同一形状下，KV 缓存占比必须按请求数分摊后是同一个数",
+   "relation": "summary kv_usage_peak / n_requests -> the same share for every trace of one scenario+prompt+output shape",
+   "measured": {
+    "binds": 30,
+    "breaks": 0,
+    "groups": 7
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T23:02:26+08:00"
+  },
+  {
+   "id": "230004-p2",
+   "lane": "tooling",
+   "title": "从 KV 占比反推的缓存容量，在没开前缀缓存的 trace 上必须是同一个 4096",
+   "relation": "n_requests*(prompt_len+output_len)/kv_usage_peak -> one capacity constant across cache-off traces",
+   "measured": {
+    "binds": 30,
+    "breaks": 1
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T23:02:26+08:00"
+  },
+  {
+   "id": "230004-p3",
+   "lane": "tooling",
+   "title": "同一场景下，KV 占比必须随 prompt 变长而变大",
+   "relation": "summary kv_usage_peak ordering -> prompt_len ordering within a scenario",
+   "measured": {
+    "binds": 4,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T23:02:26+08:00"
+  }
+ ]
+}

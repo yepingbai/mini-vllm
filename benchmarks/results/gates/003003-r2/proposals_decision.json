@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "003003-r2",
+  "id": "version-snapshot-self-proof",
+  "note": "只读清点版本快照的自包含链与体积构成，写成一个 runbook 小节，不动任何评测口径"
+ },
+ "filed": [
+  "version-snapshot-self-proof",
+  "version-snapshot-self-proof-w2",
+  "version-snapshot-self-proof-w3",
+  "version-snapshot-self-proof-w4",
+  "version-snapshot-self-proof-w5",
+  "version-snapshot-self-proof-w6",
+  "version-snapshot-self-proof-w7",
+  "version-snapshot-self-proof-w8"
+ ],
+ "record": "benchmarks/results/gates/003003-r2/proposals.json",
+ "refuted": [
+  "version-snapshot-self-proof-w2",
+  "version-snapshot-self-proof-w3",
+  "version-snapshot-self-proof-w4",
+  "version-snapshot-self-proof-w5",
+  "version-snapshot-self-proof-w6",
+  "version-snapshot-self-proof-w7",
+  "version-snapshot-self-proof-w8"
+ ]
+}

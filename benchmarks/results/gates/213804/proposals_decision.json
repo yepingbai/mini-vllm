@@ -1,0 +1,37 @@
+{
+ "run_id": "213804",
+ "cycle": "213804",
+ "branch": "bench-dev-improved-213804-agent1",
+ "base_sha": "cebedd25b926faa55232d8ae6c7fa2174f93ed1e",
+ "filed": [
+  "213804-p1",
+  "213804-p2",
+  "213804-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "213804-p1",
+  "title": "A gate directory named like a cycle must be a row the ledger files",
+  "landed": {
+   "commit": "57f3592f",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_dirs_are_rows_the_ledger_files.py",
+    "tests/test_check_release_state_pytest_suite_names_files_the_archive_holds.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "213804-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+  },
+  {
+   "id": "213804-p3",
+   "reason": "the board already keys every tile by cycle and the registry tally arm already reads those keys; restating the cycle inside the tile is a style rule"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:213804-p1",
+ "decided_at": "2026-12-22T21:40:42+08:00"
+}

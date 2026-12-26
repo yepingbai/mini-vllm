@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "223042",
+ "created_at": "2026-12-11T23:01:28+0800",
+ "branch": "bench-dev-improved-223042-agent1",
+ "proposal_id": "223042-lane5-finalize-no-retract",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:223042-lane5-finalize-no-retract",
+ "tl_signoff": "SIGNED:223042",
+ "decision": "rejected",
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量在 detokenizer 的 stop 截断——已流出的 delta 不许回撤，它没有构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 22:35:16 / lane2 22:34:44 / lane3 22:34:51 / lane4 22:34:48 / lane5 22:37:34 / lane6 22:35:41 / lane7 22:35:48 / lane8 22:36:24，全部早于裁决 22:39:10 与 B1 提交 22:41:05；无迟到登记）；全量套件 4634 passed, 1 warning in 1106.28s (0:18:26)（B1 21a0d302，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS）。本轮唯一变量：detokenizer.finalize() 的 stop 截断条件加 `and index >= len(self.emitted)`——一次性回撤把调用方已经收到的 delta 收回去，engine 级实测同一 28-token length 收尾由 2 字符 / finish=stop 变成 102 字符 / finish=length（回撤 100 字符 → 0）；门禁与 golden 的 SamplingParams 不带 stop，`if self.stop` 整块不执行，且 finalize 只在 generate() 里被调用、计时走 step()，故对门禁逐位 no-op。RED 6 failed 2 passed → GREEN 8 passed（8 个 detokenizer 文件 60 passed，相邻 9 个文件 131 passed）；§7.328 追加后读文档的 6 个测试文件重跑见 gates/223042/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/223042/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

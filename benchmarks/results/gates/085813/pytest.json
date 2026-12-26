@@ -1,0 +1,16 @@
+{
+ "baseline": 981,
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "failed": 8,
+ "errors": 0,
+ "skipped": 0,
+ "passed": 981,
+ "delta": 0,
+ "result": "981 passed, 8 failed (all 8 pre-existing on unpatched HEAD 0b044b5)",
+ "summary": "981 passed, 8 failed, 1 warning in 35.58s",
+ "green_after": null,
+ "new_tests": [],
+ "red_first": "Fault accounting is the red-first proof: control pays exactly 28,672 minor faults inside the scored prefill step (== 512 tokens x 28 layers x 2 x 8 heads x 128 dim x 4 B / 4096) in 3/3 fresh processes, the treatment pays 0/0/0 while ttft drops, and decode's 448/step in-window faults go to 0. Passing those two assertions is what licensed the change; the gate then priced it.",
+ "red_first_detail": "ab_prefault.py, gate geometry, fresh process per arm, 3 reps: prefill_512 minflt [28728, 28672, 28672] -> [0, 0, 0]; ttft median 1352.4 -> 1287.9 ms (load-inflated, gate later measured 1353.9 -> 1334.4); decode_b8 tok/s 18.05 -> 18.19; decode window minflt 660k -> 600k. Pre-existing red: the 8 archive-count failures reproduce identically with the change stashed, so delta = 0 and no test asserts the new behaviour.",
+ "note": "981 -> 981 (no test added, none touched; 8 failures pre-date the cycle)."
+}

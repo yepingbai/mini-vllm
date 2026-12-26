@@ -1,0 +1,19 @@
+{
+  "run_id": "055202",
+  "kind": "pytest",
+  "passed": 1374,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1359,
+  "command": "python -m pytest -q @/tmp/scope055202.txt",
+  "note": "predicted post-publish counts: 1359 baseline + 15 new cases in tests/test_check_release_state_dashboard_cycles.py",
+  "published": {
+    "final_head": "0c37b7d04ab072e545a09e985b12a6ac1cb87d9b",
+    "final_tree": "5d42a1730d60b5f572c35f753f6f1dc373da0e57",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-055202-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

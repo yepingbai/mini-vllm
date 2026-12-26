@@ -1,0 +1,47 @@
+{
+ "run_id": "192142",
+ "agent": "agent1",
+ "base_sha": "f33758b891f05739d658d9a32737e4f1284670c0",
+ "proposals": [
+  {
+   "id": "pytest-suite-shrink-192142",
+   "lane": "read-only-checker",
+   "claim": "a pytest record's published passed count never falls below the baseline.passed it was compared against",
+   "measured": {
+    "records_with_both_counts": 38,
+    "grew": 36,
+    "equal": 2,
+    "shrank": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_suite_shrink.py"
+   ],
+   "note": "no timed file is written; the arm compares two counts the same record states"
+  },
+  {
+   "id": "baseline-green-192142",
+   "lane": "read-only-checker",
+   "claim": "a record's baseline never records a failing suite",
+   "measured": {
+    "records_with_numeric_baseline_failed": 41,
+    "claiming_zero": 41
+   },
+   "outcome": "rejected",
+   "why": "41 of 41 claim zero, but the field is a constant and only 41 of 1407 records carry it; pinning it certifies those 41 and says nothing about the rest",
+   "files": []
+  },
+  {
+   "id": "no-gate-number-carries-a-claim-192142",
+   "lane": "read-only-checker",
+   "claim": "a no_gate record carries no numeric perf_index",
+   "measured": {
+    "no_gate_records_with_numeric_perf_index": 1256
+   },
+   "outcome": "rejected",
+   "why": "1256 no_gate records already carry a number (000001, 000002-r2, ...), so the arm would red history for a field that has always been allowed",
+   "files": []
+  }
+ ]
+}

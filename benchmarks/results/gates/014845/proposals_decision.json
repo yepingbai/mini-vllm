@@ -1,0 +1,38 @@
+{
+ "run_id": "014845",
+ "cycle": "014845",
+ "branch": "bench-dev-improved-014845-agent1",
+ "base_sha": "ddaea3db4ad90e39d26f890d3b504f665df0cf66",
+ "filed": [
+  "014845-p1",
+  "014845-p2",
+  "014845-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "014845-p1",
+  "title": "关闭表引用的每条证据，都要按表自己写的读法在 archive 里找得到",
+  "landed": {
+   "commit": "13258f8c",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_closed_doors.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "014845-p2",
+   "reason": "读法被自己的测量否掉：全表扫 6 位数字会命中 ceiling 里的十进制小数 `1.004306`、`1.008059`，把两个小数读成运行 id 后报 2 处「找不到台账行」——那两处不是引用，是数值。图例只约束**引用**，所以这条读法要么限定在证据列的反引号引用上（本轮落地的就是这一条），要么就会把数值当 id，故不占名额"
+  },
+  {
+   "id": "014845-p3",
+   "reason": "读法被自己的测量否掉：表头「ceiling 写成『该 case 比值 / 折算 index』」明说这一列混着比值、index 与绝对毫秒，16 行里 5 行写的不是 index（第 2 行 `~1.01–1.02*` 区间、第 6 行「无 index 价值」、第 8 行「≤2.6%；0 ms」、第 13 行「0.0 ms」、第 16 行 `0.9206` 实测比值）——要求每行都是一个 ≤1.03 的 index 是给这一列强加它自己否认过的单位，不占名额"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:014845-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-24T01:52:47"
+}

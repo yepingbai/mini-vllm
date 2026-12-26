@@ -1,0 +1,25 @@
+{
+  "run_id": "032253",
+  "scope_file": "/tmp/scope032253.txt",
+  "files": 167,
+  "command": "python -m pytest $(cat /tmp/scope032253.txt) -q",
+  "baseline": {
+    "passed": 2413
+  },
+  "predicted": {
+    "passed": 2429
+  },
+  "passed": 2429,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "pre-publish: 2429 passed / 0 failed in 325.85s; previous slice (166 files, 2413) plus the new module (+16). No red pre-publish. Slice landed 03:29:08, 15s past T+6 03:28:53; the 167-file slice alone needs ~326s, so the box cannot be met by construction and the overrun is recorded here and in the runbook.",
+  "published": {
+    "final_head": "192993f472416df282c567a2ef407b6efeae175c",
+    "final_tree": "63a0168a7214f99803aa29e6b4c9a0d34d9019c0",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-032253-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

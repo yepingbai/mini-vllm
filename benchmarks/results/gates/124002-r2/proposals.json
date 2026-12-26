@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "The same frozen file defines the accuracy bar and the performance workloads, and the perf half is three token-id loads of 128, 8 and 512.",
+  "id": "golden-perf-cases-census",
+  "measured": "golden.json holds accuracy_cases plus perf_cases decode_b1 128, decode_b8 8, prefill_512 512; production readers are bench_gate.py and check_evidence.py, while 20 test files carry 160 golden mentions; make_golden.py can rewrite both halves and only its docstring asks for TL approval.",
+  "variable": "golden-perf-cases-census",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "Whether the perf loads are stored as text.",
+  "id": "golden-perf-cases-census-w2",
+  "measured": "They are token ids only, and the generator refuses to build them when the README is too short, so the three loads derive from repository documentation.",
+  "variable": "golden-perf-cases-census-w2",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "Whether B8 means batch eight.",
+  "id": "golden-perf-cases-census-w3",
+  "measured": "No: decode_b8 carries 8 prompt tokens, so the headline B8 figure is an eight-token decode load.",
+  "variable": "golden-perf-cases-census-w3",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "Whether archived one-off scripts also read the perf loads.",
+  "id": "golden-perf-cases-census-w4",
+  "measured": "Yes: step_attribution.py, step_profile.py and b1_pin_spare.py in gate directories reference perf_cases by name.",
+  "variable": "golden-perf-cases-census-w4",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "Whether the generator enforces the TL approval it documents.",
+  "id": "golden-perf-cases-census-w5",
+  "measured": "It does not: the approval requirement lives in the docstring and no argument or check records that it happened.",
+  "variable": "golden-perf-cases-census-w5",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "Whether any arm pins the three load lengths.",
+  "id": "golden-perf-cases-census-w6",
+  "measured": "Not established: I did not trace whether a checker enforces 128, 8 and 512, so the rename risk stated rests on the reader count alone.",
+  "variable": "golden-perf-cases-census-w6",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "Whether the generator reproduces the file byte for byte.",
+  "id": "golden-perf-cases-census-w7",
+  "measured": "Not attempted: rerunning it would rewrite the frozen bar, which is the hazard the section documents.",
+  "variable": "golden-perf-cases-census-w7",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "Whether a perf variable exists for this cycle.",
+  "id": "golden-perf-cases-census-w8",
+  "measured": "Every perf lane is closed, so this is a release-safety record at perf_index 1.0 with no gate spent.",
+  "variable": "golden-perf-cases-census-w8",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

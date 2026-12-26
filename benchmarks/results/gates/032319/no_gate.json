@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "032319-census-section-pointer",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "a03d152f",
+ "branch": "bench-dev-improved-032319-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_BAR_CLEARERS.md",
+  "docs/PROPOSAL_HOST_ADMISSION.md",
+  "benchmarks/ledger/032319.json",
+  "benchmarks/results/gates/032319/no_gate.json",
+  "benchmarks/results/gates/032319/proposals_decision.json",
+  "benchmarks/results/gates/032319/pytest.json",
+  ".orchestrator/proposals/032319/"
+ ],
+ "cycle": "032319",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a cross-document pointer must resolve to the section that actually holds the census). ANALYSIS_BAR_CLEARERS.md:37 and PROPOSAL_HOST_ADMISSION.md:11 both sent the reader to PROPOSAL_GATE_CALIBRATION.md §2.9 for the 'bar 已清过却仍被拒 15 次 / 14 次带 CV' census. That census is at :261, under §2.10 (:232) inside '### A. 有效性规则' (:247), and it is the only place the filter `kind: gate_comparison` / `decision: rejected` / `perf_index >= 1.03` is printed. §2.9 (:179-:231) is the b1 16 s contention section and its own '14 次' (:193) counts window-to-window thread-core changes, so a reader following the pointer found no census and a misleading look-alike number. Both lines now point at §2.10 A; BAR_CLEARERS also says why §2.9 is not it. Ledger recount re-verified 15 rows / 14 with a CV reason / 003246 the exception, so no number changed. No ledger row or archived artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "one_variable": "census-section-pointer",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/032319/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. The census sentence 'bar 已清过却仍被拒的 15 次里 14 次都带 CV 项 ... 口径：台账 kind: gate_comparison 且 decision: rejected 且 perf_index >= 1.03，共 15 行' sits at docs/PROPOSAL_GATE_CALIBRATION.md:261, under the heading §2.10 (:232) and the subsection '### A. 有效性规则' (:247). Two documents cited §2.9 for it: docs/ANALYSIS_BAR_CLEARERS.md:37 ('要引用当前口径请用 PROPOSAL_GATE_CALIBRATION.md §2.9') and docs/PROPOSAL_HOST_ADMISSION.md:11 ('口径同 ... §2.9'). §2.9 spans :179-:231 and is about b1 dropping from 18.0 to 16.4 tok/s, the ~16 s contention bout, and 19 window-to-window transitions; it prints no kind/decision/perf_index filter, and its own '14 次' (:193) counts transitions in which at least one thread changed cores — so the pointer landed the reader on the wrong section and on an unrelated number of the same magnitude. Both lines now cite §2.10 A, and BAR_CLEARERS states why §2.9 is not the target. Recounting the ledger today (kind gate_comparison, decision rejected, perf_index>=1.03) still returns 15 rows, 14 with a cv-bearing failure reason, and 003246 as the sole exception, so the census numbers were left untouched, as were the 103001 snapshot ids and the 222111 cutoff. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/032319/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat a03d152f..HEAD lists docs/ANALYSIS_BAR_CLEARERS.md, docs/PROPOSAL_HOST_ADMISSION.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

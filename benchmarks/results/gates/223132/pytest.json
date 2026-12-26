@@ -1,0 +1,26 @@
+{
+ "run_id": "223132",
+ "scope_file": "/tmp/scope223132.txt",
+ "files": 366,
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope223132.txt)",
+ "baseline": {
+  "files": 365,
+  "passed": 5819
+ },
+ "predicted": 5839,
+ "passed": 5839,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "suite_size": 5839,
+ "new_tests": 20,
+ "note": "365 + 1 = 366 files; 5819 + 20 = 5839; the new module is the 366th file",
+ "published": {
+  "final_head": "3a7246df6753ba8f1630ef9c4afc2c5616896371",
+  "final_tree": "82d698bb30f2471e41d53d57e301a86db038424b",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-223132-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

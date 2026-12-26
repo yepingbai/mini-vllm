@@ -1,0 +1,32 @@
+{
+ "run_id": "083427",
+ "tl": "lead",
+ "approved": {
+  "id": "registry-g4-invariant-083427",
+  "landed": {
+   "commit": "e2fd5f28",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_g4_invariant.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "registry-g4-exemption-merit",
+   "why": "the exemption list is a grandfather window recorded by the registry's own build; a rule that re-derived which rounds deserve exemption would be inventing a second rule over the first, so the arm only checks that each exempt id is flagged on its entry"
+  },
+  {
+   "id": "registry-g4-violation-shape",
+   "why": "``violations`` today is empty, so its element shape is unmeasured; the arm reads both strings and mappings with a run_id rather than assuming one, and an archive that ever breaks the rule would still be caught whichever shape the builder writes"
+  },
+  {
+   "id": "registry-g4-move-counters",
+   "why": "the registry's ``summary.measured_entries_that_move``/``true_to_false`` counters need the builder's move-tracking pass, not the archive: recomputing them from the rows would restate the tallies arm instead of a new relation"
+  },
+  {
+   "id": "perf-gate",
+   "why": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+  }
+ ]
+}

@@ -1,0 +1,36 @@
+{
+ "run_id": "222314",
+ "cycle": "222314",
+ "branch": "bench-dev-improved-222314-agent1",
+ "base_sha": "9fcbe7414e4b0f5f3ce6ad13f819d61635ac520c",
+ "filed": [
+  "222314-p1",
+  "222314-p2",
+  "222314-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "222314-p1",
+  "title": "The perf_index a receipt files must be the number its row files",
+  "landed": {
+   "commit": "96c708d1",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_receipt_perf_index_is_the_rows.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "222314-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+  },
+  {
+   "id": "222314-p3",
+   "reason": "the runbook already cites the version chain once per convergence section and the version-index arms read that chain; requiring a restatement per section is a style rule"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:222314-p1",
+ "decided_at": "2026-12-22T22:24:05+08:00"
+}

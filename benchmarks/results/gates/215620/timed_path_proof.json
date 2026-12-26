@@ -1,0 +1,34 @@
+{
+ "schema_version": 1,
+ "cycle": "215620",
+ "measured": false,
+ "measured_this_round": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/215620.json",
+  "benchmarks/results/gates/215620/no_gate.json",
+  "benchmarks/results/gates/215620/proposals.json",
+  "benchmarks/results/gates/215620/proposals_decision.json",
+  "benchmarks/results/gates/215620/pytest.json",
+  "benchmarks/results/gates/215620/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_proposal_binding.py"
+ ],
+ "timed_path_intersection": [],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> 121851 -> 134302 -> 145004 -> 154705 -> 163707 -> 171344 -> 181235 -> 191000 -> 194332 -> 203845 -> 211602 -> 215620",
+  "what_changed_is_not_on_the_timed_path": "本轮源码改动只有 scripts/prelease_publish.py（`approved` 形状守卫，+13/−1）与 tests/test_prelease_proposal_binding.py（4 条新用例）；`git diff --name-only c1041a2a5bca2de71f8e26b7ebf6456d0d5d5119..96352664c7d38fac8d4865c1caa90970fb97a54e | grep -c '^mini_vllm/'` = 0。这是连续第十四次「mini_vllm/ 零改动」。",
+  "counting_method": "`changed_files_this_cycle` = 本轮全部改动文件（authored ∪ publish 重生成），与 no_gate.json:changed_files 同一集合；本轮没有一条落在 timed_path_files 上。"
+ },
+ "note": "no gate was run this round; the B8 figure is the last published median, not a measurement."
+}

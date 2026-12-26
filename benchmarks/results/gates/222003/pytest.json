@@ -1,0 +1,7 @@
+{
+ "passed": 1582,
+ "failed": 0,
+ "summary": "1582 passed, 1 warning in 62.89s (0:01:02)",
+ "elapsed_s": 69.1,
+ "note": "Full suite on branch bench-dev-improved-222003-agent1 with A36 and the cycle's own gate dir, ledger row and this artifact all present."
+}

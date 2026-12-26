@@ -1,0 +1,84 @@
+{
+ "run_id": "232209",
+ "cycle": "232209",
+ "branch": "bench-dev-improved-232209-agent1",
+ "base_sha": "38c478cd5085d1d43a27a54c67dbb068260f9b20",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON. Entries are the TL's faithful digests of the returned proposals. No lane found a performance variable that survives its own arithmetic: the whole per-step host path is <= 1.00037, the entire b8 attention+KV block is 7.56 ms of 100.96 ms (1.0264 for deleting all of it, and the lane's own 880 MB/step re-pricing argues 1.0683 against it), the whole KV read closes at 1.0183, the bmm reshape copy at 1.0071, the sampling tail at 1.0081, and the linear kernel is at its measured stream roof. The remaining filings are a measurement-honesty fix that would re-baseline every published absolute and this round's approved meta-arm. TL approved exactly one: A318 at slug granularity, a live rule (19 arms / 33 slugs / 0 unreachable) that closes the prefix gap A286/A266/A273/A278 share.",
+ "lanes": [
+  {
+   "id": "232209-sched-no-lever",
+   "role": "scheduler/batching (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The whole host path this lane owns -- step clock, block-table preparation, scheduler work, postprocess -- is 0.0082-0.0280 ms per step against the same trace's 63.4455 ms (b1) and 99.69 ms (b8) denominators.",
+   "arithmetic": "Deleting all of it moves r_b8 by at most 1.000281 and r_b1 by 1.000441, so perf_index <= 1.00037: three orders of magnitude under the 1.09273 single-case bar and inside the 0.9694-1.0290 null band.",
+   "recommendation": "abstain; reopening needs >= 8.52 ms of per-step host cost on b8, which no trace shows."
+  },
+  {
+   "id": "232209-attn-decode-kv-ceiling",
+   "role": "attention/KV (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The entire decode attention+KV block is 7.56 ms of a 100.96 ms b8 step. The lane also re-priced its own previous 7.56 ms figure as a bandwidth projection and showed that the per-block gather at `mini_vllm/layers/attention.py:342-346` moves ~880 MB/step, which its own arithmetic prices at 23.07 ms and index 1.0683 -- a contradiction that only a measurement can settle.",
+   "arithmetic": "Deleting 100% of the block is index 1.0264; the contradiction above would make it 1.0683 if the gather really moves 880 MB, and this round is not allowed to run a microbenchmark or a gate to find out.",
+   "recommendation": "defer as a probe, not a gate: the disagreement is between two arithmetics and a no_gate round cannot adjudicate it."
+  },
+  {
+   "id": "232209-linear-stream-roof",
+   "role": "linear/GEMM (read-only)",
+   "verdict": "docs-only",
+   "viable": false,
+   "finding": "The kernel has no headroom left: b1 body 62 GB/s, LM head 58 GB/s against a same-process pure-read roof of 54.9-70.3 GB/s, b8 at 93-104% of the M=8 sgemm platform, prefill 88.08% GEMM at 90.4-96.9% of the fp32 roof. What remains is prose: `linear.py:40-47` states the 4-vs-8 panel ordering as shape-independent (the reverse is measured for the rows==1 head), `linear.py:96-97` says biased/non-2D weights fall through when they take the pad branch, and `embed_head.py:70-71` claims a shared fast path the head cannot reach.",
+   "arithmetic": "index 1.0166 priced the lane's entire non-kernel residual in 110008 and the head plan cache prices at 1.000061; the prose fixes move zero tok/s.",
+   "recommendation": "deferred as a docs-truth patch for a non-perf round."
+  },
+  {
+   "id": "232209-mem-kv-closed",
+   "role": "memory/allocation (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "Weights are 2.384 GB of the step (52.2 ms at the measured stream rate) and cannot move; the KV read is 252.0 MiB per b8 step (5.78 ms of 103.31 ms); the one uninstrumented copy left in the window is the bmm reshape at 0.735 ms.",
+   "arithmetic": "Deleting the whole KV read closes at index 1.0183 and deleting the reshape copy is index 1.0071 -- both inside the null band.",
+   "recommendation": "abstain; sizing code is outside the timed window under the pinned 256 blocks."
+  },
+  {
+   "id": "232209-sample-tail",
+   "role": "sampling/tokenizer (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The removable non-argmax tail of the greedy path is 0.504 ms per step.",
+   "arithmetic": "index 1.0081, eleven times under the single-case bar and inside the null band.",
+   "recommendation": "abstain; greedy metadata and `SamplingParams` overhead are closed doors."
+  },
+  {
+   "id": "232209-bench-independent-reps",
+   "role": "benchmark methodology (read-only)",
+   "verdict": "measurement-only",
+   "viable": true,
+   "finding": "`bench_cpu` measures with prefix caching ON (`Ctx.enable_prefix_caching=True`, no CLI switch) on one engine reused across repetitions, and `median_row` picks `values[len // 2]`, which for R=2 is the maximum, not a median: the archived summary splices rep 0's 11,649 ms latency with rep 1's 4.04 tok/s for S3 L2048. BENCHMARK.md's 'R independent runs' is false at the source.",
+   "arithmetic": "zero tok/s and zero perf_index by construction; it makes the headline numbers worse and forces a full `RESULTS.md` re-baseline.",
+   "recommendation": "deferred: must not ride a perf round, and it needs its own round plus the re-baseline."
+  },
+  {
+   "id": "232209-correct-both-premises-false",
+   "role": "correctness/tests (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "Both queued items were falsified rather than confirmed: `config.py`'s zero values raise or alias documented behaviour (0 and -1 are bit-identical sentinels at `model_runner.py:233`, and the docstrings disagree with each other but not with the code), and `mini_vllm/platform.py:255`'s arg-less `is_cuda()` is always FALSE (`is_cuda(None)` never starts with 'cuda'), i.e. a dead CUDA branch with a latent trap, not an always-true guard shielding the CPU path.",
+   "arithmetic": "comment-only fixes; zero tok/s by construction.",
+   "recommendation": "deferred as docs-truth (`config.py:86` and `:94-95`, `platform.py:255`), not a perf variable."
+  },
+  {
+   "id": "232209-release-a318-arm-slug-reach",
+   "role": "release engineering (read-only)",
+   "verdict": "PATCH_READY",
+   "viable": true,
+   "finding": "A286 stops at the arm prefix, so an arm whose docstring promises one slug and whose body reports another keeps every prefix-level arm green. A318 closes it at slug granularity with an own-number-only cross-reference exemption, and it opens at 0 findings: 19 arms declare 33 own-numbered slugs and 33/33 are emitted. The same rule on the `ae613238` bytes names the six dead `-unreadable` slugs.",
+   "arithmetic": "index exactly 1.000 and 0 new audit rows: prophylactic by construction, and the audit reading must stay at 517 warnings / 0 errors.",
+   "recommendation": "APPROVED: the queue's first position, a live rule rather than a patch, and the one proposal this round that repairs a reachability gap three shipped meta-arms share, at zero risk to any measured number."
+  }
+ ]
+}

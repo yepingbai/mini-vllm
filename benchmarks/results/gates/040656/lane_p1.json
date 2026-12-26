@@ -1,0 +1,56 @@
+{
+  "id": "040656-p1",
+  "lane": "scheduling / batching / step assembly",
+  "agent": "r1-040656",
+  "hypothesis": "No single-variable edit in mini_vllm/engine/{scheduler,block_manager,llm_engine}.py can reach perf_index 1.03. The whole host-side scheduling/batching/step-assembly block is a Python dict/deque pass over 1-8 sequences and measures 0.3687 ms of a 104.81 ms b8 step (0.352%) and 0.2285 ms of a 70.33 ms b1 step (0.325%); deleting 100% of it, not merely editing one variable, yields only r_b8=1.00353 / r_b1=1.00326 / r_pre~1.0006.",
+  "single_variable": "scheduler.py:76-145 _schedule() + :147-182 _schedule_decode() + :247-274 postprocess() + block_manager.py:141-161 can_allocate()/hash_blocks() + llm_engine.py:144-167 step() overhead -- the entire lane taken as ONE variable and set to zero cost (an upper bound no real edit can beat).",
+  "files": [
+    "mini_vllm/engine/scheduler.py",
+    "mini_vllm/engine/block_manager.py",
+    "mini_vllm/engine/llm_engine.py"
+  ],
+  "expected_effect": "Even the impossible 100%-of-lane removal gives at most ~0.37 ms off a ~101.3 ms b8 decode step, i.e. r_b8 <= 1.0037 and perf_index <= 1.0025, which is 25x short of the 8.619 ms / 1.092727-product requirement.",
+  "perf_index_max": 1.0025,
+  "below_bar": true,
+  "ceiling_basis": "perf_index = cbrt(r_b1*r_b8*r_pre) = 1.03 needs the product 1.092727, i.e. 8.619 ms off b8 (101.3 ms step), 5.176 ms off b1 (~58 ms step) or 74.4 ms off prefill (~876.6 ms). Measured host totals (PERF_TREND row 1290, in-process instrumentation of the real engine) are 0.3687 ms at b8 and 0.2285 ms at b1 for schedule+postprocess+plan_kv_mirror+prepare_decode+prepare_sample+seeds+bans+run() residual; baselines in this repo also record schedule 0.0112-0.0194 ms and postprocess 0.0137-0.0281 ms per step, block manager a no-op (0 preemptions, 0 appends at the gate geometry), so the addressable fraction is 0.3-0.6% of a decode step and 0.06% of prefill. Zeroing the lane: r_b8 = 101.3/(101.3-0.3687) = 1.00366, r_b1 = 58.0/(58.0-0.2285) = 1.00395, r_pre = 1.0006 => cbrt = 1.0027; with the repo's own 104.81/70.33 ms baselines 1.00353/1.00326 => 1.00226. Required 8.619 ms is 23x the entire lane.",
+  "measurements": [
+    {
+      "what": "b8 host-path total (schedule+postprocess+plan_kv_mirror+prepare_*+sampling shell), in-process trace",
+      "value": "0.3687 ms of 104.81 ms = 0.352%",
+      "source": "benchmarks/results/PERF_TREND.md:1290"
+    },
+    {
+      "what": "b1 host-path total, same instrumentation",
+      "value": "0.2285 ms of 70.33 ms = 0.325%",
+      "source": "benchmarks/results/PERF_TREND.md:1290"
+    },
+    {
+      "what": "decode_b8 step decomposition, host share",
+      "value": "101.50 ms step, host 0.62%; scheduler 0.016 ms, postprocess 0.028 ms, block manager no-op, prep_* <=0.12 ms",
+      "source": "benchmarks/results/PERF_TREND.md:198"
+    },
+    {
+      "what": "scheduler-only deletion ceiling",
+      "value": "schedule_ms 0.0193-0.0194 ms in a 106.5 ms b8 step; deleting it whole = index <=1.000135",
+      "source": "benchmarks/results/PERF_TREND.md:1285"
+    },
+    {
+      "what": "prior scheduler lane ceiling (whole host block zeroed)",
+      "value": "index <=1.00226 vs gate baseline 1.00250",
+      "source": "benchmarks/results/PERF_TREND.md:1290 (also :1323 index 1.00601 for a 1.592 s window)"
+    },
+    {
+      "what": "b8 decode step budget in this task",
+      "value": "~101.3 ms; 8.619 ms = 8.5% of the step is required for a single-case b8 win",
+      "source": "task brief arithmetic, 1.03^3=1.092727"
+    },
+    {
+      "what": "runtime per-step scheduler work",
+      "value": "O(len(running)+len(waiting)) Python: one deque pass, a can_append int compare per seq (scheduler.py:152-164), one hash_blocks no-op check (block_manager.py:217-224)",
+      "source": "mini_vllm/engine/scheduler.py:76-182, mini_vllm/engine/block_manager.py:210-224"
+    }
+  ],
+  "risk": "low: this is a negative/abstain lane, no code change proposed. The residual risk is only that of under-selling a hidden algorithmic win (e.g. a batching policy that changes how many tokens a step covers), but at the gate geometry max_num_seqs is already saturated by 8 resident sequences and prefill is a single pass, so no scheduling decision can remove work from the forward; the only such lever (larger batches) changes the case definition, not the per-step cost.",
+  "test_plan": "No gate run (budget 150 s, CPU reserved for other lanes). Verification is arithmetic against already-recorded in-process traces: (1) reproduce the host totals by re-reading benchmarks/results/raw/*.jsonl and PERF_TREND.md:1290/198; (2) if a future round wants a positive control, instrument LLMEngine.step (llm_engine.py:144-167) with the existing trace hook and confirm schedule_ms+postprocess_ms <=0.05 ms at b8; (3) any candidate must first show >8.6 ms/step recoverable before a gate is burned.",
+  "transcribed": false
+}

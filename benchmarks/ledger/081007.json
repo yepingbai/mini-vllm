@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "081007",
+  "created_at": "2026-12-03T08:13:16+0800",
+  "branch": "bench-dev-improved-081007-agent1",
+  "proposal_id": "",
+  "agent": "",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "b1 的噪声不是 GC（18 窗口/120 s 内 0 次回收），也不是慢游走：两个独立进程都在 t≈22.7/22.8 s 阶跃 18.04→16.05（-11.0%）/18.09→16.40（-9.3%），段内 sd 0.4-2.6%，同进程 b8/prefill 无对应变化。b1 是两态信号，门禁每臂 25 s 活跃时间正好横跨阶跃 => 比值可带 ~10% 系统性误差，解释 073009 的轮次快慢与 rho=-0.14。见 BC1-E4 与提案 §2.8/选项 J。",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/081007/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,46 @@
+{
+  "run_id": "001629",
+  "cycle": "001629",
+  "branch": "bench-dev-improved-001629-agent1",
+  "filed_at": "2026-12-23T00:17:31+08:00",
+  "proposals": [
+    {
+      "id": "001629-p1",
+      "lane": "correctness",
+      "title": "pytest 报告引的 scope 文件名必须带本轮 run_id",
+      "relation": "gates/<run>/pytest.json.scope_file 的基名含 pytest.json.run_id",
+      "measured": {
+        "binds": 216,
+        "breaks": 2,
+        "grandfathered": [
+          "105130",
+          "112445"
+        ]
+      },
+      "read_only": true,
+      "one_variable": true
+    },
+    {
+      "id": "001629-p2",
+      "lane": "correctness",
+      "title": "决策引的 filed 列表必须与同目录 proposals.json 的提案 id 逐项同序",
+      "relation": "proposals_decision.filed == proposals.json.proposals[].id",
+      "measured": {
+        "binds": 62,
+        "breaks": 8
+      },
+      "read_only": true
+    },
+    {
+      "id": "001629-p3",
+      "lane": "tooling",
+      "title": "每个 proposals_decision.json 旁必须有 proposals.json 归档",
+      "relation": "gates/<run>/proposals_decision.json 存在 ⇒ gates/<run>/proposals.json 存在",
+      "measured": {
+        "decisions": 1244,
+        "missing": 539
+      },
+      "read_only": true
+    }
+  ]
+}

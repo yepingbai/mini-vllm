@@ -1,0 +1,7 @@
+{
+  "passed": 625,
+  "failed": 0,
+  "raw": "625 passed, 1 warning in 17.97s",
+  "baseline": 615,
+  "note": "615 before this cycle + 10 new tests in tests/test_ledger_g2_gate.py (7 predicate-level, 3 end-to-end CLI)"
+}

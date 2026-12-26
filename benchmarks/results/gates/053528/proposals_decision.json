@@ -1,0 +1,38 @@
+{
+  "run_id": "053528",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:trend-rows",
+  "decision": "accepted",
+  "approved": {
+    "id": "trend-rows",
+    "landed": {
+      "commit": "ca8f56659c3037176d8bef83566844a467088cef",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_trend_rows.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "proposal-ids-vs-decision",
+      "measured": {
+        "pairs": 485,
+        "runs_with_unmatched_ids": 135
+      }
+    },
+    {
+      "id": "decision-rejected-count",
+      "measured": {
+        "pairs": 485,
+        "mismatches": 459
+      }
+    },
+    {
+      "id": "perf-gate",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}

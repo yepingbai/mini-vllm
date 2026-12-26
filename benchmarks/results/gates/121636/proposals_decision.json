@@ -1,0 +1,36 @@
+{
+ "run_id": "121636",
+ "cycle": "121636",
+ "branch": "bench-dev-improved-121636-agent1",
+ "base_sha": "d65fdd5247b3e17c1942e8b3451891c04da8527e",
+ "filed": [
+  "121636-p1",
+  "121636-p2",
+  "121636-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "121636-p1",
+  "title": "A decision's lane_count must count the proposal ids it filed",
+  "landed": {
+   "commit": "a185f2e8",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_lane_count_counts_its_filed_ids.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "121636-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be judged this round"
+  },
+  {
+   "id": "121636-p3",
+   "reason": "timed path and a second variable; keep one variable per round"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:121636-p1",
+ "decided_at": "2026-12-22T12:16:53+08:00"
+}

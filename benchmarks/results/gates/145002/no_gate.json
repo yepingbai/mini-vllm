@@ -1,0 +1,105 @@
+{
+ "cycle": "145002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-145002-agent1",
+ "base_sha": "c84e2f7",
+ "approved_proposal": "rel-145002-push-guard: refuse --push unless HEAD is on prerelease, before any write, so a cycle branch cannot fast-forward origin/prerelease",
+ "decision": "rejected",
+ "timeout": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+ "one_variable": "one variable in the release tooling: how scripts/prelease_publish.py treats --push on a branch that is not prerelease. It used to publish the ledger/registry/trend/dashboard commits locally and then print only a warning when HEAD was a cycle branch, so a --push could fast-forward origin/prerelease onto cycle-branch commits. A pure helper push_branch_refusal(current_branch) now returns a message (naming 'detached HEAD' or 'branch <name>') unless HEAD is exactly prerelease, and main() exits 2 before read_ledger() or any write. No engine, server, benchmark, gate, golden or test-harness source changed.",
+ "changed_files": [
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_publish_push_guard.py",
+  "benchmarks/results/gates/145002/no_gate.json",
+  "benchmarks/results/gates/145002/pytest.json",
+  "benchmarks/ledger/145002.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "the construction commit 8ce9da6 (cherry-picked to prerelease as 0374c4b) touches exactly two files: scripts/prelease_publish.py and the new tests/test_prelease_publish_push_guard.py.",
+  "scripts/prelease_publish.py is the post-gate publishing tool: it is invoked by the operator after a cycle decision and is never imported by mini_vllm/, benchmarks/bench_gate.py or scripts/run_gate.py, so it cannot execute inside a timed measurement.",
+  "`git diff c84e2f7 HEAD -- mini_vllm/ benchmarks/` is empty: no engine, server, benchmark input, golden, threshold or measurement convention was touched.",
+  "the new predicate is a pure string comparison on `git rev-parse --abbrev-ref HEAD` called once in main(), on a code path that already ran that command and a `git status` before it."
+ ],
+ "reason": "A release-path safety landing, so the 1.03 bar is not in play and no gate was burned. TL approved exactly one of the eight lane proposals: rel-145002-push-guard. The defect is that --commit --push on a cycle branch published to origin/prerelease: prelease_publish.py warned '\u5f53\u524d\u5206\u652f\u662f ...' and carried on, so the final `git push origin prerelease` moved the release ref onto commits that had never passed the gate or the prerelease merge. That is exactly the failure the cycle protocol forbids (never merge, keep the branch, release the lock). The guard makes the wrong-branch publish impossible: the refusal happens before read_ledger() and before any write, so a refused --push leaves the tree untouched and exits 2. Proven red first in-repo: the new file gives 7 failed / 1 passed on the unpatched source and 8 passed after it. perf_index is exactly 1.0 because nothing on the timed path changed.",
+ "correctness_evidence": {
+  "bite": "In-repo: tests/test_prelease_publish_push_guard.py drives the real push_branch_refusal() helper. Pre-patch the helper does not exist, so every branch-policy case fails with AttributeError; the one case that passes pre-patch is the prerelease control, which is the positive control below. Post-patch all 8 pass. The old behaviour was rc 0 plus a warning for a cycle branch; the new behaviour is rc 2 with the branch named and no ledger read.",
+  "red_first": "`python3 -m pytest tests/test_prelease_publish_push_guard.py -q` on the unpatched source (git checkout HEAD -- scripts/prelease_publish.py, run, then restore from /tmp/pp_new_145002.py): 7 failed / 1 passed in 0.09s. After restoring the patched source: 8 passed in 0.09s. Both runs on this tree.",
+  "positive_control": "the prerelease control case stays green on both trees: push_branch_refusal('prerelease') returns None, so the guard cannot be satisfied by refusing everything. The message cases pin that the refusal names the actual branch ('branch bench-dev-improved-...') and that detached HEAD ('None', '', 'HEAD') is refused rather than allowed.",
+  "adjacent_regression": "adjacent publish set (test_ledger_integrity.py, test_version_snapshot_bundle_atomic.py, test_version_snapshot_immutable.py, test_prelease_check.py, test_prelease_trend_check.py, test_prelease_publish_push_guard.py): 66 passed in 7.32s. Full suite: 1076 passed, 1 warning in 39.35s."
+ },
+ "rule7_note": "T0 14:50:02. All eight lane proposals were in and TL approved rel-145002-push-guard; the construction commit 8ce9da6 was made at 14:52:04 = T+2:02, inside the T+6 box, after the new file went 7 red then 8 green. It was cherry-picked to prerelease as 0374c4b before any record work. Full suite green at 14:53 (1076 passed, 39.35s) on the landed tree. No gate existed to start, so the T+7 gate-launch clause is moot.",
+ "proposals": [
+  {
+   "id": "rel-145002-push-guard",
+   "lane": "release engineering",
+   "verdict": "ACCEPTED and landed",
+   "gist": "prelease_publish.py warned about a non-prerelease branch and still published and pushed, so --commit --push on a cycle branch could fast-forward origin/prerelease onto ungated commits. push_branch_refusal() now refuses before read_ledger() or any write and exits 2. 7 red -> 8 green."
+  },
+  {
+   "id": "samp145002-context-budget-400",
+   "lane": "sampling/tokenizer",
+   "verdict": "proven red->green, deferred",
+   "gist": "Scheduler._finish_reason still clamps length_limit = min(max_tokens, max_model_len - num_prompt_tokens), so an explicit over-budget max_tokens gets HTTP 200 and a short completion. _check_context_budget raises 400 at both endpoints and both transports, early-returns when the client set no limit. 6 cases, 3 red."
+  },
+  {
+   "id": "gate-round-window-145002",
+   "lane": "scheduler/batching",
+   "verdict": "proven red->green, deferred",
+   "gist": "each round is judged through a fixed tail slice raw[tag][case][-2*reps:] while BenchServer.run_case returns line['reps'] unvalidated, so a short reply recycles the previous round's samples and rounds_incomplete can never fire. _round_window(samples, anchor, reps) plus an exact rep-count check; complete rounds byte-identical. 7 cases, 6 red."
+  },
+  {
+   "id": "lin145002-golden-dtype-provenance",
+   "lane": "linear/accuracy binding",
+   "verdict": "real detection gap, deferred",
+   "gist": "benchmarks/check_accuracy.py hardcodes dtype='float32' and never reads the golden's recorded generation.dtype, so a bf16 golden sharing model_sha256 could satisfy the fp32 exact-token gate. GENERATION_DTYPE + fail-closed check_generation_dtype + payload record; 5 red. Can only reject."
+  },
+  {
+   "id": "attn145002-kv-block-table-coverage",
+   "lane": "attention/kv-cache",
+   "verdict": "real correctness defect, deferred (needs two existing tests corrected)",
+   "gist": "attention.py:172 filters negative block ids instead of proving coverage inside block_ids[:ceil(length/block_size)], so a short table silently attends 96 of 130 keys and _cache_view fabricates a view over an unowned block. Raise in-window -1 and short tables, keep tail -1 legal; 3 new red, plus exactly 2 existing tests that encode the bug."
+  },
+  {
+   "id": "mem-145002-cpu-pool-budget-charges-kv-mirror",
+   "lane": "memory/allocator",
+   "verdict": "real double-charge, deferred (behaviour change + computed reserve)",
+   "gist": "the CPU auto-size pool is sized against util*available while the dense mirror spends a separate MINI_VLLM_KV_MIRROR_MB budget, so two allocations are charged against one measurement: at the shipped defaults the pair promises 1806 MiB out of a 1536 MiB slice. cpu_kv_budget_bytes + kv_mirror_rows/kv_mirror_bytes take the pool from 109 to 89 blocks so pool+mirror fits. 6 red. Gate-inert (num_kvcache_blocks=256 is explicit in both gate entry points)."
+  },
+  {
+   "id": "meth145002-docs-aa-median",
+   "lane": "methodology/statistics",
+   "verdict": "premise corrected, deferred",
+   "gist": "docs/RELEASE_STANDARD.md:167-175 does NOT contain the barred 2.0165%/10.30/4.5714/4.3951 family (grep: zero hits) -- it already reads sd 1.75pp / 0.017459 / 1.263 / 0/8 at 1.03. The barred numbers live only in immutable gate records. The one false statement left is line 175: the 1.007 singleton is the 3rd-smallest draw (1.0074), not a median; the 8-run median is 1.01025."
+  },
+  {
+   "id": "corr145002-script-shebang",
+   "lane": "correctness/tests",
+   "verdict": "proven red->green, deferred",
+   "gist": "scripts/run_gate.py, scripts/cycle_guard.py and scripts/record_ledger.py are mode 0755 but line 1 is the docstring, so a direct exec dies with OSError errno 8 (Exec format error). One shebang line each plus an entry-point test; mode bits and body pinned. 9 red across the three."
+  }
+ ],
+ "deferred_findings": [
+  "samp145002: land _check_context_budget 400 at /v1/completions and /v1/chat/completions, firing only when the client set max_tokens/max_completion_tokens explicitly; the clamp at engine/scheduler.py:149 stays the internal backstop.",
+  "gate-round-window-145002: anchored round windows plus an exact rep-count check in BenchServer.run_case, so a short reply cannot recycle the previous round's samples.",
+  "lin145002: bind benchmarks/check_accuracy.py to the golden's recorded generation.dtype (fail closed) and record generation_dtype in the payload.",
+  "attn145002: the covered-window invariant at mini_vllm/layers/attention.py:172, including the two existing tests whose tables do not cover their length.",
+  "mem145002: charge the computed dense-mirror footprint (rows*stride*per_token) against the CPU paged-pool budget via cpu_kv_budget_bytes; note the deliberate small-headroom behaviour change (named error instead of OOM kill) and that the auto-size branch is gate-inert.",
+  "meth145002: RELEASE_STANDARD.md:175 says the 1.007 singleton is a median; it is the 3rd-smallest draw (1.0074) and the 8-run median is 1.01025.",
+  "corr145002: the shebang for scripts/run_gate.py, scripts/cycle_guard.py and scripts/record_ledger.py (all mode 0755 with a docstring on line 1); widen the entry-point test to a glob once all three are fixed.",
+  "Still open: dangling-symlink 'missing' labels at check_evidence.py:482/:839/:1319/:1415/:1727, the timeout vocabulary at :255, the envelope max upper bound, the dashboard head_sha one commit stale, and RELEASE_STANDARD.md:250's start/end loadavg wording."
+ ],
+ "main_touched": false,
+ "test_suite": {
+  "passed": 1076,
+  "failed": 0,
+  "errors": 0,
+  "artifact": "benchmarks/results/gates/145002/pytest.json",
+  "result": "1076 passed, 1 warning in 39.35s",
+  "note": "full suite on the patched prerelease tree: `python3 -m pytest tests/ -q` -> 1076 passed, 0 failed. That is the base commit's 1068 plus the eight new guard cases, which were written red first (7 failed / 1 passed on the unpatched source). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+ }
+}

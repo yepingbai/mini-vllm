@@ -1,0 +1,50 @@
+{
+  "run_id": "164848",
+  "branch": "bench-dev-improved-164848-agent1",
+  "proposals": [
+    {
+      "id": "164848-reader-approved-in-filed",
+      "lane": "lane1-readonly-reader",
+      "outcome": "rejected",
+      "title": "a decision's approved id is one of the ids it filed",
+      "why": "Measured 400 decisions that file ids and approve one: 4 approve an id the filed list does not carry (grandfathered rounds). A rule would need a new grandfather set, so it was refused.",
+      "files": [
+        "scripts/check_release_state.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "164848-reader-suite-grew",
+      "lane": "lane1-readonly-reader",
+      "outcome": "rejected",
+      "title": "a receipt's passed count is above the baseline it names",
+      "why": "Measured 194 receipts stating both counts: 3 report a passed count no higher than their own baseline, which the slice only grows. Thin evidence and three standing breaks; refused.",
+      "files": [
+        "benchmarks/results/gates"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "164848-reader-note-arithmetic",
+      "lane": "lane1-readonly-reader",
+      "outcome": "rejected",
+      "title": "the arithmetic a receipt writes in its note reproduces its passed count",
+      "why": "Measured 42 receipts whose note writes '<a> + <b> = <c>': every one reproduces its own passed count, but 42 instances is below the bar for a new arm, so it was held.",
+      "files": [
+        "benchmarks/results/gates"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "164848-reader-files-grew",
+      "lane": "lane1-readonly-reader",
+      "outcome": "rejected",
+      "title": "a receipt's file count is above the baseline it names",
+      "why": "Measured 35 receipts stating both file counts: all 35 grew, but 35 instances is far below the bar for a new arm.",
+      "files": [
+        "benchmarks/results/gates"
+      ],
+      "timed_path_touched": false
+    }
+  ]
+}

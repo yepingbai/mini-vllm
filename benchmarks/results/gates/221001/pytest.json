@@ -1,0 +1,6 @@
+{
+  "passed": 565,
+  "raw": "565 passed, 1 warning in 17.15s",
+  "baseline": 564,
+  "note": "564 before this cycle + 1 new test in tests/test_gate_min_samples.py (tests/test_gate_finite_guard.py fixture adjusted, count unchanged)"
+}

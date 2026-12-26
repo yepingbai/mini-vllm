@@ -1,0 +1,121 @@
+{
+ "cycle": "011755",
+ "run_id": "011755",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-011755-agent1",
+ "base_sha": "3c187f6e651b2e842045cbdaba127d4abed860de",
+ "approved_proposal": "011755-l8-aa-per-case-null-replay",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "Whether the A/A calibration's `per_case_null` block is derived from its own draws. `benchmarks/results/gates/aa_calibration/summary.json` carries that block as the machine-readable provenance of three of the file's own findings -- `decode_b1` 'mean 1.0221', `decode_b8` 'sd 5.0 pp', `prefill_512` 'sd 0.4 pp' -- and of the prose that calls b8 the noise source and the 1.03 bar ineffective, and no arm recomputed a single cell of it: A83 replayed the envelope, each pooled index, each case's rho, the 4dp display and (since 3c187f6e) `estimator_comparison`. The arm now recomputes each case's `mean`/`sd`/`min`/`max` as the sample statistics of the four per-run draws, where a run's draw for a case is the geometric mean of that case's `per_round_ratio` series, falling back to the run's stated `rho` when the series cannot be read. That is 12 new identities per audit run (3 cases x 4 cells) at 0 drift today -- 47 -> 59 -- plus one new test module and one updated expected count. No new arm, no new counter, no new wiring point, no threshold, no baseline, and the calibration's bytes are not touched.",
+ "reason": "no_gate round (audit-correctness variable): perf_index 1.0 means NOT MEASURED. All eight lanes returned; five abstained inside their own arithmetic and two filed landable proposals that lose to the approved one on risk or timing. l1 scheduler: the whole host path is 0.028 ms of the b1 step and 0.046 ms of the b8 step, index ceiling 1.00039-1.000737. l2 attention: the post-mirror residual is 7.977-8.062 ms = 7.21% of a 110.718 ms step, index 1.0252, and the bar needs 8.619 ms off a 101.569 ms gate step. l3 linear: the best legal product is 1.0239 against a required 1.0927, and the lane's byte floor is index 1.0225. l4 memory: 9.0/72.1 MB of copies per b1/b8 step, index 1.0199 for deleting every byte of it at a pessimistic 15 GB/s (1.0042 at the measured 70.3 GB/s wall) and 1.0036 for the one removable duplicate. l5 sampling: the tail is 0.504 ms/step, ceiling 1.00366. l6 filed the cycle's most valuable defect -- `bench_cpu`'s R=2 repetitions are not independent (prefix caching on, one engine reused, and `median_row` publishes the maximum of two) with a phase-level proof from the archived traces -- but it is zero tok/s, its landing unit is two co-dependent hunks plus a full re-baseline of summary.csv, RESULTS.md, raw/, env.json, hw.json, figs/, README and BENCHMARK.md, and its own precondition is a quiet host: eight read-only lanes had been probing this host for the preceding 13 minutes and loadavg was 2.78 when this round started its suite, so publishing absolutes measured in that window would bake fresh noise into the permanent record. Deferred, not refused. l7 filed a real silent-drop defect (`LLMEngine.__init__` filters unknown kwargs, so `num_kvcache_block=16` builds a default-sized pool and `prefix_cache=False` leaves caching ON) but its contract is a TypeError on a constructor, i.e. a behaviour change to a public API with zero measurements behind it. TL approved exactly one -- 011755-l8-aa-per-case-null-replay -- because it is the only proposal that turns a quoted number into a replayed one, it opens at 0 findings (all 12 cells reproduce to <= 6.9e-18 against a 1e-9 tolerance), and it cannot move a tok/s number or the audit reading.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_aa_calibration_estimator.py",
+  "tests/test_check_evidence_aa_calibration_per_case_null.py",
+  "benchmarks/ledger/011755.json",
+  "benchmarks/results/gates/011755/proposals.json",
+  "benchmarks/results/gates/011755/proposals_decision.json",
+  "benchmarks/results/gates/011755/no_gate.json",
+  "benchmarks/results/gates/011755/pytest.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles.html",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --stat 3c187f6e -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/bench_cpu.py benchmarks/golden/` prints nothing: no timed-path file, no gate harness, no bench_cpu and no golden file moved.",
+  "The only source file that changed is `scripts/check_evidence.py`, the read-only auditor the release step runs after the gate; it is not imported by the engine, by run_gate or by bench_gate, and it writes no artifact. Inside it the change is one replay block inside the existing A83 arm plus one draw-collection line pair and a docstring paragraph -- no new arm, no new counter, no new wiring point, no state-set change, no threshold.",
+  "The other new file is `tests/test_check_evidence_aa_calibration_per_case_null.py`, and `tests/test_check_evidence_aa_calibration_estimator.py` only changes one expected count (47 -> 59) and its comment; both only import the auditor.",
+  "`benchmarks/results/gates/aa_calibration/summary.json` is byte-identical (the replay reads it and never writes it), so the frozen calibration and the :N line references in archived artifacts stand.",
+  "The remaining hunks are this run's ledger row, its four artifacts, the projections the publish step rewrites, and docs/CYCLE_RUNBOOK.md. No gate was run and no microbenchmark or subagent overlapped the full test suite."
+ ],
+ "defect_provenance": {
+  "proposal_id": "011755-l8-aa-per-case-null-replay",
+  "source": "lane 8 (release/evidence) proposal, filed as the next slice of the A83 arm after 3c187f6e replayed estimator_comparison; queued since round 002955 as the aa_calibration follow-up",
+  "pre_existing": true,
+  "introduced_this_round": false,
+  "how_found": "grep-ing every arm that reads the calibration: A11 reads `envelope.max`, A83 replays envelope/runs/runs_detail/rho/display and (since 3c187f6e) estimator_comparison, A84 replays `post_freeze_same_sha`. No arm reads `per_case_null`, yet the file's findings and the prose that calls b8 the noise source quote it cell by cell.",
+  "faces": [
+   "An asserted null band: the b1 mean 1.0221, the b8 sd 5.0 pp and the prefill sd 0.4 pp are read off a block that nothing recomputes, so a hand-edited mean or spread keeps the findings' arithmetic intact while the number under it moves.",
+   "The b8 5.0 pp is the load-bearing cell: it is what makes 1.03 inside one standard deviation and therefore what justifies the 4-round MDE in RELEASE_STANDARD. A hand-tightened sd would silently re-license single-round gating.",
+   "Not invisible on today's tree: all 12 cells reproduce against the file's own per-run draws (worst delta 6.9e-18 on b8.sd), so the arm reports 0 findings today and can only move if a number is later edited by hand."
+  ],
+  "measurement": "Read-only reproduction before any code: for each of the four archived runs the case draw is the geomean of that case's `per_round_ratio` list, and the sample sd (n-1) of the four draws reproduces the block exactly -- decode_b1 (1.0220967623496136, 0.0091853759686157, 1.0089543123469593, 1.0291442318696293), decode_b8 (0.9935527279338923, 0.05074225115837758 vs stated ...757, 0.9221980266412578, 1.0353172675316353), prefill_512 (1.0002168924917183, 0.004387947728532353, 0.9951987772052993, 1.0056805813176926). Population sd would be off by 1.23e-3 / 6.80e-3 / 5.88e-4 and reddens three cells, which is why the arm is tested on n-1."
+ },
+ "correctness_evidence": [
+  "The new tests were written red first: `tests/test_check_evidence_aa_calibration_per_case_null.py` builds a two-run synthetic calibration whose block is the statistics of its own draws (clean, 41 identities), perturbs `decode_b8.mean` by 1.001 (exactly one WARN naming `per_case_null.decode_b8.mean`), substitutes the population sd for all three cases (exactly three WARNs, which is what pins n-1), leaves `decode_b8` with a single draw (skipped, 0 findings, 35 identities), and deletes the block entirely (0 findings, 29 identities, i.e. backwards compatible). The sixth test reads the shipped file and requires 0 findings with exactly 59 identities.",
+  "The bite check was run, not asserted: reverting only the replay block leaves 6 of the 11 tests red (the two clean-count tests, the mean mutation, the population-sd mutation, the one-draw case and the archived reading) and 5 green (the block-deleted compatibility test and the estimator synthetics), and the file was restored byte-identically (sha256 compared).",
+  "The integration with the existing arm is additive: the draws are appended inside the case loop that already computes each run's `rho`, and because that loop's `continue` for a non-replayable run is what silently dropped a draw in 002955, the append is placed above the series-length gate so a run that cannot be replayed still contributes its stated `rho`.",
+  "`tests/test_check_evidence_aa_calibration_estimator.py`'s archived-reading test moves from 47 to 59 identities with the same 0 drift; its four synthetic tests are untouched because their summaries carry no `per_case_null`. The pre-existing A83 suite still passes (21 tests across the three modules).",
+  "No accuracy run and no gate case was run: this is a no_gate round and perf_index 1.0 is NOT MEASURED, not measured-no-change. `timed_path_untouched` is written true because only `scripts/check_evidence.py` (a read-only auditor) and two test modules moved -- no `mini_vllm/` module, no `benchmarks/bench_gate.py`, no `scripts/run_gate.py`, no `benchmarks/bench_cpu.py` and no `benchmarks/golden/` file."
+ ],
+ "test_suite": {
+  "baseline": 5086,
+  "passed": 5092,
+  "xfailed": 1,
+  "result": "5092 passed, 1 xfailed, 1 warning in 1288.42s (0:21:28)",
+  "failed": 0,
+  "errors": 0,
+  "command": "python -m pytest -q",
+  "duration_s": 1288.42,
+  "artifact": "benchmarks/results/gates/011755/pytest.json",
+  "note": "full suite on branch bench-dev-improved-011755-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). 5092 = 5086 passed last round + 6 net new tests, all in the new tests/test_check_evidence_aa_calibration_per_case_null.py (the existing estimator module only moves one expected identity count from 47 to 59). The 1 xfailed is pre-existing. This is the run whose bytes ship. No lane, microbenchmark or gate process was alive during the run."
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "011755-l8-aa-per-case-null-replay",
+  "filed": [
+   "011755-l1-sched-hostpath-floor",
+   "011755-l2-attn-post-mirror-residual",
+   "011755-l3-linear-byte-floor",
+   "011755-l4-copy-byte-ceiling",
+   "011755-l5-sampling-tail-ceiling",
+   "011755-l6-bench-rep-independence",
+   "011755-l7-engine-kwarg-silent-drop",
+   "011755-l8-aa-per-case-null-replay"
+  ],
+  "record": "benchmarks/results/gates/011755/proposals_decision.json"
+ },
+ "deferred_findings": [
+  {
+   "lane": "benchmark",
+   "finding": "`bench_cpu`'s repetitions are not independent and `median_row` publishes the maximum at R=2 (S3/B1/L2048 prefill 3999.54 -> 289.08 ms at identical decode; 11 of 18 published rows internally inconsistent). Landing unit: the two hunks plus a full re-baseline from a quiet-host core run. Next in the queue."
+  },
+  {
+   "lane": "correctness",
+   "finding": "`LLMEngine.__init__` silently drops unknown keyword names (`mini_vllm/engine/llm_engine.py:38-39`): `num_kvcache_block=16` [singular] builds 512 blocks and `prefix_cache=False` leaves caching ON. Zero in-tree call sites pass a non-Config kwarg, so the guard is safe, but it is a public-API behaviour change and needs its own round."
+  },
+  {
+   "lane": "linear",
+   "finding": "Documentation truth: `linear.py:38-46` (4-vs-8 panel ordering stated as shape-independent; rows==1 measured 8 panels 64.6-65.0 GB/s against 4 panels 52.4-53.5), `:101-105` (the `data_ptr` cache justified by a tied-head rebind that never touches it -- `embed_head.py:72` passes none), `:82-83` (stale figures against the in-situ 16.47/13.05 ms)."
+  },
+  {
+   "lane": "attention",
+   "finding": "gates/230536 lane a converted its prefill-SDPA saving against the stale 1336 ms TTFT; on the real ~876.6 ms TTFT its 163.0 ms figure is the last un-re-measured arm in this lane."
+  },
+  {
+   "lane": "release",
+   "finding": "`scripts/prelease_publish.py:87`'s `RUN_DIR_RE` still cannot see `<id>-rN` directories: recomputed today as 1201 gate dirs / 1009 matching / 192 not (191 `-rN` + `aa_calibration`), all ledger-backed, so widening would inspect 1009 -> 1200 dirs and refuse 0 -- zero verdicts flip, and `:85-86` records the strict shape as deliberate. Recorded, not landed."
+  },
+  {
+   "lane": "release",
+   "finding": "A243's three-state version cannot open at 0 findings, and the carried arithmetic is stale: on this tree it is 517 -> 551, not the 521 -> 555 recorded in 201416, and the +34 population cannot be re-derived from the archive (of 1085 no_gate rows at parity 1.0, 0 carry a non-empty timed_path_intersection). It needs a round authorized to move the reading."
+  },
+  {
+   "lane": "release",
+   "finding": "Citation defect: `docs/CLOSED_DOORS.md:304` and `gates/072010/calibration_options.py:5,63` attribute `estimator_comparison` to 115006, which holds no such key (it exists only in `aa_calibration/summary.json`, added by 34e3130e). Three text-only lines, no invariant behind them -- docs-truth batch."
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "141002-p1",
+  "title": "裁决引的章节必须是本页真有的那一节",
+  "landed": {
+   "commit": "777a22851",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_runbook_section_citation.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "base_sha": "fcb603641f2afce20d994650962f56553edebb33",
+ "branch": "bench-dev-improved-141002-agent1",
+ "cycle": "141002",
+ "decided_at": "2026-12-24T14:10:30+08:00",
+ "filed": [
+  "141002-p1",
+  "141002-p2",
+  "141002-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "141002-p2",
+   "reason": "118/168 条标题原文不在本页标题里，原文比对立不住"
+  },
+  {
+   "id": "141002-p3",
+   "reason": "169 条引用里 86 次逆序（第 7 章与第 8 章并存），单调性立不住"
+  }
+ ],
+ "run_id": "141002",
+ "tl_approval": "APPROVED:141002-p1",
+ "tl_signoff": "APPROVED"
+}

@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "015821-release-notes-cycle-count",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "8230b711",
+ "branch": "bench-dev-improved-015821-agent1",
+ "changed_files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/ledger/015821.json",
+  "benchmarks/results/gates/015821/no_gate.json",
+  "benchmarks/results/gates/015821/proposals_decision.json",
+  "benchmarks/results/gates/015821/pytest.json",
+  ".orchestrator/proposals/015821/"
+ ],
+ "cycle": "015821",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a live-growing count quoted as evidence must carry its boundary). RELEASE_STANDARD.md §8.3 said the repo has never had benchmarks/results/RELEASE_NOTES.md across '748 轮循环、11 个版本'. Path is still absent (ENOENT; zero commits across all refs), but the ledger now has 772 rows (PERF_TREND.md #772 = 014129), so 748 was the archive at PERF_TREND #748 (184002-r2). The bullet now pins 748 to that row, re-counts today (772 rows, still 11 versions) and keeps the empty git log as the actual evidence. 11-version half already correct; A110 note and publisher artifact list unchanged. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "release-notes-cycle-count",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/015821/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. RELEASE_STANDARD.md §8.3's release-bookkeeping bullet argued that benchmarks/results/RELEASE_NOTES.md has never existed by counting the archive: \"本仓库没有 RELEASE_NOTES.md -- 748 轮循环、11 个版本都没有过这个文件\". The absence still holds: the path is ENOENT in the tree and `git log --all -- benchmarks/results/RELEASE_NOTES.md` returns zero commits. The count does not: benchmarks/ledger/ now holds 772 rows (PERF_TREND.md #772 is 014129), so 748 was the archive as of row #748, 184002-r2, 24 cycles ago. The bullet now prints the boundary it was written at (748 cycles, PERF_TREND #748 184002-r2, 11 versions), then re-counts today's archive (772 rows via `ls benchmarks/ledger/*.json | wc -l`, still 11 versions) and says the git log is still empty, so the reader can tell a snapshot from a live count. The 11-version half was already right, the A110 exemption note and the publisher-owned artifact list are unchanged. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/015821/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 8230b711..HEAD lists docs/RELEASE_STANDARD.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

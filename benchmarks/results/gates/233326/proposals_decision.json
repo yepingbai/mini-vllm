@@ -1,0 +1,24 @@
+{
+ "run_id": "233326",
+ "tl": "agent1",
+ "approved": {
+  "id": "233326-reader-dirty-pass",
+  "landed": {
+   "commit": "db7b621b",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_pass_cannot_be_measured_on_a_dirty_tree.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "233326-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+  },
+  {
+   "id": "233326-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ]
+}

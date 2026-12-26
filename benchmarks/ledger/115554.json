@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-115554-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T11:55:54+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/115554/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "the governing prompt still advertised a verdict the archive cannot take. Step 9 printed --decision <accepted|rejected|inconclusive>, but an artifact is parsed only for passed/rejected (check_evidence.py:269-270, B1-verdict at :279) and a row carrying inconclusive against a rejected artifact is the permanent A52 advisory RELEASE_STANDARD §6.1 counts in three rows; record_ledger.py:326 keeps the word only to restate history. The flag is gone from the printed command and a parenthetical names the two costs and points at the noise rule in TEAM_PROTOCOL §6. Doc-only; no engine, script, test, threshold, golden or 评测口径 touched. One further gap was measured and deliberately left for its own round: CYCLE_RUNBOOK §7 never mentions record_ledger.py at all, and prelease_publish refuses with 'no ledger file ... refusing to publish' when the row is absent, so the runbook's own P7 starts one step too late -- that is a separate variable.",
+ "perf_index": 1.0,
+ "proposal_id": "prompt-verdict-set",
+ "provenance": null,
+ "reason": "accepted doc repair, no perf variable: docs/SCHEDULED_CYCLE_PROMPT.md:30 no longer offers `inconclusive` as a --decision value, and the new parenthetical says why -- the artifact verb table is passed/rejected (scripts/check_evidence.py:269-270 parses it, :279 raises B1-verdict), the row-side word leaves a permanent A52-ledger-artifact-decision advisory (RELEASE_STANDARD §6.1's three rows), and record_ledger.py:326 still accepts it only so old rows can be restated. This closes the loop opened by 101846 (TEAM_PROTOCOL §6) and 113728 (§10's template): the prompt, the protocol and the standard now print the same two verbs. Nothing measured: the diff touches one markdown file, perf_index stays 1.0",
+ "rounds": null,
+ "run_id": "115554",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:prompt-verdict-set",
+ "tl_signoff": "SIGNED:prompt-verdict-set"
+}

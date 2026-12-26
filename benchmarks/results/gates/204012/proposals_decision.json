@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "204012",
+  "id": "ahead-of-main-is-informational",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/204012/no_gate.json",
+ "base_sha": "c4c54669",
+ "branch": "bench-dev-improved-204012-agent1",
+ "cycle": "204012",
+ "decision": "rejected",
+ "filed": [
+  "ahead-of-main-is-informational",
+  "ahead-of-main-is-informational-w2",
+  "ahead-of-main-is-informational-w3",
+  "ahead-of-main-is-informational-w4",
+  "ahead-of-main-is-informational-w5",
+  "ahead-of-main-is-informational-w6",
+  "ahead-of-main-is-informational-w7",
+  "ahead-of-main-is-informational-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/204012/proposals.json",
+ "run_id": "204012"
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "074001",
+  "created_at": "2026-12-05T07:41:14+0800",
+  "branch": "bench-dev-improved-074001-agent1",
+  "proposal_id": "074001-no-gate-row-pairing",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:074001-no-gate-row-pairing",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: the verdict a no-gate artifact publishes must be the verdict its ledger row records; A170 compares decision-as-verdict, perf_index and main_touched across the 469 rows whose only artifact is no_gate.json (1273 claims, 0 drift), no threshold or measurement path changed.",
+  "notes": "A170 opens the 469 release-safety rows every comparison-based pairing arm skipped; the archive's decision vocabulary spans eras, so the arm compares the verdict rather than its spelling.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/074001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

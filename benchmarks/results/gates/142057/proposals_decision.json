@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "142057",
+  "id": "hash-index-handoff",
+  "note": "文档记录：哈希索引单 owner——同一步进队的同 prompt 请求各占一套块但同哈希，索引归后登记块；owner 被 abort 时 _handoff_hash 把条目移交活孪生块，第三个请求因此共享成功；1 块空闲、2 块长请求的折扣由 owner 死活决定（-1 vs 1）；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

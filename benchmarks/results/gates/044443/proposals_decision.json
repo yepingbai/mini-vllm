@@ -1,0 +1,24 @@
+{
+  "run_id": "044443",
+  "tl": "agent1",
+  "approved": {
+    "id": "044443-reader-chain-dates",
+    "landed": {
+      "commit": "PLACEHOLDER",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_index_chain_is_dated_in_rank_order.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "044443-lane2-perf",
+      "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+    },
+    {
+      "id": "044443-lane3-bench",
+      "why": "the harness change touches the measured path and is out of scope for a read-only round"
+    }
+  ]
+}

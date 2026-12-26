@@ -1,0 +1,38 @@
+{
+ "run_id": "024003",
+ "cycle": "024003",
+ "branch": "bench-dev-improved-024003-agent1",
+ "base_sha": "e50d139",
+ "lane_count": 1,
+ "filed": [
+  "024003-doc-line-citations"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "024003-doc-line-citations",
+  "kind": "release-safety",
+  "single_variable": "whether every `file.py:NNN` line-number citation in docs/**/*.md points inside that file, resolving a bare basename only when exactly one file in the tree carries it -- six tests covering an in-range citation, a bare basename, a line past the end, a range past the end, an ambiguous basename and a document that cites no code, no measurement.",
+  "why": "the runbook argues its own rules by citing source by line number, and those citations are the only reason a reader trusts the prose. Nothing re-reads them: the arms check the archive, never the docs, so a refactor that shifts a file leaves every citation pointing at unrelated code while the suite stays green. The same shape as the reminder text that named /home/lucasbai/... while the tree lives in /data/home/lucasbai/...: a pointer nobody re-resolves.",
+  "tl_approval": "approved as the cycle's single construction; a citation is a claim about a file, and no checker resolved it against that file.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_doc_line_citations.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 6,
+   "predicate": "each `name.ext:NNN[-MMM]` token in docs/**/*.md must resolve to a file in the tree (bare basename only when unique) whose line count covers NNN..MMM",
+   "archive": "16 documents cite code by line, 55 citations, 55 inside the file, 0 unresolved; archive-wide advisories stay at 77, 0 errors, check_evidence RESULT: PASS"
+  }
+ },
+ "carried": {
+  "citation-content": "A54 reads line counts, not content: it catches a citation that no longer addresses the file, not one whose line still exists but now says something else.",
+  "perf-index-recompute": "perf_index is not recomputable from the artifact alone: run_gate aggregates before rounding.",
+  "accuracy-omitted-flag": "16 legacy artifacts omit accuracy.passed while the shipped accuracy.json states true.",
+  "timed-path-flag": "timed_path_untouched is still unread; its proofs argue case-by-case that the gate never enters the touched branch.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

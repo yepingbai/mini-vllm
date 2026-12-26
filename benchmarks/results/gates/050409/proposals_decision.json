@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "050409",
+    "id": "autograd-mode-split-step",
+    "note": "文档记录：autograd 状态与采样器；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

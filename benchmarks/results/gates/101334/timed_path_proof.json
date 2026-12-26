@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "run_id": "101334",
+ "branch": "bench-dev-improved-101334-agent1",
+ "base_sha": "bf9dcba6aa110e781a4f8fbd76c9440127eece15",
+ "code_commit": "b1d3beb2",
+ "claim": "The round's single variable touches no file on the gate's timed path, so the gate measurement would be a parity (A/A) draw and this round must not spend a gate run.",
+ "changed_files": [
+  {
+   "path": "scripts/check_evidence.py",
+   "sha256": "d0b389b7b96ca9264952eceebb448eb3a562dbce35fea71a46824eae75d4db99",
+   "lines_added": null,
+   "lines_removed": null
+  },
+  {
+   "path": "tests/test_check_evidence_gate_rss_asymmetry.py",
+   "sha256": "966a6c79bd7a677da9cdb0181980af24c5b0a5c5bc5876a1001661a09a515492",
+   "lines_added": null,
+   "lines_removed": null
+  },
+  {
+   "path": "README.md",
+   "sha256": "6b5f68828e301c0c0cb9a32be1f114503d82452c9e1125eaee0bd1c40509d6a7",
+   "lines_added": null,
+   "lines_removed": null
+  }
+ ],
+ "diffstat": {
+  "cmd": "git diff --stat bf9dcba6..HEAD",
+  "exit": 0,
+  "out": " README.md                                       |   4 +-\n scripts/check_evidence.py                       | 160 +++++++++++++++++++++++-\n tests/test_check_evidence_gate_rss_asymmetry.py | 148 ++++++++++++++++++++++\n 3 files changed, 308 insertions(+), 4 deletions(-)\n"
+ },
+ "gate_timed_roots": [
+  "mini_vllm",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "benchmarks/golden"
+ ],
+ "timed_roots_touched": {
+  "cmd": "git diff --name-only bf9dcba6..HEAD -- mini_vllm benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden",
+  "exit": 0,
+  "out": ""
+ },
+ "runtime_imports_scanner": {
+  "cmd": "grep -rn 'check_evidence' mini_vllm/",
+  "exit": 1,
+  "out": ""
+ },
+ "bench_gate_imports_scanner": {
+  "cmd": "grep -n 'check_evidence' benchmarks/bench_gate.py",
+  "exit": 1,
+  "out": ""
+ },
+ "run_gate_imports_scanner": {
+  "cmd": "grep -n 'check_evidence' scripts/run_gate.py",
+  "exit": 0,
+  "out": "49:#: A15: the sentinel ``scripts/check_evidence.py`` honours while a gate dir holds\n220:    ``scripts/check_evidence.py`` already decides what a leftover marker means\n228:    import check_evidence\n230:    return check_evidence\n"
+ },
+ "changed_symbol_callers": {
+  "cmd": "grep -rn 'check_gate_rss_asymmetry\\|A327_RSS\\|_a327_rss' --include=*.py . | grep -v tests/ | grep -v '/gates/'",
+  "exit": 0,
+  "out": "./scripts/check_evidence.py:31382:A327_RSS_ABS_MB = 128.0\n./scripts/check_evidence.py:31383:A327_RSS_REL = 0.025\n./scripts/check_evidence.py:31387:def _a327_rss(samples):\n./scripts/check_evidence.py:31404:def check_gate_rss_asymmetry(rep, paths, rssasym_counts=None):\n./scripts/check_evidence.py:31477:            base = _a327_rss(base_block.get(case)) if isinstance(base_block, dict) else []\n./scripts/check_evidence.py:31478:            cand = _a327_rss(cand_block.get(case)) if isinstance(cand_block, dict) else []\n./scripts/check_evidence.py:31490:            if absd < A327_RSS_ABS_MB or abs(rel) < A327_RSS_REL:\n./scripts/check_evidence.py:32396:    check_gate_rss_asymmetry(rep, paths, rssasym_counts)\n"
+ },
+ "conclusion": {
+  "timed_path_untouched": true,
+  "evidence": [
+   "The base..HEAD diff is three files (one of them prose); the intersection with the four GATE_TIMED_ROOTS (scripts/check_evidence.py:24962) is empty, and the name-only diff over those roots is empty.",
+   "Nothing under mini_vllm/ references check_evidence: the engine cannot observe the change (grep exit 1, 0 hits).",
+   "benchmarks/bench_gate.py never mentions check_evidence (grep exit 1), so the timed limb cannot load the edited code by any path.",
+   "scripts/run_gate.py reaches check_evidence.py only at :228, after decide(), to read the previous round's no_gate sentinel; the three earlier mentions (:49, :220) are prose comments.",
+   "The new statements read peak_rss_mb floats out of immutable raw.json files and compare their medians; they change no measured number, no tolerance and no golden."
+  ]
+ }
+}

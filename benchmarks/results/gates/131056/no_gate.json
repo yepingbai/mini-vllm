@@ -1,0 +1,60 @@
+{
+  "approval": {
+    "approval": "APPROVED:131056-p1",
+    "approved_by": "tl",
+    "at": "2026-12-25T13:12:10+08:00",
+    "one_variable": true
+  },
+  "base_sha": "945f1ad7f49c43b197311ec9d290256107c564dc",
+  "branch": "bench-dev-improved-131056-agent1",
+  "changed_files": [
+    "benchmarks/ledger/131056.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/131056/no_gate.json",
+    "benchmarks/results/gates/131056/proposals.json",
+    "benchmarks/results/gates/131056/proposals_decision.json",
+    "benchmarks/results/gates/131056/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposal_titles.py"
+  ],
+  "cycle": "131056",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": true,
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "131056-p1",
+    "filed": [
+      "131056-p1",
+      "131056-p2",
+      "131056-p3",
+      "131056-p4"
+    ],
+    "record": "benchmarks/results/gates/131056/proposals_decision.json"
+  },
+  "reason": "no_gate 工具轮：只加只读读取臂，不做 perf 主张",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "schema_version": 1,
+  "test_suite": {
+    "failed": 0,
+    "files": 448,
+    "passed": 7003,
+    "artifact": "benchmarks/results/gates/131056/pytest.json"
+  },
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

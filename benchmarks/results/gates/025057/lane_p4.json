@@ -1,0 +1,29 @@
+{
+ "id": "025057-p4",
+ "lane": "memory allocation / residency / page placement / copy elimination",
+ "agent": "q4-mema",
+ "hypothesis": "IN-PROGRESS BOUND (read-only, no timing run): the allocation/copy axis in the shipped decode step is essentially empty. The only per-step buffers are small metadata tensors built in prepare_decode/prepare_sample (input_ids, positions, slot_mapping, context_lens, block_tables, mirror_index, mirror_rows; model_runner.py:566-572, :480-491, :797-802), and the remaining copies are per-layer tiny transients (qkv split views, RMSNorm pow/mean, RoPE cos_sin gather + cat, SDPA out, panel bmm out, silu buffers) -- dozens of KB per layer, not the 264 MB/step paged gather at b8 (8x~144 tokens x 1 KB x 28 layers, already eliminated by the dense-mirror zero-copy read at attention.py:331-344) and not the mirror write (~1.8 MB/step, attention.py:87-104). Residency is already at the stream wall: weights are 2.38 GB fp32 re-streamed per step (body 1.762 GB + 622 MB tied head, linear.py:40-47), THP merged (ledger/074008), affinity/placement measured exactly 1.000 (compact 0.73x, filled 0.44x), pinned-vs-unpinned identical on CPU-only (the pin_memory gate at model_runner.py:484 is CUDA-only, so it is a no-op here). Nothing left in this lane is worth one single-case win: 8.619 ms off decode_b8.",
+ "single_variable": "Replace the per-layer dtype conversions and transient allocations with step-scoped pre-allocated/pre-cast buffers (memoised long-dtype slot/mirror index at attention.py:75,98; reused RoPE cos/sin and output buffers at rotary_embedding.py:33-35 and attention.py:228; reused SDPA/qkv/MLP out buffers) -- a pure allocation/copy-elimination variable with no change to arithmetic.",
+ "files": [
+  "mini_vllm/engine/model_runner.py:480-491, :552-581, :797-802",
+  "mini_vllm/layers/attention.py:61-104, :107-143, :331-344, :196-221, :228",
+  "mini_vllm/layers/rotary_embedding.py:19-36",
+  "mini_vllm/layers/layernorm.py:37-56",
+  "mini_vllm/layers/linear.py:99-127",
+  "mini_vllm/layers/embed_head.py:69-76"
+ ],
+ "expected_effect": "Optimistic total: well under 1 ms of the 101.3 ms decode_b8 step (metadata tensors are ~7 allocations of <=16 int32/int64 elements per step; the per-layer transients are allocator-reuse hits in a hot CPU pool). Best case r_b8 ~= 1.009 -> perf_index ~= 1.003; realistic 1.000-1.001. Far below the 1.092727 single-case bar (needs 8.619 ms).",
+ "perf_index_max": 1.003,
+ "below_bar": true,
+ "ceiling_basis": "Delete-everything bound from the prior allocation lane (ledger/072942, lane D): 'impossible all-allocation-free ceiling at 1.0201' -- i.e. even if every allocation and copy in the step path vanished at zero cost, perf_index caps at 1.0201 < 1.092727. Corroborating measured ceilings: b1 body stream already runs at 53.4 GB/s vs 53.1 GB/s pure torch.sum (ledger/082950), 8-thread stream wall 69.7 GB/s, THP arena ~2.5% weight-stream gain but perf_index 1.0177 (ledger/231304, rejected at the bar), packed-weight variant +1.762 GB resident for index 1.005 with b1 -7.2% (ledger/111014, 113036).",
+ "measurements": [
+  "no new timing run in this lane (read-only, benchmarks prohibited); all figures are reused measured facts",
+  "decode_b8 101.3 ms, decode_b1 61 ms, prefill_512 876.6 ms",
+  "mirror-write deletion -10.10 ms/step (index 0.9719) -- already shipped, so the write side is not available",
+  "affinity axis measured exactly 1.000; THP merged ledger/074008",
+  "b8 paged-gather volume ~264 MB/step vs mirror read ~9.4 MB/layer zero-copy view; mirror write ~1.8 MB/step",
+  "per-step metadata <=7 tiny tensor builds"
+ ],
+ "risk": "Low technical risk, zero payoff: reuse buffers must respect the step-scoped Context lifetime (context.py:13-49 rebuilds Context per set_context, decode_memo is already the sanctioned step-scoped memo) and must not alias tensors SDPA/GEMM still read; pre-casting slot_mapping/mirror_index to long changes only dtype (attention.py:75,98 conversions are value-preserving). Main risk is a benchmark-neutral diff that still costs a full gate run, plus a small chance of a stream-wall interaction if buffer reuse defeats allocator return-to-OS behaviour.",
+ "transcribed": true
+}

@@ -1,0 +1,28 @@
+{
+ "run_id": "211907",
+ "agent": "agent1",
+ "base_sha": "433be763f2a51610d74217825c9a10e68b0dd8c3",
+ "proposals": [
+  {
+   "id": "211907-reader-no-gate-acceptance",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "no_gate.json beside a ledger row that says accepted",
+   "why": "a round that skipped the gate must not be an accepted win in every row-based view",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_no_gate_verdict_excludes_acceptance.py"
+   ]
+  },
+  {
+   "id": "211907-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "batch-8 decode kernel tweak",
+   "why": "proposed, not approved this round",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

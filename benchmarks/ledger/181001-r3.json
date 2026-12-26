@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "181001-r3",
+  "created_at": "2026-12-04T18:11:10+0800",
+  "branch": "bench-dev-improved-181001-r3-agent1",
+  "proposal_id": "181001-r3-catalogue-clock",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:181001-r3-catalogue-clock",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "the catalogue's updated_at covers its newest entry: 0 drift; no measurement, run_gate never started.",
+  "notes": "release-safety lane (A94): catalogue-clock requires versions/index.json updated_at >= the newest entry created_at (equality allowed, unparseable/absent stamp advisory); 11 dated versions, 0 drift; 5 new tests, suite 1980 -> 1985; check_evidence PASS 0 ERROR / 352 WARN over the post-publish archive (N = 495 rows after this row).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/181001-r3/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

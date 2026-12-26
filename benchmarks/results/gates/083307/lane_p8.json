@@ -1,0 +1,34 @@
+{
+ "schema_version": 1,
+ "run_id": "083307",
+ "branch": "bench-dev-improved-083307-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 8,
+ "role": "release-engineering",
+ "proposal_id": "083307-r8",
+ "verdict": "new_lever",
+ "tl_decision": "rejected",
+ "hypothesis": "prelease_publish.py prints a warning and then writes anyway when HEAD is not prerelease, so a rejected round's ledger row and gate dir are committed only on its dev branch.",
+ "evidence": "scripts/prelease_publish.py:1527-1543 implements push_branch_refusal and returns 2 before any write, but :1574-1575 is only `say(f\"! 当前分支是 ... 不是 prerelease\")` with no return, so publish then rewrites the 9 publisher-owned artifacts and exits 0. Census this round: 2125 refs scanned, 38 ledger rows exist only on dev branches, 3 of them from today -- 044537, 060531, 072429. 1334 rows today, gate_registry by_decision.rejected.not_assessed 1191.",
+ "perf_index_upper_bound": 0,
+ "why": "The defect statement is right and the census is real, but the proposed remedy contradicts the shipped contract: docs/CYCLE_RUNBOOK.md:38718 records that a cycle publishes on its own branch by design and that branch and prerelease converge at the same commit (143245: ac3d3765 on both refs), and step 8's `git checkout prerelease` is what a merged round does, not what a rejected one can do. A hard refusal would make every rejected round unable to publish at all, including this one, and would strand the very rows it means to protect. The 38-row census belongs in an advisory arm that names branch-only rows, not in a writer that refuses.",
+ "files": [
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_publish_push_guard.py"
+ ],
+ "title": "A non-prerelease publish must refuse instead of warning",
+ "change_scope": [
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_publish_push_guard.py"
+ ],
+ "expected_effect": "no perf_index; a writer guard.",
+ "accuracy_risk": "none.",
+ "risk": "it breaks the documented branch-publish path and the one intentionally-scoped green test that pins it.",
+ "test_plan": "a new refusal test, an amended scoping test, and a census of branch-only rows.",
+ "rollback": "revert one guard and two tests.",
+ "estimated_minutes": 15,
+ "depends_on": [],
+ "conflicts_with": [
+  "083307-r7"
+ ]
+}

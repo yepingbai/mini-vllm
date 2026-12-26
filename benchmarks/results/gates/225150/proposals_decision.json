@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "225150",
+    "id": "silu-and-mul-embed-head-shape-contracts",
+    "note": "文档记录：SiluAndMul 形状与奇数维广播、import 期别名、embedding/head 的分片算术与 tp>1 通信契约"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

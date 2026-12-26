@@ -1,0 +1,84 @@
+{
+ "run_id": "223607",
+ "cycle": "223607",
+ "branch": "bench-dev-improved-223607-agent1",
+ "base_sha": "972bd9ef5ad7d913a5f5b743031dd17a475c6f8c",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON. Entries are the TL's faithful digests of the returned proposals. No lane found a performance variable that survives its own arithmetic: the decode attention+KV block is 7.56 ms of the 100.96 ms b8 step (deleting 100% of it is index 1.02582, the legally unspent subset 1.0141), the whole KV read is 5.6% of the b8 step (index ceiling 1.0183), the per-step host Python is <= 1.00037, the removable greedy-sampling tail is 0.181 ms (index ~1.0010), and the linear lane's kernel is already at its measured stream roof. The remaining three filings are a measurement-honesty fix, a documentation-truth fix and a prophylactic release net. TL approved exactly one: the correctness lane's A131 denominator, a real fail-open in the scalar the accuracy gate refuses a row on, with a bit-identical real-tree reading.",
+ "lanes": [
+  {
+   "id": "223607-sched-no-lever",
+   "role": "scheduler/batching (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The whole path this lane owns across the host -- step clock, block-table preparation, scheduler work, postprocess -- measures 0.0082-0.0280 ms per step, against denominators of 63.4455 ms (b1) and 99.69 ms (b8) taken from the same trace.",
+   "arithmetic": "Deleting all of it moves r_b8 by at most 1.000281 and r_b1 by 1.000441, so perf_index <= 1.00037: three to four orders of magnitude under the 1.09273 single-case bar.",
+   "recommendation": "abstain; reopening needs a per-step host cost >= 8.52 ms on b8, which no trace shows."
+  },
+  {
+   "id": "223607-attn-decode-kv-block-ceiling",
+   "role": "attention/KV (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The entire decode attention+KV block is 237-238.5 us/layer = 7.56 ms/step on b8 (SDPA 168.5-184.6 us + paged index_copy 18.9-30.4 + mirror index_copy 18.9-27.1 + view 10.9-16.1) and 1.85 ms/step on b1 (3.0% of the step). The b8 read path is already views only (k_mirror slice + transpose + unsqueeze) with no aten::copy_, and b1's _cache_view hits 2100/2100.",
+   "arithmetic": "A b8-only variable must save 8.52 ms of 100.96 ms; the whole block is 7.56 ms, so deleting 100% of it gives r_b8 1.0809 = index 1.02582 (already recorded in gates/133419). Deleting it on both decode cases -- impossible, prefill and _rebuild_mirror_row read that KV -- gives 1.0309 * 1.0809 = index 1.0368. The legally unspent subset (paged scatter 0.543 + mirror store ~0.75 + grouped-bmm SDPA ~1.13 + per-layer metadata 0.63 = ~3.05 ms) gives index 1.0141, under both 1.03 and the 1.0423 4-round MDE.",
+   "recommendation": "defer; the one unsettled item is a probe, not a gate: the runbook's prefill-SDPA GFLOPS claim (:41031) is inconsistent with its own ms by ~14x, but the legal rewrite (#12, hand-written chunked causal) was measured at -6.2% TTFT = index 1.0215, and clearing 1.03 on prefill alone needs ~3.4x."
+  },
+  {
+   "id": "223607-linear-panel-doc-truth",
+   "role": "linear/GEMM (read-only)",
+   "verdict": "docs-only",
+   "viable": false,
+   "finding": "The kernel has no headroom left to buy: b1 body streams 1.76 GB in 28.2 ms (62 GB/s) and the LM head 0.6223 GB in 10.8 ms (58 GB/s) against a same-process pure-read roof of 54.9-70.3 GB/s, b8 linear runs at 93-104% of the 139.2 GFLOP/s M=8 sgemm platform, and prefill is 88.08% GEMM at 90.4-96.9% of the 768 GFLOP/s fp32 roof. What is wrong in the lane is prose: linear.py:40-47 states the 4-vs-8 panel bandwidth ordering as a shape-independent fact (the reverse is measured for the rows==1 head at 52.4-53.5 vs 64.6-65.0 GB/s), linear.py:96-97 says biased/non-2D weights fall through to plain F.linear when they take the pad branch at :121-125, and embed_head.py:70-71 claims the head shares a fast path it cannot reach (its weight is >= _LARGE_WEIGHT_ELEMS, so a plan always exists; it uses 4 panels and passes no plan cache).",
+   "arithmetic": "index 1.0166 was the price of deleting the lane's ENTIRE non-kernel residual (panel dispatch + reorder copy) in round 110008; the LM-head plan cache prices at 1.000061 (072942); the best real lever (rows==1 head 4->8 panels) is a closed door at 1.0085-1.0147.",
+   "recommendation": "deferred as a docs-truth patch for a non-perf round; it moves zero tok/s by construction."
+  },
+  {
+   "id": "223607-mem-kv-traffic-ceiling",
+   "role": "memory/allocation (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "Round 214357 already landed the mirror-budget charge, so the mirror sits inside the 0.5*available envelope and the 001511 OOM shape is closed. What is left in the lane is not in the timed window at all: the auto-size branch is dead under the pinned 256 blocks and the pool plus mirror are allocated in engine construction, before generate(). The only memory work inside the window is the KV read itself: 252.0 MiB per b8 step and 31.5 MiB per b1 step (229,376 B/token), which at the measured 45.7 GB/s gather wall is 5.78 ms of a 103.31 ms step and 0.72 ms of a 62.29 ms step.",
+   "arithmetic": "Deleting 100% of the KV read gives r_b8 1.0593, r_b1 1.0117 -> perf_index ceiling 1.0183, corroborating the archive's own attention+KV-deleted 1.0184-1.0235. Named candidates are all cheaper: first-touch <= 1.017, allocator 1.0087, THP 1.0240 (burned 074008), mirror-ab 1.0278.",
+   "recommendation": "defer the surviving item as correctness, not perf: config.py:94-95's claim that 0 means 'size the pool exactly from max_model_len' contradicts config.py:86 and model_runner.py:233 (0 and -1 are bit-identical sentinels)."
+  },
+  {
+   "id": "223607-sample-greedy-tail",
+   "role": "sampling/tokenizer (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The greedy decode path's removable non-argmax tail (everything after the argmax that greedy cannot use) is 0.181 ms per step on the gate geometry; the fantasy ceiling, with the whole sampler replaced by a bare argmax, is 1.0048.",
+   "arithmetic": "r_b1 1.0029 / r_b8 1.0018 -> perf_index ~1.0010 on the realisable tail, inside the 0.9694-1.0290 null band and 40x under the single-case bar.",
+   "recommendation": "abstain; greedy metadata and SamplingParams overhead are already closed doors."
+  },
+  {
+   "id": "223607-bench-rep-independence",
+   "role": "benchmark methodology (read-only)",
+   "verdict": "measurement-only",
+   "viable": true,
+   "finding": "bench_cpu's repetitions are not independent: prefix caching stays on (Ctx.enable_prefix_caching=True, no CLI switch) on a single reused engine, and a finished sequence leaves its block hashes indexed, so a re-issued identical prompt costs one block of prefill. The archived traces show it in the tokens actually prefilled: S3 L2048 1536/2048 in rep 0 and 32/2048 in rep 1, S2 B16 1280/2048 and 512/2048, S1 B8 T8 928/1024 and 256/1024. The sweep pre-warms itself too, because build_prompts emits prefixes of one stream. So BENCHMARK.md:130's 'R independent runs' is false at the source and the published rows mix a cold run with a 1.6%-prefilled one (S2 B16 '42.3 tok/s' is r1's 42.28; rep 0 is 37.32, 62.5% prefilled).",
+   "arithmetic": "zero tok/s and zero perf_index by construction: it changes which published numbers are true (S3 L2048 out_tok_s 4.04 -> ~2.75, total 262.76 -> ~178.55; prefill throughput overstated ~33%), and it makes the headline results worse. run_gate already passes --no-prefix-cache, so no gate re-measurement is implied.",
+   "recommendation": "deferred: it must not ride a perf round and it forces a full re-baseline of RESULTS.md. It also corrects two recorded findings -- bench_cpu's `preemptions` lifetime counter is real but is a label column the gate never scores, and the dashboard's cv_max is NOT a 6-vs-12 mismatch (make_dashboard takes max over 3 cases x 2 sides, exactly what decide() enforces)."
+  },
+  {
+   "id": "223607-correct-a131-agreement-denominator",
+   "role": "correctness/tests (read-only)",
+   "verdict": "PATCH_READY",
+   "viable": true,
+   "finding": "A131 exists to re-derive the one scalar `record_ledger.accuracy_gate()` refuses a row on, and it divides by a width the producer never used: `width = min(len(want), len(got))` against `check_accuracy.py:148`'s `total_tokens += max(len(expected), len(actual))`. On any unequal-width artifact both directions are wrong -- the honest 2/3 for expected [1, 2, 3] against actual [1, 2] is refused as '2 of 2', and a forged 1.0 on that same case is accepted silently -- which is the fail-open the arm's own docstring promises to close. Invisible today: 129 files / 1548 cases / 0 unequal widths.",
+   "arithmetic": "index exactly 1.000: no production module, no gate file, no threshold and no golden file is touched, and the real-tree audit reading is bit-identical (129/1548/0). The variable is one expression, one docstring sentence and the inversion of tests/test_check_evidence_token_agreement.py:50.",
+   "recommendation": "APPROVED."
+  },
+  {
+   "id": "223607-release-a318-arm-slug-reach",
+   "role": "release engineering (read-only)",
+   "verdict": "PATCH_READY",
+   "viable": true,
+   "finding": "A266/A273/A278 compare only the bare `A<digits>` prefix, so an arm whose docstring promises `A24-dashboard-versions-unreadable` while emitting only `A24-dashboard-versions-ok` satisfies all three -- the exact fail-open shape the six arms at ae613238 had. A318 would close it at slug granularity with an own-number-only cross-reference exemption, and it opens at 0 findings today: 19 arms self-number 33 slugs, all 33 emitted, STRICT_DEAD_ARMS 0; the same rule on ae613238's bytes names the six dead '-unreadable' slugs.",
+   "arithmetic": "index exactly 1.000 and 0 new audit rows: prophylactic by construction. It is six mechanical edit sites inside scripts/check_evidence.py (meta-arm self-audit compatibility) plus one new test module, which is why it is not this round's single variable.",
+   "recommendation": "deferred to a round that can absorb the meta-arm edit risk; the queued premise that the own-id rule is vacuous is false and is corrected in this round's deferred_findings (my independent AST scan: 305 arms, 304 docstring-led, 19 self-numbering, 33 declared, 33 emitted, 0 unreachable)."
+  }
+ ]
+}

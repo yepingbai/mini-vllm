@@ -1,0 +1,61 @@
+{
+  "base_sha": "9a5eb2e38dbe16430ef7149e9db3e5e6c2a74d57",
+  "branch": "bench-dev-improved-113352-agent1",
+  "changed_files": [
+    "benchmarks/ledger/113352.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/113352/no_gate.json",
+    "benchmarks/results/gates/113352/proposals.json",
+    "benchmarks/results/gates/113352/proposals_decision.json",
+    "benchmarks/results/gates/113352/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_ledger_run_id.py"
+  ],
+  "cycle": "113352",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "台账行归属只读臂：一份行就是它文件名写的那一轮",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "a ledger row is filed under the run it names: every row's run_id equals the stem of the file that holds it, so a copied or renamed row cannot state one round under another",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "113352-p5",
+    "filed": [
+      "113352-p1",
+      "113352-p2",
+      "113352-p3",
+      "113352-p4",
+      "113352-p5"
+    ],
+    "record": "benchmarks/results/gates/113352/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a ledger row's run_id must equal the stem of the file that holds it -- 1855 archived rows, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "一份台账行，就是它文件名写的那一轮：1855 行 0 破",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/113352/pytest.json",
+    "failed": 0,
+    "files": 487,
+    "passed": 7515
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

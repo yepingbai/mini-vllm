@@ -1,0 +1,24 @@
+{
+  "run_id": "054802",
+  "tl": "agent1",
+  "approved": {
+    "id": "054802-reader-landed-files",
+    "landed": {
+      "commit": "854b37922c5b5edf9cdf7bb4611ffb1c550d1ff1",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_landed_files_are_declared_by_the_round.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "054802-lane2-perf",
+      "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+    },
+    {
+      "id": "054802-lane3-bench",
+      "why": "the harness change touches the measured path and is out of scope for a read-only round"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+ "schema_version": 1,
+ "id": "040239-l6",
+ "lane": "sampler-tail",
+ "agent": "specialist-l6",
+ "read_only": true,
+ "verdict": "NO_ADMISSIBLE",
+ "filed": false,
+ "approved": false,
+ "single_variable": null,
+ "title": "the whole post-GEMM sampling tail is 0.545 ms and the family is closed",
+ "hypothesis": "Greedy argmax over 151,936 logits eight times per step must have avoidable tensor work (nan_to_num, float(), tolist, chunking).",
+ "measurements": {
+  "tail_ms_b8": 0.545,
+  "tail_ms_b1": 0.303,
+  "nan_to_num_only_ms": 0.143,
+  "chunked_per_panel_argmax_delta_ms": "+0.019",
+  "non_finite_logits": 0,
+  "real_steps_checked": 48,
+  "bar_ms": 8.62
+ },
+ "why": "The entire post-GEMM tail -- logits.float(), nan_to_num, max(dim=-1), tolist -- is 0.545 ms at b8 and 0.303 ms at b1. Removing nan_to_num alone saves 0.143 ms and is unsafe: it is the only guard against a non-finite logit, and while 0 of 48 real steps produced one, the cost of a nan reaching argmax is a wrong token on every subsequent step of that request. Chunking the argmax per panel to avoid materialising the float view is 0.019 ms slower. The family is 16x short of the bar before any correctness argument.",
+ "files": [],
+ "expected_effect": "0.143 ms at most, 1.6% of the bar",
+ "risk": "removing nan_to_num can emit a nan token",
+ "test_plan": "12/12 accuracy plus a non-finite injection test",
+ "edits": 0
+}

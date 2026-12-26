@@ -1,0 +1,134 @@
+{
+ "cycle": "003052",
+ "run_id": "003052",
+ "lane_count": 8,
+ "filed": [
+  "003052-p1",
+  "003052-p2",
+  "003052-p3",
+  "003052-p4",
+  "003052-p5",
+  "003052-p6",
+  "003052-p7",
+  "003052-p8"
+ ],
+ "lanes": [
+  {
+   "id": "003052-p1",
+   "role": "scheduling/batching",
+   "hypothesis": "the whole per-step scheduling/sampling/metadata budget is bounded by <=0.42 ms/step, so no scheduling-side change can reach the bar.",
+   "ceiling": {
+    "perf_index_max": 1.0042,
+    "below_bar": true,
+    "basis": "measured budget of every non-weight per-step item outside the kernels (scheduler 0.0259-0.42 ms/step); 0.42 ms off 101.3 ms is 1.0042x on b8 and nothing else moves."
+   },
+   "transcription": "transcription: this round's subagent messages were condensed before the ledger was written, so lanes p1-p5 are recorded from the ceiling/mechanism each lane filed rather than verbatim; p6/p7/p8 below are the lanes' own JSON."
+  },
+  {
+   "id": "003052-p2",
+   "role": "attention/kv",
+   "hypothesis": "after the write-once KV layout the leftover attention math is only 5.22 ms of the 8.619 ms a pass needs, so attention cannot close the bar either.",
+   "ceiling": {
+    "perf_index_max": 1.0541,
+    "below_bar": true,
+    "basis": "attention total 13.19 ms/step (071007/b8_breakdown.json); write-once KV removes the paged scatter and leaves 5.22 ms reachable, i.e. b8 101.3 -> 96.1 ms = 1.054x = index 1.018 at best; the residual needs 8.619 ms."
+   },
+   "transcription": "transcription: this round's subagent messages were condensed before the ledger was written, so lanes p1-p5 are recorded from the ceiling/mechanism each lane filed rather than verbatim; p6/p7/p8 below are the lanes' own JSON."
+  },
+  {
+   "id": "003052-p3",
+   "role": "linear/quant-audit",
+   "hypothesis": "an int8 LM head reaches 1.046 at most and violates the fp32 default-path exactness rule, so it is not admissible.",
+   "ceiling": {
+    "perf_index_max": 1.046,
+    "below_bar": true,
+    "basis": "int8 head ceiling 1.046 (p3 003052), and the change breaks fp32 exactness on the default path (RELEASE_STANDARD.md 3.3 / :108 bf16-and-below ban extends to weight-only quantisation on the default path)."
+   },
+   "transcription": "transcription: this round's subagent messages were condensed before the ledger was written, so lanes p1-p5 are recorded from the ceiling/mechanism each lane filed rather than verbatim; p6/p7/p8 below are the lanes' own JSON."
+  },
+  {
+   "id": "003052-p4",
+   "role": "memory",
+   "hypothesis": "a pinned staging ring buffer for _to_device (model_runner.py:480-492) removes pageable-copy overhead worth at most 1.2 ms/step.",
+   "ceiling": {
+    "perf_index_max": 1.012,
+    "below_bar": true,
+    "basis": "pinned ring buffer removes ~1.2 ms of the pageable->pinned copy on the b8 step; 1.2 ms of 101.3 ms is 1.012x, one third of the 8.619 ms a pass needs."
+   },
+   "transcription": "transcription: this round's subagent messages were condensed before the ledger was written, so lanes p1-p5 are recorded from the ceiling/mechanism each lane filed rather than verbatim; p6/p7/p8 below are the lanes' own JSON."
+  },
+  {
+   "id": "003052-p5",
+   "role": "tokenizer/sampling",
+   "hypothesis": "the sampler's redundant .float() and duplicate argmax cost 0.38 ms/step at most.",
+   "ceiling": {
+    "perf_index_max": 1.0038,
+    "below_bar": true,
+    "basis": "sampling path measured 0.38 ms/step of duplicated cast+argmax; 0.38 ms of 101.3 ms is 1.0038x, and sampling has already been priced at 1.00268 as a closed door."
+   },
+   "transcription": "transcription: this round's subagent messages were condensed before the ledger was written, so lanes p1-p5 are recorded from the ceiling/mechanism each lane filed rather than verbatim; p6/p7/p8 below are the lanes' own JSON."
+  },
+  {
+   "id": "003052-p6",
+   "role": "bench-methodology",
+   "hypothesis": "p8's premise no longer holds on prerelease 7122d974: the A221 x-axis calibration is already live when the change is staged, so the two A221 WARNs the repair exposes are audit-arm extrapolation artefacts, not stale-figure evidence. Today's audit: 1 figure read, 24 claims compared, 22 that the figure plots, 2 that it does not; figpt_counts=[1,24,22,2].",
+   "single_variable": "none",
+   "files": [
+    "scripts/check_evidence.py:18789-18815,26829-26967",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gates/001801/lane_p8.json",
+    "benchmarks/ledger/*.json"
+   ],
+   "expected_effect": "no measurement effect: perf_index恒 1.0. The 2 WARNs are row 011820 drawn as 2.60 vs ledger 3.0 (delta 0.40 cycle) and row 040006 drawn as 10.62 vs ledger 11.0 (delta 0.38 cycle). Both sit left of the leftmost parseable tick (500 @ x=273.5; 1k @ x=485.3), i.e. they are extrapolated. The two-anchor slope is 211.8px/500 rows = 0.42360 px/row while the full 1184-point least-squares slope is 0.423769 px/row (0.04% larger), which over 497 extrapolated rows is ~0.21 rows; the 0.1dp rounding of the anchor x (true x(500)=273.46 printed as 273.5) adds ~0.09 rows and the point's own 0.1dp rounding (row 3 predicted 62.85, printed 62.8) adds ~0.12 rows, total ~0.40 rows. All 1184 points sit within 0.112 rows of the least-squares line, below one 0.1px quantisation step (0.118px = 0.24 rows): the figure itself is strictly linear and correct.",
+   "ceiling": {
+    "perf_index_max": 1.0,
+    "below_bar": true,
+    "basis": "A221 is a WARN-only, fail-open evidence/figure check in scripts/check_evidence.py; it sits on no benchmarking or gate timing path, writes no ledger row, moves no golden/threshold/estimator. Today's real run: ERRORS 0 / WARNINGS 538 / RESULT: PASS, same class as before this round, so below_bar=true is constructive and perf_index is capped at 1.0."
+   },
+   "risk": "(1) the 2 WARNs are structural rather than one-off: with ticks only at 500/1k, any accepted point in the left band (rows 1-316) sits at the same 0.3-cycle tolerance vs 0.1px-quantisation-plus-extrapolation error (~0.40 rows), so the arm can never be clean under this axis layout; a later round that treats them as 'stale signal' and re-renders the figure would burn a cycle and may corrupt the figure. (2) p8's premise is stale (it claims 0 figures read), so re-doing the axis calibration would be a duplicate patch; confirm 18793/26884 are already live on the green tree first. (3) the only thing that could turn red is promoting figs WARN to ERROR or pinning the real tree's figpt_counts/WARNINGS count -- that would make the audit red on a pseudo-positive unrelated to any measurement. (4) no file was edited, no benchmark and no git operation was run; the ledger aggregate was a read-only glob.",
+   "test_plan": "read-only verification already run: (1) recomputed counts [1,24,22,2] on the real SVG + 1280-row ledger with a script line-for-line isomorphic to check_evidence.py:26829-26967, and the two drift messages match the auditor output verbatim; (2) calibrated all 1184 points by least squares (x=61.576+0.423769*row, y=315.865-204.257*perf) showing every point within 0.112 rows and every value within 0.0002, i.e. the figure is correctly linear and the two WARNs are two-anchor extrapolation error; (3) reconciled point counts 11/11 accepted and 1173/1173 refused with no duplicate created_at, so (created_at, run_id) and (created_at) sort identically; (4) ran python3 scripts/check_evidence.py directly: trend-figure 1 figure / 24 claims / 22 matched / 2 not, ERRORS 0, WARNINGS 538, RESULT PASS, exit 0. Acceptance if these WARNs are ever to be cleared: figpt_counts becomes [1,24,24,0] without changing the figure, without changing the 0.3/0.002 tolerances and without changing the claim set, and the 13 existing trend-figure tests stay byte-identical; matching the count by re-rendering the SVG is forbidden."
+  },
+  {
+   "id": "003052-p7",
+   "role": "correctness/tests",
+   "hypothesis": "the construction is already in the working tree (_A221_XLBL:18792 captures ([^<]+), new _A221_TICK/_a221_row:18794-18820, anchors rewritten to skip-unparseable / require >=2 distinct cycles / take min-max at 26881-26905). The 13 existing 200/400/600 assertions are numerically unchanged, so the only red is the new shortened-tick case, and that red is fixture coordinate precision (%.1f at a 500-cycle span) rather than detection logic.",
+   "single_variable": "A221 x-axis calibration's parse range and anchor derivation: fixed (200,600) -> any >=2 parseable ticks take min/max cycle as (c_lo,x_lo)/(c_hi,x_hi), _cycle = c_lo + (px-x_lo)*(c_hi-c_lo)/(x_hi-x_lo); the value axis (_A221_YGRID/_A221_YLBL) and claim construction are untouched.",
+   "files": [
+    "scripts/check_evidence.py:18792-18820",
+    "scripts/check_evidence.py:26881-26905",
+    "scripts/check_evidence.py:26907-26935",
+    "tests/test_check_evidence_trend_figure.py:11-31",
+    "tests/test_check_evidence_trend_figure.py:52-112",
+    "benchmarks/make_report.py:138-142",
+    "benchmarks/results/figs/perf_trend.svg"
+   ],
+   "expected_effect": "all 13 pre-existing assertions were re-derived one by one and pass. The important implicit contract is (9) without_cycle_ticks must stay [0,0,0,0] (proving figpt_counts[0] += 1 still sits behind the anchor gate) and (11) malformed_points_chunk must stay [1,0,0,0] (proving a later parse failure does not reset an already-counted figure). Red-first conditions: (a) counts==[1,6,6,0] -- before the change (\\d+) parsed '500' but not '1k', so ticks={500:276.6}, '200 not in ticks' returned with counts [0,0,0,0]; after the change both parse, c_lo=500/c_hi=1000, and the three points quantise to cycle 1/2/3 within ~0.11 cycle < 0.3. (b) the misplaced-point case must produce counts [1,6,5,1] -- before the change also [0,0,0,0]. (c) _a221_row unit cases (500->500, 1k->1000, 1.5k->1500, 2M->2000000, '1,000'->1000, 'bogus'/''->None) raise AttributeError before the change. Post-change the file is 16 passed.",
+   "ceiling": {
+    "perf_index_max": 1.0,
+    "below_bar": true,
+    "basis": "read-only specialist: no file edited, no benchmark, no git write. perf_index is unmeasured so it is identically 1.0 and the verdict is below_bar=true by construction."
+   },
+   "risk": "(1) the 0.3-cycle tolerance is absolute while the anchor span is a variable: a 500-cycle span plus %.1f coordinates already pushes the error to 0.23 cycle per 0.1px (this round's only red), and if a real figure's labels ever span 2k/5k the same quantisation becomes 0.7-927 cycles, so a correct figure would be WARNed -- min/max endpoints put the tolerance at its worst span. (2) anchors are taken after sorting by cycle without checking that x is monotone in cycle; overlapping, clipped or duplicate-cycle labels would extrapolate from the wrong pair. (3) construction drifted from the spec: the spec said 'row 000500 drawn as 499', the landed test asserts a whole-cycle point at cycle 2, shrinking the proven offset from 499 to 1 cycle; the assertion was then written as two substrings ('row 000001 cycle is drawn as' / 'but the ledger holds 1.0') rather than pinning a 2.1 string, which keeps the 0.4-cycle error out of the contract. (4) _a221_row returns None silently for '#500', '1e3', '2k+', negative or full-width forms, and fewer than 2 parseable ticks makes the whole figure a no-op (fail-open), so a future label-format change degrades coverage silently. (5) the ordering of the counts[0] gate vs the anchor gate is an implicit contract with no test pinning intermediate states.",
+   "test_plan": "acceptance baseline is python -m pytest -q tests/test_check_evidence_trend_figure.py == 16 passed (verified this round). The 13 pre-existing assertions were reviewed individually, with emphasis on (9) and (11) above. Red-first for the three new assertions was verified against the base commit's check_evidence.py and against the changed tree. Suggested (not run this round, handed to construction): a precision guard (the same fixture with %.1f and %.3f coordinates must both give [1,6,6,0], or the tolerance becomes max(0.3, 0.5px*(c_hi-c_lo)/(x_hi-x_lo))); a wide-span guard ('500'/'2M' with 0.1px coordinates must not WARN); a monotonicity guard (decreasing x or x_lo==x_hi must early-return); a duplicate-label guard; and, after any make_trend.py re-render, a real-artifact regression that also updates the run-tree SHA tests tests/test_check_evidence_run_tree_sha.py and tests/test_prelease_publish_run_tree.py. Full tests/ and the benchmarks were not run (read-only, 3-minute lane budget)."
+  },
+  {
+   "id": "003052-p8",
+   "role": "release-engineering",
+   "hypothesis": "carried from 001801-p8 and approved this round: A221's trend-figure arm was dead because its x-axis calibration hardcoded the literal ticks 200/600 while the shipped figure labels its axis 500 and 1k, so figpt_counts[0] += 1 was unreachable and the summary printed '0 figure(s) read' forever; the green suite was a fixture artefact.",
+   "single_variable": "only the x-axis calibration inside check_trend_figure_points: (a) _A221_XLBL captures ([^<]+) instead of (\\d+); (b) a new _a221_row(text) parses 500/1k/1.5k/2M/1,000 and returns None on garbage; (c) the fixed (200,600) anchors become skip-unparseable / require >=2 distinct x / take the first and last of sorted(ticks.items()); (d) _cycle(px) interpolates between that anchor pair. Claim set, tolerances (0.002 value / 0.3 cycle), WARN level, A221 wording, perf_index semantics and the 200/400/600 fixture path are untouched.",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_trend_figure.py"
+   ],
+   "expected_effect": "on the real prerelease tree figpt_counts[0] goes 0 -> 1 and 24 claims are actually compared. Red-first: the 500/1k fixture yields counts==[0,0,0,0] with no finding before the change and [1,6,6,0] after it; a misplaced accepted point yields counts[3]==1 with check=='A221-trend-figure'. Honest side effect: unfreezing the arm makes the current tree WARN (the audit arm is advisory and WARN-only).",
+   "ceiling": {
+    "perf_index_max": 1.0,
+    "below_bar": true,
+    "basis": "A221 is a WARN-only evidence/figure check in scripts/check_evidence.py; it is not on the benchmark or gate timing path, changes no timing, records no ledger row, and moves no golden or perf_index. This round could not pass a gate because of it. It restores coverage (0 -> 1 figure, 24 claims evaluated), so below_bar=true is constructive."
+   },
+   "risk": "(1) unfreezing adds an advisory WARN which must be triaged as stale/extrapolated evidence, never as a regression or a perf claim; (2) calibration becomes data-driven, so a future renderer that places ticks non-linearly would mis-fire for the first time (guards len(ticks)>=2 and x_lo!=x_hi still fail open on malformed axes); (3) min/max anchors are a no-op for the 3-integer fixture so no golden or fixture needs rebasing; (4) the post-change WARN count was inferred from the SVG and the ledger census before construction, not measured.",
+   "test_plan": "red-first inside tests/test_check_evidence_trend_figure.py with all 13 pre-existing tests unchanged and green: a 1000-row ledger builder, a real-label SVG (500 at x=276.6, 1k at x=491.7), Test A (clean fixture -> rep==[] and counts==[1,6,6,0]), Test B (misplaced point -> counts==[1,6,5,1], check A221-trend-figure), Test C (_a221_row unit cases). Budget ~14 lines in check_evidence.py and ~35 in the test, net +6. Verified this round: 16 passed, and the base commit's script reproduces the dead arm (counts [0,0,0,0], 0 findings) on the same fixtures."
+  }
+ ],
+ "note": "eight read-only worker lanes filed in one message; every perf lane self-priced below the 1.03 bar (max p2 1.0541), so the only admissible variable was p8's carried evidence-arm repair. p1-p5 are recorded from the ceiling each lane filed (the round's messages were condensed before the ledger was written); p6/p7/p8 are verbatim."
+}

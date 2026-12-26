@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "195210",
+  "id": "cumulative-chain-meaning",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/195210/no_gate.json",
+ "base_sha": "6794e9a0",
+ "branch": "bench-dev-improved-195210-agent1",
+ "cycle": "195210",
+ "decision": "rejected",
+ "filed": [
+  "cumulative-chain-meaning",
+  "cumulative-chain-meaning-w2",
+  "cumulative-chain-meaning-w3",
+  "cumulative-chain-meaning-w4",
+  "cumulative-chain-meaning-w5",
+  "cumulative-chain-meaning-w6",
+  "cumulative-chain-meaning-w7",
+  "cumulative-chain-meaning-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/195210/proposals.json",
+ "run_id": "195210"
+}

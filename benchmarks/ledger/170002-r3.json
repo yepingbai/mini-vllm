@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-170002-r3-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T17:04:00+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/170002-r3/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: the release standard must define the verdicts the ledger actually uses). A grep of docs/ for 'timeout'/'construction_timeout' returned 0 hits before this change, so the third verdict existed only in rows. The new §6.1 tabulates all three closings, names the five marked rows, and explains why A52's WARN is by design. Doc-only: 56 doc/prelease tests re-run green, suite still collects 4489, check_evidence stays 0 errors / 386 warnings.",
+  "perf_index": 1.0,
+  "proposal_id": "170002-r3-verdict-vocabulary",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. Five ledger rows close a cycle with decision 'timeout' (102101, 121100, 122004-r2, 123004, 164622) while the gate artifact schema can only say 'accepted' or 'rejected' -- B1-verdict rejects the word outright -- so every timebox cycle ships a row and an artifact that disagree, and no document said so. RELEASE_STANDARD.md now carries the verdict table, the reason the mismatch is permanent (the row is append-only, the vocabulary has no timeout) and the instruction to read the row, not the artifact; no inference path is touched, perf_index stays pinned to 1.0",
+  "rounds": null,
+  "run_id": "170002-r3",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:170002-r3-verdict-vocabulary",
+  "tl_signoff": "agent1 (TL)"
+}

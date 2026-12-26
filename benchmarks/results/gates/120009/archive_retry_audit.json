@@ -1,0 +1,374 @@
+{
+  "accepted_rows": 11,
+  "bar": 1.03,
+  "environmental_only": [],
+  "family_counts": {
+    "case_floor": 8,
+    "cell_cv": 16,
+    "rounds": 1
+  },
+  "ledger_rows": 366,
+  "near_miss_pool": 17,
+  "pool": [
+    {
+      "branch": "bench-dev-improved-001005-agent1",
+      "cv_only": false,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "case_floor",
+        "cell_cv"
+      ],
+      "n_cv_reasons": 1,
+      "perf_index": 1.0594105828245086,
+      "proposal_id": "revive_215701/a40026f",
+      "reasons": [
+        "decode_b1.baseline.ttft_cv=0.098>0.08",
+        "decode_b1_regressed:0.977",
+        "decode_b8_regressed:0.952"
+      ],
+      "run_id": "001005"
+    },
+    {
+      "branch": "bench-dev-improved-002004-agent1",
+      "cv_only": false,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "case_floor",
+        "cell_cv"
+      ],
+      "n_cv_reasons": 2,
+      "perf_index": 1.0629370875813806,
+      "proposal_id": "",
+      "reasons": [
+        "decode_b8.candidate.ttft_cv=0.126>0.08",
+        "decode_b1.candidate.primary_tok_s_cv=0.129>0.08",
+        "decode_b8_regressed:0.971"
+      ],
+      "run_id": "002004"
+    },
+    {
+      "branch": "bench-dev-improved-003246-agent1",
+      "cv_only": false,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "case_floor"
+      ],
+      "n_cv_reasons": 0,
+      "perf_index": 1.050712366139944,
+      "proposal_id": "",
+      "reasons": [
+        "decode_b8_regressed:0.975"
+      ],
+      "run_id": "003246"
+    },
+    {
+      "branch": "bench-dev-improved-004224-agent1",
+      "cv_only": false,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "case_floor",
+        "cell_cv"
+      ],
+      "n_cv_reasons": 2,
+      "perf_index": 1.067224848940142,
+      "proposal_id": "prefill-004224",
+      "reasons": [
+        "decode_b8.candidate.ttft_cv=0.118>0.08",
+        "prefill_512.baseline.primary_tok_s_cv=0.090>0.08",
+        "decode_b1_regressed:0.960"
+      ],
+      "run_id": "004224"
+    },
+    {
+      "branch": "bench-dev-improved-010008-agent1-r2",
+      "cv_only": false,
+      "decision": "inconclusive",
+      "environmental_only": false,
+      "families": [
+        "case_floor",
+        "cell_cv"
+      ],
+      "n_cv_reasons": 1,
+      "perf_index": 1.0913108129196412,
+      "proposal_id": "runtime-threads-010008",
+      "reasons": [
+        "decode_b8.baseline.primary_tok_s_cv=0.100>0.08",
+        "decode_b8_regressed:0.968"
+      ],
+      "run_id": "010008"
+    },
+    {
+      "branch": "bench-dev-improved-010202-agent1",
+      "cv_only": false,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "case_floor",
+        "cell_cv"
+      ],
+      "n_cv_reasons": 2,
+      "perf_index": 1.052857442754835,
+      "proposal_id": "prefill-010202",
+      "reasons": [
+        "decode_b8.candidate.ttft_cv=0.092>0.08",
+        "prefill_512.baseline.primary_tok_s_cv=0.088>0.08",
+        "decode_b1_regressed:0.948",
+        "decode_b8_regressed:0.973"
+      ],
+      "run_id": "010202"
+    },
+    {
+      "branch": "bench-dev-improved-011837-agent1",
+      "cv_only": true,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "cell_cv"
+      ],
+      "n_cv_reasons": 1,
+      "perf_index": 1.1006016331462727,
+      "proposal_id": "prefill-011837",
+      "reasons": [
+        "decode_b8.baseline.ttft_cv=0.082>0.08"
+      ],
+      "run_id": "011837"
+    },
+    {
+      "branch": "bench-dev-improved-013045-agent1",
+      "cv_only": false,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "case_floor",
+        "cell_cv"
+      ],
+      "n_cv_reasons": 3,
+      "perf_index": 1.069382867368737,
+      "proposal_id": "prefill-013045",
+      "reasons": [
+        "decode_b8.candidate.ttft_cv=0.091>0.08",
+        "prefill_512.baseline.primary_tok_s_cv=0.092>0.08",
+        "prefill_512.baseline.ttft_cv=0.084>0.08",
+        "decode_b8_regressed:0.980"
+      ],
+      "run_id": "013045"
+    },
+    {
+      "branch": "bench-dev-improved-014232-agent1",
+      "cv_only": true,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "cell_cv"
+      ],
+      "n_cv_reasons": 4,
+      "perf_index": 1.0717130865363265,
+      "proposal_id": "prefill-014232",
+      "reasons": [
+        "decode_b1.candidate.primary_tok_s_cv=0.101>0.08",
+        "decode_b1.candidate.ttft_cv=0.081>0.08",
+        "prefill_512.baseline.primary_tok_s_cv=0.089>0.08",
+        "prefill_512.baseline.ttft_cv=0.086>0.08"
+      ],
+      "run_id": "014232"
+    },
+    {
+      "branch": "bench-dev-improved-015313-agent1",
+      "cv_only": true,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "cell_cv"
+      ],
+      "n_cv_reasons": 6,
+      "perf_index": 1.0935306200357056,
+      "proposal_id": "",
+      "reasons": [
+        "decode_b8.baseline.ttft_cv=0.095>0.08",
+        "decode_b8.candidate.ttft_cv=0.093>0.08",
+        "decode_b1.baseline.primary_tok_s_cv=0.085>0.08",
+        "decode_b1.baseline.ttft_cv=0.088>0.08",
+        "prefill_512.baseline.primary_tok_s_cv=0.093>0.08",
+        "prefill_512.baseline.ttft_cv=0.086>0.08"
+      ],
+      "run_id": "015313"
+    },
+    {
+      "branch": "bench-dev-improved-021313-agent1",
+      "cv_only": true,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "cell_cv"
+      ],
+      "n_cv_reasons": 3,
+      "perf_index": 1.0812932309784713,
+      "proposal_id": "",
+      "reasons": [
+        "decode_b8.candidate.ttft_cv=0.085>0.08",
+        "decode_b1.baseline.ttft_cv=0.081>0.08",
+        "prefill_512.baseline.primary_tok_s_cv=0.081>0.08"
+      ],
+      "run_id": "021313"
+    },
+    {
+      "branch": "bench-dev-improved-023005-agent1",
+      "cv_only": true,
+      "decision": "inconclusive",
+      "environmental_only": false,
+      "families": [
+        "cell_cv"
+      ],
+      "n_cv_reasons": 1,
+      "perf_index": 1.0353399860802122,
+      "proposal_id": "gemm-linear-023005",
+      "reasons": [
+        "decode_b8.candidate.primary_tok_s_cv=0.123>0.08"
+      ],
+      "run_id": "023005"
+    },
+    {
+      "branch": "bench-dev-improved-030001-agent1",
+      "cv_only": true,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "cell_cv"
+      ],
+      "n_cv_reasons": 2,
+      "perf_index": 1.0794708632554868,
+      "proposal_id": "runtime-threads-030001",
+      "reasons": [
+        "decode_b8.baseline.ttft_cv=0.082>0.08",
+        "decode_b8.candidate.ttft_cv=0.094>0.08"
+      ],
+      "run_id": "030001"
+    },
+    {
+      "branch": "bench-dev-improved-031012-agent1",
+      "cv_only": true,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "cell_cv"
+      ],
+      "n_cv_reasons": 3,
+      "perf_index": 1.0993840196544895,
+      "proposal_id": "runtime-threads-031012",
+      "reasons": [
+        "decode_b1.baseline.primary_tok_s_cv=0.080>0.08",
+        "prefill_512.baseline.primary_tok_s_cv=0.091>0.08",
+        "prefill_512.baseline.ttft_cv=0.084>0.08"
+      ],
+      "run_id": "031012"
+    },
+    {
+      "branch": "bench-dev-improved-111224-agent1",
+      "cv_only": true,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "cell_cv"
+      ],
+      "n_cv_reasons": 1,
+      "perf_index": 1.0316442212805603,
+      "proposal_id": "verification",
+      "reasons": [
+        "decode_b1.baseline.ttft_cv=0.090>0.08"
+      ],
+      "run_id": "111224"
+    },
+    {
+      "branch": "bench-dev-improved-210135-agent1",
+      "cv_only": false,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "cell_cv",
+        "rounds"
+      ],
+      "n_cv_reasons": 3,
+      "perf_index": 1.0311317773611344,
+      "proposal_id": "a205315",
+      "reasons": [
+        "prefill_512.baseline.primary_tok_s_cv=0.084>0.08",
+        "prefill_512.baseline.ttft_cv=0.081>0.08",
+        "prefill_512.candidate.primary_tok_s_cv=0.082>0.08",
+        "rounds_not_consistent:1.008,0.972,1.069,0.992"
+      ],
+      "run_id": "210135"
+    },
+    {
+      "branch": "bench-dev-improved-215701-agent1",
+      "cv_only": false,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "case_floor",
+        "cell_cv"
+      ],
+      "n_cv_reasons": 1,
+      "perf_index": 1.0609380240182062,
+      "proposal_id": "c215701",
+      "reasons": [
+        "decode_b8.baseline.ttft_cv=0.083>0.08",
+        "decode_b8_regressed:0.976"
+      ],
+      "run_id": "215701"
+    }
+  ],
+  "single_cv_only": [
+    {
+      "branch": "bench-dev-improved-011837-agent1",
+      "cv_only": true,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "cell_cv"
+      ],
+      "n_cv_reasons": 1,
+      "perf_index": 1.1006016331462727,
+      "proposal_id": "prefill-011837",
+      "reasons": [
+        "decode_b8.baseline.ttft_cv=0.082>0.08"
+      ],
+      "run_id": "011837"
+    },
+    {
+      "branch": "bench-dev-improved-023005-agent1",
+      "cv_only": true,
+      "decision": "inconclusive",
+      "environmental_only": false,
+      "families": [
+        "cell_cv"
+      ],
+      "n_cv_reasons": 1,
+      "perf_index": 1.0353399860802122,
+      "proposal_id": "gemm-linear-023005",
+      "reasons": [
+        "decode_b8.candidate.primary_tok_s_cv=0.123>0.08"
+      ],
+      "run_id": "023005"
+    },
+    {
+      "branch": "bench-dev-improved-111224-agent1",
+      "cv_only": true,
+      "decision": "rejected",
+      "environmental_only": false,
+      "families": [
+        "cell_cv"
+      ],
+      "n_cv_reasons": 1,
+      "perf_index": 1.0316442212805603,
+      "proposal_id": "verification",
+      "reasons": [
+        "decode_b1.baseline.ttft_cv=0.090>0.08"
+      ],
+      "run_id": "111224"
+    }
+  ]
+}

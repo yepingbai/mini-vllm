@@ -1,0 +1,45 @@
+{
+ "id": "095437-y2",
+ "lane": "y2-gather-block-table-extent",
+ "verdict": "PROPOSED",
+ "hypothesis": "_gather_cached (attention.py:184-193) materializes whatever blocks the table names and hides the shortfall with a [:length] slice, so a block table that names fewer blocks than ceil(length/block_size) yields fewer than length KV rows with no error; in the batch==1 decode branch (attention.py:305-315) that tensor goes straight into an unmasked SDPA, silently dropping the newest KV positions and changing logits by ~0.6, while _cache_view (attention.py:210) already refuses the identical shape and routes the caller into this silent path.",
+ "single_variable": "_gather_cached gains the block-table extent refusal `if len(block_ids[:num_blocks]) < num_blocks: raise RuntimeError(...)`; nothing else changes (the -1-inside-a-named-block behaviour stays as pinned).",
+ "files": [
+  "mini_vllm/layers/attention.py",
+  "tests/test_attention_gather_coverage.py"
+ ],
+ "expected_effect": "Correctness/enforcement only: a truncated-prefix gather becomes a loud RuntimeError naming declared vs required block counts instead of silently attending over a shortened prefix; perf_index stays 1.0 by assumption (the guard is two integer comparisons on a path that already builds a list and copies 130x8x128 floats).",
+ "risk": "A legitimate short table would now abort a step instead of producing truncated attention; BlockManager.allocate (block_manager.py:163-180) always names exactly ceil(num_tokens/block_size) ids and never writes -1, and _can_rebuild_mirror_row (model_runner.py:425) already assumes this exact predicate, so no engine path is expected to trip it. Keyed on declared extent rather than len(ids)*block_size so the -1-inside-a-named-block layout pinned by test_attention_kv.py::test_decode_batch1_matches_gather_for_every_layout keeps its current permissive behaviour.",
+ "test_plan": "New tests/test_attention_gather_coverage.py (4 tests): (1) _gather_cached([3,4],130) must raise 'names 2 blocks but 130 tokens need 5'; (2) exact-coverage boundary [3,4,5,6]/128 and [3,4,5,6,7]/129 still return 128/129 rows; (3) scope pin - _gather_cached([0,1,2,-1],128) still returns 96 rows; (4) _naive_decode with _Ctx([3,4],130) raises, and with the 5-block table equals the _sdpa reference bit-for-bit. Existing suite green both ways on this checkout: 30 attention/KV/engine/scheduler test files = 174 passed at HEAD and 174 passed with the guard; my full-suite run was cancelled to free CPU.",
+ "ceiling_estimate": "perf_index_max 1.000",
+ "measurements": {
+  "head_gather_rows_for_2_named_blocks_130_tokens": 64,
+  "head_expected_rows": 130,
+  "head_decode_max_abs_logit_delta_vs_5_block_reference": 0.607317,
+  "head_decode_raised_exception": 0,
+  "patched_gather_raises": 1,
+  "new_tests_failing_on_head": 2,
+  "new_tests_passing_with_guard": 4,
+  "existing_attention_kv_engine_tests_passed_head": 174,
+  "existing_attention_kv_engine_tests_passed_patched": 174,
+  "gather_us_per_call_head_min_of_5x20000": 85.674,
+  "gather_us_per_call_patched_min_of_5x20000": 84.041,
+  "threads": 8,
+  "e2e_greedy_tokens_identical_head_vs_patched": 1
+ },
+ "evidence": [
+  "mini_vllm/layers/attention.py:184-193",
+  "mini_vllm/layers/attention.py:190",
+  "mini_vllm/layers/attention.py:206-211",
+  "mini_vllm/layers/attention.py:238",
+  "mini_vllm/layers/attention.py:305-315",
+  "mini_vllm/engine/model_runner.py:421-425",
+  "mini_vllm/engine/model_runner.py:441-446",
+  "mini_vllm/engine/block_manager.py:163-180",
+  "tests/test_attention_kv.py:40-45",
+  "tests/test_kv_mirror_plan_atomic.py:417"
+ ],
+ "patch_sketch": "table = block_ids[:num_blocks]\nif len(table) < num_blocks:\n    raise RuntimeError(f\"block table names {len(table)} blocks but {length} tokens need {num_blocks}\")\nids = [b for b in table if b >= 0]\nif not ids: raise RuntimeError(\"empty block table while gathering the KV cache\")",
+ "red_first": "k_cache=torch.randn(256,32,8,128,generator=manual_seed(0),float64), v_cache likewise, q=torch.randn(1,16,128,manual_seed(7)); A._gather_cached(k_cache,v_cache,[3,4],130) returns shape (64,8,128) instead of 130 rows and raises nothing; A._naive_decode(q,k_cache,v_cache,_Ctx([3,4],130)) returns (1,16,128) with got[0,0,:3]=[-0.305214,-0.0501,0.029797] vs ref[0,0,:3]=[-0.100916,0.145295,-0.243371] for the 5-block table (max|got-ref|=0.607317, no exception); _cache_view with the same table returns None, i.e. it refuses and hands the case to the silent gather.",
+ "transcribed": false
+}

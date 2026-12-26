@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-171559-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T17:15:59+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/171559/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "Round 154323 removed the invented `pushed` field from CYCLE_RUNBOOK, but the scheduler prompt still carried it: step 8 told the operator to record `pushed=false` on a failed `git push`. No ledger row has ever carried a `pushed` key (grep over benchmarks/ledger/*.json: zero hits), check_evidence's REQUIRED tuple (check_evidence.py:74-75) does not list it, and record_ledger.py exposes only `notes` as a free-text channel -- so the one surviving instruction could only be obeyed by hand-inserting a schema-external key into an append-only row. It now says what the archive can hold: keep the local commit and branch, retry the push next round, and use `notes` if the failure needs to be recorded, pointing at the runbook line that says the same. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "prompt-pushed-field",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: Round 154323 removed the invented `pushed` field from CYCLE_RUNBOOK, but the scheduler prompt still carried it: step 8 told the operator to record `pushed=false` on a failed `git push`. No ledger row has ever carried a `pushed` key (grep over benchmarks/ledger/*.json: zero hits), check_evidence's REQUIRED tuple (check_evidence.py:74-75) does not list it, and record_ledger.py exposes only `notes` as a free-text channel -- so the one surviving instruction could only be obeyed by hand-inserting a schema-external key into an append-only row. It now says what the archive can hold: keep the local commit and branch, retry the push next round, and use `notes` if the failure needs to be recorded, pointing at the runbook line that says the same. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "171559",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:prompt-pushed-field",
+ "tl_signoff": "SIGNED:prompt-pushed-field"
+}

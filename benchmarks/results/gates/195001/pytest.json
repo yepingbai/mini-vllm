@@ -1,0 +1,13 @@
+{
+ "passed": 2055,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 2048,
+ "raw": "2055 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_archive_claims.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-195001-agent1: 2055 = 2048 baseline (A77-A103 included) + 7 new tests for the archive-claims arm."
+}

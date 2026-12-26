@@ -1,0 +1,25 @@
+{
+ "passed": 70,
+ "failed": 0,
+ "raw": "70 passed in 496.11s (0:08:16)",
+ "summary": "70 passed in 496.11s (0:08:16)",
+ "suite": [
+  "tests/test_check_evidence.py",
+  "tests/test_check_evidence_load_baseline_guard.py",
+  "tests/test_check_evidence_ledger.py"
+ ],
+ "red_first": {
+  "base": "5603f907",
+  "run": "红先是纯进程内的，不需要模型也不需要归档（`git show HEAD:scripts/check_evidence.py` 存成 `/tmp/ce_head.py`，与工作树版本并排 import 后跑同一组夹具）：pre-patch 树上把 `{\"frozen_at\": null, \"known\": [\"990011:E3-test-count\"]}` 喂给 `ce.run([gate], baseline=...)`，报告里 `Z1-baseline-freeze` 出现 0 次，那条 E3 被当成已祖父（`'None'` 是真值而 `'990011' > 'None'` 为 False）；把 `frozen_at` 换成 `2026-12-01T00:00:00+0800`、条目换成 `185959:E3-test-count` 同样 0 次 Z1（`'1' < '2'`）；把条目换成 `990013:Z1-baseline-freeze` 并把冻结值设为 `000000`，则 Z1 虽出现却被 `bad` 的减法吸收、`bad` 为空、进程退 0。post-patch 三条分别变成 `z1_in_report/z1_in_bad` = 1/1、1/1、1/1，进程退 1。",
+  "collected": "tests/test_check_evidence.py::test_a_null_frozen_at_cannot_grandfather_anything / test_an_iso_frozen_at_cannot_order_hhmmss_entries / test_the_freeze_guard_cannot_baseline_itself（3 例）"
+ },
+ "note": "PYTHONDONTWRITEBYTECODE=1，`-p no:cacheprovider`；三个文件都按路径加载 `scripts/check_evidence.py`，是冻结守卫与 `load_baseline` 的直接覆盖。两次调用合成一行：`tests/test_check_evidence.py` + `tests/test_check_evidence_load_baseline_guard.py` 67 passed in 201.27s；`tests/test_check_evidence_ledger.py` 只跑与本变量有关的三例（`-k \"baseline or freeze or ...\"`，47 deselected）3 passed in 294.84s——该文件其余 47 例要逐例重扫 1221 个 gate 目录，单独跑一遍约 13 分钟，且不读任何 baseline 文件。",
+ "published": {
+  "final_head": "e7cf8de0891b83bc4f9f126599726f02143c07bf",
+  "final_tree": "550cc43d927f3db826d7df95377c284eba2d43fa",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-054855-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

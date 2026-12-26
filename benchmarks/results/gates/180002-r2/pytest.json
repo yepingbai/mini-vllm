@@ -1,0 +1,13 @@
+{
+ "passed": 1980,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1972,
+ "raw": "1980 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_version_provenance.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-180002-r2-agent1: 1980 = 1972 baseline (A77-A91 included) + 8 new tests for the version-provenance arm."
+}

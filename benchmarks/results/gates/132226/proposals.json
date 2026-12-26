@@ -1,0 +1,32 @@
+{
+ "run_id": "132226",
+ "agent": "agent1",
+ "base_sha": "dd4012fab66b5f295c5d1ec2a69ebac3b919f455",
+ "proposals": [
+  {
+   "id": "132226-reader-round-factor",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "each recorded gate round's factor must be the geometric mean of its own three ratios",
+   "why": "the published headline is checked against the round records, but no arm re-derives a round's own factor from the three ratios printed beside it, so a round can publish a factor its own triad does not multiply to",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_factor_is_the_product_of_its_case_ratios.py"
+   ]
+  },
+  {
+   "id": "132226-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "prefill attention chunk reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "132226-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate repetition accounting",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

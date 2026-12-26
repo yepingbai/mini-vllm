@@ -1,0 +1,67 @@
+{
+ "schema_version": 1,
+ "cycle": "134526",
+ "agent": "agent1",
+ "phase": "read-only proposal round",
+ "lanes": [
+  {
+   "id": "134526-r1",
+   "role": "scheduler-batching",
+   "perf_index_upper_bound": 1.0033,
+   "title": "The scheduler/batch-assembly path is worth 0.272-0.370 ms/step in total, so deleting all of it is index 1.0033 - there is no shared three-case variable",
+   "admissible": false
+  },
+  {
+   "id": "134526-r2",
+   "role": "attention-kv",
+   "perf_index_upper_bound": 1.0,
+   "title": "CPU fp32 SDPA already runs the fused flash CPU kernel; the math fallback is not in the path and forcing it is 68-69x slower - no kernel-selection lever exists",
+   "admissible": false
+  },
+  {
+   "id": "134526-r3",
+   "role": "linear-gemm",
+   "perf_index_upper_bound": 1.011,
+   "title": "There is no bias to fuse: Qwen3-0.6B ships with no bias tensors and every Linear already calls F.linear; the counterfactual fused-add is at most index 1.007-1.011 and addmm is not bit-exact at M=8",
+   "admissible": false
+  },
+  {
+   "id": "134526-r4",
+   "role": "memory-allocator",
+   "perf_index_upper_bound": 1.0071,
+   "title": "Prefill allocation is 364 sites worth 2.03 ms and an arena saves at most 6.14 ms of 876.6 ms - index 1.0023 honest / 1.0071 ceiling, and it is not a bit-exact single variable",
+   "admissible": false
+  },
+  {
+   "id": "134526-r5",
+   "role": "sampling-logits",
+   "perf_index_upper_bound": 1.0009,
+   "title": "The only redundant logits traffic is one 4.86 MB nan_to_num copy; fusing it into a raw max is worth 0.139-0.150 ms/step, index 1.0009, and the whole sampler deleted is only 1.0057",
+   "admissible": false
+  },
+  {
+   "id": "134526-r6",
+   "role": "benchmark-methodology",
+   "perf_index_upper_bound": 1.0,
+   "title": "Recomputed from the eight archived A/A runs: rounds-4 power at the 1.03 bar is 0.50 with a 1.0321 drift floor, so no <=3% single variable is certifiable and the correct action is a pre-registered reject rather than a gate burn",
+   "admissible": false
+  },
+  {
+   "id": "134526-r7",
+   "role": "correctness-tests",
+   "perf_index_upper_bound": 1.0,
+   "title": "Adjudicator pass over the four candidates: bias and logits fusion are no-ops (no bias tensors), a kernel switch is not bit-exact, and only the prefill arena is bit-exact - but it is not a single variable",
+   "admissible": false
+  },
+  {
+   "id": "134526-r8",
+   "role": "release-engineering",
+   "perf_index_upper_bound": 1.0,
+   "title": "Archive is self-consistent at c2accc94: ledger = registry = dashboard index = 1339, check_evidence 0 ERROR / 602 WARN (advisory), and both cherry-pick debts (A329, A327) are still out of prerelease",
+   "admissible": false
+  }
+ ],
+ "proposed": [],
+ "dispatched_in_one_message": true,
+ "note": "Eight read-only lanes were dispatched in one message and all eight returned NO_ADMISSIBLE. No proposal object is filed because none of the eight ceilings reaches the bar: r1 scheduler 1.0033, r2 attention 1.0 (the SDPA kernel is already flash), r3 linear 1.011 counterfactual (there is no bias tensor to fuse), r4 prefill allocator 1.0071, r5 sampling 1.0009, r6 methodology 1.0, r7 correctness 1.0, r8 release 1.0. With no filed proposal there is no APPROVED token to issue - see proposals_decision.json."
+}

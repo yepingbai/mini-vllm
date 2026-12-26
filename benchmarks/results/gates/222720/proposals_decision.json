@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "222720-p1",
+  "title": "裁决产物里引用的 verdict 必须重复它自己文件的 decision",
+  "landed": {
+   "commit": "426bd583f",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_verdict_echo.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "base_sha": "f44cab81ad73bc1515dddfce0fb3536ebee48328",
+ "branch": "bench-dev-improved-222720-agent1",
+ "cycle": "222720",
+ "decided_at": "2026-12-24T22:32:10+08:00",
+ "filed": [
+  "222720-p1",
+  "222720-p2",
+  "222720-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "222720-p2",
+   "reason": "137/168 份标题是压缩改写，标题原文关系被档案否证"
+  },
+  {
+   "id": "222720-p3",
+   "reason": "7 处倒序全是时区串跨日假象，属既有 A306 时间戳建议项"
+  }
+ ],
+ "run_id": "222720",
+ "tl_approval": "APPROVED:222720-p1",
+ "tl_signoff": "APPROVED"
+}

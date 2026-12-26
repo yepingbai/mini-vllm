@@ -1,0 +1,56 @@
+{
+ "approved_proposal": "what the CI harness job asserts must be what the tree emits",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "4e8c83a",
+ "branch": "bench-dev-improved-224001-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "README.md",
+  "tests/test_check_evidence_ci_harness_claims.py",
+  "benchmarks/results/gates/224001/proposals_decision.json",
+  "benchmarks/results/gates/224001/pytest.json",
+  "benchmarks/results/gates/224001/no_gate.json",
+  ".orchestrator/proposals/224001/",
+  "benchmarks/ledger/224001.json"
+ ],
+ "cycle": "224001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: the CI harness job's assertions hold against the tree -- 25 claims, 25 holding, 0 drifted.",
+ "one_variable": "whether what .github/workflows/ci.yml asserts about the harness exists in the tree: the workflow runs `mini-vllm generate` with eleven flags, `tests/tiny_model.py`, `benchmarks/bench_cpu.py` (six flags) and `benchmarks/make_report.py --results`, then greps the rendered report for three headings -- and no arm re-read them. A115 binds perf-gate.yml's gate settings, A118 the README's own commands, but the CI contract that guards every push was trusted; a renamed flag or a dropped subcommand turns the workflow red while check_evidence stays green. The arm resolves each invocation against the file that defines it, the console-script mapping against pyproject, the subcommand and its flags against that module, and each asserted report heading against the renderer's source; 25 claims read, 25 holding, 0 drifted; 8 tests; no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "224001-ci-harness-claims",
+  "approved_round": "release-safety",
+  "filed": [
+   "224001-ci-harness-claims"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "test_suite.artifact path / sibling pytest.json agreement: already owned -- A34/A48/A59 read the sibling artifact, and the three PENDING dirs (001511, 010139, 214206) are already advisories.",
+   "trend.json and the frozen dashboard vs the manifest: already bound by A13/A87.",
+   "README's '3 个 Python 版本' vs the CI matrix: only 1 claim; the CI harness contract (A120) is the substantive half of that row.",
+   "the .github/workflows/ci.yml matrix vs pyproject requires-python: only 1 claim, too thin to arm.",
+   "the artifact filenames the CI loop asserts (summary.csv, RESULTS.md, hw.json, env.json, figs/*.svg): REFUSED -- make_report.py names them in prose and asserts them itself, so a name that drifted would show up as a CI failure the arm could only restate.",
+   "documented analysis counts in docs (e.g. the historical '366 条账本行'): frozen history, not a current claim.",
+   "A113 numeric extension and gate paths in b8_basis: REFUSED again -- 12 quotes, the single tolerant-set miss names a different source in the sentence, and the 18 gate paths all resolve."
+  ],
+  "record": "benchmarks/results/gates/224001/proposals_decision.json"
+ },
+ "reason": "whether what .github/workflows/ci.yml asserts about the harness exists in the tree: the workflow runs `mini-vllm generate` with eleven flags, `tests/tiny_model.py`, `benchmarks/bench_cpu.py` (six flags) and `benchmarks/make_report.py --results`, then greps the rendered report for three headings -- and no arm re-read them. A115 binds perf-gate.yml's gate settings, A118 the README's own commands, but the CI contract that guards every push was trusted; a renamed flag or a dropped subcommand turns the workflow red while check_evidence stays green. The arm resolves each invocation against the file that defines it, the console-script mapping against pyproject, the subcommand and its flags against that module, and each asserted report heading against the renderer's source; 25 claims read, 25 holding, 0 drifted; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/224001/pytest.json",
+  "baseline": 2176,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-224001-agent1 with the CI-harness arm in place (2184 = 2176 baseline, which already carries A77-A119, + 8 new tests).",
+  "passed": 2184,
+  "raw": "2184 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched scripts/check_evidence.py and one new test file; the only other edit is one README number, which A119 requires to follow the collected count. git status --porcelain otherwise shows this cycle's gate artifacts, the ledger row and the gitignored proposal dir. No engine, gate, golden case or benchmark harness file was written.",
+ "timed_path_untouched": true
+}

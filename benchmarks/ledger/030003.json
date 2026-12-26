@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "030003",
+  "created_at": "2026-12-05T03:01:02+0800",
+  "branch": "bench-dev-improved-030003-agent1",
+  "proposal_id": "030003-version-case-coverage",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:030003-version-case-coverage",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "release-safety lane: A143 requires every version bundle's metrics.csv to print all three cases, so a frozen bundle can no longer be certified on the subset it kept. No perf variable, no gate run, 11 bundles compared, 0 drifted.",
+  "notes": "A43 and A13 walk only the rows a csv prints; A143 requires decode_b1/decode_b8/prefill_512 to be present. 8 new tests, suite 2368.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/030003/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

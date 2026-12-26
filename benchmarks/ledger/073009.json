@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "073009",
+ "created_at": "2026-12-03T07:37:02+0800",
+ "branch": "bench-dev-improved-073009-agent1",
+ "proposal_id": "verification",
+ "agent": "agent1",
+ "tl_approval": "APPROVED_ONE",
+ "tl_signoff": "APPROVED_ONE",
+ "decision": "rejected",
+ "reason": "仪器复核轮：用真门禁跑真 A/A（baseline=prerelease 140a8aa，candidate=同 sha 干净工作区）检验 072010 标定提案赖以定价的 2.59 pp/轮 噪声模型。4 轮 perf_index 0.9808/1.0186/0.9752/1.0031，median 0.9920，逐轮 log-sd 2.02 pp；2.59 在今日 2σ 带 [0.50,3.67] 内，与历史 035008/113627/122003 合并（df=12）为 2.38 pp —— 模型成立，提案无需重定价。按今日/合并 σ 重算：A MDE 1.0394/1.0413（模型 1.0422）、E 1.0271/1.0284（1.0292）、H 1.0253/1.0261（1.0267），P(认证 1.028) 次序 E>A、H>E 不变；MDE≈bar+0.84σ 说明分辨率由 bar 决定而非当天噪声。新事实：同代码 A/A 被门禁判失败（median 0.992<1.0、decode_b1.baseline.ttft_cv=0.082、decode_b8.candidate.ttft_cv=0.089），是『没改也拿 rejected 台账』的实证；今日 perf_index 方差约 83% 来自 decode_b1（log-sd 6.16 pp，极差 14.0 pp）。未改阈值/脚本，不合并、无新版本（v011）。",
+ "notes": "证据 benchmarks/results/gates/073009/aa/（真 A/A 的 comparison.json/accuracy.json/raw.json + 两侧 server 日志）、gates/073009/aa_noise_today.json（+生成脚本）、gates/073009/no_gate.json；文档改动 docs/PROPOSAL_GATE_CALIBRATION.md §2.5/§5。kind=no_gate：本轮无候选代码，perf_index 字段按 no_gate 约定记 1.0，A/A 的实测量 0.9949 记在 no_gate.json 的 aa_measurement 与本文 reason 里。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/073009/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

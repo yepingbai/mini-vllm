@@ -1,0 +1,63 @@
+{
+  "branch": "bench-dev-improved-143506-agent1",
+  "cycle": "143506",
+  "filed_at": "2026-12-25T14:35:20+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T14:35:20+08:00",
+      "id": "143506-p1",
+      "lane": "verification",
+      "measured": {
+        "binds": 77,
+        "breaks": 0,
+        "detail": "77 份把 refuted 和 filed 都写成列表的决定里，refuted 的每个 id 都能在该轮的 filed 里找到，0 破；refuted 这个键在 scripts/check_release_state.py 里从未被读过（既有臂只读 filed 的成员资格、唯一性和批准 id），所以决定可以否掉一个本轮根本没有的提案而没人发现"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals_decision.json 的 refuted 里的 id -> 同一份决定的 filed 列表",
+      "title": "决定只能否掉本轮自己交上来的提案"
+    },
+    {
+      "filed_at": "2026-12-25T14:35:20+08:00",
+      "id": "143506-p2",
+      "lane": "verification",
+      "measured": {
+        "binds": 383,
+        "breaks": 0,
+        "detail": "383 处 transcribed 全是 bool，0 破；与 p1 同属字段形状族，一轮只动一个变量，故本轮只 arm refuted"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<id>/*.json 的 transcribed -> 是否为 bool",
+      "title": "transcribed 必须是布尔值"
+    },
+    {
+      "filed_at": "2026-12-25T14:35:20+08:00",
+      "id": "143506-p3",
+      "lane": "verification",
+      "measured": {
+        "binds": 274,
+        "breaks": 8,
+        "detail": "274 处 patch_sketch 里 266 处是字符串，7 处是 null、1 处是列表（早期 lane 记录的写法），历史形状不一，故不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<id>/*.json 的 patch_sketch -> 是否为 str",
+      "title": "patch_sketch 必须是字符串"
+    },
+    {
+      "filed_at": "2026-12-25T14:35:20+08:00",
+      "id": "143506-p4",
+      "lane": "verification",
+      "measured": {
+        "binds": 319,
+        "breaks": 6,
+        "detail": "319 处 ceiling_estimate 里 313 处是字符串，3 处是对象、2 处浮点、1 处整数，历史形状不一，故不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<id>/*.json 的 ceiling_estimate -> 是否为 str",
+      "title": "ceiling_estimate 必须是字符串"
+    }
+  ]
+}

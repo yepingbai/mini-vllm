@@ -1,0 +1,26 @@
+{
+ "id": "032353-p2",
+ "agent": "r2-032353",
+ "lane": "attention/kv-cache",
+ "hypothesis": "The attention lane is empty: after the shipped dense-mirror zero-copy read, the b8 attention residual is SDPA's real KV bytes plus matmul, and every surviving glue lever is inside the A/A null band. Deleting attention entirely (physically impossible) is 1.04507; handing SDPA a zero-cost kernel caps at 1.02886; the best real mirror re-layout (head-major) is 1.001489. Also noted: with enable_gqa=True on the SDPA call, the hand-rolled GQA expansion at attention.py:177 is dead code.",
+ "single_variable": "none proposed. Strongest surviving: head-major dense mirror so SDPA receives contiguous [B,H,L,D] (0.451 ms/step => 1.001489).",
+ "files": [
+  "mini_vllm/layers/attention.py:142",
+  "mini_vllm/layers/attention.py:177",
+  "mini_vllm/layers/attention.py:343",
+  "mini_vllm/engine/model_runner.py:340"
+ ],
+ "expected_effect": "0.0% -- no change. 1.04507 delete-ALL-attention bound; 1.02886 zero-cost-SDPA cap; 1.001489 head-major mirror.",
+ "perf_index_max": 1.04507,
+ "below_bar": true,
+ "ceiling_basis": "runbook attention derivation: b8 attention residual 7.98 ms/step of which SDPA 5.11 ms and view/glue <= 1.32 ms; the 0.451 ms real lever is 7x inside the measured decode_b8 out_tok_s cv (1.17%).",
+ "measurements": [
+  "delete-ALL-attention index 1.04507 (impossible: removes the required KV read)",
+  "zero-cost SDPA ceiling index 1.02886 (< 1.03, inside the A/A null band 0.9695-1.0290)",
+  "head-major mirror 16.1 us/layer = 0.451 ms/step => index 1.001489",
+  "enable_gqa=True makes attention.py:177 unreachable; removing it is perf-neutral (not a lever)"
+ ],
+ "risk": "No change. The head-major mirror would touch the mirror allocator and its rebuild path for a 0.451 ms/step gain, far below the bar.",
+ "test_plan": "No test: empty lane. A future attempt needs a bit-exact mirror rebuild test (batch>8, ragged, row release) plus a gate.",
+ "transcribed": true
+}

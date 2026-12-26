@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "172739",
+    "id": "attention-paged-mirror-memo-ledger",
+    "note": "文档记录：_cache_view 零拷贝的成立条件、_gather_cached 静默少读、-1 在 batch=1/batch>=2/prefill 上的三种语义、slots_nonneg 与 dtype 的快路径契约、mirror 写跳过与读回落、decode memo 的 step 作用域、prefill 的 scale 死参数"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

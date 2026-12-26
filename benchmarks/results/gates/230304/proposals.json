@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-230304-agent1",
+ "cycle": "230304",
+ "filed_at": "2026-12-24T23:05:30+08:00",
+ "proposals": [
+  {
+   "id": "230304-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "title": "台账行写的 baseline.ref 必须是它自己那份 comparison 量的那条线",
+   "relation": "benchmarks/ledger/*.json baseline.ref -> gates/<run>/comparison.json baseline.ref",
+   "measured": {
+    "binds": 72,
+    "breaks": 0,
+    "detail": "72 行同时写出两侧 ref 且全部一致；`\"ref\"` 在 check_release_state.py 里零命中，此前没有任何臂读过它"
+   },
+   "filed_at": "2026-12-24T23:05:30+08:00"
+  },
+  {
+   "id": "230304-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "title": "baseline.ref 必须是 prerelease 常量",
+   "relation": "baseline.ref -> \"prerelease\"",
+   "measured": {
+    "binds": 107,
+    "breaks": 2,
+    "detail": "107 行里 105 行是 prerelease，1 行写钉住的 sha、1 行写 prerelease~1；两处是有意钉住的实测线，常量关系被否证"
+   },
+   "filed_at": "2026-12-24T23:05:30+08:00"
+  },
+  {
+   "id": "230304-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "title": "台账行的 proposals_record/tl_record 指针必须解析到文件",
+   "relation": "benchmarks/ledger/*.json {proposals_record,tl_record} -> 路径存在",
+   "measured": {
+    "binds": 42,
+    "breaks": 0,
+    "detail": "42 个指针全部解析；但这是存在性检查，与既有 changed_files 存在性臂同形，且指针只有 21 行用到，本条留作后续"
+   },
+   "filed_at": "2026-12-24T23:05:30+08:00"
+  }
+ ]
+}

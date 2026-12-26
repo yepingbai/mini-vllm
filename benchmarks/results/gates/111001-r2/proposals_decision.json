@@ -1,0 +1,40 @@
+{
+ "approved": {
+  "cycle": "111001-r2",
+  "id": "ci-workflow-contract-drift",
+  "note": "两条 workflow 共 198 行；scripts/ 下 9 个治理脚本在 CI 里出现 0 次；rounds 默认 2 与契约 4 只由 A115 盯着；ci harness 生成三张 s 图但落在 /tmp"
+ },
+ "cycle": "111001-r2",
+ "filed": 8,
+ "record": "benchmarks/results/gates/111001-r2/proposals.json",
+ "refuted": [
+  {
+   "id": "ci-workflow-contract-drift-w2",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "ci-workflow-contract-drift-w3",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "ci-workflow-contract-drift-w4",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "ci-workflow-contract-drift-w5",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "ci-workflow-contract-drift-w6",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "ci-workflow-contract-drift-w7",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "ci-workflow-contract-drift-w8",
+   "why": "folded into the approved w1 lane"
+  }
+ ]
+}

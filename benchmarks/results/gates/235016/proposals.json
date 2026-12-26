@@ -1,0 +1,42 @@
+{
+ "run_id": "235016",
+ "cycle": "235016",
+ "branch": "bench-dev-improved-235016-agent1",
+ "base_sha": "65053e06",
+ "proposals": [
+  {
+   "id": "decision-suite-quote",
+   "title": "the suite quote in a decision must match the record it cites",
+   "status": "approved",
+   "variable": "the counts a proposals_decision.json quotes from its test_suite citation against the record it cites",
+   "census": "350 quotes of failed/errors/skipped sit in decision documents beside a countable citation; all 350 equal the cited record. The gate artifacts' own quote was already bound, and only there",
+   "rule": "where a decision's test_suite cites a file that exists and both sides state failed, errors or skipped as numbers, they must be equal",
+   "risk": "none measurable: the population is unanimous at construction time",
+   "why": "the decision repeats the suite result as the evidence it decided on -- it is the record that sent the round to the gate -- and no reader touched those numbers; a decision claiming a failing suite while citing a clean record reports evidence that exists nowhere, and both the decision and the record read fine alone"
+  },
+  {
+   "id": "decision-suite-passed-quote",
+   "title": "the quoted pass count in a decision must equal the cited record's",
+   "status": "rejected",
+   "measured": true,
+   "census": "1189 documents quote passed, 7 decisions disagree: 001511, 010139, 143237, 144950, 151303 and two more keep 0 while the cited record reports 509-992 passing tests",
+   "why_rejected": "the slot meant a flag before it meant a count, and the older artifact arm already carries three of these as grandfathers; binding the slot here would only force a table keyed by run id, which is a lie about the rule. The finding stays recorded and the slot stays unjudged."
+  },
+  {
+   "id": "version-manifest-perf-vs-index",
+   "title": "a version manifest's perf_index must equal its index entry",
+   "status": "rejected",
+   "measured": true,
+   "census": "11 manifests state the metric, 0 disagree",
+   "why_rejected": "population 11: a relation cannot be wrong twice in eleven documents, so a rule there is a rule the archive cannot test."
+  },
+  {
+   "id": "perf-gate",
+   "title": "raise the pooled perf index above the 1.03 bar",
+   "status": "rejected",
+   "measured": true,
+   "census": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+   "why_rejected": "the perf route is measured closed for this model on this host; no lever remains that moves the index without a gate-clause change, which the protocol forbids."
+  }
+ ]
+}

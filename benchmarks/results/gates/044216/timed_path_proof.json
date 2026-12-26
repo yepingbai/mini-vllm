@@ -1,0 +1,9 @@
+{
+ "note": "本轮改的是 `mini_vllm/layers/sampler.py`，它在计时路径上并且**每一步都执行**：插入的 `torch.nan_to_num` 是对 (batch, vocab) 全张量的一遍 elementwise，成本 30-70 µs/步（b8 一步 101.57 ms 的 0.03-0.07%），属于**回归**而不是收益。因此本行不声称计时路径未动，也没有跑门禁：没有可报的计时结论，perf_index 记 1.0 表示「未测量、按持平记账」，B8 复用上次公开中位数 78.76 tok/s（v011 78.7643590802359）",
+ "measured": false,
+ "b8_tok_s": 78.76,
+ "timed_path_untouched": false,
+ "timed_path_intersection": [
+  "mini_vllm/layers/sampler.py"
+ ]
+}

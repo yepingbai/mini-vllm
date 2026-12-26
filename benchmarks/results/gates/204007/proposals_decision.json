@@ -1,0 +1,41 @@
+{
+ "approved": {
+  "id": "204007-ledger-index-projection",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "1 index considered, 421 values re-derived from the ledger, 421 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_ledger_index.py"
+   ],
+   "predicate": "ledger-index.json's count must equal the ledger row count, each runs[i] must equal the run_id at that position in the writer's (created_at, run_id) order, and gate must equal the archived 1.03 bar",
+   "tests_added": 6
+  },
+  "single_variable": "whether the board's directory listing is re-derived from the ledger rows it lists, or trusted as an index the page can only read back",
+  "tl_approval": "approved as the cycle's single construction; additive on the archive (421/421), one code, and it closes the last unread dashboard artifact in the page's fetch path.",
+  "why": "runs decides which ledgers the live page fetches; make_live_cycles writes it from the model, and nothing re-read it, so a stale index silently drops rows."
+ },
+ "base_sha": "092d466",
+ "branch": "bench-dev-improved-204007-agent1",
+ "carried": {
+  "accepted-rederived-not-bound": "dashboard.json's per-row 'cumulative' chain and its accepted/pending classification stay unbound rather than duplicating make_dashboard's re-derivation.",
+  "bundle-derived-fields-not-bound": "the live bundle's cumulative/cv_max/sha cells stay unbound; A25 binds the ledger's own fields.",
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive.",
+  "unread-board-body": "dashboard.html's per-case panels and charts stay unparsed (A13 badge+vcard, A21 six cells).",
+  "unread-trend-prose": "A23 binds the summary block and every table row; the report's prose sections above the table are not parsed."
+ },
+ "cycle": "204007",
+ "filed": [
+  "204007-ledger-index-projection"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "204007",
+ "tl_signoff": "agent1 (TL)"
+}

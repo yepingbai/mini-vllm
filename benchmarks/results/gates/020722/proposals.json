@@ -1,0 +1,42 @@
+{
+  "run_id": "020722",
+  "cycle": "020722",
+  "branch": "bench-dev-improved-020722-agent1",
+  "filed_at": "2026-12-23T02:08:19+08:00",
+  "proposals": [
+    {
+      "id": "020722-p1",
+      "lane": "correctness",
+      "title": "决策的 branch 必须是它自己那份提案写的 branch",
+      "relation": "gates/<run>/proposals_decision.json.branch == gates/<run>/proposals.json.branch",
+      "measured": {
+        "binds": 121,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true
+    },
+    {
+      "id": "020722-p2",
+      "lane": "correctness",
+      "title": "决策批准的提案标题必须是它交上来的标题",
+      "relation": "decision.approved.title == proposals[id=approved.id].title",
+      "measured": {
+        "binds": 71,
+        "breaks": 7
+      },
+      "read_only": true
+    },
+    {
+      "id": "020722-p3",
+      "lane": "tooling",
+      "title": "提案的 filed_at 不能晚于决策的 decided_at",
+      "relation": "proposals.json.filed_at <= proposals_decision.json.decided_at",
+      "measured": {
+        "binds": 53,
+        "breaks": 6
+      },
+      "read_only": true
+    }
+  ]
+}

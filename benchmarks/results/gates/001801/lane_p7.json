@@ -1,0 +1,22 @@
+{
+ "id": "001801-p7",
+ "role": "correctness/tests",
+ "hypothesis": "两处证据链都不成立。(a) 门 #3（CLOSED_DOORS.md:12）的 ceiling 1.019 没有任何 gate 锚：ledger/084008.json 是 decision=rejected / tl_signoff=REJECTED:no_approved_proposal 的零门行（perf_index:null、metrics:null、gates.G3_performance:false、gate_duration_s:0、failure_reasons[0]=no_gate_burned），gates/084008 在本分支不存在；1.019 只作为自由文本出现在该行 notes，唯一可复算来源是 lane 自述 microbench .orchestrator/proposals/084008/gemm-linear.json（B8 73.91->70.65 ms = 1.059，index 1.01929）。更强锚点其实是 ledger/110009.json:12 的散文（P8->P32 at rows==8 给 5.65 ms = 5.1% of step，b8 1.054，index 1.018）：110.88/(110.88-5.65) = 1.053692 -> cbrt = 1.017586 ≈ 1.018。故 1.019 与 1.018 是同一个未烧门 lane 数值的取整差，两版都不该被当成已实测 ceiling 引用。(b) 46d871d0 是否真是勘误在只读范围内无法证实：CD2-E1 / 46d871d0 在 docs/ benchmarks/ mini_vllm/ scripts/ tests/ 均 0 命中，prerelease 树里没有任何 CD2-E1 痕迹，门 #1（1.0162，045851）与 #10（1.006-1.009）保持旧值——与『勘误只在 bench-dev-improved-230832-agent1、未合入』一致，但只读角色不能用 git 判定其内容。",
+ "single_variable": "docs/CLOSED_DOORS.md 中门 #3 的 ceiling 及其两处引用（:12 的 1.019 -> 1.018，证据列改指 ledger/110009.json:12 并标注 084008 是零门行；:390/:391 的 K5-E1 同步）。不触碰 mini_vllm/、benchmarks/results/、run_gate.py 或任何 perf 口径。",
+ "files": [
+  "docs/CLOSED_DOORS.md:12",
+  "docs/CLOSED_DOORS.md:390",
+  "docs/CLOSED_DOORS.md:391",
+  "benchmarks/ledger/084008.json",
+  "benchmarks/ledger/110009.json:12",
+  ".orchestrator/proposals/084008/gemm-linear.json"
+ ],
+ "expected_effect": "perf 层面 0（纯引用/算术修复，不改被测代码与门禁逻辑）；文档层面把『不可复算的 1.019』换成『可复算的 1.018』并纠正证据指向。",
+ "ceiling": {
+  "perf_index_max": 1.0,
+  "below_bar": true,
+  "basis": "只改 docs/CLOSED_DOORS.md 引用与算术，mini_vllm/ 一行不动 ⇒ 按门禁定义 perf_index 恒为 1.000 < 1.03，不能声称任何 perf 收益。且 1.018/1.019 同源于未烧门 lane microbench，两者都 <1.03，改写不改变『门仍关』；46d871d0 真伪也不影响 #1 的 1.0162 与 #10 的 1.006-1.009 过不了 1.03 这一事实。"
+ },
+ "risk": "纯 docs 修复可能被误读为『重开门 #3 / 压低 ceiling 凑数』——按 CLOSED_DOORS 第 3 条（:322）算术/措辞更正不算重开，但必须在行内写明『更正不删旧值』；三处必须同改，否则 K5-E1 段自相矛盾；docs 是热点文件，需串行合入。",
+ "test_plan": "只读验证：(1) 断言 084008 行 perf_index/metrics 为 null、decision rejected、G3 false、1.019 只在 notes；gates/084008 不存在；(2) 复算 110.88/(110.88-5.65) 的立方根 = 1.017586，断言三位取整 1.018；(3) grep 断言 CD2-E1/46d871d0 在非 .git 树 0 命中，记录『勘误未合入』为事实而非结论；(4) 交给 lead 复核 diff 仅三处文本替换。"
+}

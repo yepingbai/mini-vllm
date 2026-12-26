@@ -1,0 +1,55 @@
+{
+ "approved_proposal": "a pytest.json's summary line must agree with its own tallies",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "ef7fa34",
+ "branch": "bench-dev-improved-230001-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "README.md",
+  "tests/test_check_evidence_pytest_raw_consistency.py",
+  "benchmarks/results/gates/230001-r2/proposals_decision.json",
+  "benchmarks/results/gates/230001-r2/pytest.json",
+  "benchmarks/results/gates/230001-r2/no_gate.json",
+  ".orchestrator/proposals/230001-r2/",
+  "benchmarks/ledger/230001-r2.json"
+ ],
+ "cycle": "230001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: every shipped pytest.json agrees with itself -- 236 tally claims, 236 agreeing, 0 contradicting.",
+ "one_variable": "whether each shipped pytest.json agrees with itself: the artifact records structured passed/failed/skipped/errors beside a human `raw` summary written by different code, and A48 compares only the row's test_suite.raw with the row's passed and the row's passed with the artifact's -- never the artifact's summary with the artifact's own tallies. An artifact whose line read `2160 passed, 1 warning` beside `passed: 8` would satisfy every checker, because each reads exactly one of the two claims. The arm requires the summary line to state the passed count and to agree with each non-zero tally (a silent summary describes no failures); 236 tally claims read, 236 agreeing, 0 contradicting; 8 tests; no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "230001-r2-pytest-raw",
+  "approved_round": "release-safety",
+  "filed": [
+   "230001-r2-pytest-raw"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "test_suite.artifact path / sibling pytest.json agreement: already owned -- A34/A48/A59 read the sibling artifact, and the three PENDING dirs (001511, 010139, 214206) are already advisories.",
+   "trend.json and the frozen dashboard vs the manifest: already bound by A13/A87.",
+   "the gate artifacts' `command` field vs the documented suite command: only one value across the archive, too thin to arm.",
+   "every no_gate row that merely names a version without claiming to quote it: already refused in 225001-r2 -- 11 of 230 mentions quote a locally measured B8.",
+   "README's '3 个 Python 版本' vs the CI matrix: only 1 claim; the CI harness contract (A120) is the substantive half of that row.",
+   "documented analysis counts in docs (e.g. the historical '366 条账本行'): frozen history, not a current claim."
+  ],
+  "record": "benchmarks/results/gates/230001-r2/proposals_decision.json"
+ },
+ "reason": "whether each shipped pytest.json agrees with itself: the artifact records structured passed/failed/skipped/errors beside a human `raw` summary written by different code, and A48 compares only the row's test_suite.raw with the row's passed and the row's passed with the artifact's -- never the artifact's summary with the artifact's own tallies. An artifact whose line read `2160 passed, 1 warning` beside `passed: 8` would satisfy every checker, because each reads exactly one of the two claims. The arm requires the summary line to state the passed count and to agree with each non-zero tally (a silent summary describes no failures); 236 tally claims read, 236 agreeing, 0 contradicting; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/230001-r2/pytest.json",
+  "baseline": 2192,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-230001-r2-agent1 with the pytest-raw arm in place (2200 = 2192 baseline, which already carries A77-A121, + 8 new tests).",
+  "passed": 2200,
+  "raw": "2200 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched scripts/check_evidence.py and one new test file; the only other edit is one README number, which A119 requires to follow the collected count. git status --porcelain otherwise shows this cycle's gate artifacts, the ledger row and the gitignored proposal dir. No engine, gate, golden case or benchmark harness file was written.",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,38 @@
+{
+ "run_id": "140355",
+ "cycle": "140355",
+ "branch": "bench-dev-improved-140355-agent1",
+ "base_sha": "fcb44215cebf4a0d9da043873a704dfee2abb5c3",
+ "filed": [
+  "140355-p1",
+  "140355-p2",
+  "140355-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "140355-p1",
+  "title": "gate_registry.json 的 ledger_digest 必须是它所钉的那份账本重新算出来的摘要",
+  "landed": {
+   "commit": "287fd2ad",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_registry_digest.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "140355-p2",
+   "reason": "1702 条时间戳全对，0 处破例，但它和本轮批准的摘要臂同属 registry 对账面，一轮只动一个变量，留作后续候选"
+  },
+  {
+   "id": "140355-p3",
+   "reason": "rule 写的是 scripts.record_ledger.reproducibility，而实际生成者是 scripts/gate_registry.py，这一处不符说明它只是给人看的说明标签，不是模块路径，按它立臂没有不变式"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:140355-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T14:06:20+08:00"
+}

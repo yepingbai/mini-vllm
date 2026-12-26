@@ -1,0 +1,47 @@
+{
+ "cycle": "122004",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-122004-agent1",
+ "base_sha": "cd13eef",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a gate's stated suite count must match the artifact beside it",
+ "one_variable": "whether the suite pass count a gate states in no_gate.json test_suite.passed equals the passed count its pytest.json records -- six tests covering a disagreement, an agreement, a zero beside a count, a missing pytest artifact, a non-integer count and a tree without a gates directory, no measurement.",
+ "reason": "whether the suite pass count a gate states in no_gate.json test_suite.passed equals the passed count its pytest.json records -- six tests covering a disagreement, an agreement, a zero beside a count, a missing pytest artifact, a non-integer count and a tree without a gates directory, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "122004-suite-count-matches-artifact"
+  ],
+  "approved": "122004-suite-count-matches-artifact",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/122004/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_suite_count.py",
+  "benchmarks/results/gates/122004/proposals_decision.json",
+  "benchmarks/results/gates/122004/pytest.json",
+  "benchmarks/results/gates/122004/no_gate.json",
+  ".orchestrator/proposals/122004/",
+  "benchmarks/ledger/122004.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/122004/pytest.json",
+  "baseline": 1707,
+  "passed": 1713,
+  "failed": 0,
+  "delta": 6,
+  "raw": "1713 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-122004-agent1 with the suite-count arm in place (1713 = 1707 baseline + 6 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/122004/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started."
+}

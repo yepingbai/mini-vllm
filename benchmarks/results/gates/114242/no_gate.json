@@ -1,0 +1,73 @@
+{
+  "cycle": "114242",
+  "run_id": "114242",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-114242-agent1",
+  "base_sha": "76826272b6c827a21084024832ea912e1c0f0175",
+  "approved_proposal": "n1spec -- approved as the round's single main proposal (APPROVED:n1spec)",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_basis": "not measured this cycle. No engine file, no gate file and no golden case changed, so there is nothing to time; the last frozen decode_b8 remains the only honest figure.",
+  "one_variable": "a ledger row field whose shape is not a mapping carries nothing: every derived-report reader type-tests the field instead of dereferencing it; no threshold, no golden file, no thread count, no benchmark load",
+  "reason": "tooling, zero tok/s: the shape rule 112534 established for `metrics` was one instance of one rule, and five more readers of hand-authorable ledger fields still trusted the shape and died on it. Reproduced on 76826272 by injecting one row: make_dashboard.py accuracy (:229 -> :243), candidate (:262/:266), baseline (:267/:268) each raise AttributeError out of load_cycles; make_trend.py:209 raises at :210 on the same accuracy row; gate_registry.py:174 raises on a non-dict gates, and that one is reached by prelease_publish.py:1616, where only ValueError is caught (:1614), so publish dies after the gate has been spent. These fields are not machine-owned: record_ledger.py:971-973 copies candidate/baseline/metrics verbatim from the comparison and load_comparison refuses only a non-object top level, while the no_gate comparison is written by hand. Measured on the real archive: 0 of 1370 rows carry a wrong-typed value in any of these fields (accuracy 1336 dict/1 null/33 absent, candidate/baseline 107 dict/1230 null/33 absent, gates 1337 dict/33 absent, case-level sides 279+279 dict), so no crash has fired and the honest claim is 'the reader no longer dies', never 'this crash happened'; the fix is prophylactic. Scope kept to the reader side: record_ledger's comparison validation was considered and deferred, because tightening the writer would change what a cycle is allowed to record while the readers would still be one hand-edited row away from a traceback. Byte-neutral on the real archive: load_cycles + PERF_TREND.md + registry digest = 714b0560f1699039 over 1370 rows before and after; n3risk measured the seven published artifacts, five byte-identical and dashboard.json/index.html differing only in generated_at. gates:[] stays inert by design (falsy, already reads as no gates) -- the guard does not and cannot change it, which is why the finding is recorded rather than claimed as a fix.",
+  "changed_files": [
+    "benchmarks/make_dashboard.py",
+    "benchmarks/make_trend.py",
+    "scripts/gate_registry.py",
+    "tests/test_bench_report_row_shape.py",
+    "benchmarks/ledger/114242.json",
+    "benchmarks/results/gates/114242/no_gate.json",
+    "benchmarks/results/gates/114242/proposals.json",
+    "benchmarks/results/gates/114242/proposals_decision.json",
+    "benchmarks/results/gates/114242/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": "GATE_TIMED_ROOTS = ('mini_vllm', 'benchmarks/bench_gate.py', 'scripts/run_gate.py', 'benchmarks/golden') at check_evidence.py:24962-24963. All four shipped files are outside every root; run_gate.py imports stdlib+torch and lazily check_evidence only, bench_gate.py imports torch/transformers/mini_vllm only. The only importers are the post-gate publishers (prelease_publish.py:62-63,278,334,365, version_snapshot.py:46, check_release_state.py:40, make_live_cycles.py:43, make_trend.py:21). Confirmed independently by n1spec and n3risk.",
+  "defect_provenance": "reader sites: make_dashboard.py:229/:262-268/:272 and the case sides at :198-199; make_trend.py:209; gate_registry.py:174, all at base 76826272. Injection path: record_ledger.py:971-973 copies candidate/baseline/metrics verbatim and load_comparison refuses only a non-object top level (:546-551); the no_gate comparison is hand-written (CYCLE_RUNBOOK.md:212-220), and accuracy/gates can also arrive by hand-editing a row. Reachability: prelease_publish.py:1616 calls gate_registry with only ValueError caught at :1614, so a non-dict gates fails a real publish, not just --check.",
+  "correctness_evidence": "8 guarded sites across 3 modules, each now the same isinstance(...) else {} form the file already uses for metrics (:191), config and provenance (:265); 53 new test cases, each field pinned in four directions (truthy non-dict, falsy, well-formed, and for the case sides: the healthy side still read).",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/114242/pytest.json",
+    "command": "python -m pytest -q -p no:cacheprovider tests/test_bench_report_row_shape.py tests/test_bench_trend_throughput_key.py tests/test_bench_trend_x_is_row_index.py tests/test_chain_label.py tests/test_chain_note_count.py tests/test_check_evidence_changed_files_coverage.py tests/test_check_evidence_dashboard_projection.py tests/test_check_evidence_dashboard_versions.py tests/test_check_evidence_index_heat.py tests/test_check_evidence_index_heat_cells.py tests/test_check_evidence_index_kpis.py tests/test_check_evidence_index_table.py tests/test_check_evidence_registry_contract.py tests/test_check_evidence_registry_digest.py tests/test_check_evidence_registry_evidence.py tests/test_check_evidence_registry_g4_tallies.py tests/test_check_evidence_registry_projection.py tests/test_check_evidence_registry_tallies.py tests/test_check_evidence_trend_report.py tests/test_check_release_state_stamp_containment.py tests/test_dashboard.py tests/test_dashboard_accepted_predicate.py tests/test_gate_registry.py tests/test_gate_tooling.py tests/test_ledger_g4_structural.py tests/test_ledger_integrity.py tests/test_ledger_signoff_prefix.py tests/test_live_cycles.py tests/test_live_dashboard.py tests/test_prelease_check.py tests/test_prelease_freeze_violation.py tests/test_prelease_g4_refusal_precedes_freeze.py tests/test_prelease_index_non_object.py tests/test_prelease_manifest_preflight.py tests/test_prelease_pin_preflight_precedes_freeze.py tests/test_prelease_publish_commit_scope.py tests/test_prelease_stamp_regenerated_artifacts.py tests/test_prelease_status_entries.py tests/test_prelease_trend_check.py tests/test_prelease_unrecorded_gate_dir.py tests/test_prelease_unstable_pin_preflight.py tests/test_record_ledger_pin_hint.py tests/test_release_state.py tests/test_runbook_axis_prose.py tests/test_trend_canonical_accepted.py tests/test_version_snapshot_code_identity.py tests/test_version_snapshot_provenance.py tests/test_version_snapshot_refresh_clock.py",
+    "passed": 563,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 510
+  },
+  "main_touched": false,
+  "failure_reasons": [],
+  "proposals": {
+    "artifact": "benchmarks/results/gates/114242/proposals.json",
+    "dispatched": 4,
+    "submitted": 3,
+    "approved": 1
+  },
+  "deferred_findings": [
+    {
+      "finding": "record_ledger.py:544-551 load_comparison refuses only an unreadable file or a non-object top level, so a comparison with wrong-typed fields (a string candidate) is recorded verbatim and only the readers object",
+      "why_deferred": "writer-side validation is a different variable; this round's claim is that the readers no longer die"
+    },
+    {
+      "finding": "record_ledger.py:901/:977 copies the accuracy local without a shape test, so a non-dict accuracy kills the writer before it can write -- the one field that cannot reach the ledger by the writer path",
+      "why_deferred": "same as above; the reader guards make the ledger itself safe, the writer guard is cosmetic until then"
+    },
+    {
+      "finding": "gates:[] and gates:\"x\" are silently coerced to no-gates by dashboard and trend, which flips accepted True->False on a row that recorded G4 (n3risk measured the tally moves)",
+      "why_deferred": "isinstance cannot distinguish [] from 'absent'; changing that coercion is a semantic decision about what an empty gates means, not a shape fix"
+    }
+  ],
+  "note": "The value of this round is not throughput: 1223+ no_gate rows have produced 0 accepts, and this is the second tooling round in a row. It is argued from the defect instead -- a publish that dies after the gate is spent, on a field a human can mistype. 112534 wrote the rule for metrics; this round found it had five more instances, one of which (gate_registry) is on the publish path that prelease_publish reaches. The census is clean, so nothing was repaired: the guard is prophylactic and is described that way.",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "202428-p5",
+    "landed": {
+      "commit": "d0c6ed815",
+      "files": [
+        "benchmarks/ledger/202428.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/202428/no_gate.json",
+        "benchmarks/results/gates/202428/proposals.json",
+        "benchmarks/results/gates/202428/proposals_decision.json",
+        "benchmarks/results/gates/202428/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_not_filed.py"
+      ]
+    },
+    "title": "not_filed 的条目互不重复，且不与同一份记录登记的东西重叠"
+  },
+  "approved_proposal": "202428-p5",
+  "base_sha": "67f38cb31518352afdf86040de1d0ff86b9aa5ef",
+  "branch": "bench-dev-improved-202428-agent1",
+  "cycle": "202428",
+  "decided_at": "2026-12-25T20:26:50+08:00",
+  "filed": [
+    "202428-p1",
+    "202428-p2",
+    "202428-p3",
+    "202428-p4",
+    "202428-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "202428-p1",
+      "reason": "145 份是模板带出来的空表，空表不等于没说"
+    },
+    {
+      "id": "202428-p2",
+      "reason": "44 份 0 破但太薄"
+    },
+    {
+      "id": "202428-p3",
+      "reason": "88 份 0 破但太薄，ceiling 一族形状不统一"
+    },
+    {
+      "id": "202428-p4",
+      "reason": "13 份空草图，有例外"
+    }
+  ],
+  "run_id": "202428",
+  "tl_approval": "APPROVED:202428-p5",
+  "tl_signoff": "REJECTED"
+}

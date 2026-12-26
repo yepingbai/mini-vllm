@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "cycle": "144327",
+  "agent": "agent1",
+  "phase": "proposals",
+  "lanes": [
+    {
+      "id": "144327-c1",
+      "lane": 1,
+      "record": "benchmarks/results/gates/144327/lane_p1.json"
+    },
+    {
+      "id": "144327-c2",
+      "lane": 2,
+      "record": "benchmarks/results/gates/144327/lane_p2.json"
+    },
+    {
+      "id": "144327-c3",
+      "lane": 3,
+      "record": "benchmarks/results/gates/144327/lane_p3.json"
+    },
+    {
+      "id": "144327-c4",
+      "lane": 4,
+      "record": "benchmarks/results/gates/144327/lane_p4.json"
+    },
+    {
+      "id": "144327-c5",
+      "lane": 5,
+      "record": "benchmarks/results/gates/144327/lane_p5.json"
+    },
+    {
+      "id": "144327-c6",
+      "lane": 6,
+      "record": "benchmarks/results/gates/144327/lane_p6.json"
+    },
+    {
+      "id": "144327-c7",
+      "lane": 7,
+      "record": "benchmarks/results/gates/144327/lane_p7.json"
+    },
+    {
+      "id": "144327-c8",
+      "lane": 8,
+      "record": "benchmarks/results/gates/144327/lane_p8.json"
+    }
+  ],
+  "note": "Eight read-only lanes, one dispatch, base 968be6f9. One proposed: c8 no arm resolves a ledger row's own commit (-- no existence check, no reachability check; A56 says resolving it is 'left to the reader'), so 126 rows / 185 sha claims are joined to git for the first time, 184 reachable, 1 exists-but-unreachable (ledger/233002.json:32, amended out of its ref), at +0.155 s. Seven closed with a number: c1 prefill body GEMM 451.0 GFLOP at 670.7 GFLOP/s = 87-101% of the 8-core AVX2 fp32 roof (in-situ/bare 1.031), and the bar is 78.1 ms of a measured 919.9 ms prefill_512 (max_tokens 1), not the 227-of-2613.5 the brief assumed, c2 172 intra-op regions/step at 2.329 us = 0.40 ms, index <=1.0031, and OMP_WAIT_POLICY=passive costs -23.5% while being a no-op after `import torch` (already at optimum, 0 voluntary context switches/step), c3 weights 100.02% resident by mincore, the 896 minor faults/step are KV/mirror first-touch (0 for 46 steps after fill_, 896 with a weights-only pre-touch), mlock impossible (RLIMIT_MEMLOCK 8 MiB), index <=1.0235, c4 prefill KV write 117.44 MB / 24.6 ms = 2.43% of 1012.7 ms, of which 9.3 ms is an unremovable first-touch bill, index <=1.00824, c5 the per-step gap is 15.6 ms over 2571 boundaries (mean 6.6-9.3 us, max single 0.23%), and deleting all of it gives 1.0628 < 1.0927; residual is launch cost not synchronisation (same pattern at 1 thread), c6 A109's role roster reads only 4 docs files and never the archive -- 0 of 6692 files under benchmarks/ hold a roster, the only real roster is 8 rows/8 distinct, so [4,4,0] -> [4,4,0], c7 A18/A220's exclusion is correct: A220 reads a different schema era (proposals.approved) and a resolver read would lose 47 of its 512 rows; A18's gap is 0 (270 dirs carry approved.id, 0 use the string key, 234 string-key dirs are skipped as they lack run_id/filed)."
+}

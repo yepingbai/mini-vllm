@@ -1,0 +1,93 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "050002-r3",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-050002-r3-agent1",
+ "base_sha": "544e0f4425d05bc4e553cacab34cce52295417b0",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "no_gate: a wholly non-finite greedy row resolved to index 0, so a ban on id 0 (min_tokens bans eos/stop by writing -inf, which the 044216 scrub makes indistinguishable from a degenerate row) was returned anyway; correctness-only, no gate burned",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:050002-x5",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "050002-x5",
+ "approved_proposal": "050002-x5",
+ "one_variable": "`mini_vllm/layers/sampler.py` 的 greedy 解码路径：把 `logits.argmax(dim=-1)` 换成 `logits.max(dim=-1)`，只对最大值是 `-inf` 的行（全 NaN 洗净后 / 真·全 `-inf` 行）用 `_first_admissible_token` 从 ban 簿记里取最小未被 ban 的 id 覆盖；两处 greedy 调用点（all-greedy 短路与 mixed-batch 尾部）共用同一个 token，全有限行逐 token 不变。",
+ "proposals": {
+  "filed": [
+   "050002-x1",
+   "050002-x2",
+   "050002-x3",
+   "050002-x4",
+   "050002-x5",
+   "050002-x6",
+   "050002-x7",
+   "050002-x8"
+  ],
+  "approved": "050002-x5",
+  "record": "benchmarks/results/gates/050002-r3/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "reused published B8 median (no gate run this round): benchmarks/ledger/033005.json records candidate decode_b8 primary_tok_s 78.7643590802359, which is the value frozen into v011. perf_index 1.0 is parity-by-assumption, not a measurement: this round touched the timed path (sampler.py runs every step) and its honest sign is a 0.00-0.05% flat-to-slightly-negative one, so no throughput claim is made either way.",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": false,
+ "timed_path_proof": "benchmarks/results/gates/050002-r3/timed_path_proof.json",
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/layers/sampler.py",
+  "tests/test_sampler_greedy_degenerate_row_bans.py",
+  "benchmarks/ledger/050002-r3.json",
+  "benchmarks/results/gates/050002-r3/lane_p1.json",
+  "benchmarks/results/gates/050002-r3/lane_p2.json",
+  "benchmarks/results/gates/050002-r3/lane_p3.json",
+  "benchmarks/results/gates/050002-r3/lane_p4.json",
+  "benchmarks/results/gates/050002-r3/lane_p5.json",
+  "benchmarks/results/gates/050002-r3/lane_p6.json",
+  "benchmarks/results/gates/050002-r3/lane_p7.json",
+  "benchmarks/results/gates/050002-r3/lane_p8.json",
+  "benchmarks/results/gates/050002-r3/no_gate.json",
+  "benchmarks/results/gates/050002-r3/proposals.json",
+  "benchmarks/results/gates/050002-r3/proposals_decision.json",
+  "benchmarks/results/gates/050002-r3/pytest.json",
+  "benchmarks/results/gates/050002-r3/timed_path_proof.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/050002-r3/pytest.json",
+  "passed": 152,
+  "failed": 0,
+  "suite": [
+   "tests/test_sampler_degenerate_row_fallback.py",
+   "tests/test_sampler_greedy_degenerate_row_bans.py",
+   "tests/test_sampler_greedy_nonfinite_logits.py",
+   "tests/test_sampler_greedy_nonfinite_penalty.py",
+   "tests/test_sampler_seed.py",
+   "tests/test_sampler_seed_step.py",
+   "tests/test_sampling.py",
+   "tests/test_sampling_params_finite.py",
+   "tests/test_sampling_params_stop_cap.py",
+   "tests/test_sampling_params_stop_token_ids.py",
+   "tests/test_sampling_params_stop_types.py",
+   "tests/test_min_tokens_pre_draw_ban.py",
+   "tests/test_sampling_params_top_k_range.py"
+  ]
+ },
+ "probe_dir": null,
+ "note": "044216 把 non-finite logits 洗成 -inf，让 NaN/溢出不再劫持 argmax；但这次清洗把 ban 语义一起抹平了：`min_tokens` 正是用 -inf 抹掉 eos/stop，于是一个整行全非有限的 greedy 行（合法 repetition_penalty 溢出产生的全 NaN，或本来就是全 -inf）洗完后与「全被 ban」完全同值，argmax 落到 index 0，而 0 可能正是被 ban 的 eos/stop，于是采样器返回了被 ban 的那个 id，序列提前结束且该 token 照样被 append——这正是「ban 提到短路之前」要防的失败模式。temperature>0 分支早已在行内 support 上close（在未被 ban 的 id 上均匀），greedy 路径没有。修法：`argmax` 换 `max`（返回同样的 index，另外拿到能识别退化行的 values），只对最大值为 -inf 的行用 `_first_admissible_token` 从 ban 簿记取最小未被 ban 的 id；两处 greedy 调用点共用一个 token，全有限行逐 token 不变。八条 lane 的诚实上限分别是 1.0055 / 1.0000 / 1.0063 / 1.0021，其余三条是正确性或文档（1.000），单案例门槛需要 1.092727，故按 no_gate 记账、不烧门禁。x6 顺带查实 045120 那行的 b8_basis 把 78.76 的来源错记成 cycle 025001（该行 metrics 为 null），真源是 033005 的 candidate，本行已按真源写。"
+}

@@ -1,0 +1,93 @@
+{
+ "schema_version": 1,
+ "run_id": "130438",
+ "branch": "bench-dev-improved-130438-agent1",
+ "base_sha": "ef9ecf588870eaaf30c113c34abfb00eea146955",
+ "lane": 5,
+ "role": "engine-alloc-gc",
+ "perf_index_upper_bound": 1.0036,
+ "title": "Per-step Python allocation churn, GC and batch-structure rebuild are not the residual: the entire decode-side engine loop measures <= 0.37 ms/step (0.36%) and GC performs zero collections inside the gate window",
+ "hypothesis": "If a large share of the step were non-arithmetic Python work (object churn, tensor allocation for batch metadata, list/dict rebuild, GC pauses), it would be removable without changing numerics.",
+ "evidence": {
+  "budget": {
+   "method": "run_model and the sampler replaced by constants, so the measured step is pure engine loop",
+   "medians_ms": [
+    0.272,
+    0.37,
+    0.37
+   ],
+   "share_of_101.6_ms_step": "0.36%"
+  },
+  "allocation_churn_per_step": {
+   "tensors_from_lists": 10,
+   "net_objects": 49.7,
+   "net_blocks": 124.8,
+   "tracemalloc_live_bytes": 1776,
+   "aten_ops": 2529,
+   "python_c_calls": 3319,
+   "top_sites": {
+    "model_runner.py:570 _to_device": "+84 blocks / +5297 B",
+    "model_runner.py:579 block_tables rebuild": "+51 blocks / +2856 B",
+    "model_runner.py:874 tolist": "+49 blocks / +1592 B",
+    "attention.py:98": "+16 blocks / +1072 B",
+    "attention.py:75": "+16 blocks / +1072 B"
+   }
+  },
+  "gc": {
+   "get_stats_delta_over_full_15_step_case": "0 collections in all three generations",
+   "callbacks_events": 0,
+   "get_count_growth_per_step": 8,
+   "gen0_threshold": 700,
+   "implication": "a collection needs ~85 decode steps; the gate's 15-step window never collects (and BC1-E4 saw zero over 18 windows / 120 s)",
+   "disable_ab_8_pairs": {
+    "paired_saving_ms": {
+     "median": -2.292,
+     "mean": -2.12,
+     "p10": -13.905,
+     "p90": 9.532
+    },
+    "tokens_identical": true
+   },
+   "freeze_ab": {
+    "objects_frozen": 370213,
+    "separation": "none, wrong sign"
+   },
+   "rss": "gc off costs ~0.9 MiB/step extra and gc.collect() frees 0 objects"
+  },
+  "largest_removable_item": {
+   "item": "six torch.tensor(list) metadata constructions in prepare_decode (model_runner.py:655-661 via :570)",
+   "shipped_median_ms": 0.1452,
+   "preallocated_numpy_median_ms": 0.0835,
+   "paired_saving_median_ms": 0.0603,
+   "whole_block_replaced_by_constants_ms": {
+    "median": 0.0098,
+    "min": 0.0072
+   },
+   "hard_ceiling_ms": 0.135,
+   "bit_identical": true
+  },
+  "profiler_one_step": {
+   "alloc_events": 113,
+   "free_events": 1652,
+   "smallest_bytes": 8,
+   "largest_bytes": 8,
+   "reading": "every CPU allocation event in a decode step is an 8-byte metadata block"
+  }
+ },
+ "why": "Three independent measurements kill the hypothesis. Budget: with the kernels replaced by constants the whole Python engine loop costs 0.272-0.370 ms of a 101.6 ms step. GC: zero collections in all three generations across a full 15-step gate case because get_count grows only ~8/step against a 700-object threshold, so gc.disable() is a null result with the wrong sign (-2.292 ms paired median) and gc.freeze() is indistinguishable, both with identical tokens. Allocation: 10 torch.tensor calls and 2529 aten ops per step, every allocation event 8 bytes; the biggest single removable item is 0.0603 ms/step paired median with an absolute ceiling of 0.135 ms if the block were replaced by constants. 0.06 ms is 0.7% of the bar. The missing time is kernel- and dispatch-side, not Python-side.",
+ "files": [
+  "mini_vllm/engine/model_runner.py:569-580",
+  "mini_vllm/engine/model_runner.py:641-690",
+  "mini_vllm/engine/model_runner.py:853-879",
+  "mini_vllm/utils/context.py:52-81",
+  "mini_vllm/engine/scheduler.py:276-303",
+  "mini_vllm/layers/attention.py:75-98"
+ ],
+ "change_scope": "none - read-only; the only measured candidate (preallocated metadata buffers) is 0.06 ms/step and therefore not proposed",
+ "expected_effect": "0 ms/step; ceiling 1.0036 for deleting the entire engine loop, 1.0006 for the only concrete candidate",
+ "accuracy_risk": "none, nothing changed; the measured candidate is numerically inert (torch.equal True on all six tensors, identical greedy tokens)",
+ "risk": "none; residual observation: RSS grows 1.75 MiB/step with GC on and 2.63 with it off, driven by allocator pooling - a memory-footprint note, not a latency lever",
+ "test_plan": "n/a - no change; probes reproducible from /tmp/l5 (probe1..probe5)",
+ "rollback": "n/a",
+ "tl_decision": "REJECTED (no admissible proposal)"
+}

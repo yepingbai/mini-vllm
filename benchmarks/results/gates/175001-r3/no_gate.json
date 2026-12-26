@@ -1,0 +1,58 @@
+{
+  "approved_proposal": "The frozen release bundle names the baseline its ratios were measured against, measured 2026-12-03",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "7347b0a",
+  "branch": "bench-dev-improved-175001-r3-agent1",
+  "changed_files": [
+    "benchmarks/make_dashboard.py",
+    "scripts/version_snapshot.py",
+    "scripts/check_evidence.py",
+    "tests/test_version_snapshot_baseline_ref.py",
+    "benchmarks/results/gates/175001-r3/proposals_decision.json",
+    "benchmarks/results/gates/175001-r3/pytest.json",
+    "benchmarks/results/gates/175001-r3/no_gate.json",
+    ".orchestrator/proposals/175001-r3/",
+    "benchmarks/ledger/175001-r3.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "175001-r3",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: which baseline the frozen ratios compare against. version_snapshot wrote the string literal \"prerelease\" into manifest.baseline_ref, and no checker re-read it. That literal is the right answer for every archived cycle, but it is a claim the writer cannot check: a gate run with any other --baseline-ref would freeze a manifest naming a comparison it never made, and a ratio without the right baseline misattributes what the merge rested on. The writer now copies --baseline-ref out of the row's provenance.argv (spaced and = forms), keeping the literal as the fallback because 9 of 11 accepted rows predate provenance or omitted the flag whose default is prerelease; load_cycles carries provenance for the writer as it already carries agent and config. A13 re-derives the ref with _a13_baseline_ref(row) and reports a bundle naming another one, skipping rows that recorded none. Measured: the 2 rows that record the flag (v008 172002, v011 033005) both say prerelease and agree with their manifests, so no frozen bundle is rewritten and check_evidence stays RESULT: PASS. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether the frozen bundle's baseline_ref is the ref its own gate argv recorded (and A13 re-reads it), instead of a literal the writer was compiled with -- seven tests, no measurement.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "175001-baselineref",
+    "approved_round": "release-safety",
+    "filed": [
+      "175001-baselineref"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/175001-r3/proposals_decision.json"
+  },
+  "reason": "The immutable bundle named the baseline its ratios compare against with a writer literal that no checker read; the row's provenance.argv records what the gate was actually asked for, so the writer now copies it and A13 verifies it. The two rows that recorded the flag agree with their manifests and the other nine fall back to the literal, so nothing frozen today moves and the archive still passes. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/175001-r3/pytest.json",
+    "baseline": 1354,
+    "delta": 7,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-175001-r3-agent1 with the row-sourced baseline_ref in place (1361 = 1354 baseline + 7 new tests).",
+    "passed": 1361,
+    "raw": "1361 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only benchmarks/make_dashboard.py, scripts/version_snapshot.py, scripts/check_evidence.py and tests/test_version_snapshot_baseline_ref.py, committed at 18f8369; git status --porcelain otherwise shows only .orchestrator/proposals/175001-r3/, benchmarks/results/gates/175001-r3/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

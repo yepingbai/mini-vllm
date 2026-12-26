@@ -1,0 +1,27 @@
+{
+ "run_id": "092326",
+ "scope_file": "/tmp/scope092326.txt",
+ "files": 110,
+ "command": "python -m pytest -q $(cat /tmp/scope092326.txt)",
+ "baseline": {
+  "passed": 1535,
+  "failed": 0
+ },
+ "predicted": {
+  "passed": 1549,
+  "failed": 4
+ },
+ "passed": 1549,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish the four known registry tests red because the artifacts are stale until prelease_publish rewrites them; post-publish the same scope is fully green at 1549",
+ "published": {
+  "final_head": "6592ed7480b2ed069213569ca904046b9f016c21",
+  "final_tree": "5edcc07d0a1d4588612d07a3e9044df4f3adfb2d",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-092326-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

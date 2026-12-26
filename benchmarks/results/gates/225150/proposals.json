@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/layers/activation.py（19 行）+ mini_vllm/layers/embed_head.py（77 行）契约二十一条（只读探针：随机小张量 + 记录型 dist 桩，36 个观测点，不载权重）：（1）SiluAndMul 只切最后一维，前导维任意：(2,4)->(2,2)、(2,3,6)->(2,3,3)、(8,)->(4,)、(0,4)->(0,2)、(1,2,2,4)->(1,2,2,2)；（2）与手写公式 silu(x[..., :d])*x[..., d:] 在 (3,8) 上 torch.equal 逐位相等（前半是门、后半是值）；（3）dtype 原样透传（float32/bfloat16 都不提升），device 跟随输入（cpu）；（4）非连续输入 torch.randn(8,8)[:, ::2] 正常切分相乘，输出 (8,2) 且与手写公式 allclose；（5）最后一维奇数不一定报错：3 被切成 (1,2)/(1,1) 后沿最后一维广播成功，输出 (1,2) 值 [2.193..,5.285..]，静默语义错误；（6）只有两半不等宽（5 -> 3/2）才 RuntimeError: The size of tensor a (3) must match the size of tensor b (2) at non-singleton dimension 1；「必须偶数」无任何显式断言；（7）把 torch.chunk / F.silu 换成抛异常的桩后 forward 仍返回 (2,2)——_chunk/_silu 在 import 期绑定；（8）compile_enabled() 为 False 时 forward.__name__ 为 forward 且无 _torchdynamo_orig_callable；SiluAndMul 无参数无缓冲；（9）VocabParallelEmbedding(100,8) 在 tp=1：weight (100,8)、per_partition 100、[start,end]=[0,100]、tp_size 1；（10）weight.weight_loader 是挂在 Parameter 上的绑定方法（is 比较 False 只因每次取属性新建绑定对象）；loader 后 torch.equal(weight, table) 为 True；（11）tp=1 前向 3 维 ids=[[1,2],[3,4]] 输出 (2,2,8) 且与 F.embedding 逐位相等；（12）loader 行数不符抛 ValueError（101 rows / 99 rows，全文含「slicing a longer table would silently drop token ids and a shorter one cannot fill the table」）；标量张量报 has 0 rows；（13）num_embeddings=101 且 tp=2 在构造期 AssertionError: num_embeddings % tp_size != 0；（14）tp=2 分片：rank1 得 [50,100]、weight (50,8)、loader 后等于 table[50:]（连续块而非交错）；mismatch 消息带 (per-partition 50, tp=2)；（15）tp=2 且 ids=[60,70] 输出 (2,8) 等于 table[[60,70]]，calls=[('all_reduce',[2,8])]；（16）tp=2 且 ids=[10]（对端区间）本卡先返回全零 (1,8)，一次 all_reduce 补齐；每次前向恒 1 次集合通信；（17）tp=2 的 embedding 前向只接受一维 id：二维 id 在 mask.unsqueeze(1) 处 RuntimeError（dimension 2，2 vs 8），三维 id 同样（dimension 3）；（18）ParallelLMHead(bias=True) AssertionError: LM head bias is not supported；（19）tp=1 prefill（cu_seqlens_q=[0,3,7]，hidden 7 行）输出 (2,100)，等于 F.linear(hidden[[2,6]],W) 的 allclose，但与整批 F.linear 抽行不逐位相等（面板路径浮点顺序不同）；单序列 [0,5] 输出 (1,100) 等于 hidden[4:5]；（20）tp=1 decode（context_lens=[1]*7）输出 (7,100) 与整批 F.linear allclose（7 行 <= _BMM_PANELS=8 走面板路径）；无上下文时默认按 decode 输出 (7,100)；（21）tp=2 head：rank0 prefill 输出 (2,100)、calls=[('gather',[2,50],True)]；rank0 decode 输出 (7,100)、gather [7,50]；rank1 返回 None。（22）本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "SiluAndMul 的形状/dtype/奇数维广播与 import 期别名，以及 VocabParallelEmbedding 与 ParallelLMHead 的分片算术、loader 错误面、tp>1 通信与扁平 id 契约（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "silu-and-mul-embed-head-shape-contracts"
+  },
+  {
+    "agent": "w2",
+    "claim": "SiluAndMul 应在 forward 里断言最后一维为偶数",
+    "measured": false,
+    "variable": "奇数维行为",
+    "verdict": "refuted",
+    "id": "silu-and-mul-assert-even-dim-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "forward 应在调用时取 torch.chunk 便于 monkeypatch",
+    "measured": false,
+    "variable": "import 期别名",
+    "verdict": "refuted",
+    "id": "silu-and-mul-bind-at-call-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "tp>1 的 embedding 应把二维/三维 id 展平后再分片",
+    "measured": false,
+    "variable": "id 形状契约",
+    "verdict": "refuted",
+    "id": "embed-head-accept-any-id-rank-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "tp>1 的 embedding 应按需在 rank 间搬行而非每步 all_reduce",
+    "measured": false,
+    "variable": "通信策略",
+    "verdict": "refuted",
+    "id": "embed-head-lazy-shard-assign-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "ParallelLMHead 应在所有 rank 返回 logits",
+    "measured": false,
+    "variable": "gather 契约",
+    "verdict": "refuted",
+    "id": "lm-head-return-logits-on-all-ranks-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "prefill 应算全部行的 logits 再由调用方抽末 token",
+    "measured": false,
+    "variable": "prefill 取行",
+    "verdict": "refuted",
+    "id": "lm-head-compute-all-rows-in-prefill-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "loader 应允许更长的 checkpoint 表并截断",
+    "measured": false,
+    "variable": "词表等式",
+    "verdict": "refuted",
+    "id": "embed-loader-allow-truncate-k7"
+  }
+]

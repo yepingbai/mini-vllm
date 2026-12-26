@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "gates/ 下 69 份 comparison.json 是唯一完整的一层证据（18 键），raw.json 只有 baseline/candidate 两键且其 65 个目录全被 comparison 覆盖；三层证据覆盖 69/65/71 个目录、互不相等，说明门禁产物没有一个『每次都写全』的收口",
+  "id": "abba-round-order-two-front-two-back",
+  "measured": "comparison 69 份 1241172 B（8710-29093 B，18 键）；raw 65 份 1493245 B（22901-23044 B，2 键）；带 metrics 71 份；raw 的 65 目录全含 comparison，4 目录有 comparison 无 raw，2 目录有 metrics 无 comparison；两层合计 2734417 B 占 gates 12782988 B 两成以上，仅覆盖 69/900 目录",
+  "variable": "无（文件记录轮，未构建性能变量）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "comparison.json 的 rounds 长度全部为 4，因此顶层 perf_index 一定不是任何单次测量",
+  "id": "abba-round-order-two-front-two-back-w2",
+  "measured": "69 份 comparison 的 rounds 长度全为 4；每回合带 order 与 start_order",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "ABBA/BAAB 与 baseline-first/candidate-first 四种取值计数完全对称",
+  "id": "abba-round-order-two-front-two-back-w3",
+  "measured": "ABBA 138、BAAB 138、baseline-first 138、candidate-first 138（=69×2）",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "四回合的 start_order 序列在 69 份文件里完全一致，是两前两后而非交替",
+  "id": "abba-round-order-two-front-two-back-w4",
+  "measured": "69/69 份均为 baseline-first, baseline-first, candidate-first, candidate-first；零份严格交替",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "同一顺序连做两轮是为估计噪声，两种顺序各两轮是为抵消机器漂移",
+  "id": "abba-round-order-two-front-two-back-w5",
+  "measured": "start_order 在前面成对出现（2+2），与 order 的 ABBA/BAAB 两种包裹法一一对应",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "raw.json 单份大小几乎恒定说明其结构固定，但未验证数组长度是否全等",
+  "id": "abba-round-order-two-front-two-back-w6",
+  "measured": "raw 单份 22901 到 23044 B（极差 143 B）",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "证据密度极不均匀：少数目录存整套可复算读数，多数目录只有存根",
+  "id": "abba-round-order-two-front-two-back-w7",
+  "measured": "2671 份 json 中仅 69 份 comparison、65 份 raw，覆盖不足 900 个目录的一成",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "顶层 perf_index 的聚合方式（均值/中位/加权）未在归档中自证",
+  "id": "abba-round-order-two-front-two-back-w8",
+  "measured": "仅确认顶层值不等于任一轮的值，未见聚合公式",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

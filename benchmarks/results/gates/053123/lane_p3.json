@@ -1,0 +1,78 @@
+{
+ "id": "053123-y3",
+ "lane": "y3-linear",
+ "verdict": "closed",
+ "hypothesis": "The remaining untuned knob in mini_vllm/layers/linear.py is the panel count, which is hard-coded to one global constant (_BMM_PANELS=8 for every body GEMM, _BMM_PANELS_LARGE=4 for the 622 MB LM head) even though each shape has a different best count at M=8. Re-planning per shape (a table of C per out_features/in_features) is bit-exact (only the bmm batch dimension changes; each logit is still the same full K=1024 fp32 dot product, panels are views with no copy) and was the last idea worth measuring. Measured, it is worth 2.8-3.0 ms of a 99.69 ms decode_b8 step (3.0%), 3.1x short of the 9.24 ms/step needed, and the two dominant shapes are already at 86-90% of what the machine can stream or compute, so the lane is closed.",
+ "single_variable": "Panel count C in _panel_plan (decode bmm column split) made shape-dependent, everything else identical.",
+ "files": [
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/embed_head.py",
+  "mini_vllm/platform.py"
+ ],
+ "expected_effect": "Best residual linear-layer-only win = shape-dependent panel count: body GEMMs 39.3 -> ~36.5 ms (qkv C=8:0.368->C=16:0.345, gate_up 0.547->C=32:0.518, o_proj 0.175 (already optimal), down 0.261->C=32:0.255, x28 layers), LM head unchanged at 16.7 ms (best of C in {2,4,8,16,32} at M=8 is still the shipped C=4; every other count was 17.3-47.7 ms). Total decode GEMM 56.0 -> ~53.2 ms = 2.8-3.0 ms of the 99.69 ms decode_b8 step = 3.0%, i.e. perf_index ~1.008-1.010 on b8 alone and ~1.003 overall. The single-case bar is 9.2727% = 9.24 ms/step, 3.1x larger than the entire remaining prize. Same conclusion for prefill_512: the M=512 body GEMMs run at 673-757 GFLOP/s against a measured 24-thread peak of 802 GFLOP/s (84-94%), and they are 636 ms of the 876.6 ms wall (72.6%), so a 9.2727% wall win (81.3 ms) would need 813 GFLOP/s, above the machine peak.",
+ "risk": "LOW",
+ "test_plan": "1) Replace the two panel constants with a per-shape table keyed on (out_features, in_features) computed once in _panel_plan (cache already exists, keyed on weight.data_ptr). 2) Bit-exactness: dump logits for one prefill_512 and one decode_b8 run before/after and assert torch.equal (panel count changes only the bmm batch dimension, never the K summation order; the [C,rows,out/C].transpose(1,2) is a view). 3) Speed: python benchmarks/bench_gate.py 3x quiet; the expected effect is ~1.008 on decode_b8 and 1.000 on the other two cases, which is inside the gate's own run-to-run spread, so the honest acceptance test is 'no regression' rather than a win. Do not spend a cycle on it as a gate attempt.",
+ "ceiling_estimate": "Decode b8: step 99.69 ms of which linear GEMMs 56.0 ms (body 39.3 + tied LM head 16.7). That is 2383.9 MB of fp32 weights read per step at 42.6 GB/s aggregate. Measured pure streaming-read ceiling at 8 threads is 56.4-56.9 GB/s (torch.sum over 622 MB and 1200 MB), so the absolute floor for any weight-streaming linear layer is 2383.9/56.9 = 41.9 ms, saving at most 14.1 ms (14.1% of the step). The bar needs 46.8 ms, i.e. 51.0 GB/s aggregate = 90% of that pure-read ceiling, while simultaneously executing 9.54 GFLOP of real arithmetic (204 GFLOP/s, 43% of the measured 473 GFLOP/s 8-thread fp32 peak). No stock path does both: per-shape best measured is 48-49 GB/s for body GEMMs (86% of ceiling) and 37.3 GB/s for the LM head at M=8, where the head must additionally execute 2.49 GFLOP and is already at 149 GFLOP/s. Prefill_512: body GEMMs are 636 ms of an 876.6 ms wall at 84-94% of the 802 GFLOP/s 24-thread peak, so the 81.3 ms the bar needs exceeds the machine's own measured peak throughput.",
+ "measurements": [
+  {
+   "what": "Pure streaming-read bandwidth ceiling, fp32, 8 threads",
+   "value": "55.3 GB/s (256 MB sum, 4.63 ms); 56.4 GB/s (622 MB, 11.03 ms); 56.9 GB/s (1200 MB, 21.09 ms); torch.mv on the same buffers only 17.9-18.4 GB/s",
+   "how": "OMP_NUM_THREADS=8, torch.set_num_threads(8), median of 8 timed torch.sum/torch.mv over contiguous fp32 buffers; ~2 s total"
+  },
+  {
+   "what": "fp32 GEMM peak throughput",
+   "value": "473 GFLOP/s at 8 threads (2048x2048x2048, 36.3 ms); 802 GFLOP/s at 24 threads (2048^3, 21.4 ms)",
+   "how": "median of 4-6 torch.mm on 2048^2 fp32; sets the compute ceiling for both the M=8 head and the M=512 prefill GEMMs"
+  },
+  {
+   "what": "Shipped decode-b8 linear cost reproduced from real shapes (rows=8, C=8 body / C=4 head)",
+   "value": "qkv [4096,1024] 0.368-0.410 ms, gate_up [6144,1024] 0.537-0.547, o_proj [1024,2048] 0.164-0.175, down [1024,3072] 0.261-0.296, head [151936,1024] 16.7-17.3; per-layer 1.407 ms x28 = 39.4 ms body, matching the established 39.3 ms",
+   "how": "Interleaved median-of-9 timing of the exact _linear arithmetic (bmm(x.expand(C), w.view(C,o/C,i).transpose(1,2)) -> transpose -> reshape -> [:rows]) on 8-thread torch 2.15.0+cpu, random fp32 weights of the real shapes"
+  },
+  {
+   "what": "Panel-count sweep at rows=8, best vs shipped",
+   "value": "qkv C16 0.345 vs C8 0.368; gate_up C32 0.518 vs 0.547; o_proj C8 0.175 best (C16 0.193, C32 0.187); down C32 0.255 vs 0.261; head C4 16.7-17.3 best, C2 17.4-25.5, C8 29.6-47.7, C16 28.7-45.8, C32 43.3. Per-step linear total 56.0 -> 53.2 ms, delta ~2.8-3.0 ms (3.0% of 99.69 ms)",
+   "how": "Same interleaved benchmark, C in {2,4,8,16,32} per shape (all out_features divisible), median of 9 (5 for the 622 MB head); run twice, body delta stable, head delta within noise"
+  },
+  {
+   "what": "Why the LM head cannot recover 4.7 ms at M=8",
+   "value": "head at M=1 best 13.18 ms = 47.2 GB/s; at M=8 best 16.7 ms = 37.3 GB/s. The M=8 version adds 2.49 GFLOP (8 rows), i.e. 149 GFLOP/s, leaving the 47 GB/s regime unreachable: reaching 46.5 GB/s at M=8 would need 195 GFLOP/s on a [8,1024]x[1024,18992] bmm, which no measured panel count approaches",
+   "how": "rows=1 vs rows=8 sweep of the same _linear arithmetic on the real head shape"
+  },
+  {
+   "what": "Prefill_512 linear is already near machine peak",
+   "value": "M=512 at 24 threads: qkv 6.02 ms (713 GFLOP/s), gate_up 9.58 (673), o_proj 2.87 (749), down 4.25 (757); body 636 ms for 451 GFLOP = 709 GFLOP/s = 88% of the 802 GFLOP/s peak, and 72.6% of the 876.6 ms wall. A 9.2727% wall win (81.3 ms) requires 813 GFLOP/s > 802 peak",
+   "how": "OMP_NUM_THREADS=24 (the prefill_threads wide count), median-of-7 F.linear at the real shapes on fp32"
+  },
+  {
+   "what": "Dead/negligible items in linear.py",
+   "value": "rows==1 padding branch unreachable for Qwen3-0.6B: every out_features is divisible by 8 (1024/2048/3072/4096/6144/151936) and attention_bias=False, so _panel_plan never returns None; bias fusion moot (no biases); the transpose->reshape copy after bmm is 8x151936 fp32 = 4.9 MB = ~0.1 ms (0.1% of a step); no weight transpose/contiguous copy exists on the hot path (panels are views)",
+   "how": "config.json of Qwen3-0.6B (hidden 1024, inter 3072, 16/8 heads, head_dim 128, vocab 151936, tie_word_embeddings=True, attention_bias=False) cross-checked against _panel_plan guards at linear.py:50-65"
+  },
+  {
+   "what": "Weight bytes and aggregate bandwidth of the decode step",
+   "value": "body 28x15,728,640 params = 1761.6 MB, tied head 155.6M = 622.3 MB, total 2383.9 MB read per step; 56.0 ms GEMM => 42.6 GB/s aggregate (44.8 body, 37.3 head) against a 56.9 GB/s ceiling",
+   "how": "Config-derived parameter count; timing from the reproduced 39.3 + 16.7 ms split"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/layers/linear.py:38",
+  "mini_vllm/layers/linear.py:46",
+  "mini_vllm/layers/linear.py:50",
+  "mini_vllm/layers/linear.py:59",
+  "mini_vllm/layers/linear.py:65",
+  "mini_vllm/layers/linear.py:99",
+  "mini_vllm/layers/linear.py:114",
+  "mini_vllm/layers/linear.py:116",
+  "mini_vllm/layers/linear.py:119",
+  "mini_vllm/layers/linear.py:121",
+  "mini_vllm/layers/linear.py:127",
+  "mini_vllm/layers/linear.py:167",
+  "mini_vllm/layers/embed_head.py:87",
+  "mini_vllm/layers/embed_head.py:92",
+  "mini_vllm/models/qwen3.py:157",
+  "mini_vllm/platform.py:62",
+  "mini_vllm/platform.py:118"
+ ],
+ "transcribed": false
+}

@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-124701-agent1",
+ "cycle": "124701",
+ "filed_at": "2026-12-24T12:47:52+08:00",
+ "proposals": [
+  {
+   "id": "124701-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "title": "车道提案文件必须是聚合提案引用过的那一份",
+   "relation": "benchmarks/results/gates/*/lane_*.json id -> 旁边 proposals.json 的引用（id 或文件名）",
+   "measured": {
+    "binds": 504,
+    "breaks": 0,
+    "detail": "74 个门禁目录把车道文件放在会引用它们的聚合旁边，504 份写了 id 的车道文件全部被引用"
+   },
+   "filed_at": "2026-12-24T12:47:52+08:00"
+  },
+  {
+   "id": "124701-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "title": "每个门禁目录必须声明这轮怎么收尾（gate.json 与 no_gate.json 互斥且必居其一）",
+   "relation": "benchmarks/results/gates/*/ 目录 -> gate.json / no_gate.json 是否恰好一份",
+   "measured": {
+    "binds": 1677,
+    "breaks": 0,
+    "detail": "1677 个目录声明了收尾方式且无一份同时拥有两者，但 42 个早期目录两者都没有，需要 42 个豁免，噪声过大"
+   },
+   "filed_at": "2026-12-24T12:47:52+08:00"
+  },
+  {
+   "id": "124701-p3",
+   "lane": "methodology",
+   "one_variable": true,
+   "read_only": true,
+   "title": "渲染出的登记表必须逐条印出登记表 json 的条目",
+   "relation": "benchmarks/results/gate_registry.json entries -> GATE_REGISTRY.md 表格行",
+   "measured": {
+    "binds": 1754,
+    "breaks": 0,
+    "detail": "1754 条全部印在表里且裁决一致，但已由 3773 行的既有臂读同一关系，重复"
+   },
+   "filed_at": "2026-12-24T12:47:52+08:00"
+  }
+ ]
+}

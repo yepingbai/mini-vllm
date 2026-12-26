@@ -1,0 +1,14 @@
+{
+ "passed": 1043,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1042,
+ "summary": "1043 passed, 1 warning in 38.57s",
+ "raw": "1043 passed, 1 warning in 38.57s",
+ "command": "python3 -m pytest tests -q",
+ "new_tests": [
+  "tests/test_check_evidence_scan_scope.py::test_a_certificate_with_a_duplicate_passed_key_fails_a16"
+ ],
+ "note": "baseline 1042 is ae8ce8a's green suite; +1 new A16 duplicate-key case gives 1043. The new case was run red first against the unpatched script: `python3 -m pytest tests/test_check_evidence_scan_scope.py -q -k duplicate_passed` -> 1 failed, 11 deselected, at `assert \"A16-accuracy-unreadable\" in \"\".join(_a16_lines(out))` because the duplicate-key certificate emitted no A16 line at all -- the fail-open itself, in-repo. The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+}

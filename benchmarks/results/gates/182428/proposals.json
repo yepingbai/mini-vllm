@@ -1,0 +1,82 @@
+{
+ "branch": "bench-dev-improved-182428-agent1",
+ "cycle": "182428",
+ "filed_at": "2026-12-26T18:29:26+08:00",
+ "proposals": [
+  {
+   "binds": 20,
+   "breaks": 20,
+   "detail": "本轮实测 20 份 tl_signoff 与 decision 都写的决策单，20 份都对不上，立不住",
+   "filed_at": "2026-12-26T18:29:26+08:00",
+   "filed_clock": "18:29:26",
+   "id": "182428-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词",
+   "rel": "proposals_decision.json 的 tl_signoff -> decision",
+   "title": "TL 的落款与裁定同词",
+   "why": "两边说的是同一个结论。"
+  },
+  {
+   "binds": 813,
+   "breaks": 738,
+   "detail": "本轮实测 813 行台账 reason 与 failure_reasons[0]，738 行不同，立不住",
+   "filed_at": "2026-12-26T18:29:26+08:00",
+   "filed_clock": "18:29:26",
+   "id": "182428-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "813 行里 738 行不同，reason 是折叠过的类别",
+   "rel": "ledger 的 reason -> failure_reasons[0]",
+   "title": "台账的 reason 是失败原因里的第一条",
+   "why": "一条理由就是列表的头一条。"
+  },
+  {
+   "binds": 65,
+   "breaks": 63,
+   "detail": "本轮实测 65 份带 --out 的命令，63 份把记录写到 /tmp/gate<id> 之类的临时路径，立不住",
+   "filed_at": "2026-12-26T18:29:26+08:00",
+   "filed_clock": "18:29:26",
+   "id": "182428-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "65 份里 63 份写到 /tmp 临时路径，档案是 publish 搬进来的",
+   "rel": "provenance.argv 的 --out -> 所在 gates/<run_id>/ 目录",
+   "title": "门禁的命令把自己的记录写进自己的档案目录",
+   "why": "记录就该是那条命令写下的文件。"
+  },
+  {
+   "binds": 444,
+   "breaks": 444,
+   "detail": "本轮实测 444 个存档的用例侧，config.reps 都写 1，而同侧 primary_tok_s_values 都存了 8 条，444 侧 444 侧不等，立不住：那 8 条是四轮 ABBA 各两侧，不是 reps 的倍数",
+   "filed_at": "2026-12-26T18:29:26+08:00",
+   "filed_clock": "18:29:26",
+   "id": "182428-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "444 侧里 444 侧都不等于 reps（1 对 8），读数是按轮存的两侧",
+   "rel": "metrics.<case>.<side>.primary_tok_s_values 的长度 -> config.reps",
+   "title": "每侧读数的条数是 config.reps 那么多个",
+   "why": "跑了几遍就该存几条读数。"
+  },
+  {
+   "binds": 72,
+   "breaks": 0,
+   "detail": "本轮实测 74 个带 comparison.json 的门禁目录：72 个两份都在、2 个两份都没有，两个方向都 0 破；没有 comparison.json 的目录、comparison 不是对象的都不判",
+   "expected_effect": "这一臂立起来之后，报了精度的门禁必须带着它自己的精度件，反过来也一样，没有底账的 12/12 会在提交前被拦下来。",
+   "filed_at": "2026-12-26T18:29:26+08:00",
+   "filed_clock": "18:29:26",
+   "id": "182428-p5",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "rel": "comparison.accuracy 是否成对象 <-> 同目录 accuracy.json 是否存在",
+   "title": "报精度的门禁得带着它自己的那份精度件：72 对 0 破",
+   "why": "每个门禁目录里有两份精度记录：comparison.json 里嵌的块，和 p 落盘重建档案用的 accuracy.json。所有比这两份内容的臂遇到缺一份的都直接跳过（沉默不等于不一致），于是没人读“它们是不是一起在”：一个门禁可以嵌着一个漂亮的 12/12 而背后没有任何精度件，或者留着一份精度件却在自己的 comparison 里不报精度。"
+  }
+ ]
+}

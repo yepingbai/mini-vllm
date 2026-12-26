@@ -1,0 +1,29 @@
+{
+ "id": "224330-c5",
+ "lane": "API / server correctness",
+ "verdict": "no_lever",
+ "hypothesis": "The single-encode fix that gate 202905 recorded is either missing from this base or contradicts itself on the branch, so it should be re-landed here as a new variable. The lane read the base tree, the branch history and the archive and concluded the opposite: the fix is exactly where the round put it, and the base is behaving as the convention requires.",
+ "single_variable": "Whether to re-land gate 202905's create_completion single-encode change on this base -- which would be the same variable twice, not a new one.",
+ "files": [],
+ "expected_effect": "None as a new variable, and 1.0000 on the gate either way: the change is in mini_vllm/server/api_server.py, which benchmarks/bench_gate.py never imports (it drives engine.generate directly at :254). Re-landing it would duplicate a landed fix, not move an index.",
+ "risk": "Re-landing would double-apply a change already present on the round branch and could reintroduce the double-encode in a future rebase conflict; the lane's finding is that nothing is missing, so the lowest-risk action is to leave it.",
+ "test_plan": "Three read-only checks: (1) `git merge-base --is-ancestor 99f75001 HEAD` on prerelease, which is expected to be false because a rejected round keeps its code on its own branch and prerelease takes only the artifacts cherry-pick 44f9c34c; (2) read the base tree's create_completion to confirm the single encode is present where the branch has it; (3) read the archive row for 202905 to confirm it records the round as rejected with the code deliberately left on the round branch.",
+ "ceiling_estimate": "1.0000 (gate-inert by construction, benchmarks/bench_gate.py:254 imports no part of mini_vllm.server). Nothing to add: the variable is already landed.",
+ "measurements": {
+  "is_99f75001_ancestor_of_base": false,
+  "expected": true,
+  "why_expected": "rejected rounds keep their product code on the round branch; prerelease received only the artifacts cherry-pick 44f9c34c, which is the convention, not a defect",
+  "grep_mini_vllm_server_in_gate": "no match in benchmarks/*.py or scripts/run_gate.py",
+  "index_ceiling": 1.0
+ },
+ "evidence": [
+  "git merge-base --is-ancestor 99f75001f1af1cc45e915acc9810fc7f368c30a1 19407225 -> false (expected)",
+  "benchmarks/results/gates/202905/no_gate.json - records the round as rejected with the code on its own branch",
+  "benchmarks/results/gates/202905/timed_path_proof.json - the proof that mini_vllm.server is outside the timed region",
+  "mini_vllm/server/api_server.py - the single-encode shape is present on the base tree",
+  "benchmarks/results/gates/224330/proposals_decision.json - rejection: a re-land of 202905 is not a new variable"
+ ],
+ "patch_sketch": "none -- re-landing an already-landed change on a different branch is not a proposal",
+ "red_first": "n/a: no code change proposed. The lane's own claim (that the fix is missing) was tested and is false; that falsification is the deliverable.",
+ "transcribed": false
+}

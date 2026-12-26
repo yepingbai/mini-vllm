@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "214014",
+  "id": "nonperf-census-subject-forms",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/214014/no_gate.json",
+ "base_sha": "369f87c4",
+ "branch": "bench-dev-improved-214014-agent1",
+ "cycle": "214014",
+ "decision": "rejected",
+ "filed": [
+  "nonperf-census-subject-forms",
+  "nonperf-census-subject-forms-w2",
+  "nonperf-census-subject-forms-w3",
+  "nonperf-census-subject-forms-w4",
+  "nonperf-census-subject-forms-w5",
+  "nonperf-census-subject-forms-w6",
+  "nonperf-census-subject-forms-w7",
+  "nonperf-census-subject-forms-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/214014/proposals.json",
+ "run_id": "214014"
+}

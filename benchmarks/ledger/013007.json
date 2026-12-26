@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "run_id": "013007",
+  "created_at": "2026-12-20T01:31:14+0800",
+  "branch": "bench-dev-improved-013007-agent1",
+  "proposal_id": "proposal-runbook-run",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:proposal-runbook-run",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "reason": "tooling-only round: a reader arm cannot move perf_index, and the perf route is documented exhausted",
+  "notes": "Suite 1134 = 1119 + 15 new cases; timed roots untouched. Seventh reader arm: every runbook section naming a round must be backed by a ledger row and a gate directory, and no round may be narrated twice.",
+  "kind": null,
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/013007/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "perf route documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+    "a reader arm cannot move perf_index; this round adds no timed change"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "cycle": "013007",
+  "base_sha": "e927b1e8",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_runbook_run.py",
+    "benchmarks/results/gates/013007/proposals.json",
+    "benchmarks/results/gates/013007/proposals_decision.json",
+    "benchmarks/results/gates/013007/no_gate.json",
+    "benchmarks/results/gates/013007/pytest.json",
+    "benchmarks/ledger/013007.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "a seventh reader arm: every runbook section that names a round must be backed by benchmarks/ledger/<run>.json and benchmarks/results/gates/<run>/, and no round may be narrated twice. No timed file is read or written.",
+  "test_suite": {
+    "artifact": "/tmp/scope013007.txt",
+    "command": "python -m pytest -q @/tmp/scope013007.txt",
+    "passed": 1134,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 1119
+  }
+}

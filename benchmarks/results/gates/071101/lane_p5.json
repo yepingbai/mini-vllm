@@ -1,0 +1,51 @@
+{
+ "id": "071101-y5",
+ "lane": "y5-protocol",
+ "verdict": "closed",
+ "hypothesis": "run_gate.py 的两侧并不对称：baseline 每次都在 mkdtemp 里新 `git worktree add`（:611,:671），candidate 在树内测（:687 `repo = worktree if tag=='baseline' else candidate_repo`）。这是一个 side-persistent 的不对称，pass 交替（:529-553）只能抵消 slot/start-order，不能抵消它——105009 的 aa_analysis 自己下了这个结论（order contrast b8 0.993 / b1 1.011 / pre 1.008，'the residual bias is side-persistent (baseline runs from a fresh /tmp worktree copy), not slot order'）。所以'机制仍在'。但被记成 +2.22% 的那个量不是今天代码的性质：(a) 它是四个 rho_position_balanced（1.0090/1.0291/1.0276/1.0227）的均值，其中 1.0291 就是 2026-11-30 的 105009，用的是 pass_windows 之前的单 pass 协议；(b) 换成 pass_windows 之后（d22c2375, 2026-12-02）两次同 sha A/A 的 b1 是 0.9715（110003）与 1.0879（111224），相隔 10 分钟、同一 commit、安静主机，差 12pp 且一次为负。也就是说今天量到的是 ±6pp 的摇摆，不是一个可减掉的 +2.22% 常偏移。而即使它是常偏移，减掉一个乘性均值偏移等价于把 bar 按同一比例下移，对任何真值的 z 一点不变（1.03→1.0225，null 均值 1.0080→1.0007，z 恒为 1.257）：判定力增益 0.0pp。",
+ "single_variable": "测量协议（script-only）：baseline 是否必须从全新 /tmp worktree 出测，还是与 candidate 同处一棵树（两侧其余 21 项完全相同：同一 bench_gate.py 从 ROOT 启动、同一 --reps 1、同一 --threads 8、同一 env/OMP/MKL/OPENBLAS/NUMEXPR、同一 --no-prefix-cache、同一 burn_in 1、同一 case 序 decode_b8→decode_b1→prefill_512、同一 golden、同一 model）",
+ "files": [
+  "scripts/run_gate.py:611 (tmp = mkdtemp(prefix='mini-vllm-baseline-'))",
+  "scripts/run_gate.py:671 (git worktree add --detach worktree baseline_sha)",
+  "scripts/run_gate.py:687 (repo = worktree if tag=='baseline' else candidate_repo)",
+  "scripts/run_gate.py:529-553 (pass_windows, 偶数均分抵消 second-server 偏置；commit d22c2375 2026-12-02)",
+  "scripts/run_gate.py:679-714 (ABBA/BAAB 逐轮交替 + 逐 case 采样)",
+  "scripts/run_gate.py:725-731 (pooled median 估计量：先各自取 median 再相除)",
+  "scripts/run_gate.py:117-118,421-422 (bar 1.03 / max_cv 0.08)",
+  "benchmarks/bench_gate.py:55-61 (OMP/MKL/OPENBLAS/NUMEXPR 由 --threads 统一设置；sys.path.insert(0, REPO) 让两侧各导各自代码)"
+ ],
+ "expected_effect": "有效判定力增益 0.00pp（整数/百分比算术见 measurements）。可兑现的最大值只是一次 bar 的等价换算：index 膨胀 1.0222^(1/3)=1.007346 → +0.73pp，bar 1.03 等价于 1.0225；null 均值 1.0080 等价于 1.0007；两者同比例缩放，z 恒 1.257，P(pass|+3%) 今日 68.1% → 换算后 68.0%。若坚持 bar=1.03 只减偏置：误受 10.4%→4.7%（+5.7pp 特异性），名义功效 68.1%→50.0%（−18.1pp）。方差端天花板更硬：index sd 1.75pp 中 b8 占 96.1%、b1 只占 3.2%、prefill 0.7%；把 b1 的偏置与噪声全清零也只能把 sd 压到 1.70pp（−0.03pp），z 1.257→1.730，误受→4.2%，而 P(pass|+3%) 仍是 50.0%（bar 与真值重合，sd>0 时 MDE=bar·exp(0.8416·sd)>bar 是结构性的）。",
+ "risk": "低（closed 不施工，零代码风险）；留着这条排队的风险是它继续占用第一顺位：它宣称能买判定力，但均值偏置≡bar 改口径，且 105009 自己的分解里更大的那一项是 pooled-median 聚合（1.0290 → 1.0158，约 1.3pp 的向上偏差，n=1），而 runbook 另一处又明令'换估计量本身是改口径，禁止'，于是这条债即使做成也只是一次被禁止方向上的 bar 重标。真正的方差来源（b8 5.07pp）它一点不碰。另外：真要做'两侧同树'，会引入 candidate 脏工作树被 baseline 看见的风险，必须钉住 baseline_sha 的干净检出，否则把单变量变成两变量。",
+ "test_plan": "不烧门（4 轮×3 case 远超时间盒）。重开条件（<=60s 的算术/静态判据，任一成立才重开）：①若将来出现同 sha A/A 且 pass_windows 已生效、b1 的 rho_position_balanced 连续 >=4 次同号且均值 >+1.5pp（SE<0.6pp），即偏置重新变成可测的常偏移——那时才谈协议；②若某次改动能把 index sd 从 1.75pp 降到 <=1.55pp（需动 b8，5.07pp），判定力才有真增益，按 MDE=bar·exp(0.8416·sd) 复核；③静态守护（可 pytest，秒级）：断言两个 BenchServer 的 argv 除 --repo/--tag 外逐字相同（threads/reps/no-prefix-cache/golden/model 一致），一旦有人给某一侧加 env 或线程数就红。",
+ "ceiling_estimate": "index 等价膨胀 +0.73pp（1.0222^(1/3)=1.007346）；bar 等价 1.0225 而非 1.03；判定力增益 0.00pp；b1 全清空的 sd 天花板 1.75→1.70pp；P(pass|+3%) 在任何 sd>0 下都 <=50%（bar 与真值同点）。",
+ "measurements": [
+  "两侧差异清单（逐条读码）：baseline=全新 mkdtemp worktree@detached baseline_sha（:611,:671,:629 记录 worktree 路径）；candidate=树内 repo（可能是脏树，:598 采样并作为 failure_reason 'candidate_worktree_dirty'）。其余全部对称：同一个 benchmarks/bench_gate.py 由 ROOT 启动（:38,:465），同一 --threads（:471 → bench_gate.py:55-58 设 OMP/MKL/OPENBLAS/NUMEXPR），同一 --reps 1（:473），同一 --no-prefix-cache（:475），同一 --golden/--model，同一 burn_in=1（:692-695），同一 case 序（:77,:693），同一 cooldown 2.0s（:710）。两侧唯一的环境差异是 REPO 路径与其中的代码（bench_gate.py:61 sys.path.insert(0, REPO)）。",
+  "轮内交替与 pass 对称：ABBA / BAAB 逐轮交替（:679-680,:702），再把 rounds 偶数切成两个反序 pass（:549-553，rounds=4 → 2+2）。因此 slot/start-order 效应在一阶上抵消（'second server ~2% faster'，:532-535），奇数 rounds 的余数被故意给 candidate-first pass，errs against candidate（:543-545）。",
+  "但 side-persistent 偏置不被上述机制抵消：105009/aa_analysis.json conclusions[2] 原文 'Order contrast a = 0.993 (b8) / 1.011 (b1) / 1.008 (prefill): this run shows NO ABBA-vs-BAAB role asymmetry, so the residual bias is side-persistent (baseline runs from a fresh /tmp worktree copy), not slot order.' 该 A/A 是同 sha（04e20bd…==04e20bd…），gate 自报 perf_index 1.0290。⇒ 机制在今天的代码里仍然存在（:611,:671 未变）。",
+  "记录值 +2.22% 的出身：CYCLE_RUNBOOK.md:44551 'candidate 在树内测、baseline 从 /tmp 全新 worktree 测，decode_b1 的 rho 在四次 A/A 里是 1.0090/1.0291/1.0276/1.0227（均值 +2.22%）'。这四个是 rho_position_balanced 而不是 gate pooled：105009（2026-11-30）的 b1 rho_pb 正是 1.0291，而它跑的是 pass_windows（2026-12-02, d22c2375）之前的单 pass 协议。",
+  "记录的 +2.22% 在今天不可复现为常偏移：pass_windows 落地后两次同 sha A/A，b1 = 0.9715（gates/110003/comparison.json, 2026-12-03T11:00）与 1.0879（gates/111224, 2026-12-03T11:12），同一 commit、同一台机、loadavg 起步 0.81/0.61，相差 12pp 且一次为负（docs/ANALYSIS_AA_QUIET_HOST.md:30-38 明确写 'b1 的同代码比值是 ±6% 的摇摆，不是稳定的 +2%'）。⇒ 今天量到的是方差，不是可减的偏置。",
+  "方差账（自洽性校验）：按记录的 per-case null sd 合成 index sd = (1/3)·sqrt(0.92²+5.07²+0.44²) = 1.7238pp，与记录的 8 对 A/A band sd 1.75pp 吻合；份额 b8 96.1% / b1 3.2% / prefill 0.7%。⇒ 任何只动 b1 的协议改法，方差上限 3.2%。",
+  "bar 与空分布：bar 1.03 vs null 均值 1.0080、sd 1.75pp ⇒ 余量 2.20pp = 1.257σ，误受 10.44%；P(pass|真值+3%) = P(Z>(1.03−1.0382)/0.0175) = 68.1%。1.03 的 3.0pp 高度里，0.80pp 是空分布均值偏移（26.7%），2.20pp 是噪声余量。",
+  "偏置折算：b1 的 +2.22% 乘性偏置 → index 膨胀 (1.0222)^(1/3) = 1.007346 = +0.73pp；占 3.0pp bar 高度的 24.5%，占 2.20pp 噪声余量的 33.4%。",
+  "决策等价性（这就是 closed 的算术）：减掉该偏置后 bar'=1.03/1.007346=1.0225、null 均值'=1.0080/1.007346=1.0007，z=(1.0225−1.0007)/0.0175=1.248≈1.257 ⇒ 对每个真值的 z 与功效不变（+3%: 68.1%→68.0%）。乘性均值偏置 ≡ bar 改口径，判定力增益 0.00pp。若只减偏置不重标 bar：误受 10.4%→4.7%，+3% 功效 68.1%→50.0%（−18.1pp）。",
+  "b1 全清空的天花板：sd → (1/3)·sqrt(5.07²+0.44²) = 1.6964pp（−0.03pp），z=(1.03−1.0007)/0.016964=1.730，误受→4.2%；但 P(pass|+3%) 仍 50.0%，因为 bar 与真值重合，MDE=bar·exp(0.8416·sd)>bar 对任何 sd>0 成立（sd=1.75pp 时结构 floor = 1.0453）。",
+  "stale_sentence（本轮判定的落点）：docs/CYCLE_RUNBOOK.md:44559（§7.400.G ②，以及 :44579 的重复条目）'p6 的测量协议提案（baseline 不做全新 worktree，去掉 +2.22% 的 decode_b1 角色偏差）——这是唯一能真正提高判定力的方向'。两句都过期：(a) '+2.22% 的角色偏差' 是 pass_windows 之前四个 rho_pb 的均值，今天的同 sha A/A 是 −2.85%/+8.79%；(b) '唯一能真正提高判定力' 与算术相反：乘性均值偏置等价于 bar 重标，增益 0.00pp，而 96.1% 的方差在 b8。半过期但需加限定的还有 :44551 的 '要真正降方差，得改测量协议（baseline 不做全新 worktree）'——它引的方差分解（轮内 1.677pp / run 间 1.901pp）是 b8 主导的，没有任何一条证据把方差归因给 worktree。",
+  "read-only 证据：全程 `git status --short` 为空（开工与收工各查一次），未运行 gate，所有命令 <60s；未生成仓库内文件，产物只写 /data/home/lucasbai/dsh_output/cycle-071101/lanes/。"
+ ],
+ "evidence": [
+  "scripts/run_gate.py:611,671,687 — baseline=mkdtemp worktree, candidate=in-tree；side 不对称仍在",
+  "scripts/run_gate.py:529-553 — pass_windows 偶数均分，只抵消 start-order（'second server ~2% faster'），d22c2375 2026-12-02",
+  "scripts/run_gate.py:679-680,702 — ABBA/BAAB 逐轮交替",
+  "scripts/run_gate.py:725-731 — pooled median 估计量（先 median 后相除）",
+  "benchmarks/results/gates/105009/aa_analysis.json — 同 sha A/A：index 1.0290，position-balanced 1.0158，b1 rho_pb 1.0291，conclusions[2] 'side-persistent … not slot order'，conclusions[1] '~1.3 pp of the excess is the pooled-median aggregation'",
+  "benchmarks/results/gates/110003/comparison.json — 2026-12-03 同 sha A/A，b1 0.9715（pass_windows 之后）",
+  "benchmarks/results/gates/111224/comparison.json — 2026-12-03 同 sha A/A，b1 1.0879，index 1.0316",
+  "docs/ANALYSIS_AA_QUIET_HOST.md:30-38 — 'b1 的同代码比值是 ±6% 的摇摆，不是稳定的 +2%'",
+  "docs/CYCLE_RUNBOOK.md:44551,44559,44579 — 被定价的债务原文与排队句",
+  "benchmarks/ledger/123839.json:12 — 8 次归档空抽样 0.9695…1.0290，mean 1.00795, sd 1.766pp, 0/8 达 1.03",
+  ".orchestrator/tl/072201.json:15 / .orchestrator/tl/101136.json:41 — 同一偏置的两种相反读数（'+2.2% 不稳定（mean +0.43%, SE 1.45pp, n=4）' vs '+2.223%, p=0.003, 12/13 轮>1'）"
+ ],
+ "patch_sketch": "",
+ "red_first": "closed，无 patch。重开必须先把下面这条打红（秒级、离线、不动引擎）：造一个 pytest 断言，把 run_gate.BenchServer 两次构造的 argv 抓下来，除 --repo/--tag/--out 外逐字相等（threads/reps/no-prefix-cache/golden/model/run-id 全同），并断言两侧 repo 的相对位置关系在两次 pass 中互换——任何人给某一侧单独加 env、线程数或 warmup，或让 pass 不对称，测试立即红。第二条（算术红）：写死一个合成测试，输入同 sha 的 b1 乘性偏置 +2.22%、bar 1.03、null 1.0080、sd 1.75pp，断言'减偏置且 bar 按同比例重标'后 P(pass|+3%) 与减偏置前相等（68.1% vs 68.0%，差 <1pp）——若有人声称协议能买判定力，这条会红，因为买不到。",
+ "transcribed": false
+}

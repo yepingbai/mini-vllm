@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "004149",
+    "id": "preempt-stop-transparency",
+    "note": "文档记录：preempt 清块表与 num_cached_tokens 但保留 token_ids，恢复步一次重 prefill 整段并同时采样；stop 字符串/id 的结果在有/无抢占下逐字段相同，max_tokens 与 min_tokens 的计数都不重开；受害者恒为 running 队尾，故 stop 请求是否被抢只取决于批内位置；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

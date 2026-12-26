@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "022048-arm-id-ownership",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "3c9df9af",
+ "branch": "bench-dev-improved-022048-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_arm_id_ownership.py",
+  "README.md",
+  "benchmarks/ledger/022048.json",
+  "benchmarks/results/gates/022048/no_gate.json",
+  "benchmarks/results/gates/022048/pytest.json",
+  "benchmarks/results/gates/022048/proposals_decision.json"
+ ],
+ "cycle": "022048",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A273, which requires the id a check function reports under to be the id its own docstring declares, so one arm no longer stands for two claims; the one finding it makes is real (check_ledger_accuracy reports A17, which check_ledger_approval owns) and stays advisory; no timed path is touched",
+ "one_variable": "arm-id-ownership",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/022048/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/022048/pytest.json",
+  "baseline": 3915,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A273",
+  "passed": true,
+  "raw": "3929 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

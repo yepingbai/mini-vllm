@@ -1,0 +1,13 @@
+{
+ "passed": 1678,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1673,
+ "raw": "1678 passed, 1 warning in 67s",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_suite_artifact_declared.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-023001-agent1: 1678 = 1673 baseline + 5 new tests for the suite-artifact arm."
+}

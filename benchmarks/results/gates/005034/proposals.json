@@ -1,0 +1,18 @@
+{
+ "run_id": "005034",
+ "cycle": "005034",
+ "branch": "bench-dev-improved-005034-agent1",
+ "proposals": [
+  {
+   "id": "005034-reader-rejected-reason",
+   "lane": "lane1-readonly-reader",
+   "outcome": "rejected",
+   "title": "require every rejected proposal to state a reason",
+   "why": "A decision the archive cannot audit is a decision it cannot re-check. The census found the field in use is 'why' on the proposal, not 'reason' on the rejection, so the arm as framed would have condemned 816 of 919 archived rejections. Refused rather than armed with a grandfather set wide enough to make it meaningless.",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  }
+ ]
+}

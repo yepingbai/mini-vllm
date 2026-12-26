@@ -1,0 +1,116 @@
+{
+ "cycle": "235754",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-235754-agent1",
+ "base_sha": "fde53cd",
+ "approved_proposal": "verification-235754",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle: the change is the read-only release-state verifier plus three assertions.",
+ "one_variable": "whether the release-state verifier derives acceptance from the published row or re-derives it. It summed `decision == accepted and perf_index is not None` -- a weaker predicate than the canonical accepted_cycle() the dashboard and the immutable version bundles are actually built from -- and it never recomputed the cumulative chain, so a row could keep the accepted count at 8 while silently moving the number that multiplies every headline forever. It now feeds load_cycles() output to accepted_cycle(), re-derives the chain, and compares it against the dashboard summary and against every version manifest, plus run-id identity between bundles and canonically accepted cycles and explicit G2/G3 truth on accepted rows. One variable, one verifier, three new assertions.",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_release_state.py",
+  "benchmarks/results/gates/235754/no_gate.json",
+  "benchmarks/results/gates/235754/pytest.json",
+  "benchmarks/ledger/235754.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat fde53cd -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py is empty (0 lines): the change is the read-only release-state verifier plus its tests",
+  "check_release_state.py writes nothing -- it reads the ledger, the dashboard and the version manifests, shells out to git ls-tree/show/rev-list, and prints; no artifact, cache or generated file is created"
+ ],
+ "reason": "The verifier that certifies a publish trusted the very field it is supposed to certify. It counted accepted rows with a two-term test of its own invention and never recomputed the chain, so three kinds of contradiction printed exit 0 and problems []. Measured on the real ledger at fde53cd in a detached worktree: (1) flipping gates.G2_accuracy to false on accepted row 172002 -- base exits 0 with accepted=8, canonical is 7 and the chain falls to 2.023665945823393 while the dashboard still says 2.1118050198979734; (2) tampering that row's perf_index from 1.043554161820279 to 1.06 -- the accepted COUNT stays 8, so any count-only check is blind, and only the chain reveals 2.145085902572797; (3) deleting the row's metrics block -- base exits 0, canonical drops it to 7. In all three the bundled dashboard and versions/v008 publish a number the ledger no longer supports. The fix is fail-closed, threshold-free, confined to scripts/ plus tests/, and cannot move perf_index.",
+ "defect_provenance": [
+  "scripts/check_release_state.py:41-42 (base) -- accepted summed `decision == 'accepted' and perf_index is not None`, which is not the predicate benchmarks/make_dashboard.py:116-154 uses to build the dashboard and the bundles",
+  "scripts/check_release_state.py:54 (base) -- gates were tested for KEY SET only, so G2_accuracy=False on an accepted row was invisible",
+  "scripts/check_release_state.py:56-57 (base) -- the two count equalities (dashboard vs version dirs, dashboard vs accepted rows) are blind by construction to a perf_index tamper, which leaves the count untouched",
+  "nothing in the file recomputed the chain; benchmarks/results/dashboard/dashboard.json summary.cumulative and the vNNN manifests carried it unverified",
+  "tests/test_release_state.py (base) -- the ACCEPTED fixture had no metrics block, so it could only have represented a row the canonical predicate rejects; every test asserted on counts"
+ ],
+ "correctness_evidence": {
+  "bite": "Proven in a detached worktree at fde53cd (/tmp/tl235754wt, removed after). Base script, three corruptions: G2_accuracy=false -> exit 0 accepted=8 problems []; perf_index 1.06 -> exit 0 accepted=8 problems []; metrics deleted -> exit 0 accepted=8 problems []. Patched script on the same three: exit 1 each, problems naming the canonical predicate, the moved chain, the missing manifest identity. Restoring the row returns exit 0 and the original chain.",
+  "before_after": "before: `python scripts/check_release_state.py` on a tampered ledger -> 'ok': true, problems []. after: -> ok false, exit 1, 'cumulative chain 2.145085902572797 != dashboard summary 2.1118050198979734' and 'versions/v008: cumulative 2.1118050198979734 != re-derived chain 2.145085902572797'. Both directions measured on the same fixture set.",
+  "positive_control": "the real tree's verdict is unchanged: 112 ledger rows, 8 accepted, 8 version dirs, dashboard accepted=8, chain 2.1118050198979734, problems [], exit 0 -- byte-identical to the base script's output apart from the new cumulative field.",
+  "regression_matrix": [
+   "accepted row with G2_accuracy=false -> canonical predicate rejects it, accepted 0, exit 1",
+   "accepted row with perf_index 1.30 -> still canonically accepted (count 1) but the chain moves to 1.30, exit 1",
+   "version manifest cumulative 9.99 vs a re-derived 1.052 -> exit 1",
+   "untouched real ledger -> exit 0, accepted 8, chain 2.1118050198979734"
+  ]
+ },
+ "test_suite": {
+  "passed": 656,
+  "failed": 0,
+  "baseline": 653,
+  "raw": "656 passed, 1 warning in 19.12s",
+  "artifact": "benchmarks/results/gates/235754/pytest.json",
+  "note": "3 new tests in tests/test_release_state.py (15 in file, up from 12); no existing assertion changed. Negative control on the same file against the base script: 3 failed, 12 passed."
+ },
+ "proposals": [
+  {
+   "id": "verification-235754",
+   "lane": "verification",
+   "verdict": "approved",
+   "gist": "check_release_state.py counted accepted with a weaker predicate than accepted_cycle() and never re-derived the chain. Three measured false-greens: G2_accuracy=false, metrics deleted and perf_index tampered on row 172002 all exit 0 with problems []; the perf_index tamper leaves the count at 8 and is invisible to any count check. Now feeds load_cycles() to the canonical predicate and compares the re-derived chain with dashboard.json and every vNNN manifest. 3 new tests, base script fails all three, real verdict unchanged."
+  },
+  {
+   "id": "release-235754",
+   "lane": "release",
+   "verdict": "deferred",
+   "gist": "deleting a whole modern gate dir still exits 0 because the scan set is the directory listing, not the ledger. Measured on a copy: rm -rf gates/233439 -> PASS exit 0 while ledger row 233439 promises that artifact. Fix resolves every modern row's gate_artifact and emits A0-path-missing; 6 new tests, real tree unchanged at 65 dirs. Deferred only because one variable per round."
+  },
+  {
+   "id": "correctness-235754",
+   "lane": "correctness",
+   "verdict": "deferred",
+   "gist": "prelease_publish.py --check skips make_trend.py (it writes into the tree), so nothing ever compares the tracked benchmarks/results/PERF_TREND.md: deleting it or truncating it to 8 lines still prints 'up to date' and exits 0. Fix adds --out-dir to make_trend.py and a byte compare to stale_derived_paths. Measured before 0/0/0, after 0/1/1; 8 new tests. Largest diff of the three validator fixes and it rewrites the stale_derived_paths region."
+  },
+  {
+   "id": "gemm-linear-235754",
+   "lane": "gemm-linear",
+   "verdict": "deferred",
+   "gist": "make_report.py launders NaN/Inf from summary.csv into the released RESULTS.md: NaN is truthy and wins max() when first, so one cell publishes 'decode 吞吐上限（实测）：nan tok/s' with exit 0. Measured on a real-results copy; order-dependent, so the headline depends on row position. Fix refuses non-finite cells at load; real data stays byte-identical. Deferred, clean and self-contained."
+  },
+  {
+   "id": "attn-kv-235754",
+   "lane": "attn-kv",
+   "verdict": "deferred",
+   "gist": "tests/test_attention_kv.py builds its reference from the same _gather_cached/_sdpa pair the code under test calls, so it is f(x)==f(x), and the cached-prefix prefill branch had no value test at all. Staged file replaces it with a token-exact float64 oracle per KV head plus an _sdpa row-count spy; five mutants bite while the existing suite stays green. Deferred as tests-only pin."
+  },
+  {
+   "id": "memory-capacity-235754",
+   "lane": "memory-capacity",
+   "verdict": "deferred",
+   "gist": "the auto-sized KV pool (-1/0) is resolved as a side effect of ModelRunner writing the count back onto the shared Config, and the Scheduler is only built afterwards, so the tensor dimension, the allocator count and the advertised capacity agree only because that order survives. Nothing pins it: dropping the max_num_seqs factor or reordering construction leaves the 653-test suite green. Staged 4-test pin, both mutants bite. Deferred as tests-only."
+  },
+  {
+   "id": "prefill-sched-235754",
+   "lane": "prefill-sched",
+   "verdict": "deferred",
+   "gist": "re-confirmed on tip: scheduler.py:144 appendleft -> append still survives all 653 tests because the only ordering test asserts on a one-element waiting queue. Staged deterministic pin makes waiting == [b, c, d] observable and is the sole extra failure under the mutant. Deferred as tests-only pin."
+  },
+  {
+   "id": "decode-sampling-235754",
+   "lane": "decode-sampling",
+   "verdict": "deferred",
+   "gist": "the greedy ceiling is written twice (SamplingParams.greedy and Sampler.forward) and never compared, and the torch.where restore at sampler.py:155 is the only guard for a greedy row in a mixed batch -- six fail-open edits to those lines pass the whole 623-test suite. Staged 4-test pin catches all six. Side finding, NOT landable without a mini_vllm/ ruling: seeded decoding re-seeds every step, so Qwen3-0.6B with seed=1234 replays the same 4-token cycle three times."
+  }
+ ],
+ "deferred_findings": [
+  "release-235754: ledger-bound scan set + A0-path-missing, script and 6 tests already staged and measured (~15 min) -- top of the queue",
+  "correctness-235754: prelease_publish --check never verifies the tracked PERF_TREND.md; make_trend.py --out-dir + byte compare staged, before 0/0/0 after 0/1/1 (~12 min)",
+  "gemm-linear-235754: make_report.py publishes a NaN headline from one bad summary.csv cell; fix staged, real data byte-identical (~12 min)",
+  "attn-kv-235754: independent float64 per-KV-head oracle file staged and mutation-killed five ways (~12 min)",
+  "memory-capacity-235754: auto-sized KV pool is one number only by write-back and construction order; 4-test pin staged, both mutants bite (~12 min)",
+  "prefill-sched-235754: preemption re-queue order pin staged, kills the only surviving scheduler mutant (~12 min)",
+  "decode-sampling-235754: greedy-ceiling pins staged, catches six fail-open edits (~12 min); seeded decoding re-seeds every step and needs a mini_vllm/ ruling",
+  "memory-capacity-235754 side finding, reaffirmed: no committed artifact records KV capacity -- bench_gate.py returns out of the --serve branch before its config payload, no *.run.json exists, and no archived comparison.json/accuracy.json mentions num_kvcache_blocks",
+  "decode-sampling-235754 residual: the S9 HTTP arm still records 400/500/disconnect as status=ok; the fix edits the timed file and needs a ruling",
+  "figs/perf_trend.svg two-writer collision (make_trend vs make_dashboard; both fed by the ledger so not dishonest)",
+  "k225 correctness backlog: 11 queued fixes behind the RELEASE_STANDARD.md:224 mini_vllm/ wall"
+ ],
+ "main_touched": false
+}

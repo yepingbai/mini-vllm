@@ -1,0 +1,32 @@
+{
+ "run_id": "065835",
+ "tl": "lead",
+ "approved": {
+  "id": "live-cycles-ledger-065835",
+  "landed": {
+   "commit": "51d4f3ac",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_live_cycles.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "live-cycles-cv-cell",
+   "why": "measured 242 contradictions: the cell is a CV the generator derives per case, matching the baseline CV on decode_b1, the candidate CV on decode_b8 and neither on prefill_512, so the ledger carries no same-named field to read back"
+  },
+  {
+   "id": "live-cycles-cv-max",
+   "why": "it fails wherever the per-case cv cell already fails (242 rows), so the candidate would only re-judge the derivation the previous variant already measured as undocumented"
+  },
+  {
+   "id": "live-cycles-reason",
+   "why": "measured 720 contradictions: the generator rewrites long prose (truncation and control-character cleanup) and drops the reason on accepted rounds, so the page keeps a normalized copy and not the row's bytes"
+  },
+  {
+   "id": "perf-gate",
+   "why": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+  }
+ ]
+}

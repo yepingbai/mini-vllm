@@ -1,0 +1,50 @@
+{
+  "run_id": "190027",
+  "round": "a gate could declare a pass beside a sub-bar metric",
+  "proposals": [
+    {
+      "id": "verdict-metric-binding",
+      "kind": "construction",
+      "title": "hold a gate's pass to the metric it passed on",
+      "claim": "`passed` is the artifact's verdict and `perf_index` is the number it passed on, both in the same file, and no arm compared them. Measured: 1249 artifacts state a boolean verdict beside a numeric index; the 2 passes clear 1.03, and the rejections include 210135 (1.0311) and 215701 (1.0609), which were refused for accuracy or a clause rather than the number.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_verdict_metric.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "both-directions",
+      "kind": "construction",
+      "title": "also red a rejection beside a clearing index",
+      "claim": "A passing number should mean a passing verdict.",
+      "status": "rejected",
+      "reason": "measured 2 well-formed rows (210135 1.0311, 215701 1.0609) reject above the bar because the round failed accuracy or a gate clause; the verdict is about the whole gate, not the number alone, so false says nothing about the metric."
+    },
+    {
+      "id": "presence-required",
+      "kind": "construction",
+      "title": "require every artifact to state passed and perf_index",
+      "claim": "Without both the pair cannot be checked.",
+      "status": "rejected",
+      "reason": "older artifacts predate one field or the other; demanding presence reds published closed rounds for a shape their writer never used."
+    },
+    {
+      "id": "hardcode-accuracy",
+      "kind": "construction",
+      "title": "also require a pass to publish 12/12 accuracy",
+      "claim": "A pass with a missed case is a lie.",
+      "status": "rejected",
+      "reason": "accuracy is recorded in the run's accuracy.json and copied in three shapes across the archive; binding it needs its own census first, so this round keeps one variable."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

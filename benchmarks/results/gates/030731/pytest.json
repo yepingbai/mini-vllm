@@ -1,0 +1,25 @@
+{
+ "run_id": "030731",
+ "scope_file": "/tmp/scope030731.txt",
+ "files": 250,
+ "command": "python -m pytest $(cat /tmp/scope030731.txt) -q",
+ "baseline": {
+  "passed": 3918
+ },
+ "predicted": {
+  "passed": 3936
+ },
+ "passed": 3936,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: previous slice (249 files, 3918) plus the new module (+18).",
+ "published": {
+  "final_head": "ade4a7d0f621e9f71c3c820098a71dce48601688",
+  "final_tree": "86f7d343ec643c45bbbc69e7631a69689db1f06a",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-030731-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

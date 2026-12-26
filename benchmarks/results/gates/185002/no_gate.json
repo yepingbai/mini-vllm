@@ -1,0 +1,37 @@
+{
+ "cycle": "185002",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-185002-agent1",
+ "base_sha": "2d7c9e5",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a frozen bundle's dashboard.html must still show that bundle",
+ "one_variable": "whether every frozen bundle's benchmarks/results/versions/vNNN/dashboard.html still shows that bundle: the arm requires the board's <title> to name its own version, its body to contain its own run_id, and its headline to state the manifest's perf_index (4dp or 2dp) and each case's candidate (2dp); 11 boards, 66 claims, 0 drift; 7 tests; no measurement",
+ "reason": "whether every frozen bundle's benchmarks/results/versions/vNNN/dashboard.html still shows that bundle: the arm requires the board's <title> to name its own version, its body to contain its own run_id, and its headline to state the manifest's perf_index (4dp or 2dp) and each case's candidate (2dp); 11 boards, 66 claims, 0 drift; 7 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_bundle_dashboard.py",
+  "benchmarks/results/gates/185002/proposals_decision.json",
+  "benchmarks/results/gates/185002/pytest.json",
+  "benchmarks/results/gates/185002/no_gate.json",
+  ".orchestrator/proposals/185002/",
+  "benchmarks/ledger/185002.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/185002/pytest.json",
+  "baseline": 2005,
+  "passed": 2012,
+  "failed": 0,
+  "delta": 7,
+  "raw": "2012 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-185002-agent1 with the bundle-dashboard arm in place (2012 = 2005 baseline, which already carries A77-A97, + 7 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. versions/*/dashboard.html was read, never written by the arm.",
+ "note": "release-safety lane: every frozen bundle's dashboard.html still shows its own version, run, perf_index and three case numbers -- 0 drift across 11 boards."
+}

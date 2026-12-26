@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/layers/sampler.py（207 行）的采样语义十一条（只读探针：vocab 3–8、batch 1–5 的玩具 logits 直调三个内部过滤函数、_seeded_multinomial 与 Sampler.forward，不加载 Qwen 权重、不起服务，50 个观测点）：（1）top-k 先按值切、再把切点处的并列按升序索引补足到恰好 k，因此 k=1 在三个 3.0 并列时取最小索引 1、k=3 得 [1,2,6]、k=4 得 [1,2,3,6]，全等行 k=2/k=4 得 [0,1]/[0,1,2,3]，且同一并列行单跑与放进两行批次逐位相等（保留集合不随邻居的 max_k 漂移）；k<=0 是逐行禁用（混合批次禁用行原样、启用行照剪），k>vocab 截到 vocab，被剪位置恰为 -inf 而保留位置数值不变。（2）top-p 的 drop=(cumsum-probs)>p 保留跨边界的 token：质量 [0.5,0.3,0.2] 在 p=0.55 保留 [0,1]、p=0.45 只保留 [0]；p=0 也保留一个；p 小于最大概率时核退化成单 token（[4,3,2,1,0] 的 p=0.5 只剩 [0]，重归一化 [1,0,0,0,0]）；混合批次里 p>=1 的行完全不被排序影响，掩码 scatter 回原位置（乱序 [0.5,4,1,3] 保留 [1,3]）。（3）重复惩罚正 logit 除、负 logit 乘：p=2 把 [2,-2,1,0,4,-4]（ids 0,1,4,5）变成 [1,-4,1,0,2,-8]，p=0.5 是加成 [4,-1,1,0,8,-2]；三种短路（全 p=1、token_ids=None、cu_seqlens=None）返回同一对象、空区间整行不变、|p-1|<=1e-5 逐行跳过、重复 id 先 unique（[0,0,1] 只罚一次）、写前 clone 不改输入。（4）ban 在贪心短路之前执行：logits [0,9,1,2] ban id 1 时贪心返回 3（退到次高），top_k=2 采样行也拿不到 1，逐行 ban_rows 生效，ban_rows 越界抛 IndexError 而不是静默跳过。（5）temperature<=1e-5 走整批贪心短路且 top_k/top_p 完全不参与（贪心+top_k=1+top_p=0.1 仍返回 argmax），该分界在 token 输出上不可观测（1e-4 时分布已近 one-hot）。（6）逐行 generator：同 seed 42 两次都得 3，行 0 单跑与放进两行批次都得 3，200 个 seed 在 20 个候选上覆盖 15 个不同 token，seed<0 退回全局流（不可复现），贪心行不构造 generator。（7）退化行兜底：repetition_penalty=1e-40 让正 logit 溢出成 inf、softmax 得全 nan，仍返回支撑集 {0,1,3} 上的合法 token（seed 11 → 0）；带 ban id 2 时返回 1（不复活被禁 id），ban 覆盖全词表时返回 1（整词表兜底）。（8）整体 forward：整数 logits 先 float、batch=5 输出形状 (5,)、top_ks/top_ps 可省略、固定 seed 三次都得 [3,3,3]。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "layers/sampler.py 的 top-k 并列补足、top-p 边界、重复惩罚短路、ban 顺序、逐行 generator 与退化行兜底（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "sampler-topk-topp-ban-contract-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "给 top-k 的并列补足加一条断言能防 k 漂移",
+    "measured": false,
+    "variable": "top-k 取舍",
+    "verdict": "refuted",
+    "id": "topk-tie-assert-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "把 top-p 的边界 token 改成严格小于能更贴论文",
+    "measured": false,
+    "variable": "top-p 边界",
+    "verdict": "refuted",
+    "id": "topp-boundary-clip-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "重复惩罚加 nan 检查能提前发现溢出",
+    "measured": false,
+    "variable": "退化兜底",
+    "verdict": "refuted",
+    "id": "penalty-skip-nan-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "把 ban 移到 softmax 之后能少一次 index_put",
+    "measured": false,
+    "variable": "ban 顺序",
+    "verdict": "refuted",
+    "id": "ban-sort-once-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "去掉 seed<0 的全局流分支能简化接口",
+    "measured": false,
+    "variable": "可复现性",
+    "verdict": "refuted",
+    "id": "seed-global-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "退化行统一回退整词表能少一条分支",
+    "measured": false,
+    "variable": "退化兜底",
+    "verdict": "refuted",
+    "id": "degenerate-uniform-all-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "把贪心阈值从 1e-5 提到 1e-3 能少走采样路径",
+    "measured": false,
+    "variable": "贪心阈值",
+    "verdict": "refuted",
+    "id": "temp-threshold-k7"
+  }
+]

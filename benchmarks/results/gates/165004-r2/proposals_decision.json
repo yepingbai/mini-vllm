@@ -1,0 +1,39 @@
+{
+ "run_id": "165004-r2",
+ "cycle": "165004-r2",
+ "branch": "bench-dev-improved-165004-r2-agent1",
+ "base_sha": "1793963",
+ "lane_count": 1,
+ "filed": [
+  "165004-r2-ratio-arithmetic"
+ ],
+ "filed_note": "One lane built, a documented deviation from the eight-lane brief: the cycle adopts the largest of last cycle's three carried clean candidates. Performance lanes: not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "164218-versions-index-projection (versions/index.json vs the 11 vNNN manifests, 196 identities, 0 drift) and 164218-gate-registry-md-projection (GATE_REGISTRY.md vs gate_registry.json, 2910 cells + 3 digests, 0 drift): both clean, both still carried -- only one variable is built per cycle."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "165004-r2-ratio-arithmetic",
+  "kind": "release-safety",
+  "single_variable": "whether a ledger row's own published ratio is the division of the two scalars frozen beside it in the same case block -- metrics.decode_b8.ratio_tok_s and metrics.decode_b1.ratio_tok_s against candidate.primary_tok_s / baseline.primary_tok_s, and metrics.prefill_512.ratio_ttft_base_over_candidate against baseline.ttft_p50_ms / candidate.ttft_p50_ms (the writer is scripts/run_gate.py case_ratio); 88 rows carry a ratio, 264 quotients replayed, 0 drift at 1e-12 relative; 10 tests covering a clean row, a mutated decode ratio, a mutated prefill ttft ratio, the inverted quotient, a two-row archive, a block without a ratio, a block missing a scalar, a zero baseline, an empty metrics block and a row without metrics; no measurement",
+  "why": "run_gate.case_ratio freezes one ratio per case beside the two floats it divided, and that ratio is the per-case number a reader compares against 1.0 to decide a case won or lost, and the factor A65 multiplies into perf_index. Nothing ever divided them again: A11 replays an accepted row's index from its sample vectors, A65 divides the stated ratios without recomputing any, A12 and A13 bind a recorded ratio to its artifact and bundle without touching the arithmetic, and A40 derives one only to read a README cell. A ratio that stopped being the quotient of the scalars beside it would misstate the case verdict and the index built from it while every number still parsed.",
+  "tl_approval": "approved as the cycle's single construction; the quotient behind every case verdict had no arm dividing it from its own operands.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_ratio_arithmetic.py"
+   ],
+   "commit": "c7f384fba444f6a555e572ab43b0cc7036525746",
+   "tests_added": 10,
+   "predicate": "for each case block carrying a ratio key and both scalars: ratio_tok_s == candidate.primary_tok_s / baseline.primary_tok_s, ratio_ttft_base_over_candidate == baseline.ttft_p50_ms / candidate.ttft_p50_ms, at 1e-12 relative; a missing key or scalar, or a zero baseline, is skipped",
+   "archive": "88 rows with a ratio, 264 quotients replayed, 0 drift"
+  }
+ },
+ "carried": {
+  "read-only": "opens benchmarks/ledger/*.json only; never invokes run_gate, never edits a row.",
+  "one-direction": "it proves the ratio is the quotient of the scalars recorded beside it; it cannot prove those scalars were measured (A78/A79 witness the throughput scalar and its samples).",
+  "immutable": "a disagreement is a WARN: the archive must not turn red on a legacy row."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

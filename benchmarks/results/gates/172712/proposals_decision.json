@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "cycle": "172712",
+  "run_id": "172712",
+  "agent": "agent1",
+  "base_sha": "2ffd6cd5bd720adf543fa69934b5b06ba0b78ef1",
+  "branch": "bench-dev-improved-172712-agent1",
+  "filed": [
+    "172712-c1",
+    "172712-c2",
+    "172712-c3",
+    "172712-c4",
+    "172712-c5",
+    "172712-c6",
+    "172712-c7",
+    "172712-c8"
+  ],
+  "lane_count": 8,
+  "tl_approval": "APPROVED:172712-c6",
+  "approved": {
+    "id": "172712-c6",
+    "approval": "APPROVED:172712-c6",
+    "landed": {
+      "files": [
+        "docs/RELEASE_STANDARD.md",
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_a325_power_table.py",
+        "README.md"
+      ],
+      "commit": "ee707d0c6fae4ca407d4177e935e5f582ccd5910"
+    },
+    "why": "The only filing whose subject is that a page argues a decision from a number it prints wrong. docs/RELEASE_STANDARD.md:211 printed `| 1.000（A/A） | 0.003 | 0.000 |` while the archive the same page names (benchmarks/results/gates/065005/gate_resolution.json, monte_carlo.rows[0]) holds `true_effect 1.0 / p_pass_4_rounds 0.0186 / p_pass_8_rounds 0.003` -- so the row printed the archived *8-round* cell in the *4-round* column, and then printed a 0.000 that occurs in no cell of the file (all 24 archived cells nonzero; the literal `0.000` is absent from the artifact entirely). That is not typography: the page uses this table to argue the 1.03 bar is unreachable-by-noise, and the error understated the null pass probability 6.2x (0.003 vs 0.0186) while inventing an impossible 0.000 -- and three lines later the same page prints MDE = 1.0423 (monte_carlo.mde_at_80pct_power_4_rounds), which only closes with 0.0186 in the four-round column. A second witness in the tree already knew the right answer: docs/CLOSED_DOORS.md:337 calls 0.0186 the four-round reading and 0.003 the eight-round column. The corrected row is `| 1.000（A/A） | 0.019 | 0.003 |` (0.0186 at the 3 dp the column already uses); the other 13 printed cells already equalled round(artifact, 3) and are untouched, and fixing the row also restores monotonicity in the table (A/A -> 1.010 is today a 27.7x jump, 0.003 -> 0.083; correct it is 4.5x, 0.0186 -> 0.083). Why the guard is third-time-lucky: both previous attempts scanned prose and both died on the `~0.185` sentence in SCHEDULED_CYCLE_PROMPT.md:77 and :180, which discusses a different quantity. A325 makes visibility a structural question instead of a tolerance question -- a table is recognised only if (a) the header row begins with `|` (not a backtick, not an indent), (b) it splits into exactly the three expected labels, and (c) the next non-blank line is a three-cell markdown separator. Under that anchor the `~0.185` sentence is unreachable, which is what zero-false-positive means rather than mere leniency. Measured on the real tree: an unanchored search for the header string hits 2 files (the real table at docs/RELEASE_STANDARD.md:209, and last round's own section 7.495 quoting it inside inline code at CYCLE_RUNBOOK.md:46656, a line starting with a backtick); the anchored reader sees exactly 1 table, 7 printed rows, 14 cells. Any one of the three conditions would reject that quote; together they are what 'structurally the same table' means. The artifact holds 12 rows and the page prints 7 (1.005/1.014/1.025/1.054/1.08 are not printed), so the arm compares only what the page actually prints, and a page that stops printing the table is itself a finding -- deleting the table must not disarm the guard. The TL changed the arm number: the lane's patch sketch used A106 throughout, but A106 is already check_prompt_requirements in this tree (scripts/check_evidence.py:11224, slug A106-prompt-requirement-drift), so copying it would have manufactured a report-under-someone-else's-slot collision (exactly what A273/A278 exist to catch) and would have been hard to see afterwards. Against the highest recorded id A324 the new arm is A325, slug A325-power-table-drift. Wiring an arm into run() is six points, and no unit test can catch the one that actually bit: the signature, the zero block, the call site, main()'s local, main()'s `run(...)` keyword argument, and the summary print. Omit the fifth and check_power_table is fed a list nobody reads while main() prints from an empty one -- the audit dies with IndexError at the summary line (audit_mid.log) even though the five new tests and all four arm meta-tests were green, because those call check_power_table directly and never go through main(). The lesson is cheap: for a script whose arms only run on the whole-tree path, green unit tests are not green -- run the audit once. Red-first is real, not synthetic: test_the_shipped_page_matches_the_shipped_archive reads the repository's own docs and archive and reports 2 WARNs on the unpatched page (0.003 vs 0.0186, 0.0 vs 0.003) and 0 after the two-cell fix; temporarily reverting the page reproduced exactly that (1 failed -> 5 passed). The other four tests pin the shape: the buggy row gives exactly 2 findings at :211, the prose look-alike gives 0 tables (and the missing-table finding, so the guard still fires), and a deleted header from an otherwise green page still gives 1 WARN. It touches no timed path, no kernel, no threshold, no golden case and no gate code -- docs, one arm in the audit script, one test file, and two test counts in README -- so perf_index stays 1.0 and the round closes as no_gate. It is debt item 1, third filing and the first landing."
+  },
+  "rejected": [
+    {
+      "id": "172712-c1",
+      "why": "调度/批处理整条 host 路径量到 b8 0.2177 ms/步、b1 0.1643 ms、prefill_512 0.464 ms（time.process_time，loadavg 6-32 下不可见的负载免疫口径）。删掉 100% 也只有 perf_index 1.001775，比单例门槛 1.0927 差 38 倍；b8 单例要 8.62 ms，是这条路径的 40 倍。这条通道同时纠正了 brief 把 b1 的份额写成 14.4 ms 的算术（那是 r=1.3047=1.03^3）。无单变量提案。"
+    },
+    {
+      "id": "172712-c2",
+      "why": "b8 的注意力+KV 整块 9.85 ms（分页+镜像写、镜像读、SDPA、转置、dispatch），其中 5.19 ms 是 260.6 MB/步的必做 KV 读（实测 50.2 GB/s 纯读地板，实测值不是估计）。写已经是关死的门（1.0179），可实现残差 2.5-3.5 ms -> index 1.011，理想核 1.0224；b1 的 SDPA 共 ~2.1 ms（<5.23），prefill 的堆叠子界 69.2 ms（<78.1）。每一子项都单独与 1.0927 比过，无一可达。无单变量提案。"
+    },
+    {
+      "id": "172712-c3",
+      "why": "字节账精确到 storage：227 个具名参数 = 226 个唯一 storage、2,384,199,680 B（tied head 共享一个 data_ptr）。唯一永不被读的是 267 行 LM head = 1,093,632 B = index 1.0004，而收窄它会把 head 踢出 panel 路径（~2.1 倍退化），所以连这条唯一的「浪费」也是自毁的。无单变量提案。"
+    },
+    {
+      "id": "172712-c4",
+      "why": "把 panel 宽度/数量/切分做成行数的函数重扫了一遍（8/16/32/64/128 body x 2/4/8/16/32 head）：最好组合是 body M=8 55.13->48.26 ms（r_b8 1.074）与 head M=1 14.52->11.40 ms（r_b1 1.053），合成 index 1.042 —— 落在 0.97-1.03 的 A/A 空带边缘，而同一形状在引擎级只测到 1.0044，微基准不转移。这条通道同时否证了「panel 是 b1 的主要成本」这一继承说法。基线 b1 47.17 GB/s 对 46.2-50.8 GB/s 的纯读地板，真实余量 0-4%。无单变量提案。"
+    },
+    {
+      "id": "172712-c5",
+      "why": "贪心选词路径 0.545-0.747 ms/步（b8，占步 CPU 0.15-0.33%），删掉 100% 的 index 是 1.0047-1.0050，单例门槛 8.62 ms 是它的 12-16 倍。顺带确证 gate 的 bench 从不分词也从不 detokenize（bench_gate.py:143-201 直喂 token id、直接调 engine.step()），所以分词/去分词在三个 case 上的贡献是精确的 0 —— 这条结论此前只是「相信」，现在是量过。无单变量提案。"
+    },
+    {
+      "id": "172712-c7",
+      "why": "真缺陷，但本轮不能落地：它会把«created 字段»和«选词路径»两个变量混进同一轮。成因是断言写错了对象。_body_without_id 只把 id 当请求内差异，而每个 /v1/completions 响应体还带 created=int(time.time())（api_server.py:754），两个相隔 ~13 ms 的相同请求只要跨秒就必然不等，而被测语义根本没变。实测 400 次相同请求、399 对相邻对里 13 对跨秒（p=0.033/对），三个文件里的同一 helper 共做 13 次比较，于是 ~35%/轮会冒出假红——比上一轮记的「~2.5%」严重一个数量级。兄弟文件 tests/test_api_server_tools_refused.py:64 早就有诚实写法（_body_without_volatile 排除 id/created/model），所以这是复制漂移而非有意断言。用强制时钟插件已把它做成确定性红（未改 4 failed + 5 failed，改后 29 passed）。它是下一轮首选，只因为它是本轮的第二变量。"
+    },
+    {
+      "id": "172712-c8",
+      "why": "真缺陷、可红先证，但排在债务①与假红之后。version_snapshot.build_bundle() 把六个文件写进 staging 再 os.rename() 进不可变目录，全程没有一次回读（:772-785）；_readme() 印的是模块常量 GATE（:488）而 manifest['gate'] 来自行里的 _gate_bar()（:750），所以任何记录 min_perf_index != 1.03 的轮次都会冻结出一个「README 说 1.03、manifest 说别的」的 bundle；A40 的唯一基准就是同一个 BAR 常量（check_evidence.py:5247），唯一一处 manifest 与 README 的比较在冻结之后（:1349）。11 个既有 bundle 在可重导的每个字段上都是字节一致的，所以没有档案级数据错——错的是验证发生的位置。修法是 staging 窗口里的 pre-rename _verify_staged()，unfrozen_bundles 已会把它变成阻塞的 --check 陈旧路径。"
+    }
+  ],
+  "one_variable": "One variable: docs/RELEASE_STANDARD.md must print the功效 table's A/A cells from gates/065005/gate_resolution.json instead of from memory, and a structural reader (A325) keeps it that way. It lands as (1) the two-cell erratum at docs/RELEASE_STANDARD.md:211 -- `| 1.000（A/A） | 0.003 | 0.000 |` becomes `| 1.000（A/A） | 0.019 | 0.003 |`, which is what the archive's monte_carlo.rows[0] actually holds (true_effect 1.0, p_pass_4_rounds 0.0186, p_pass_8_rounds 0.003); the other 13 printed cells already equalled round(artifact, 3) and do not move; and (2) the A325 arm in scripts/check_evidence.py, which reads that table only through its structural anchor (a row must begin with `|`, split into exactly the three expected labels, and be followed by a three-cell separator line), compares every printed cell against the frozen artifact at 5e-4 absolute tolerance, skips the 5 archived rows the page does not print rather than demanding them, and reports a vanished table as a finding so the arm cannot be disarmed by deleting it; plus (3) tests/test_check_evidence_a325_power_table.py, the five tests that pin the shipped page against the shipped archive, the buggy page (exactly 2 findings, both at :211), the prose look-alike the previous two attempts died on (0 tables found), and the deleted header. No file under mini_vllm/ changes, no kernel, no threshold, no golden case, no gate code, no benchmark; README.md's two test counts move 5362 -> 5367 and 524 -> 525 only because the guard adds one test file (A119 is an exact equality), and both numbers are what `pytest --collect-only -q tests` and `ls tests/test_*.py | wc -l` report after the change.",
+  "note": "c6 approved out of three filings, and the round's shape was decided by arithmetic rather than by taste: five channels closed themselves with measured ceilings (1.001775 / 1.011-1.0224 / 1.0004 / 1.042-inside-the-A/A-band / 1.0047-1.0050) against a bar of 1.03 and a one-case threshold of 1.0927, so no perf lever could honestly be filed -- the sixth, seventh and eighth found real non-perf defects instead, of which debt item 1 is the one that has been deferred three times and repaired itself into the perfect single variable. It wins on blast radius per risk: two cells and a reader whose red-first is the real page, zero behavior change, zero timed-path contact, and it closes a debt that has now been filed four times. The other two real defects stay on the queue with their notes: c7's created-field flake is a measured ~35%/round false-red (13 of 399 adjacent pairs cross a second boundary, 13 comparisons across the three files) and is the next round's first choice; c8's pre-rename _verify_staged() is forward-only release tooling with a 0-count live finding at the bundle level."
+}

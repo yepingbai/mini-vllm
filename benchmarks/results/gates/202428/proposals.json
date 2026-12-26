@@ -1,0 +1,82 @@
+{
+  "branch": "bench-dev-improved-202428-agent1",
+  "cycle": "202428",
+  "filed_at": "2026-12-25T20:26:50+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T20:26:50+08:00",
+      "id": "202428-p1",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "not_filed 写的是这一轮看过但没有登记的东西；空表看起来像整轮没有任何被放弃的候选，读者会以为没有取舍。",
+      "title": "有 not_filed 就至少写一条",
+      "relation": "gates/*/*.json 的 not_filed -> 非空列表",
+      "measured": {
+        "binds": 174,
+        "breaks": 145,
+        "detail": "174 份里有 145 份的 not_filed 是空表（模板里就带着这个空键），空表不能算没说，不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T20:26:50+08:00",
+      "id": "202428-p2",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "change_scope 说明这一轮允许改多大范围，里面的条目若能留空，范围就等于没写。",
+      "title": "change_scope 的列表条目都是非空字符串",
+      "relation": "gates/*/*.json 的 change_scope -> 列表内非空字符串",
+      "measured": {
+        "binds": 44,
+        "breaks": 0,
+        "detail": "44 份 0 破，但只有 44 份，太薄，撑不起一个不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T20:26:50+08:00",
+      "id": "202428-p3",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "ceiling_estimate 是这条 lane 能赢多少的上限估计，理由（ceiling_basis）空着，上限就是个没有依据的数。",
+      "title": "ceiling_basis 是非空一句",
+      "relation": "gates/*/*.json 的 ceiling_basis -> 非空字符串",
+      "measured": {
+        "binds": 88,
+        "breaks": 0,
+        "detail": "88 份 0 破，但只有 88 份，且 ceiling 一族字段形状不统一（dict/float/int 并存），太薄"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T20:26:50+08:00",
+      "id": "202428-p4",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "patch_sketch 是施工前画的改法草图，空着等于这一轮打算边写边想。",
+      "title": "patch_sketch 是非空一句",
+      "relation": "gates/*/*.json 的 patch_sketch -> 非空字符串",
+      "measured": {
+        "binds": 266,
+        "breaks": 13,
+        "detail": "266 份写了非空草图，另有 13 份是空串或纯空白；有例外就不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T20:26:50+08:00",
+      "id": "202428-p5",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "not_filed 是手打的一串 id：同一项列两次读起来是两个候选，而把它同时列进 filed 则说同一件东西既登记了又没登记。",
+      "title": "not_filed 的条目互不重复，且不与同一份记录登记的东西重叠",
+      "relation": "gates/*/*.json 与 ledger/*.json 的 not_filed -> 自身条目 与 同文档 filed/proposals 的 id",
+      "measured": {
+        "binds": 174,
+        "breaks": 0,
+        "detail": "174 份写了 not_filed 的记录没有一份在同一份表里重复条目；其中同时登记了 id 的 136 份与 not_filed 没有任何交集。这个键此前没有任何臂读过"
+      }
+    }
+  ]
+}

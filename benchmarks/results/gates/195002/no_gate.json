@@ -1,0 +1,49 @@
+{
+ "approved_proposal": "the published board's headline KPI block is re-read against the manifest beside it",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 82.34,
+ "base_sha": "736110c",
+ "branch": "bench-dev-improved-195002-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_dashboard_kpi.py",
+  "tests/test_check_evidence_ledger.py",
+  "benchmarks/results/gates/195002/proposals_decision.json",
+  "benchmarks/results/gates/195002/pytest.json",
+  "benchmarks/results/gates/195002/no_gate.json",
+  ".orchestrator/proposals/195002/",
+  "benchmarks/ledger/195002.json"
+ ],
+ "cycle": "195002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Not a perf round: whether the six headline numbers on a published board restate the bundle they sit in. dashboard.html opens with cumulative chain, B1 decode, B8 decode, prefill 512, merged/cycles and the current prerelease sha, all regenerated from summary on every publish. A13 binds the per-release version card and the header badge but never this block, so the numbers a reader quotes in a status update could disagree with the manifest on the same page and every arm stayed green -- a board could print the previous release's B8, or its sha, over the new one. A21 reads the six cells positionally (the writer's order is fixed) at the precision the page prints, using the board's own _fmt_num rule (0dp >=100, 1dp >=10, else 2dp; chain at 3dp) against cases.<case>.candidate, cumulative, int(version[1:]) with the trend's last n, and candidate_sha. A renamed chain label still binds, because it is the position the writer fixes, not the text; only a block without exactly six cells is unreadable. Measured: 11 boards, 66 values compared, 66 matched, 0 findings. Three ledger tests that rename or rewrite a copied real bundle now also see A21 speak about the stale board; each was narrowed to assert the A13 arm it owns still speaks rather than that it is alone, which is the truthful reading -- their fixtures do carry a board that disagrees with the manifest they moved. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+ "one_variable": "whether a board's headline KPI block is re-read against the manifest it carries, or stays six publish-time values nothing checks -- nine tests, no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "195002-dashboard-kpi",
+  "approved_round": "release-safety",
+  "filed": [
+   "195002-dashboard-kpi"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/195002/proposals_decision.json"
+ },
+ "reason": "The six numbers that open every published board were the only part of the release page nothing re-read. A21 binds all six to the manifest the page already carries, at the precision the page prints, so a stale B8 or a stale sha can no longer sit beside the bundle that contradicts it. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/195002/pytest.json",
+  "baseline": 1468,
+  "delta": 9,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-195002-agent1 with the KPI arm in place (1477 = 1468 baseline + 9 new tests).",
+  "passed": 1477,
+  "raw": "1477 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and two test files, committed at 7677e2a; git status --porcelain otherwise shows only benchmarks/results/gates/195002/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

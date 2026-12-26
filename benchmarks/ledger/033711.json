@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "033711",
+  "created_at": "2026-12-17T03:50:21+0800",
+  "branch": "bench-dev-improved-033711-agent1",
+  "proposal_id": "033711-p6",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:033711-p6",
+  "tl_signoff": "REJECTED",
+  "decision": "timeout",
+  "reason": "construction_timeout: prelease_publish --check 自称「只校验、不写入」却仍会 git add/commit/push 并 exit 0，修好的守卫在 T+6min 盒后 57 秒才 commit；八条车道自报上界无一能诚实烧门禁（最高真实候选 p3 1.0079、p2/p4 的 1.0043/1.0201 都是删必要读/全释放的不可能量且 p4 在 A/A 空带内），门禁一枚未烧",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/033711/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

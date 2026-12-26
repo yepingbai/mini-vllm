@@ -1,0 +1,48 @@
+{
+ "cycle": "045010",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-045010-agent1",
+ "base_sha": "4a70e51",
+ "approved_proposal": "release-engineering",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.06,
+ "b8_basis": "measured this round on the gate's own case machinery (bench_gate.py --serve, decode_b8, 2 reps, 8 threads): 78.78 and 79.06 tok/s, which reproduces the archived 78.98 baseline. No gate was run and no candidate code exists.",
+ "one_variable": "none built. Two things were measured instead: a decode thread widen (refused on its own numbers) and the gap between the LLM.generate probe path and the gate's engine.step() path.",
+ "changed_files": [
+  "benchmarks/results/gates/045010/no_gate.json",
+  "benchmarks/results/gates/045010/harness_gap.json",
+  "benchmarks/results/gates/045010/serve_probe.sh",
+  "benchmarks/results/gates/045010/b8_threads.py",
+  "benchmarks/results/gates/045010/llmgen_b8.py",
+  "benchmarks/results/gates/045010/pytest.json",
+  "benchmarks/ledger/045010.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 1295,
+  "failed": 0,
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning",
+  "artifact": "benchmarks/results/gates/045010/pytest.json",
+  "note": "Full suite on the branch tree, which is 4a70e51 with no edit; equals the base count."
+ },
+ "timed_path_proof": [
+  "git diff --stat 4a70e51 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "no gate was launched: pgrep -f scripts/run_gate.py was empty for the whole round and benchmarks/results/gates/045010/ contains no comparison*.json",
+  "bench_gate.py was run in --serve mode only, one case at a time, to measure the harness itself"
+ ],
+ "reason": "Two results, one of them a refusal. First, the only buildable lever left in the queue -- widening decode threads, since the gate pins 8 and the host has 16 physical cores -- was measured on the gate's OWN case machinery and 16 threads is 1.2% WORSE than 8 (decode_b8 best-of 78.13 vs 79.06 tok/s, itl 102.5 vs 101.5 ms), so no build is warranted and the archive's 78.98 baseline is independently reproduced. Second, and more important, the probe harness was wrong: on the same tree and the same workload, LLM.generate reports 251.6 ms/step for b8 where bench_gate reports 101.5, a 2.5x gap, and 11.8 s of LLM.generate's 15.6 s wall time sits outside the traced decode steps. That invalidates cross-harness comparisons in general and specifically retracts 043003's conclusion: it compared LLM.generate's 50.8 ms/step b1 against the gate's 65 ms and called the difference 'co-tenant load', but the gate's own harness reproduces 64.7-73.8 ms/step b1 (13.5-14.9 tok/s) with no gate running. The residual is therefore still open -- load or engine-path cost, not yet separated -- and 40 s of quiet-host serve-mode reps is what will settle it. Nothing built, nothing merged, main untouched.",
+ "correctness_evidence": {
+  "bite": "The thread lever is refuted by a same-tree, same-case, fresh-process A/B where both arms reproduce the archived baseline, so the refusal rests on measurement and not on a prior. The harness gap is refuted in the opposite direction: if LLM.generate were equivalent to engine.step(), the two paths could not differ 2.5x on identical work and identical loadavg.",
+  "before_after": "before: '043003 closed the 26% b1 residual as co-tenant load; the queue is empty.' after: 'the residual is open again because it was measured across two harnesses; the thread widen is closed on its own numbers; b1 needs a quiet-host serve-mode series.'",
+  "positive_control": "Both thread arms reproduce the archived 78.98 tok/s decode_b8 level to within 0.4%, which is the control that the serve-mode probe is measuring the same thing the gate measures. For the harness gap, b1 is the counter-example that keeps the claim bounded: the two harnesses differ by only 1.27x there (50.8 vs 64.7 ms), so the 2.5x b8 gap is a property of the batched path, not a constant offset.",
+  "regression_matrix": [
+   "no runtime file touched, so nothing to regress: 1295 passed, equal to base",
+   "decode thread widen is recorded as measured-worse rather than deferred, so the next round cannot mistake it for an untried idea"
+  ]
+ },
+ "carry_queue_note": "(1) recalibrate 1.03 / 0.98 floor / zero-weight CV veto -- still human-blocking; (2) derive MEASURED_UNSTABLE from reg.build_registry(); (3) document the fix(scope) landing path; (4) linear panel rows 9-16; (5) MKL_NUM_THREADS struck; (6) docs fixes; (7) ~172 unmerged branches. NEW and cheap: pre-registered quiet-host bench_gate --serve decode_b1 series to separate load from engine cost. Closed: decode thread widen (measured worse).",
+ "outcome_detail": "rejected: read-only round, no gate charged, no code change, branch kept, main untouched"
+}

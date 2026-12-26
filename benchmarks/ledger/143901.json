@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "143901",
+ "created_at": "2026-12-12T15:21:52+0800",
+ "branch": "bench-dev-improved-143901-agent1",
+ "proposal_id": "143901-lane8-ledger-refusal-before-first-write",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:143901-lane8-ledger-refusal-before-first-write",
+ "tl_signoff": "SIGNED:143901",
+ "decision": "rejected",
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是 scripts/prelease_publish.py 里「只追加账本被改写」这条拒绝的求值点：修前 ledger_history_violations() 在 step 5 才求值（:1393-1396，return 1 在 :1474-1481），而 0g 已在 :1312 把 published{final_head,contract} 盖进 gates/<run>/pytest.json、version_snapshot --latest 已冻结不可回的 vNNN、注册表/趋势/看板三组渲染已落盘——一次被工具自己判定为「拒绝发布」的运行，已经为这次拒绝生产了证据，版本号也无法归还。修法是把它搬到 0h（0g 之前、archive 溯源报告之后），并把尾条件从 if stale or blocked or ledger_history: 收窄回 if stale or blocked:；谓词、文案、退出码、每个写手的实现全部不变。改动面 +56/-14、两个文件（scripts/prelease_publish.py 与 tests/test_prelease_refusal_before_commit.py），mini_vllm/、benchmarks/（含 benchmarks/bench_gate.py 与 golden/）与 scripts/run_gate.py 逐字节未动（git show --numstat 只有那两个文件，且断言过没有任何路径落在 bench_gate.py、mini_vllm/、scripts/run_gate.py 上），scripts/ 与 tests/ 从来不在门禁计时 tuple 里，benchmarks/bench_gate.py 的 sha256 仍是 662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523，不构建任何可跑门禁的性能变量；改的是发布器的控制流，不碰 logits/tokenizer/KV cache，一次推理根本走不到它，因此本轮不起门禁、perf_index 写占位的 1.0。RED 是真的红：先只改测试，在未修改的发布器上 2 failed, 4 passed（RED_EXIT=1），一条打印 refused run already stamped the gate record: ['150004']，另一条打印 assert 61768 < 57801；再改生产文件，同一条命令 6 passed（GREEN_EXIT=0），整族 16 个模块 153 passed（基线 152，+1 是新增的见证用例）。一处明示的行为变化：当账本被改写与产物过期/被 block 同时成立时，打印顺序会变（修后 ledger 拒绝先打），已按 TL 批准条件在台账、提案记录与 timed_path_proof.json 三处写明。",
+ "notes": "8/8 车道落盘（lane1 14:44:33 / lane2 14:43:14 / lane3 14:45:20 / lane4 14:43:09 / lane5 14:43:49 / lane6 14:48:21 / lane7 14:47:48 / lane8 14:45:53），裁决文件写在 2026-12-12T14:54:16+0800，B1 提交在 14:57——**提案 → 裁决 → 施工，顺序正确**：三个时钟都能从文件本身复核，台账按事实写 `proposals_written_after_b1: false` / `decision_precedes_b1: true`；全量套件 4758 passed, 1 xfailed, 1 warning in 1148.57s (0:19:08)（B1 275e049a，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS；读文档的 6 个文件在 §7.349 定稿后跑了两遍，两次都 51 passed、DOC_EXIT=0）。本轮唯一变量：**`prelease_publish.py` 里「只追加账本被改写」这条拒绝的求值点**——从 step 5（`ledger_history_violations()` 在 `:1393-1396` 求值、`return 1` 在 `:1474-1481`，两者都在 **0g 的七处写盘之后**）搬到新的 0h（archive 溯源报告与 0g 之间），并把尾条件从 `if stale or blocked or ledger_history:` 收窄回 `if stale or blocked:`。修前，一次被工具自己判定为「拒绝发布」的运行已经把 `published{final_head,contract}` 盖进 `benchmarks/results/gates/<run>/pytest.json`、把 `version_snapshot --latest` 冻结出来的不可回`vNNN` 留在 `versions/`、把注册表/趋势/看板三组渲染写完——它为自己的拒绝生产了证据，而且版本号无法归还。判据、文案、退出码、每个写手的实现全部不变，只变「什么时候问这个问题」。改动 **56 增 / 14 删**、2 个文件（`scripts/prelease_publish.py` 的搬移与尾条件、`tests/test_prelease_refusal_before_commit.py` 的新增见证用例与既有序 pin 前移），测试节点数 5→6（新增的是一条见证用例，不是补跑一笔旧账）。**RED 是真的红，不是变异体**：先只改测试（新增 `test_ledger_violation_refuses_before_the_first_artifact_write`、把既有的源码顺序 pin 从「提交块之前」前移到「0g 的 `stamp_run_tree` 之前」），在**未修改的**发布器上跑 `2 failed, 4 passed in 1.15s`（`RED_EXIT=1`）——一条打印 `refused run already stamped the gate record: ['150004']`（被拒绝的运行确实盖了版本号），另一条打印 `assert 61768 < 57801`（判据在写盘之后）；再改 `scripts/prelease_publish.py`，同一条命令 `6 passed in 1.01s`（`GREEN_EXIT=0`）。相邻回归：整族 `tests/test_prelease_*.py` 16 个模块一次调用 `153 passed in 27.53s`（`FAMILY_EXIT=0`），TL 裁决前在干净 base `1c51b895` 上量的基线是 `152 passed`，+1 就是新增的那条用例。**一处明示的行为变化**：当「账本被改写」与「产物过期 / 被 block」同时成立时，打印顺序会变（今天先打 stale/blocked 摘要再打 ledger 拒绝，修后 ledger 拒绝先打）——这是搬动求值点的必然结果，按 TL 的第 2 条批准条件在台账、提案记录与 `timed_path_proof.json` 三处都写明，不做隐藏；成功路径完全同序。**这次改动不是什么，也要说清**：不是新增检查（谓词、文案、退出码、每个写手的实现全部不变）；不放宽也不收紧任何门槛（`benchmarks/bench_gate.py`、`benchmarks/golden/`、`scripts/run_gate.py`、`docs/RELEASE_STANDARD.md` 逐字节未动）；不碰 logits / tokenizer / KV cache / 阈值 / 线程数 / 负载。坠落半径是**静态可证**的，不是抄上一轮：本轮全部改动文件（authored ∪ publish 重生成共 19 个路径）与门禁计时 tuple（`benchmarks/bench_gate.py`、`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/`）逐条前缀匹配，交集为空数组；`git show --numstat` 只有那两个文件，且断言过没有任何路径落在 `benchmarks/bench_gate.py`、`mini_vllm/`、`scripts/run_gate.py` 上；`git grep -l test_prelease_refusal_before_commit mini_vllm/` 输出为空；`benchmarks/bench_gate.py` 的 sha256 仍是 662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523。注意 `scripts/` 与 `tests/` 从来不在 tuple 里——这不是「本轮运气好」，是 tuple 的写法决定的。为什么前移**不可能改变判断**：被搬动的块只读 `git diff --name-only --diff-filter=MDR -- benchmarks/ledger`，而 0g 的 `stamp_run_tree`、step 1 的 `version_snapshot --latest`、step 2 的注册表写入、step 3/4 的三组渲染没有一处碰 `benchmarks/ledger`；所以答案不变，变的只是「已经写了多少东西」。而每一种可能的实现错误，在新位置都表现为「rc≠0 且零写盘」——比今天的「rc=1 且七处写盘已完成、`published` 块已盖」严格更安全。成功路径由本轮的 M2 真实发布见证（`RC=0`、10 个产物落盘、没有写出被拒绝的 `published` 块）；拒绝路径无法用一次真实发布见证——要触发它就得改写一行只可追加的账本，而那本身被禁止——所以那半边只能由单元测试见证，与本文件既有的手法一致。本轮 TL 亲验、不是自报的数字：`ledger_history_violations(` 全文件只有一个调用点、且在 `stamp_run_tree(args.run_id)` **之前**（生成器逐字符核过，修前 61768 < 57801 的反向断言是 RED 的第二条失败）；两条拒绝文案逐字节存在；尾条件仍是 `if stale or blocked:`、`if stale or blocked or ledger_history:` 不存在；该测试文件 6 个 `def test_` 节点、新增用例名只出现一次、`stamped == []` 与两条源码 pin 都在。worker 自报、本轮只抽查未重跑的数字：lane1 的 28 步 prefill-only 饥饿复现、lane2 的 `clamp_` 写穿探针、lane3 的 3.435e-05 表误差与 40959/40960 行位差、lane4 的 `<= 0` 与 `-1` 别名、lane5 的默认路径 200/200 漏词表洞、lane6 的 60/69 与 37/159 计数、lane7 的 armed 谓词（空报告 True / 3323 字符报告 False）。它们只用于「是否值得开工」的判断，没有一条进台账数字。为什么只批这一条：本轮是**没有性能变量**的轮次，能安全落地的只有「不可能改变任何运行行为」的改动。lane8 是队列里唯一一条「不落地的理由是结构性的、而不是证据不足」的项——上一轮（§7.348 K.1）以「它改的正是本轮要用的发布器」为由推迟，而那条理由对每一轮都成立，等于永远等；真正该看的是失败方向，而它严格更安全。其余 7 条：lane1 需要两种 prefix-cache 模式各跑一次门禁（`scripts/run_gate.py:475` 还硬编码 `--no-prefix-cache`，得先参数化），且 deferred 补丁已不可应用；lane2 的两个生产者今天都发 int32，属潜伏；lane3 落在计时 tuple 里、需要专门 dtype 轮；lane4 是零风险的文档修正，登记为下一个 doc-only 槽位；lane5 的修法要动 3 个文件；lane6 加键后仍零判别力（除非同一个变量里把 A73 指向它）；lane7 是第三个连续的 tests-only 槽位，本轮已经给测试加了一条见证用例，不再叠一条。**A103 仍然只是 WARN**：方向反转仍然只是「可见」而不「拦发布」，`WARN`→`ERROR` 与 A64（`check_evidence.py:6416-6421` 把 `≥/≤` 硬编码在正则里、方向一反转 `compared` 从 5 变 0 就静默跳过）都在 `queue_carried` 里，本轮明确不做——任何「反转现在会让 release 失败」的说法都是错的。perf_index 1.0 是占位、不是实测；本轮没有测量任何时间，台账与本行都不含加速/变慢主张；`b8_tok_s 78.76` 是复述 v011 的基准值，`acc -/12` 是如实写法。`gates/143901/` 在全量套件跑完之后才落树（`tests/test_check_evidence*.py` 的真实归档用例会扫 `benchmarks/results/gates/`，半成品目录会被扫到并让整套变红）。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/143901/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

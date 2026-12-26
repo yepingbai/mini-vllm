@@ -1,0 +1,38 @@
+{
+ "run_id": "191214",
+ "cycle": "191214",
+ "branch": "bench-dev-improved-191214-agent1",
+ "base_sha": "26d3b7c3a7239ca287eddf02a47ca1c390f187fe",
+ "filed": [
+  "191214-p1",
+  "191214-p2",
+  "191214-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "191214-p1",
+  "title": "页面写「每点重复 N 次」时，raw 归档里那个点必须真的躺着 N 份 run",
+  "landed": {
+   "commit": "ae6d4800",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_repeat_counts.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "191214-p2",
+   "reason": "6 个 E_T 都能重算，但与既有「百分比必须能从它概括的数重算」同一读法（S9 吞吐比、§10 分层占比已各有臂）；一轮只做一个变量，留作后续候选"
+  },
+  {
+   "id": "191214-p3",
+   "reason": "10 个点都对，但与已落地的 s1 图读取臂是同一读法（按刻度把顶点读回 CSV），只是换了一张图；同类第二种画法不占名额"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:191214-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T19:14:34+08:00"
+}

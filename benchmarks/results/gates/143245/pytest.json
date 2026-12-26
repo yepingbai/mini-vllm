@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "cycle": "143245",
+ "passed": 4895,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "errors": 0,
+ "raw": "4895 passed, 1 xfailed, 1 warning in 1196.66s (0:19:56)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/143245/prod/full_suite.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+ "head": "ab767ce0b97c3b661a31e9d7e9e470332d78f30e",
+ "run_head": "ab767ce0b97c3b661a31e9d7e9e470332d78f30e",
+ "note": "这一遍在施工工作树上跑：跑前 `git status --porcelain -uall` 只有四个文件的条目（3 个 M + 1 个 ??），四文件的 sha256 与 `git write-tree` 快照记在 `dsh_output/143245/prod/pretest_snapshot.txt`；M1 `ab767ce0b97c3b661a31e9d7e9e470332d78f30e` 就是跑完之后立刻切的，`git show HEAD:<path> | sha256sum` 与跑前快照逐字节相同。基线 133005 是 4884 passed / 1 xfailed，本轮新增 11 条用例、另两个文件只改夹具，所以期望 4895。",
+ "exit_code": 0,
+ "exit_code_source": "日志末行 `FULL_SUITE_EXIT=0`。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "one full run this cycle, on the construction worktree whose bytes became commit ab767ce0b97c3b661a31e9d7e9e470332d78f30e. Before it, the new file was run as a small set: red on the old code (6 failed, 5 passed, each red really writing ledger/999245.json), green after the fix (11 passed), and 145 passed across the eleven ledger test files that carry the rule and its fixtures. No test node failed and then passed with the bytes unchanged."
+ },
+ "doc_reading_tests": null,
+ "doc_reading_tests_note": "沿用前几轮留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮改的是一条分支绑定与它的测试，套件里没有读 runbook 的测试节点。",
+ "created_at": "2026-12-13T15:18:28+08:00",
+ "published": {
+  "final_head": "ab767ce0b97c3b661a31e9d7e9e470332d78f30e",
+  "final_tree": "63217d5444337ff51a76138584defc7aaa1534ed",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-143245-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

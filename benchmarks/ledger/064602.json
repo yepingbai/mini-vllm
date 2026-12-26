@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "064602",
+  "created_at": "2026-12-01T06:59:30+0800",
+  "branch": "prerelease",
+  "proposal_id": "api-server-064602",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:api-server-064602",
+  "tl_signoff": ".orchestrator/tl/064602.json",
+  "decision": "rejected",
+  "reason": "version_snapshot._existing() catalogued a vNNN bundle whose manifest parses but whose directory is missing a declared payload file (metrics.csv deleted): --backfill exited 0, printed the next version, and minted v009 beside the damaged v008, which no gate names and which only rm -rf can clear. Patched it raises BundleError before any write; intact tree still mints the identical v009; suite 766 -> 767 with a 1 failed / 10 passed control.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/064602/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

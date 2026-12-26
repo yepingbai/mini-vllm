@@ -1,0 +1,43 @@
+{
+  "run_id": "030053",
+  "cycle": "030053",
+  "branch": "bench-dev-improved-030053-agent1",
+  "filed_at": "2026-12-23T03:02:03+08:00",
+  "proposals": [
+    {
+      "id": "030053-p1",
+      "lane": "correctness",
+      "title": "提案记录的 branch 必须与它自己那份回执一致",
+      "relation": "gates/<run>/proposals.json.branch == gates/<run>/{no_gate,gate}.json.branch",
+      "measured": {
+        "binds": 158,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true
+    },
+    {
+      "id": "030053-p2",
+      "lane": "correctness",
+      "title": "changed_files 必须是档案里还持有的文件",
+      "relation": "row.changed_files ⊆ 当前树中的文件",
+      "measured": {
+        "binds": 338,
+        "breaks": 9
+      },
+      "read_only": true
+    },
+    {
+      "id": "030053-p3",
+      "lane": "tooling",
+      "title": "决策批准的 landed 提交必须携带它声明的文件",
+      "relation": "git cat-file -e <landed.commit>:<landed.files>",
+      "measured": {
+        "binds": 323,
+        "breaks": 14,
+        "unresolved": 55
+      },
+      "read_only": true
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "051535-definition-shadow",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "a65f34bb",
+ "branch": "bench-dev-improved-051535-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_definition_shadow.py",
+  "README.md",
+  "benchmarks/ledger/051535.json",
+  "benchmarks/results/gates/051535/no_gate.json",
+  "benchmarks/results/gates/051535/pytest.json",
+  "benchmarks/results/gates/051535/proposals_decision.json"
+ ],
+ "cycle": "051535",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A288, which requires each module-level name to be bound once, so a copy-pasted arm definition can no longer retire the original silently while its text still reads as a live rule; no timed path is touched",
+ "one_variable": "definition-shadow",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/051535/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/051535/pytest.json",
+  "baseline": 4125,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A288",
+  "passed": true,
+  "raw": "4139 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

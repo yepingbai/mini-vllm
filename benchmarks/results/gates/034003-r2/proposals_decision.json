@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "034003-r2",
+  "id": "linear-panel-threshold-audit",
+  "note": "文档记录：面板门槛与 prefill 挑行，无 perf 变量改动"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

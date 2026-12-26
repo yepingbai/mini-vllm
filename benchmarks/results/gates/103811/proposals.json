@@ -1,0 +1,32 @@
+{
+  "run_id": "103811",
+  "agent": "agent1",
+  "base_sha": "3343cf253bc49c08bf3123d0e466256475759fa9",
+  "proposals": [
+    {
+      "id": "103811-reader-metrics-values",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a bundle's metrics table must print the numbers its own manifest holds",
+      "why": "metrics.csv prints baseline/candidate/ratio per case while manifest.json holds the same figures at full precision, and no arm compares them, so a table could carry another round's baseline",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_bundle_metrics_table_repeats_its_manifest_numbers.py"
+      ]
+    },
+    {
+      "id": "103811-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "103811-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

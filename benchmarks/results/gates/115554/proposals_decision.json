@@ -1,0 +1,40 @@
+{
+ "approved_proposal": "prompt-verdict-set",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "696f86f4",
+ "branch": "bench-dev-improved-115554-agent1",
+ "changed_files": [
+  "benchmarks/ledger/115554.json",
+  "benchmarks/results/gates/115554/no_gate.json",
+  "benchmarks/results/gates/115554/pytest.json",
+  "benchmarks/results/gates/115554/proposals_decision.json",
+  "docs/SCHEDULED_CYCLE_PROMPT.md"
+ ],
+ "cycle": "115554",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "the governing prompt still advertised a verdict the archive cannot take. Step 9 printed --decision <accepted|rejected|inconclusive>, but an artifact is parsed only for passed/rejected (check_evidence.py:269-270, B1-verdict at :279) and a row carrying inconclusive against a rejected artifact is the permanent A52 advisory RELEASE_STANDARD §6.1 counts in three rows; record_ledger.py:326 keeps the word only to restate history. The flag is gone from the printed command and a parenthetical names the two costs and points at the noise rule in TEAM_PROTOCOL §6. Doc-only; no engine, script, test, threshold, golden or 评测口径 touched. One further gap was measured and deliberately left for its own round: CYCLE_RUNBOOK §7 never mentions record_ledger.py at all, and prelease_publish refuses with 'no ledger file ... refusing to publish' when the row is absent, so the runbook's own P7 starts one step too late -- that is a separate variable.",
+ "one_variable": "prompt-verdict-set",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/115554/proposals.json"
+ },
+ "reason": "accepted doc repair, no perf variable: docs/SCHEDULED_CYCLE_PROMPT.md:30 no longer offers `inconclusive` as a --decision value, and the new parenthetical says why -- the artifact verb table is passed/rejected (scripts/check_evidence.py:269-270 parses it, :279 raises B1-verdict), the row-side word leaves a permanent A52-ledger-artifact-decision advisory (RELEASE_STANDARD §6.1's three rows), and record_ledger.py:326 still accepts it only so old rows can be restated. This closes the loop opened by 101846 (TEAM_PROTOCOL §6) and 113728 (§10's template): the prompt, the protocol and the standard now print the same two verbs. Nothing measured: the diff touches one markdown file, perf_index stays 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/115554/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on 113728's tree (identical to this cycle's base except this round's markdown edit, which no test reads): 4489 passed, 1 warning; re-run after the merge to confirm",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 696f86f4..HEAD lists only docs/SCHEDULED_CYCLE_PROMPT.md, the ledger row and this gate directory: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true
+}

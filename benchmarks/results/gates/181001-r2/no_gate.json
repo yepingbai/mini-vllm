@@ -1,0 +1,57 @@
+{
+  "approved_proposal": "The frozen release bundle names the conditions it measured (checkpoint, threads), not the writer's literal",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "fa857b9",
+  "branch": "bench-dev-improved-181001-r2-agent1",
+  "changed_files": [
+    "scripts/version_snapshot.py",
+    "scripts/check_evidence.py",
+    "tests/test_version_snapshot_contract.py",
+    "benchmarks/results/gates/181001-r2/proposals_decision.json",
+    "benchmarks/results/gates/181001-r2/pytest.json",
+    "benchmarks/results/gates/181001-r2/no_gate.json",
+    ".orchestrator/proposals/181001-r2/",
+    "benchmarks/ledger/181001-r2.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "181001-r2",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: what the bundle says it measured. manifest.contract was the literal {model: Qwen3-0.6B, dtype: float32, device: cpu, threads: 8}, written by version_snapshot and read by nothing -- not the row it sits beside, not check_evidence, not the registry, not the trend. It is the release's statement of the conditions under which every ratio in the immutable bundle was produced, so a gate pointed at another checkpoint, or run with another thread count, would freeze a bundle naming conditions it never used, with no witness on disk to contradict it. This is the same shape as the five fields the previous cycles fixed, and it is the last copied field the row can still re-derive: provenance.argv names the --model the gate was given and config.threads the thread count. _contract(cycle) now copies the model basename and the thread count when the row records them, keeping the literal as the fallback because the seven v001-v007 bundles predate provenance and config entirely. _a13_contract(row) re-derives the same two and reports a bundle whose contract disagrees, skipping rows that record neither. dtype and device are recorded nowhere in the archive and stay writer constants, stated as such in both places rather than dressed up as verified. Measured: the four rows that record both (v008 172002, v009 082254, v010 091641, v011 033005) all say Qwen3-0.6B and 8 threads and agree with their frozen contracts, and the seven legacy bundles are skipped, so no archived bundle is rewritten and check_evidence stays RESULT: PASS. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether the frozen bundle's contract -- the checkpoint and thread count every ratio in it was produced under -- is copied from the row and re-read by A13, or a literal only the writer believes -- ten tests, no measurement.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "181001-contract",
+    "approved_round": "release-safety",
+    "filed": [
+      "181001-contract"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/181001-r2/proposals_decision.json"
+  },
+  "reason": "The immutable bundle stated the conditions it measured as a writer literal that no checker read, so a release could report a speedup without anything establishing which checkpoint or thread count produced it. The row already records both halves; the writer copies them and A13 verifies them, skipping the seven pre-provenance bundles, so nothing frozen moves and the archive still passes. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/181001-r2/pytest.json",
+    "baseline": 1367,
+    "delta": 10,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-181001-r2-agent1 with the row-sourced contract in place (1377 = 1367 baseline + 10 new tests).",
+    "passed": 1377,
+    "raw": "1377 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only scripts/version_snapshot.py, scripts/check_evidence.py and tests/test_version_snapshot_contract.py, committed at bc002ae; git status --porcelain otherwise shows only benchmarks/results/gates/181001-r2/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

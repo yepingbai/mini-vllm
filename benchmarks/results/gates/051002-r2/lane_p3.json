@@ -1,0 +1,32 @@
+{
+  "id": "051002-y3",
+  "lane": "Linear / 量化禁区（fp32 逐 token bit-exact）",
+  "hypothesis": "prefill（rows 大）路径上存在一个「只改 b8 之外 case、且逐 token bit-exact」的 matmul 侧改动值得立项。已在代码层逐条证伪：prefill 既没有 padding 浪费可删，也没有随 rows 变化的 P 选择可调；所有候选都是 FLOP-neutral（面板切分 / M 分块 / 改 P）或已经是 0 浪费（head 已只算每序列最后一个 token）。",
+  "single_variable": "无可立项的单变量。三个被点名的候选中，两个是「不存在」（padding 浪费、P 随 rows 走），一个是「已实现」（head prefill 只算 last token）：（a）_panel_plan 是纯权重函数，与 rows 无关（linear.py:50-65），rows 门控在调用侧 linear.py:99 的 0 < x.size(0) <= _BMM_PANELS（=8，linear.py:32）；rows>8 直接落 linear.py:127 的 F.linear，无 panel、无 pad。（b）padding 只有一处，linear.py:121-125 的 rows==1 -> expand(2)，prefill 永不进入，故 prefill 的 qkv [4096,1024] / gate_up [6144,1024] padding 浪费 = 0 行 = 0 FLOP = 0 ms。（c）LM head prefill 已在 embed_head.py:66-70 用 cu_seqlens_q[1:]-1 收成 M=num_prefill_seqs，非 last token 的 [vocab,hidden] GEMM 早已不付。",
+  "files": [
+    "mini_vllm/layers/linear.py:32（_BMM_PANELS = 8）",
+    "mini_vllm/layers/linear.py:50-65（_panel_plan 只读 weight/bias，签名里没有 rows；n_panels 仅由 numel 与 size(0)%8 决定）",
+    "mini_vllm/layers/linear.py:99（rows 门控 0 < x.size(0) <= _BMM_PANELS；rows 大即整段跳过）",
+    "mini_vllm/layers/linear.py:116-120（panel bmm 仅在 rows<=8 内做，P 与 rows 解耦，这正是 step-invariance 的来源，不应改）",
+    "mini_vllm/layers/linear.py:121-127（唯一 padding 分支 rows==1；prefill 走 127 行 F.linear，零 pad）",
+    "mini_vllm/layers/embed_head.py:66-70（prefill head M = num_prefill_seqs，last_indices 已收窄）",
+    "mini_vllm/layers/embed_head.py:72（head 复用 _linear，因此 prefill B<=8 时 head 本来就吃 panel bmm，B>8 才落 F.linear）",
+    "docs/RELEASE_STANDARD.md:108（默认 fp32 greedy 路径必须逐 token 相同）"
+  ],
+  "expected_effect": "0（无实现）。定量推理：现行 prefill 锚点 876.6 ms（CLOSED_DOORS.md:227-234 归一锚点）。门禁判据要求 b1·b8·prefill >= 1.03^3 = 1.0927（CLOSED_DOORS.md:23 的同一算术），因此一条**只动 prefill** 的杠杆必须单独给出 prefill 比值 >= 1.0927，即至少省下 876.6*(1-1/1.0927) = 74.4 ms 的 prefill 时间。而 prefill 里全部 non-GEMM elementwise 也只有 77.7 ms，且那是 ~15 个必做算子（CLOSED_DOORS.md:21）。本 lane 的候选全是 FLOP-neutral：面板切分、M 分块、改 P 一个 FLOP 都不省，padding 浪费经上面核对应为 0 ms，head 的「少算非 last token」已在树里。故 prefill-only matmul 改动的可省时间是 0 ms 量级，距 74.4 ms 差两个数量级。",
+  "ceiling_estimate": "prefill-only matmul 侧改动 ceiling ≈ 1.000（比值）；即使把「matmul 时间全额归零」这种物理不可实现的假设拿来当上界，也只能落在 1.09 这条线上而需要 1.0927，且 panel/M-split 连 FLOP 都不减。逐项上界：(a) P 随 rows 走 —— 上界 0，因为 rows>8 时根本不进 panel 分支（linear.py:99），改 P 的语义等价于「让 rows>8 也用 bmm」，而 M=512 prefill 的 sgemm 已在高 M 有效区（b8 M=8 已达平台 93-104%，M 增大只会更接近平台），无 8.5% 可捡；(b) qkv/gate_up padding 浪费 —— 上界精确为 0 行 0 FLOP（prefill 无 pad 代码路径）；(c) head —— 非 last token 的 logits 早已不计算（embed_head.py:66-70），残留为 0；B>8 时 head 的 622 MB 权重读是带宽项（_LARGE_WEIGHT_ELEMS 路径，linear.py:41-46）而非 matmul 效率项，改 panel 数只改带宽、不改 FLOP，属已闭合的 body bmm 同族结论。",
+  "risk": "低（本提案不落地任何代码）。若强行立项，风险为：把 panel 分支的 rows 门控从 8 放宽到 prefill 区间会在 M 大时把一次 sgemm 拆成多次 bmm，实测方向是变慢（linear.py:88-94 已记录 panel 在 M=8 才与 plain 持平/略优，且 head 面板本身有 4.29e-06 的非逐位 maxdiff —— 逐 token 相同但非逐位相同，放宽使用面会扩大这个非逐位面，徒增复核成本）。",
+  "test_plan": "不立项，故不新增测试。若后续有人重开，最小证伪链为：(1) 静态断言 prefill 路径无 pad —— 在 _linear 加读计数，确认 rows>8 时 linear.py:121 分支 0 次命中、线性层输入行数 == num_tokens（不增不减）；(2) 定量 —— 对 [512,1024]x[6144,1024] 与 [512,1024]x[4096,1024] 做 plain F.linear 与「按 M 切 8 行块 bmm」的交错 min-of-9，若比值 < 1.005 直接关；(3) 若仍想试 head，只改 B>8 的 prefill-B 区间并跑 probe_bit_exactness + 12/12 exact/token_agreement 1.0000；(4) 任何结论必须过 perf_index 三 case，prefill-only 需 >= 1.0927。",
+  "evidence": [
+    "代码：mini_vllm/layers/linear.py:50-65 —— _panel_plan(weight, bias) 的入参里没有 rows，P 只由 numel>=64M 与 size(0)%8/4 决定；所以「P 的选择是否随 rows 走」的答案是：不随，且这是刻意的 step-invariance（注释 linear.py:101-105 说明 plan 只依赖权重、按 data_ptr 缓存）。",
+    "代码：mini_vllm/layers/linear.py:99 —— rows 门控 0 < x.size(0) <= _BMM_PANELS(8)；rows 大时整段 panel 逻辑被跳过，走 linear.py:127。",
+    "代码：mini_vllm/layers/linear.py:121-125 —— 全仓唯一的 rows 方向 padding（rows==1 -> expand(2)），prefill 不可能命中；因此 prefill 的 qkv/gate_up 没有 padding 浪费（0 行）。",
+    "代码：mini_vllm/layers/embed_head.py:66-70 —— prefill 时 LM head 的 M 被 cu_seqlens_q[1:]-1 收成 num_prefill_seqs（不是 num_tokens），非 last token 的 [151936,1024] GEMM 已不付；embed_head.py:72 复用 _linear，故 prefill B<=8 本来就走 panel bmm。",
+    "文档：docs/RELEASE_STANDARD.md:108 —— 「默认 fp32 greedy 路径必须逐 token 相同」，本 lane 的判据；面板切分只保证逐 token 相同（head 实测 maxdiff 4.29e-06），不是逐位，放宽使用面只会扩大非逐位面。",
+    "文档：docs/CLOSED_DOORS.md:21 —— prefill 非 GEMM elementwise 全删上界 1.0314、elementwise+KV 全删 1.0445，且明确「不是单一变量」；prefill 里可删的逐元素预算总共 77.7 ms。",
+    "文档：docs/CLOSED_DOORS.md:23 —— 门禁算术 b1·b8·prefill >= 1.03^3 = 1.0927，故 prefill-only 杠杆需单独 >= 1.0927（省 74.4 ms / 876.6 ms）。",
+    "文档：docs/CLOSED_DOORS.md:227-234 —— 现行 prefill 锚点 876.6 ms（归一化后），本提案的分母。",
+    "已闭合旁证（本 lane 交给我的既有结论）：body 权重 bmm 的 B 操作数物理连续上界 1.0063、head 上界 1.0147、b8 GEMM 已达 M=8 sgemm 平台 93-104% —— 三点都指向 prefill 的 matmul 已在平台区，没有 >1.09 的余量。"
+  ],
+  "verdict": "closed：prefill（rows 大）路径上不存在「只改 b8 之外 case、且逐 token bit-exact」的 matmul 侧可立项改动。三条点名路径全部闭合在代码层，不是「数字差一点」：(1) _panel_plan 不接收 rows，P 与 rows 解耦（linear.py:50-65），rows>8 根本不进 panel 分支（linear.py:99）；(2) prefill 无任何 padding —— 唯一 pad 分支是 rows==1（linear.py:121-125），故 qkv/gate_up 的 padding 浪费精确为 0 行 0 FLOP；(3) LM head 在 prefill 的 M = num_prefill_seqs 且只取 last token（embed_head.py:66-70），能省的「非 last token logits」已经省掉，残留 0。定量上，prefill-only 杠杆要单独 >= 1.0927（省 74.4 ms/876.6 ms），而本 lane 全部候选 FLOP-neutral 或 0 浪费，可省时间 0 ms 量级；再叠加 b8 已在 sgemm 平台 93-104%，prefill 高 M 只会更接近平台。若重开需先出现一个 prefill 里真实存在的整块浪费（例如将来引入 CUDA-graph 式 token padding），届时再按 test_plan 的 M 分块 A/B 重新量化。"
+}

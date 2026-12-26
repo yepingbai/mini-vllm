@@ -1,0 +1,26 @@
+{
+ "kind": "no_gate",
+ "run_id": "142922",
+ "decision": "rejected",
+ "perf_index": null,
+ "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+ "one_variable": "a forty-eighth reader arm: a pytest artifact must be commanded against the scope file it names, whose stem carries its own run id. No timed file is read or written.",
+ "timed_path_untouched": true,
+ "cases": {},
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "candidates_measured_and_refused": [
+  "the decision file partitioning the proposal file (59 of 370; 311 never enumerate the rejected proposals)",
+  "the approved id being one of the proposal ids (8 of 368 are in no proposal file)",
+  "the landed file list repeating the approved proposal's files (1 of 24 differs, and 035303 legitimately narrowed)",
+  "a row that does not tick G2_accuracy carrying no accuracy result (8 of 1434 rows do)"
+ ]
+}

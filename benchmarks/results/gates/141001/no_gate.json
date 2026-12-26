@@ -1,0 +1,48 @@
+{
+ "cycle": "141001",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-141001-agent1",
+ "base_sha": "898d9e6",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a gate's kept samples must come from the raw run it archived",
+ "one_variable": "whether every sample a gate keeps in comparison.json's metrics block appears in the raw.json run archived beside it -- as a multiset, so a duplicated value needs two raw samples; 65 comparisons and 6240 kept values, 7 tests covering a vector drawn from its raw run, a primary value the run never measured, a TTFT value the run never measured, a value kept twice, the prefill out_tok_s fallback, a comparison with no raw file and a missing gates directory, no measurement",
+ "reason": "whether every sample a gate keeps in comparison.json's metrics block appears in the raw.json run archived beside it -- as a multiset, so a duplicated value needs two raw samples; 65 comparisons and 6240 kept values, 7 tests covering a vector drawn from its raw run, a primary value the run never measured, a TTFT value the run never measured, a value kept twice, the prefill out_tok_s fallback, a comparison with no raw file and a missing gates directory, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "141001-surviving-samples"
+  ],
+  "approved": "141001-surviving-samples",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/141001/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_surviving_samples.py",
+  "benchmarks/results/gates/141001/proposals_decision.json",
+  "benchmarks/results/gates/141001/pytest.json",
+  "benchmarks/results/gates/141001/no_gate.json",
+  ".orchestrator/proposals/141001/",
+  "benchmarks/ledger/141001.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/141001/pytest.json",
+  "baseline": 1771,
+  "passed": 1778,
+  "failed": 0,
+  "delta": 7,
+  "raw": "1778 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-141001-agent1 with the surviving-samples arm in place (1778 = 1771 baseline + 7 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "release-safety lane: raw.json is the only unprocessed measurement the archive keeps and nothing read it; 6240 kept samples now trace back to it, 0 missing."
+}

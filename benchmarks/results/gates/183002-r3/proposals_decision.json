@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "183002-r3",
+  "id": "engine-dataclass-field-surface",
+  "note": "w1 独批：65 字段 80% 有默认值，Config 16 字段中 5 个从未被调用方按名字设置，唯一构造点是静默过滤透传"
+ },
+ "filed": [
+  "engine-dataclass-field-surface",
+  "engine-dataclass-field-surface-w2",
+  "engine-dataclass-field-surface-w3",
+  "engine-dataclass-field-surface-w4",
+  "engine-dataclass-field-surface-w5",
+  "engine-dataclass-field-surface-w6",
+  "engine-dataclass-field-surface-w7",
+  "engine-dataclass-field-surface-w8"
+ ],
+ "record": "benchmarks/results/gates/183002-r3/proposals.json",
+ "refuted": [
+  "engine-dataclass-field-surface-w2",
+  "engine-dataclass-field-surface-w3",
+  "engine-dataclass-field-surface-w4",
+  "engine-dataclass-field-surface-w5",
+  "engine-dataclass-field-surface-w6",
+  "engine-dataclass-field-surface-w7",
+  "engine-dataclass-field-surface-w8"
+ ]
+}

@@ -1,0 +1,88 @@
+{
+ "schema_version": 1,
+ "cycle": "041554",
+ "run_id": "041554",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-041554-agent1",
+ "base_sha": "4817986dceaaba1b157bed4ac36b1a8009b7b9c2",
+ "lane_count": 8,
+ "filed": [
+  "041554-p1",
+  "041554-p2",
+  "041554-p3",
+  "041554-p4",
+  "041554-p5",
+  "041554-p6",
+  "041554-p7",
+  "041554-p8"
+ ],
+ "approval": "APPROVED:041554-p7",
+ "approved": {
+  "id": "041554-p7",
+  "approval": "APPROVED:041554-p7",
+  "what": "plan_kv_mirror (mini_vllm/engine/model_runner.py:417-484) mutates live state inside its per-sequence loop: _mirror_row_of[seq] and _mirror_row_seq[row] are written when a row is taken (:468-470), _mirror_last_use[row] is stamped (:474), and _mirror_step is advanced (:449), while _mirror_filled is a local copy committed only at :476. A sequence that fails after a sibling already succeeded -- end > stride (:462), no free row (:467), or a row that cannot be rebuilt (:472) -- therefore returns with the prefix's bindings and last-use stamps kept, its filled values discarded, and the step counter advanced with no rollback. The runner is left claiming a row is bound to a sequence whose filled length is stale (always 0, because _take_mirror_row zeroes it), which forces _rebuild_mirror_row on every later step of that sequence and, on the preemption/recompute path, can suppress a rebuild the row actually needs. The fix is reserve-then-commit: stage row_of/row_seq/filled/last_use in local shadows, let _take_mirror_row evict on the shadows too (eviction is a second mutation the shadow-only reading misses), stamp last_use with step = _mirror_step + 1, and commit all five fields plus _mirror_plan in one place at the end. Every bail-out then leaves the runner byte-identical to how it was found, and the success path is unchanged: same plan, same rows, same filled values, same stamps.",
+  "reachability": "Demonstrated on a detached worktree of the pre-patch commit: two of the three new cases fail (2 failed, 1 passed in 0.54s). Case A builds the :472 bail directly -- a sequence with num_cached_tokens=8 and an empty block_table takes a row and then fails the rebuild -- and today leaves _mirror_row_of={0: 0}, _mirror_row_seq=[seq, None] and _mirror_step=1 behind; Case B shows the same for a successful prefix followed by a failing sibling. The production path that turns this into a wrong read is preemption/recompute: a stale non-zero _mirror_filled[row] can equal the new start and suppress a mandatory rebuild, while plain prefill/decode always repairs itself through filled==0.",
+  "why": "TL checked all eight self-reported perf_index_max. p1 scheduling 1.0040 (persistent per-batch staging buffers; the whole host tail is 0.3687 ms of a 101.57 ms b8 step, 0.513 ms of 63.45 ms b1, 0.2638 ms of 877 ms prefill), p2 attention 1.0175 (contiguous [1,H,L,D] SDPA operands: 1.94 ms/layer measured on the prefill_512 geometry, 54.3 ms gross, ~44.5 ms net of the copy bill, and prefill-only so the index is 1.0175), p3 linear/prefill 1.0072 (the bmm copy-free reformulation was measured slower everywhere, LM head 18-20 ms -> 50-52 ms, because the bmm supplies the 8-way parallelism), p4 memory (<=1.005, inside the A/A null band), p5 sampling 1.002675 (whole greedy surface 0.271 ms/step including the 0.224 ms argmax over 8x151936 fp32; the 34.5 us figure was only the host glue, corrected upward by this lane), p6/p7/p8 perf-neutral. A single-case win needs 1.03^3 = 1.092727; the highest honest candidate is p2's 1.0175, so per the appendix no gate is burned. Of the three perf-neutral lanes, p7 is chosen: it is a real state-corruption invariant with a deterministic model-free repro, it was the head of the queued list, and its edit is one function. p6 (A183/A184 doc reads still catch only OSError, a genuine fail-open) and p8 (README 5219 -> 5238 and 502/5,219 -> 506/5,238) stay queued with their evidence. p5 also produced the next correctness item with a live probe: for an all-greedy batch sampler.py:167 argmaxes raw logits, so [[0.0, nan, 3.0, inf, -inf, 1.0]] returns 1 where the finite max is 2, because every finiteness guard sits on the temperature>0 branch and scrubs probs, not logits.",
+  "landed": {
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "tests/test_kv_mirror_plan_atomic.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "041554-p1",
+   "perf_index_max": 1.004,
+   "filed_perf_index_max": 1.004,
+   "why": "Measured per-step host assembly: b1 0.513 ms of 63.4453 ms (gates/130009: schedule 0.0091 + postprocess 0.0132 + prepare_decode 0.0840 + prepare_sample 0.0346 + sampler+tolist 0.3645 + reset_context 0.0080), b8 0.3687 ms of 104.81 ms (gates/073056 lane A; gates/100015 splits it as plan_kv_mirror 31 + prepare_decode 150 + prepare_sample/seeds/bans 86 + schedule/postprocess 63 us = 330 us on a 100.7 ms step), prefill_512 0.2638 ms of 877 ms (gates/102416). Normalised on the frozen denominators (b1 15.7616 tok/s -> 63.4453 ms/step; b8 78.7643590802359 tok/s -> 120 decode tokens / 1.5235317 s = 15 steps of 101.5688 ms), deleting 100% of that work gives r_b1 = 63.4453/(63.4453-0.504) = 1.00815, r_b8 = 101.5688/(101.5688-0.3687) = 1.003643, r_pre = 877/(877-0.2638) = 1.000301, so perf_index = (1.00815 * 1.003643 * 1.000301)^(1/3) = 1.00403. That is an UPPER bound that assumes the whole measured tail (including the sampler's 0.3645 ms argmax, which is not this lane's variable and cannot be removed) disappears; the honest single-variable reading uses only the model_runner assembly share (b1 0.2285 ms, b8 0.3687 ms, gates/073056) and lands at (1.00362*1.003643*1.000301)^(1/3) = 1.00252, matching the recorded gates/073056 lane-A bound index <= 1.00226 and gates/133419's b1_host_tail_index 1.004306. Case it lands on: b1 is the biggest contributor at 1.008. The single-case bar needs 1.092727, and 1.0927 on b8 alone means returning 8.6 ms of 101.5 ms -- 23x this lane's entire surface; even the physically impossible 1.052 deletion ceiling recorded for the mirror (18.17 ms of gather+store, cd#1) is larger than everything scheduling owns."
+  },
+  {
+   "id": "041554-p2",
+   "perf_index_max": 1.0175,
+   "filed_perf_index_max": 1.0175,
+   "why": "Measured this round in one 8-thread process, 3 reps, ~1 s total (not a benchmark): prefill shape 1x16x512x128 / 1x8x512x128 fp32, is_causal=True, enable_gqa=True -> engine-layout strided views 7.05 ms/layer vs contiguous 5.11 ms/layer, delta 1.94 ms/layer; 28 layers = 54.32 ms of a 877 ms prefill case. Copy cost for the same tensors is 8.39 MB touched (write+read 16.8 MB) at the recorded 46.9 GB/s b1 stream roof (044001) = 0.36 ms/layer, so net 28 x (1.94-0.35) = 44.5 ms and r_pre = 877/(877-44.5) = 1.0535. perf_index is the geometric mean of three ratios and this variable moves exactly one of them: index = 1.0535^(1/3) = 1.0175. Absolute ceiling with the copies free (physically impossible): 877/(877-54.32) = 1.0660 -> index 1.0215. On the last recorded prefill absolute (903.68 ms, 225740) the same arithmetic gives r 1.0520 -> index 1.0170. The single-case bar is 1.092727 = 1.03^3: it needs 877 x (1 - 1/1.092727) = 74.4 ms from prefill alone, i.e. 137% of the entire measured layout penalty and 34% more than the physically impossible free-copy bound, and no legal prefill attention variant reaches it -- deleting 100% of prefill SDPA is 11.29-17% of the case (104154 census, re-confirmed by my 5.11-7.05 ms/layer probe) but is not value-preserving. b1/b8 give nothing, so index cannot exceed ~1.0215 no matter what this lever does."
+  },
+  {
+   "id": "041554-p3",
+   "perf_index_max": 0.0,
+   "filed_perf_index_max": 0.0,
+   "why": "perf_index is the geometric mean of the three case ratios (scripts/check_evidence.py:96 A11_CASES=(decode_b1,decode_b8,prefill_512), :548 _a11_replay -> (r_b1*r_b8*r_pre)**(1/3)); bar 1.03 therefore needs a single-case ratio of 1.0927, i.e. -8.48% wall on that case = 8.6 ms of 101.5 ms on b8 or 74 ms of 877 ms on prefill. The copy is 1.8-2.15 ms of the b8 step (2.0-2.2%), ~4x short, and removing it also leaves b1 (rows==1 reshape is already a view) and prefill (M=512 > _BMM_PANELS=8, falls through to plain F.linear at linear.py:129) untouched. Upper bound on the whole lever: (1*1.0216*1)^(1/3)=1.0072, which is also below the A/A null half-width ~0.0298 quoted in brief_170725 (unmeasurable). Note the panel GEMMs themselves are already at the memory ceiling (qkv [4096,1024] at M=8 with 8 panels: 16.8 MB in 0.326 ms = 51.5 GB/s; the 622 MB head at 4 panels = 20.4 ms = 30.5 GB/s), so no GEMM-shape retune is left either; prefill panelisation was already measured and rejected (row 124848, 1.01382)."
+  },
+  {
+   "id": "041554-p4",
+   "perf_index_max": 1.005,
+   "filed_perf_index_max": 1.005,
+   "why": "Two independent caps, both far under the 1.092727 a single case needs (scripts/run_gate.py:418 computes perf_index = (r_b1*r_b8*r_pre)**(1/3), so a lone case must gain 1.03**3 = 1.092727). (1) Traffic cap: b8 = 78.7643590802359 decode_tok_s = 120 decode tokens / 1.5234 s decode wall = 15 ITLs x 101.56 ms/step, and the step is weight-streaming bound at fp32 Qwen3-0.6B (~2.38 GB of weights + ~0.62 GB tied LM head already inside that figure); the whole mirrored KV read for that step is 8 seqs x 144 positions x (229376/160 = 1433.6 B/token) = 1.65 MB and the mirror write is 8 x 1433.6 = 11.5 kB, i.e. 1.66 MB out of ~3.0 GB per step = 0.055%. Deleting 100% of this lane's per-step memory traffic buys 0.055%, not 9.27%; the ~13 ms/step that separates b8's 101.56 ms from b1's implied 36 GB/s streaming rate is skinny-GEMM/SDPA shape efficiency, which is not residency, not allocator, and not in this lane. (2) Window cap: as shown in expected_effect, the one residency lever that does exist (first-touch faults) is structurally outside the b8 decode window, so its worst-case whole-lane ceiling is the prefill_512 arm above, ~1.010 at the most generous reading, and I refuse to book a fault-rate estimate that generous. The honest number is <=1.005, and the A/A calibration says even that is unmeasurable: benchmarks/results/gates/aa_calibration/summary.json records same-commit draws with envelope 0.9695..1.0290 and a per-case b8 ratio swinging 0.9013..1.0541, so a 1.005 effect is one fifth of the b8 null band and cannot be separated from harness noise by any number of rounds this cycle allows. There is no single variable in model_runner.py / block_manager.py / the mirror rows whose complete removal reaches even 1/100 of the required 8.6 ms/step."
+  },
+  {
+   "id": "041554-p5",
+   "perf_index_max": 1.002675,
+   "filed_perf_index_max": 1.002675,
+   "why": "REFUTE (partial). Frozen b8 baseline 78.7643590802359 tok/s over 8 rows => 8/78.7643590802359 = 101.568782 ms/step. Bar = 1.03^3 = 1.092727, i.e. shed 101.5688*(1-1/1.092727) = 8.6190 ms/step. (a) The 34.5 us figure is real but is HOST GLUE ONLY: gates/025057 lane p5 decomposes it as 26.8 us for the four sampling-param tensor builds + the greedy(all()) predicate, plus 4.6/7.7 us of identity guards; 34.5 us / 101.5688 ms = 0.03397% and its own deletion bound is 1.000340 -- confirmed as stated, and still 274x short of 1.092727. (b) The same lane omits the one op that dominates: sampler.py:167 argmax over 8x151,936 fp32 (4.86 MB). Archived gate-path micro-measurement (cycle 1238, l5): Sampler.forward 0.2241 ms vs argmax alone 0.2244 ms -- i.e. ~0.224 ms, not 34.5 us. Reproduced on this quiet host (loadavg 3.25, torch 2.15.0+cpu, 8 threads): all-greedy Sampler.forward b8 median 237.4 us (min 221.7), b8 argmax median 263.5 us (min 244.7), while sum(-1) is 33.3 us and clone 26.5 us -- so this is torch's index-tracking reduction, not memory bandwidth (b1 argmax 244.2 us vs sum 15.5 us). Whole surface = 34.5 us glue + ~237 us argmax = ~0.271 ms = 0.2668% of the step => perf_index_max = 101.5688/(101.5688-0.271) = 1.002675 (range 1.0022-1.0029 across the archived 0.2241 and reproduced 0.237-0.264 numbers). Every plausible single variable here (drop the bool(greedy.all()) sync, narrow the argmax to token_id_upper_bound, hoist param tensors) is a fraction of that 0.27 ms and caps at <= 1.0027, 34x below the bar; the constraining arithmetic is unchanged from 040656-p5, only the magnitude of an impossible-to-fully-delete term was understated."
+  },
+  {
+   "id": "041554-p6",
+   "perf_index_max": 1.0,
+   "filed_perf_index_max": 1.0,
+   "why": "audit-tooling lane: no throughput claim, index capped at 1.0 by construction"
+  },
+  {
+   "id": "041554-p8",
+   "perf_index_max": 1.0,
+   "filed_perf_index_max": 1.0,
+   "why": "docs lane, no throughput claim"
+  }
+ ],
+ "gate_burned": false,
+ "gate_burned_reason": "every throughput lane prices under the single-case bar: the highest honest candidate is p2's 1.0175 (prefill-only contiguous SDPA operands, and part of its 44.5 ms net is copy cost that cannot be removed), next p3 1.0072 and p1 1.0040; a single-case win needs 1.03^3 = 1.092727, and the appendix forbids burning a gate whose own ceiling is under the bar. The approved proposal is a correctness fix: no engine timing path is claimed to move, and no gate is burned.",
+ "one_variable": "`mini_vllm/engine/model_runner.py` 的 `plan_kv_mirror` 从「边遍历边写活状态」改成 「影子字段 + 末尾一次提交」（reserve-then-commit）：`_take_mirror_row` 的驱逐也走影子，`step = _mirror_step + 1` 只在成功末尾落盘；三个提前 return 全部变成真 no-op。",
+ "timebox": {
+  "lock_acquired": "2026-12-16T20:15:54Z",
+  "deadline": "2026-12-16T20:21:54Z",
+  "construction_commit": "2026-12-16T20:19:38Z",
+  "overrun_s": -136,
+  "outcome": "inside the box: the atomic-commit rewrite and its three-case test were committed 136 s before the T+6min deadline, so this round is rejected (no gate burned), not timeout. The red was re-measured afterwards on a detached worktree of the pre-patch commit (2 failed, 1 passed), which is exact because the worktree is built from the recorded parent sha."
+ },
+ "record": "benchmarks/results/gates/041554/proposals_decision.json"
+}

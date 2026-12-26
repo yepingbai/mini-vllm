@@ -1,0 +1,41 @@
+{
+  "run_id": "154001",
+  "cycle": "154001",
+  "base_sha": "b5f449a",
+  "branch": "bench-dev-improved-154001-agent1",
+  "lane_count": 3,
+  "filed": [
+    "154001-rel",
+    "154001-test",
+    "154001-compat"
+  ],
+  "filed_note": "Three lanes against the top carried item from 153003: the r150001 publish guard can be defeated permanently by a gate directory that still holds in_flight.json. 154001-rel produced the exact patch spec and the failure matrix, 154001-test mapped which existing fixtures the change would flip and which new tests it needs, 154001-compat measured the blast radius on the live archive. Performance lanes were not filed again: they were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate, so re-deriving them would spend the timebox to reproduce 152040.",
+  "approved": {
+    "id": "154001-rel",
+    "kind": "release-safety",
+    "single_variable": "does the publish guard skip a gate directory only while its in_flight.json declares a gate that is running now, instead of skipping it for as long as the file exists",
+    "tl_approval": "approved as the cycle's single construction; it is the fix 153003-inflight specced, verified against the current source by 154001-rel and made safe by 154001-test's fixture audit.",
+    "why": "run_gate.py writes in_flight.json first (:173) and clears it in a finally that runs only after comparison.json lands (:777, :794-795). A runner killed in between leaves a directory that holds a finished gate record the ledger never heard of, and prelease_publish.py:446-447 skipped it because the marker merely existed -- with no age bound anywhere, so the hole was permanent, not 1800 s. That is precisely the evidence the guard exists to refuse, and it was the one crash state the guard could never see again. check_evidence.py already classifies the same marker correctly (dead same-host pid proves death, min(ttl_s, 7200) bounds the positive side); the guard was the only reader still asking whether a file exists.",
+    "landed": {
+      "commit": "6d7bf7e",
+      "files": [
+        "scripts/prelease_publish.py",
+        "tests/test_prelease_unrecorded_gate_dir.py"
+      ],
+      "predicate": "gate_in_flight(path): the marker parses as a JSON object, carries created_at (run_gate always stamps it), and check_evidence.in_flight_state(path)[0] == 'live'. Only then is the directory skipped; dead, corrupt, unstamped or aged-out markers fall through to the existing record test and the ledger test.",
+      "why_created_at_is_required": "in_flight_state degrades an unparseable payload to mtime-live on purpose, because a scan must never die on an artifact it classifies. Reused verbatim here that default would let a crash-truncated marker suppress the refusal for up to 1800 s (and a marker carried in by git checkout looks fresh forever). run_gate always writes created_at, so a payload without one is not evidence of a running gate.",
+      "import": "from scripts import check_evidence -- one-way: check_evidence.py:43 imports stdlib only, so there is no cycle, and prelease_publish already imports two sibling modules the same way.",
+      "tests_added": 5,
+      "tests_changed": 1
+    },
+    "scope_decision": "The hole has a second half: prelease_publish.py:449 also continues when a directory holds none of comparison.json|gate.json|no_gate.json, so a gate that died before writing any record is still not refused. That half is deliberately left alone. Refusing there would be unremediable -- the refusal message names scripts/record_ledger.py, which needs a comparison record to read, so the operator would be told to run the one command that cannot work, on a gate that contributed nothing to any published artifact. check_evidence.py already reports that state (WARN A15-inflight-stale, plus ERROR A0-no-evidence for a numeric dir). Only the half where a record exists and the ledger row does not is remediable, and that is the half this cycle closes."
+  },
+  "rejected": {},
+  "carried": {
+    "inflight-recordless-dir": "A dead gate with a marker and no record is still skipped at prelease_publish.py:449 and is left to check_evidence (A15 / A0). Reopening it needs a refusal whose remedy is not record_ledger -- a delete-with-evidence path first, which the cycle runbook does not have.",
+    "pid-reuse-and-cross-host": "check_evidence's own stated limit: a reused pid reads as live until the age bound, and a marker from another host suppresses the pid evidence entirely. Both are bounded by min(ttl_s, 7200) rather than permanent, and closing them needs a heartbeat in run_gate, not a guard change.",
+    "agent-field-at-risk-siblings": "Still open from 153003-ver: candidate_sha/baseline_sha are truncated to 8 chars and masked by check_evidence._a13_short; proposal_id, accuracy, cv_max and reason still default silently rather than failing loud."
+  },
+  "not_filed": [],
+  "tl_signoff": "agent1 (TL)"
+}

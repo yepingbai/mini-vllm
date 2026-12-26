@@ -1,0 +1,49 @@
+{
+ "cycle": "020001",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-020001-agent1",
+ "base_sha": "532435b",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "every path an artifact's changed_files names must still exist in the tree",
+ "one_variable": "whether each path a gate artifact lists in changed_files resolves on disk -- five tests covering a clean list, a vanished path, a directory entry, a glob entry and an artifact with no list, no measurement.",
+ "reason": "whether each path a gate artifact lists in changed_files resolves on disk -- five tests covering a clean list, a vanished path, a directory entry, a glob entry and an artifact with no list, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "020001-changed-files-exist"
+  ],
+  "approved": "020001-changed-files-exist",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/020001/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_changed_files.py",
+  "tests/test_check_evidence_ledger.py",
+  "benchmarks/results/gates/020001/proposals_decision.json",
+  "benchmarks/results/gates/020001/pytest.json",
+  "benchmarks/results/gates/020001/no_gate.json",
+  ".orchestrator/proposals/020001/",
+  "benchmarks/ledger/020001.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/020001/pytest.json",
+  "baseline": 1658,
+  "passed": 1663,
+  "failed": 0,
+  "delta": 5,
+  "raw": "1663 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-020001-agent1 with the changed-files arm in place (1663 = 1658 baseline + 5 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/020001/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: an artifact's changed_files is read by A19 (landed files are listed), by A10 (the gate artifact) and by the cycle contract (no timed path touched), and by nothing against the tree. The arm resolves each string entry -- skipping glob metacharacters -- against the repository and reports the ones that no longer exist. Read back against the archive after publish, at 450 rows: 312 artifacts list changed files, 2373 paths resolved against the tree, 2331 present, 42 missing (57 archive-wide; the other 15 sit on legacy gate.json rows outside default discovery). All are immutable rows, so each miss is WARN: registry-projection 1352/1352, suite-arithmetic 238 artifacts / 455 values / 450 matched, registry-evidence 441/441, registry-tallies 36/36, registry-g4 30/30, registry-digest 1/1. check_evidence RESULT: PASS, 0 errors, 68 warnings (26 before this arm; the 42 new ones are the pre-existing missing paths this arm now names). Honest boundary: the arm proves a listed path exists, not that this cycle touched it -- an artifact that lists a file it did not edit still passes, and a path that was legitimately deleted by a later refactor still warns. It also says nothing about timed_path_untouched, the boolean beside the list: 81 immutable artifacts state it true while naming a timed path, which is why that flag is still unread. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

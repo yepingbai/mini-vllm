@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "001222",
+    "id": "sequence-geometry-and-pickle-contract",
+    "note": "文档记录：Sequence 的构造期校验与几何冻结、block(i) 裸断言、append_token 无校验、pickle 8 元组与旧 6 元组兼容"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

@@ -1,0 +1,13 @@
+{
+ "baseline": 2256,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_check_evidence_decode_dual_throughput.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-004002-agent1: 2264 = 2256 baseline (A77-A129 included) + 8 new tests for the decode-dual arm.",
+ "passed": 2264,
+ "raw": "2264 passed, 1 warning",
+ "skipped": 0
+}

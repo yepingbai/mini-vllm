@@ -1,0 +1,31 @@
+{
+ "approved_proposal": "172004-k1-carry-roofline",
+ "b8_basis": "carried from the v011 manifest (frozen), not measured this round",
+ "b8_tok_s": 78.7643590802359,
+ "base_sha": "4d6128647c457e8c1fb919f5f541a98cce48c702",
+ "branch": "bench-dev-improved-172004-r2-agent1",
+ "changed_file_sha256": {
+  "benchmarks/BENCHMARK.md": "d894e26da6110a137c3ea5e4c471501aeba37af6c10d392ff89b6f01c21e8975"
+ },
+ "changed_files": [
+  "benchmarks/BENCHMARK.md"
+ ],
+ "created_at": "2026-12-16T17:21:59+08:00",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Accounting: changed_file_sha256 lists the single authored file (`benchmarks/BENCHMARK.md`). benchmarks/results/PERF_TREND.md, figs/*.svg, the dashboard and the two registries are rewritten by scripts/prelease_publish.py AFTER this file is written and must never appear here. Recorded in the 153804..171004 no_gate shape (schema_version 1, no cycle key, no test_suite key, no pytest.json). perf_index is null because nothing was measured (A243 skips a null index). The doc quartet still runs because a published spec page changed. Lane k2's negative is worth carrying as the b1 ceiling: a decode step touches 2.384 GB of weights exactly once (28 layers x 15,728,640 params = 1,761,607,680 B plus the tied 151,936 x 1,024 table = 622,329,856 B, and the embedding gather adds only the 4 KB row the head stream already covers), there is no per-step materialisation on the weight path (`linear.py:65` view, `:119` stride-contiguous reshape, `embed_head.py:69` prefill-only), and an exact chunked argmax would save 0 weight bytes -- so the remaining b1 head gap (39 GB/s vs 57.5) can only be closed by precision, which RELEASE_STANDARD.md:108 forbids.",
+ "one_variable": "One number that the reader uses to compute the roofline by hand: the fp32 weight-byte denominator in BENCHMARK.md's decode-lower-bound bullet, `2.43 GB` -> `2.384 GB`, with the measurement it comes from (226 distinct storages / 596,049,920 elements) named inline. No formula, table, threshold, scenario or other figure changed; the block's dependent numbers (:59-:61's 28.1 / 205.3 / 166.3 tok/s) were already computed on 2.384 and are untouched.",
+ "passed": false,
+ "perf_index": null,
+ "proposal_id": "172004-k1-carry-roofline",
+ "proposals_record": "benchmarks/results/gates/172004-r2/proposals.json",
+ "reason": "no_gate: stale-number truth repair in the benchmark spec, zero tok/s. `benchmarks/BENCHMARK.md:132` stated the fp32 decode lower bound as `T_decode >= 权重字节 / BW_eff，fp32 = 2.43 GB`. The streamed weight volume is 596,049,920 elements x 4 B = 2,384,199,680 B = **2.3842 GB**, which the same page already states at `:51` (`2.38 GB`), `:59` (`226 块不同存储、596,049,920 个元素 = fp32 2.384 GB`) and `:61` (`所以 roofline 的分母是 2.384 GB`), so the bullet contradicted its own section by 1.9%. The 2.43 is not a rounding of anything current: it is the pre-repair §2.3 value, and `benchmarks/ledger/163013.json:24` records that repair (the file-bytes 3.01 GB figure was rejected in the same repair because `lm_head`/`embed_tokens` share one storage after load); `:132` was the missed residual. Lane k1 verified the block has zero dependents on the old number -- the `68.1 GB/s ÷ 2.38 GB ≈ 28.1 tok/s` and `205.3 / 166.3 tok/s` figures at `:59-:61` are already computed on 2.384 -- so this is one stale cell, not a formula change, and `git grep 2.43` outside archives leaves only this bullet plus unrelated data cells (`RESULTS.md:64`/`:130`'s `22.43`). The bullet now reads `fp32 = **2.384 GB**（226 块不同存储 / 596,049,920 元素，运行时实测，口径见 §2.3；不是文件字节 3.01 GB，也不是 §2.3 修好前的旧值 2.43 GB）`, so the next reader sees where the number comes from and why the two candidate alternatives are wrong. No checker or test pinned `2.43` (`tests/test_check_evidence_readme_test_count.py:33` uses `stated=504` only as a checker fixture). Deliberately left alone, queued for the next window: `README.md:284`'s `共 504 个` (a module count; the same page advertises `5219 个测试` at `:252`, which A119 guards because its regex needs the 测试 suffix) and its `15-90 秒` full-suite claim, which cannot be repaired without a ~21-minute measured run (recorded 1,285.65-1,313.61 s) and therefore not inside a 6-minute construction budget.",
+ "run_id": "172004-r2",
+ "timed_path_proof": "The only authored file is the benchmark specification page, which is not in GATE_TIMED_ROOTS (scripts/check_evidence.py:24675-24676) nor MEASUREMENT_ONLY_FILES (:24684); nothing under mini_vllm/ or benchmarks/bench_gate.py reads it, and no threshold, golden case, scenario definition or measurement口径 changed -- the edit replaces one stale number inside a prose bullet and adds its provenance.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:172004-k1-carry-roofline",
+ "tl_record": ".orchestrator/tl/172004-r2.json",
+ "tl_signoff": "APPROVED"
+}

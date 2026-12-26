@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "153004",
+  "created_at": "2026-12-05T15:31:43+0800",
+  "branch": "bench-dev-improved-153004-agent1",
+  "proposal_id": "153004-manifest-cases",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:153004-manifest-cases",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: the case numbers a snapshot manifest publishes must be the numbers the ledger row it copied holds. Each versions/vNNN/manifest.json carries a cases block -- per case the baseline, the candidate and the ratio -- and that block is the machine-readable summary a later tool reads when it compares releases. A204 recomputes only the ratio beside them against the CSV and the manifest, A211 quotes the CSV against the row, A213 keeps the bundle's copy honest and A214 nothing yet read: a manifest could carry a baseline from another release, a candidate rounded to four decimals, or a case the row does not hold, while every ratio beside it still looked plausible. A214 resolves the bundle to the metric block of its own ledger.jsonl copy and requires each case's baseline and candidate to equal the row's numbers exactly (decode_b1 primary_tok_s, decode_b8 decode_tok_s, prefill_512 ttft_p50_ms), and the set of cases the manifest lists to be exactly the set the row carries. Measured on 11 bundles / 33 cases / 77 claims with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, figs-axis-identity and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/153004/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

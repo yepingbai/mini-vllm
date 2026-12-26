@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "前缀哈希条目活到块被真正回收为止（block_manager.py:100-108、:136、:182-189、:207-217）：40 token 请求结束后条目仍指向空闲的 0 号块（free 10、索引 1 条 7680134629294998021→0、1 号块无哈希）；池子 churn 到第 4 个 96 token 请求拿 [0,4,3] 时 _retract_hash 删条目（3 次回收删 3 条、0 号块 hash 换成 3732952564346722491），紧接着同 prompt 块表 [2,7] 全为新块、无共享；只 churn 无关块时条目存活、同 prompt 仍共享 0 号块（[0,4]、ref 0:1）；回收非 owner 孪生块不动索引（索引仍→2 号、0 号 hash 换新）；合成臂 F1 有活孪生→移交、F2/F3 无活孪生（含孪生 ref 0）→删除、F4 非 owner→不动",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "approved",
+  "id": "hash-retract-on-recycle"
+ },
+ {
+  "agent": "w2",
+  "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+  "measured": false,
+  "variable": "调度顺序",
+  "verdict": "refuted",
+  "id": "prefill-insertion-itl-r1"
+ },
+ {
+  "agent": "w3",
+  "claim": "改 memcpy 路径可让 prefill 每 token 从 2.3 ms 降到 1.8 ms",
+  "measured": false,
+  "variable": "内存拷贝",
+  "verdict": "refuted",
+  "id": "linear-bandwidth-ceiling-r3"
+ },
+ {
+  "agent": "w4",
+  "claim": "allocator trim 能把跨引擎 RSS 增量 2383.9 MB 压到 1000 MB 以内",
+  "measured": false,
+  "variable": "内存分配器",
+  "verdict": "refuted",
+  "id": "allocator-trim-rss-channel-r4"
+ },
+ {
+  "agent": "w5",
+  "claim": "把 top_k/top_p 合并进同一次 softmax 前筛选，temp=1 核采样吞吐提升 3%",
+  "measured": false,
+  "variable": "采样路径",
+  "verdict": "refuted",
+  "id": "sampler-topktopp-temp1-nucleus-r5"
+ },
+ {
+  "agent": "w6",
+  "claim": "perf_index 三例比值在 1.03 附近会翻转，改 pooling 方式能稳定判据",
+  "measured": false,
+  "variable": "估计器",
+  "verdict": "refuted",
+  "id": "estimator-flip-census-r6"
+ },
+ {
+  "agent": "w7",
+  "claim": "k7 _CONTEXT 单例跨引擎泄漏可用析构重置修掉且不改调度行为",
+  "measured": false,
+  "variable": "全局上下文",
+  "verdict": "refuted",
+  "id": "context-singleton-cross-engine-k7"
+ },
+ {
+  "agent": "w8",
+  "claim": "发布版本快照可从 v011 升到 v012 而无需新门禁数据",
+  "measured": false,
+  "variable": "发布元数据",
+  "verdict": "refuted",
+  "id": "release-version-snapshot-k8"
+ }
+]

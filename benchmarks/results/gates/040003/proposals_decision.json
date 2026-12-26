@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "040003-docstring-counter",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "8356267b",
+ "branch": "bench-dev-improved-040003-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_docstring_counter.py",
+  "README.md",
+  "benchmarks/ledger/040003.json",
+  "benchmarks/results/gates/040003/no_gate.json",
+  "benchmarks/results/gates/040003/pytest.json",
+  "benchmarks/results/gates/040003/proposals_decision.json"
+ ],
+ "cycle": "040003",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A283, which requires the *_counts name quoted in an arm's docstring to be the counter that arm writes, so a copy-pasted name can no longer point the reader at a list the arm never fills; no timed path is touched",
+ "one_variable": "docstring-counter",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/040003/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/040003/pytest.json",
+  "baseline": 4055,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A283",
+  "passed": true,
+  "raw": "4069 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

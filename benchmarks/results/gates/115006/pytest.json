@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "run_id": "115006",
+  "collected": 256,
+  "passed": true,
+  "summary": "256 passed, 1 warning in 5.30s  (OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 python -m pytest -q)",
+  "baseline_suite": "242 passed in 3.82-5.15 s before tests/test_linear_layout.py",
+  "new_file": "tests/test_linear_layout.py -> 14 passed in 1.73 s (13 non-head in 0.35 s)"
+}

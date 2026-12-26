@@ -1,0 +1,9 @@
+{
+  "summary": "1404 passed, 1 warning in 53.2s",
+  "passed": 1404,
+  "failed": 0,
+  "elapsed_s": 53.2,
+  "command": "python -m pytest -q",
+  "run_id": "184006",
+  "note": "Full suite on bench-dev-improved-184006-agent1 with the inventory arm in place: 1396 baseline + 8 new tests."
+}

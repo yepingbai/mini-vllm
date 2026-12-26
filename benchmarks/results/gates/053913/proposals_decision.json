@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "053913-bare-except",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "89272bae",
+ "branch": "bench-dev-improved-053913-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_bare_except.py",
+  "README.md",
+  "benchmarks/ledger/053913.json",
+  "benchmarks/results/gates/053913/no_gate.json",
+  "benchmarks/results/gates/053913/pytest.json",
+  "benchmarks/results/gates/053913/proposals_decision.json"
+ ],
+ "cycle": "053913",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A290, which requires every handler in the checker to name the exceptions it swallows, so a bare except can no longer turn a cancelled or broken run into a silently skipped arm; no timed path is touched",
+ "one_variable": "bare-except",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/053913/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/053913/pytest.json",
+  "baseline": 4153,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A290",
+  "passed": true,
+  "raw": "4167 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

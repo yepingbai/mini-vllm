@@ -1,0 +1,32 @@
+{
+ "run_id": "230430",
+ "agent": "agent1",
+ "base_sha": "ac3a04e0f52ae4e8fcab569236eb471094de3e01",
+ "proposals": [
+  {
+   "id": "230430-reader-series-length",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate's first-token series must hold one value per repetition it states",
+   "why": "the archive comparison notices a short series only where a per-repetition record exists (420 of 444 sides) and calls a padded series a value disagreement; on the 24 sides with no archive, len(ttft_values) against samples is unread entirely",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_series_is_one_value_per_repetition.py"
+   ]
+  },
+  {
+   "id": "230430-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "230430-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

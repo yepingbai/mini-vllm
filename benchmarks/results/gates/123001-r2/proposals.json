@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "The accuracy bar is a single 32 KB file that has not changed in 1833 commits, and 12/12 means comparing 192 token ids.",
+  "id": "golden-corpus-freeze-census",
+  "measured": "golden.json is 32211 bytes, created 2026-11-30T00:26:57+0800, touched by exactly one commit (0594af4a) while the repo has 1833; its 12 cases carry 96 prompt tokens and exactly 16 expected tokens each, so 12/12 is a 192-integer comparison; ledger accuracy.passed reads True 114, False 6, None 812.",
+  "variable": "golden-corpus-freeze-census",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "Whether the golden file is ever rewritten.",
+  "id": "golden-corpus-freeze-census-w2",
+  "measured": "No: git log for the path shows one commit, and the digest 654aaf2a appears unchanged in 67 ledger rows and 211 gate files.",
+  "variable": "golden-corpus-freeze-census-w2",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "Whether the expected outputs are sensible text.",
+  "id": "golden-corpus-freeze-census-w3",
+  "measured": "They are raw token ids, and acc-09 loops a two-token pair nine times before hitting the 16-token cap, which the bar treats as correct.",
+  "variable": "golden-corpus-freeze-census-w3",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "Whether accuracy is checked every cycle.",
+  "id": "golden-corpus-freeze-census-w4",
+  "measured": "No: 812 of 931 ledger rows carry no accuracy verdict at all, so the bar is evaluated in a minority of cycles.",
+  "variable": "golden-corpus-freeze-census-w4",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "Whether the bar pins the model as well as the prompts.",
+  "id": "golden-corpus-freeze-census-w5",
+  "measured": "It does: model_sha256, config_sha256 and tokenizer_sha256 are all recorded, plus the generating commit 882232ae.",
+  "variable": "golden-corpus-freeze-census-w5",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "Whether failures are recorded.",
+  "id": "golden-corpus-freeze-census-w6",
+  "measured": "Six rows record accuracy.passed as False; I did not inspect which cases they missed.",
+  "variable": "golden-corpus-freeze-census-w6",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "Whether any code reads golden.json.",
+  "id": "golden-corpus-freeze-census-w7",
+  "measured": "Not verified this cycle: I did not trace whether the checkers or tests load the file, so its status as an enforced bar rests on the artifacts that record its digest.",
+  "variable": "golden-corpus-freeze-census-w7",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "Whether a perf variable exists for this cycle.",
+  "id": "golden-corpus-freeze-census-w8",
+  "measured": "Every perf lane is closed, so this is a release-safety record at perf_index 1.0 with no gate spent.",
+  "variable": "golden-corpus-freeze-census-w8",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

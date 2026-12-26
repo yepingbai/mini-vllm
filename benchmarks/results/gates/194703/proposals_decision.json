@@ -1,0 +1,28 @@
+{
+ "run_id": "194703",
+ "tl": "lead",
+ "approved": {
+  "id": "pytest-command-scope-agreement-194703",
+  "landed": {
+   "commit": "b3796741b93aac0699e50e63f58319079d396012",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_command_scope_agreement.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "cross-artifact-count-agreement-194703",
+   "why": "106 of 1184 pairs differ, mostly legacy rows that wrote a boolean or a 0 (000002-r2: true vs 3789, 001511: 0 vs 992); the arm would red history for a shape the archive never unified"
+  },
+  {
+   "id": "ledger-artifact-path-agreement-194703",
+   "why": "5 of 69 rows cite the short form 'pytest.json' while their artifact cites the full gate path (this cycle's own row was one of them, fixed by hand); the two spellings name the same file"
+  },
+  {
+   "id": "predicted-not-above-passed-194703",
+   "why": "only one record carries both numbers and it fails the direction (1995 predicted, 1996 passed), so the field is too new to bind and the sign is not even established"
+  }
+ ]
+}

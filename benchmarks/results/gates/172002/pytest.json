@@ -1,0 +1,23 @@
+{
+ "schema_version": 1,
+ "run_id": "172002",
+ "created_at": "2026-11-30T17:30:40+08:00",
+ "command": "python -m pytest -q  (full suite on the merged prerelease tip 4e133f4)",
+ "passed": 443,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "duration_s": 11.09,
+ "baseline_before_this_cycle": 441,
+ "baseline_state": "GREEN: 471c913 shipped 441 passed in 11.09 s. Same suite, same 11 s, at loadavg 0.3-6 -- the first quiet host of this session.",
+ "new_tests_this_cycle": [
+  "tests/test_kv_mirror.py::test_layer_mirror_is_bit_exact_and_falls_back",
+  "tests/test_kv_mirror.py::test_planner_assigns_rebuilds_releases_and_falls_back"
+ ],
+ "bite": "The two tests are a translation of the design lane's model-free script (its 15 PASS checkpoints collapsed into two ordered test bodies). Bite is structural rather than mutant-based: the layer test poisons the block table and still asserts torch.equal against the pre-poisoning output, which can only hold if the mirror, not the block table, is being read; the planner test asserts the gather fallback for context 513 > stride 160 and for 9 sequences > 8 rows, so a planner that ignored its bounds would decode from a stale row and fail the equality checks.",
+ "per_file": {
+  "tests/test_kv_mirror.py": "2 tests, 0.13 s, no weights loaded. Layer: mirror store + decode is bit-equal to the paged gather at B=8/L=144; block-table poisoning leaves the output unchanged (zero-copy branch proven); ragged lengths bit-equal; short window and mirror_index=None fall back to the gather. Planner: 8 rows x 128 tokens assigned at prefill and their content equals the paged-cache rows; decode advances filled to 129; 513-token context and 9-sequence batch fall back; finished and aborted sequences release rows; a reused row is rebuilt from the paged cache; chunked prefill appends to the same row.",
+  "rest of suite": "441 pre-existing tests passed. No test was modified, skipped or weakened."
+ },
+ "warning": "One StarletteDeprecationWarning from fastapi.testclient (httpx2), pre-existing."
+}

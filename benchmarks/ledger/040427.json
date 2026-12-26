@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "run_id": "040427",
+  "created_at": "2026-12-21T04:10:33+0800",
+  "branch": "bench-dev-improved-040427-agent1",
+  "proposal_id": "040427-reader-runbook-headings",
+  "agent": "agent1",
+  "tl_approval": "040427-reader-runbook-headings",
+  "tl_signoff": "agent1",
+  "decision": "rejected",
+  "reason": "no perf claim: one read-only reader arm (the runbook's numbered sections must each appear once, in rising order), timed path untouched",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/040427/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_unread_variable"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "ed22f941bdcdc6a5331d93beb4527cc43730ce22",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_runbook_headings_are_distinct_and_in_order.py",
+    "benchmarks/results/gates/040427/proposals.json",
+    "benchmarks/results/gates/040427/proposals_decision.json",
+    "benchmarks/results/gates/040427/no_gate.json",
+    "benchmarks/results/gates/040427/pytest.json",
+    "benchmarks/ledger/040427.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "a ninety-eighth reader arm: the append-only runbook's 7.N headings must be distinct and strictly rising. No timed file is read or written.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/040427/pytest.json",
+    "command": "python -m pytest -q $(cat /tmp/scope040427.txt)",
+    "passed": 2461,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": {
+      "passed": 2445,
+      "failed": 0
+    }
+  }
+}

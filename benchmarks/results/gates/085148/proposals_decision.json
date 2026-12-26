@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "085148",
+    "id": "incremental-detokenizer-stream-parity",
+    "note": "文档记录：流式增量反分词与一次性 decode 逐字节相等（5/5 文本、0 个 U+FFFD）；跨 token 的 4 字节字符可重建；stop 字符串在 update 阶段冻结、不泄漏；min_tokens 未达成而提前结束时 finalize 的截断撤不回已发文本（窄口）"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

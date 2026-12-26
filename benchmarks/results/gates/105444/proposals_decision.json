@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "105444",
+  "id": "multi-victim-preemption-accounting",
+  "note": "文档记录：§7.208 caveat 2 的多受害者半区补上——受害者只持 1 块时同一 decode step 连抢 4 条（N 条配 N 块 = N/2，4/6/8/10 实测 2/3/4/5）；16 块池对照 min_free 也到 0 但 0 次抢占；20/20 输出与 solo 相同，8 次排空回满；兜底 RuntimeError 仍 0 次但给出 config.py:100-108 与 ref_count==1 的不可达链；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

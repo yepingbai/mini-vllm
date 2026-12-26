@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-000849-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-07T00:09:17+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/000849/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: a historical defect record must still let a reader find the code it accuses). SCHEDULED_CYCLE_PROMPT.md's finite-guard entry said '原缺陷记录：run_gate.py:105-107 只滤 is not None ... 而 :343/:356/:362 的比较对 NaN 恒为 False ... bench_gate.py:126,131 反而会丢掉非有限值'. Verified against the current tree: run_gate.py 103-112 is parse_args(); 341-343 appends unusable_sample for non-finite non-positive samples; 356 is 'def decide(' and 362 its docstring. The described constructs exist at median() :279-281 (filters with finite(v)), decide()'s 'elif perf_index < args.min_perf_index' :421 and 'elif median(values) <= 1.0' :446, with 'perf_index_not_finite' appended at :419-420. bench_gate.py's half still resolves: :125-126 median() drops non-finite, :129-131 cv() drops non-finite and <=0. The record is now written by construct with those anchors and keeps the history (gate kept NaN while bench_gate dropped it). Verified too: pytest --collect-only reports 18 tests for tests/test_gate_finite_guard.py, matching the doc. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+  "perf_index": 1.0,
+  "proposal_id": "000849-historical-citation",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. The finite-guard entry records the defect the guard was built for, and cites scripts/run_gate.py:105-107 for the is-not-None median filter plus :343/:356/:362 for the comparisons that treated NaN as false. That file has since grown: 103-112 is parse_args, 341-343 is the unusable_sample reason, 356 is 'def decide(', 362 is decide()'s docstring. The constructs themselves moved to median() at :279-281 (clean = [v for v in values if finite(v)]), perf_index < args.min_perf_index at :421, median(values) <= 1.0 at :446, with perf_index_not_finite recorded at :419-420. The block now keeps the history but states it by construct with current anchors, and the bench_gate.py half still resolves (:125-126 median, :129-131 cv), so the two-layer disagreement it records stays readable. Checked: tests/test_gate_finite_guard.py collects 18 tests as claimed, and the hazard itself is fixed. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "000849",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:214238-bucket-completeness",
+  "tl_signoff": "agent1 (TL)"
+}

@@ -1,0 +1,104 @@
+{
+  "lane": "p2bodysweep",
+  "run_id": "064226",
+  "admissible": true,
+  "question": "Is 8 the right panel count for the body projection shapes at rows==1?",
+  "shapes": {
+    "qkv": {
+      "shape": [
+        4096,
+        1024
+      ],
+      "best_n": 8,
+      "best_ms": 0.5553,
+      "shipped_ms": 0.5553,
+      "ratio": 1.0
+    },
+    "o_proj": {
+      "shape": [
+        1024,
+        2048
+      ],
+      "best_n": 16,
+      "best_ms": 0.3067,
+      "shipped_ms": 0.3122,
+      "ratio": 0.9824
+    },
+    "gate_up": {
+      "shape": [
+        6144,
+        1024
+      ],
+      "best_n": 4,
+      "best_ms": 0.7951,
+      "shipped_ms": 0.8194,
+      "ratio": 0.9703
+    },
+    "down": {
+      "shape": [
+        1024,
+        3072
+      ],
+      "best_n": 16,
+      "best_ms": 0.4263,
+      "shipped_ms": 0.4277,
+      "ratio": 0.9967
+    }
+  },
+  "median_ms_by_panel_count": {
+    "order": [
+      1,
+      4,
+      8,
+      16,
+      32
+    ],
+    "qkv": [
+      1.2294,
+      0.5743,
+      0.5553,
+      0.5594,
+      0.5617
+    ],
+    "o_proj": [
+      0.587,
+      0.324,
+      0.3122,
+      0.3067,
+      0.3141
+    ],
+    "gate_up": [
+      1.7855,
+      0.7951,
+      0.8194,
+      0.809,
+      0.811
+    ],
+    "down": [
+      0.7993,
+      0.429,
+      0.4277,
+      0.4263,
+      0.437
+    ]
+  },
+  "aa_null_ratio": {
+    "qkv": 1.0259,
+    "o_proj": 1.0016,
+    "gate_up": 1.0016,
+    "down": 1.0036,
+    "max": 1.026
+  },
+  "implied_step_saving_ms": 0.39,
+  "implied_index": 1.0,
+  "all_bit_exact": true,
+  "bit_exact_counts_tested": [
+    1,
+    4,
+    8,
+    16,
+    32
+  ],
+  "confidence": "medium",
+  "notes": "ANSWER: no. 4/8/16/32 panels are all within 3% of each other on every body shape, i.e. inside the measured A/A null (max 1.0259 on qkv), so the per-shape argmins are not separable from 8 and a second cold phase even flipped gate_up to shipped being faster. Panel count matters hugely against 1 (1.8-2.2x), not among 4-32. Implied step saving 0.39 ms on a 58.4 ms b1 step (~0.7%), honest expectation ~0; changing _BMM_PANELS for the body is a wash. Matches p1insitu arm C (body 16 panels ratio 1.0017). Bit-exactness: panel_bmm_out is torch.equal to F.linear(x,w,None) for ALL counts 1/4/8/16/32 on all four shapes -- column panels only reorder output columns. Method: real Qwen3-0.6B fp32 body shapes read from the sources, torch.randn weights of exact shape, the shipped _linear panel form verbatim, 8 threads, 1 row, rotated arm order, min+median over 60 reps, 96 MB (>L3) flush between reps because real decode walks 28 distinct layers. Caveat: L3-hot repeats are NOT a valid proxy (8 panels looks 3-4x slower than 16/32 when the weight stays in L3, because hot data is latency/BLAS-config bound); only the cold timings above apply."
+}

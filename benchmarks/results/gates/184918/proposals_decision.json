@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "184918",
+  "id": "commit-prefix",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/184918/no_gate.json",
+ "base_sha": "afaa95b0",
+ "branch": "bench-dev-improved-184918-agent1",
+ "cycle": "184918",
+ "decision": "rejected",
+ "filed": [
+  "commit-prefix",
+  "commit-prefix-w2",
+  "commit-prefix-w3",
+  "commit-prefix-w4",
+  "commit-prefix-w5",
+  "commit-prefix-w6",
+  "commit-prefix-w7",
+  "commit-prefix-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/184918/proposals.json",
+ "run_id": "184918"
+}

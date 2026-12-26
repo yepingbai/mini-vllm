@@ -1,0 +1,17 @@
+{
+ "cycle": "044001",
+ "kind": "microbench",
+ "question": "Is the b1 attention slice recoverable by replacing SDPA with an explicit GQA formulation?",
+ "method": "attn_b1_micro.py: the exact b1 shapes (q [16,1,64], k/v [1,8,128,64], D=64, L=128), 300 timed iterations after 20 warmups, 8 threads. Variant A: current F.scaled_dot_product_attention(..., enable_gqa=True). Variant B: reshape q to [8 kv_heads, 2 q_heads, 64], torch.bmm against k^T, scale, softmax, torch.bmm against v -- 3 ops, no Python loop.",
+ "result": {
+  "sdpa_us": 24.0,
+  "gqa_bmm_us": 46.6,
+  "speedup": 0.51,
+  "max_abs_diff": 0.0,
+  "per_step_ms_28_layers": {
+   "sdpa": 0.67,
+   "gqa_bmm": 1.3
+  }
+ },
+ "verdict": "DEAD LEVER, banked so nobody builds it. SDPA with enable_gqa costs 24 us per layer at b1, i.e. 0.67 ms of a 50.8 ms step (1.3%); the hand-written GQA bmm is 1.94x SLOWER and bit-identical only because both are exact. The 8.2 ms that attn-off saves is therefore not the attention math -- it is the memory system work that surrounding the attention (KV slice, allocator churn) rides on -- so no SDPA replacement can claim it."
+}

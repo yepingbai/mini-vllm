@@ -1,0 +1,49 @@
+{
+  "approved_proposal": "A bundle's trend payload is compared with the manifest beside it",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "cf79764",
+  "branch": "bench-dev-improved-185007-agent1",
+  "changed_files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_trend.py",
+    "tests/test_check_evidence_ledger.py",
+    "benchmarks/results/gates/185007/proposals_decision.json",
+    "benchmarks/results/gates/185007/pytest.json",
+    "benchmarks/results/gates/185007/no_gate.json",
+    ".orchestrator/proposals/185007/",
+    "benchmarks/ledger/185007.json"
+  ],
+  "cycle": "185007",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: whether a bundle's own curve matches the manifest it sits beside. trend.json restates this version's perf_index, the cumulative chain and the gate bar, and carries the run's own entry as the last point -- the numbers the trend chart and the dashboard row draw. It lives in the same immutable directory as the manifest and nothing read it: the inventory arm added in 184006 only proved the file was present, so a payload naming another bar, another multiplier or another cycle could ship while every arm stayed green. A13 now compares the three restated scalars (this_version_perf_index is the manifest's perf_index under the trend's name), refuses a payload with no points, and binds the last point's run_id/decision/n and its perf_index/cumulative to the manifest; a disagreement is A13-trend-drift and an unreadable payload is A13-trend-unreadable. Measured: all 11 frozen bundles agree on all 7 comparisons, so the arm adds a verdict without reproving any existing one; one existing assertion widened because a moved manifest is now witnessed from both sides of the directory. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether a bundle's trend payload is re-read against the manifest beside it, or only proven present by the inventory arm -- eleven tests, no measurement.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "185007-trend",
+    "approved_round": "release-safety",
+    "filed": [
+      "185007-trend"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/185007/proposals_decision.json"
+  },
+  "reason": "trend.json was the last artifact in a frozen bundle with no reader: the inventory arm proved it existed and nothing compared its perf_index, cumulative chain, gate bar or last point with the manifest in the same directory, so a release could ship a curve that places it elsewhere. The payload is now re-read against the manifest, with a distinct id for an unreadable file and for a disagreeing value. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/185007/pytest.json",
+    "baseline": 1404,
+    "delta": 11,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-185007-agent1 with the curve arm in place (1415 = 1404 baseline + 11 new tests).",
+    "passed": 1415,
+    "raw": "1415 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only scripts/check_evidence.py, tests/test_check_evidence_trend.py and tests/test_check_evidence_ledger.py, committed at 7428344; git status --porcelain otherwise shows only benchmarks/results/gates/185007/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

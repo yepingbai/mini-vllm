@@ -1,0 +1,123 @@
+{
+ "run_id": "091810",
+ "cycle": "091810",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-091810-agent1",
+ "base_sha": "02734de5e2f4d7781698fef37c2c36673cab95ba",
+ "decided_at": "2026-12-12T09:29:37+0800",
+ "decision_precedes_b1": false,
+ "decision_precedes_b1_note": "this cycle the decision file was written 16 s AFTER B1 (decided_at 09:29:37 vs b1_clock 09:29:21) and the artifacts say so; no checker reads decided_at, so the honest record is the ordering itself, not a prettier timestamp",
+ "decision_conditions_quote_implementation": true,
+ "code_existed_at_decision_time": "yes for the bytes B1 carries (B1 predates the decision file by 16 s), but the approval conditions were written from the plan I had already implemented, so this timestamp is not evidence that the decision came first",
+ "approved": {
+  "id": "091810-lane8-preflight-validate-before-write",
+  "lane": "lane8",
+  "one_variable": "pending cycle 的冻结前置条件（缺账本行 / 缺 case sha / 缺 `proposal_id`）在哪一刻评估：原来只在 `build_bundle()` 里，而 `snapshot()` 的两个写盘动作排在它之前——`--refresh-dashboards` 原地重写每一块已冻结的 `vNNN/dashboard.html`，`--backfill` 先把可冻结的 `vNNN` 发布出去——于是「拒绝」发生在不可变证据已经被改过之后，`main()` 仍打印 `refusing to write; nothing was changed` 并以 1 退出。真实归档副本上：刷新 + 一行缺 `proposal_id` 的 accepted 行 → 拒绝前已改写 **8/11** 块看板（`v001`–`v008`）；`--backfill` 一条可冻结（`999002`）+ 一条不可冻结（`999001`）→ **`v012` 被发布**而 `index.json` 仍是 `count=11 / latest=v011`、不列它。修法是把三条判断抽成 `_freeze_preconditions()`，在第一次写盘之前对全部 pending 预检（版本号与主循环同序，拒绝消息里的 `vNNN` 不变），`build_bundle` 复用同一份规则；成功路径字节不变。没有构建任何性能变量。",
+  "reason": "8 条里只有一条能证明自己在**破坏不可变证据**：`snapshot()` 的两个写盘动作（`--refresh-dashboards` 原地重写既有 `vNNN/dashboard.html`、`build_bundle` 发布新 `vNNN`）都排在三个拒绝点之前，于是 `main()` 打出 `refusing to write; nothing was changed` 并以 1 退出时，仓库已经变了。真实归档副本上实测：追加一行缺 `proposal_id` 的 accepted 行后跑刷新，8/11 块冻结看板被改写（v001–v008，模板漂移那 8 块）才抛错；`--backfill` 一条可冻结+一条不可冻结时，v012 被发布（manifest run_id=999002）而 `index.json` 仍是 count=11/latest=v011、不列 v012——一个目录不被目录表命名，而 A87 只把它算 WARN，树照样通过。修法是把三个前置条件抽成 `_freeze_preconditions()` 并在任何写盘前对全部 pending 预检（fail-closed，与 `prelease_publish` 先跑 0c–0f 再进第 1 步同一套学说），成功路径字节不变。改动只在 `scripts/`（不在计时路径），可 RED/GREEN，且延续上一轮同一个「冻结产物不可回改」的主题而不是另开新战场。",
+  "approval_conditions": [
+   "三个拒绝点（缺 ledger 文件、缺 sha、缺 proposal_id）在 `snapshot()` 的第一次写盘之前对**全部** pending cycle 评估；版本号沿用主循环同一个 `_next_version` 分配顺序，拒绝消息里的 `vNNN` 与真会冻结的那个号一致。",
+   "规则只有一份副本：`build_bundle` 必须复用同一个 `_freeze_preconditions()`，不得复制判断条件。",
+   "拒绝时零写入：`--refresh-dashboards` 不得改动任何既有 `vNNN/dashboard.html`；`--backfill` 不得留下 catalogue 不认的 `vNNN` 目录；`index.json` 保持原样。",
+   "成功路径字节不变：覆盖表照旧刷新，bundle 内容与 `index.json` 载荷与修前逐字节相同。",
+   "新测试必须能 RED：先在未修树上跑出失败（断言体指出看板被改写/目录被发布），修后全绿；测试只写 `tmp_path`，不碰真实归档。",
+   "不碰 `benchmarks/ledger/`、`benchmarks/results/versions/`、`mini_vllm/` 与计时路径；`docs/CYCLE_RUNBOOK.md` 记本轮 A–K。"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "09:25:36",
+  "lane2": "09:26:23",
+  "lane3": "09:25:46",
+  "lane4": "09:24:03",
+  "lane5": "09:25:36",
+  "lane6": "09:24:07",
+  "lane7": "09:24:14",
+  "lane8": "09:25:12"
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1_clock": "09:29:21",
+ "verdicts": [
+  {
+   "id": "091810-lane1-preempt-double-queue",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "真缺陷，但不是本轮变量：`Scheduler.preempt()`（`mini_vllm/engine/scheduler.py:166-171`）在 `running`/`waiting` 里都没摘除就 `appendleft`，直接按公开方法调用后同一 `Sequence` 会被一个 step 调度两次（实测 `running.count(seq)==2`、一次 forward 追加 2 个 token、6 token 的prompt 被记 12 个 token）。可采纳的修法有两个方向（4 行 detach，或把前置条件写进 docstring 并固定成契约），这是接口契约决定，不该混在发布安全轮里顺手做；且它不可由 `LLMEngine`/HTTP 路径触发（生产路径的淘汰调用点已自行摘除）。线里保留提案与 RED 证明，下一轮可单独批准。"
+  },
+  {
+   "id": "091810-lane2-kv-table-coverage-guard",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "`attention.py` 的三条分页读路径都不校验 block table 是否覆盖 `length`：`_gather_cached` 静默截断、`_cache_view` 读到表里没命名的块、prefill 平 causal 分支静默对齐。真问题，但文件在计时路径上（`mini_vllm/layers/`），且本轮实测不可达：用真实 `BlockManager`+`Sequence` 在 block_size=8、9 种长度、前缀缓存开/关、20 次追加下 `len(block_table)==ceil(len/block_size)` 始终成立，0 次短表。加守卫会动计时路径却测不到收益，按规则只能等一个门禁槽位，不能作为本轮变量。"
+  },
+  {
+   "id": "091810-lane3-divide-o-retire",
+   "verdict": "dropped",
+   "honest_empty": true,
+   "reason": "诚实空：`divide()` 的 `assert` 在 `python -O` 下确实消失（`divide(1024,3)=341` rc 0），但 CPU 路径上 `get_tp_size()` 恒为 1（`utils/parallel.py:10-11` 默认值；唯一生产写者 `model_runner.py:81-88` 在 `world_size>1` 且非 CUDA 时先 raise，再到不了 `init_parallel_state`），分母 1 时 `n % 1 == 0` 是恒真式，`-O` 抹掉它不改变任何可观测行为。建议把这条队列项退役，而不是为它花一个批准位。"
+  },
+  {
+   "id": "091810-lane4-kvblocks-zero-sentinel-doc",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "`config.py:86` 与 `:93-97` 对 `num_kvcache_blocks=0` 给了互斥的两种说法，而可执行代码只有一条自动分支（`model_runner.py:233` 的 `<= 0`，实测 `0` 与 `-1` 都得到 1000 blocks，不是 `ceil(2048/32)=64`）——第二个注释是假契约。但修法是纯注释，行为零变化，且 `docs/CYCLE_RUNBOOK.md:7886-7888` 复述了同一个假契约（它的 `:7937-7938` 还自承认从未测过），一次只改一处会把文档留在自相矛盾状态；等一个「注释+文档一起改」的轮次。`0` 不该改成拒绝：`tests/test_engine_e2e.py:233-236` 把 `(-1, 0)` 都钉成受支持的自动哨兵，且 `0` 不会欠配。"
+  },
+  {
+   "id": "091810-lane5-sampler-draw-range-wording",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "`api_server.py:99-109` 的「采样器只会在 `[0, vocab_size)` 里抽」被实测否证：真实 checkpoint 的 lm_head 有 151936 列、sampler 不做词表掩码，23040 次真实抽样在 T=5 抽到 25 个空洞 id（各自一次，如 151670/151691/151920），T=1 的 11520 次为 0 次但空洞质量 1.59e-07~3.62e-05。可采纳的是「改措辞+一条刻画测试」，零运行期改动，价值真实但优先级低于本轮选中的发布安全缺陷；掩码（Phase B）要单独门禁槽位。"
+  },
+  {
+   "id": "091810-lane6-consistency-threshold-rule-write-only",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "`CONSISTENCY_THRESHOLD`/`CONSISTENCY_RULE` 只有记录侧读（`:636-637`），判定侧 `:446` 用内联 `<= 1.0`、median 也不经常量分派，而 A71/A135 认证的是「声明」——实测两臂：把判定改成 `<=0.5` 时 A71/A135 都 CLEAN，把声明改成 1.5 时两臂各报 1 条。这是真一致性缺陷，但修它改的是评测口径（`decide()` 的接受条件），必须单独提案+重跑 A/A 包络；今天 1.0==1.0，69 份归档 verdict 与 60 行 ledger 的 failure_reasons 全部可复现、0 处变错，所以不是本轮能顺手修的。"
+  },
+  {
+   "id": "091810-lane7-approval-predicate-split",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "三个读者对同一 legacy 审批对松紧不一（`prelease_publish.py:492` 严格；`record_ledger.py:335` 与 `check_evidence.py:2116` 宽松）：实测 1171 行、473 行可绑定，严格 472/1、宽松 473/0，唯一分歧行是 151003。缺陷真实（写者严格性弱于发布者，能写出永远发不出去的只追加行），但它要翻转被钉住的写者极性测试，属策略决定；本轮实测该分歧今日不改任何产物、也翻不了 post-publish PASS，留作下一轮的策略轮。"
+  }
+ ],
+ "verdict_field_note": "计数取 `verdict`（TL 的裁决）。本轮 `rejected[]` 列 7 条非批准车道：6 条 DEFER + 1 条 DROP。DROP 的是 lane3，它自己 `honest_empty=true` 并证伪了队列项（`-O` 下 assert 确实消失，但 CPU 上 `tp_size` 恒 1，不可达），所以是「退役一条队列项」，不是「驳回一个提案」。",
+ "queue_carried": [
+  "lane1 preempt detach 或 docstring 前置条件（接口契约决定，下一轮首选）",
+  "lane2 attention.py 块表覆盖守卫（计时路径，等门禁槽位）",
+  "lane3 退役 `divide()` `-O` 队列项",
+  "lane4 config.py `0`≡`-1` 注释与 CYCLE_RUNBOOK:7886-7888 一起改",
+  "lane5 api_server.py 采样器抽吸范围措辞 + Phase B 掩码",
+  "lane6 CONSISTENCY_THRESHOLD 未强制（评测口径，单独提案）",
+  "lane7 三读者松紧统一（策略轮）",
+  "lane8 继承项：`versions/index.json`(:653) 与 `vNNN/dashboard.html`(:694) 的非原子写——本轮判定 :653 自愈（`update_index` 整体重建，且 publish 前必跑 `--latest`）、:694 需崩溃/ENOSPC 窗口且同一 flag 可自愈，3 文件 `atomic_io.py` 重构仍 deferred"
+ ],
+ "census": {
+  "proposals_filed": 8,
+  "proposals_not_filed": 0,
+  "proposals_late_filed": 0,
+  "approved": 1,
+  "deferred": 6,
+  "rejected": 0,
+  "dropped": 1,
+  "honest_empty": 1,
+  "honest_empty_schema": "seven of eight proposal files carry honest_empty: false; lane3 carries true and its verdict is DROP (retire the carry item)",
+  "boards_rewritten_before_fix": 8,
+  "boards_rewritten_after_fix": 0,
+  "backfill_published_before_fix": 1,
+  "backfill_published_after_fix": 0,
+  "refusal_version_stable_across_fix": true,
+  "source_lines_changed": {
+   "added": 186,
+   "removed": 7
+  },
+  "files_changed": 1,
+  "tests_added": 3,
+  "tests_passing": 3,
+  "adjacent_regression_tests_passing": 295,
+  "adjacent_regression_seconds": 34.61,
+  "archived_bundles_rewritten": 0,
+  "timed_path_files_touched": 0,
+  "golden_or_threshold_touched": 0,
+  "cost_measured": false
+ }
+}

@@ -1,0 +1,34 @@
+{
+ "cycle": "212705",
+ "run_id": "212705",
+ "kind": "no_gate",
+ "reason": "no perf claim: one read-only reader arm (the load average a gate files must be a reading the machine can produce), timed path untouched",
+ "decision": "rejected",
+ "perf_index": null,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_load_average_is_a_reading_the_machine_can_have.py",
+  "benchmarks/results/gates/212705/proposals.json",
+  "benchmarks/results/gates/212705/proposals_decision.json",
+  "benchmarks/results/gates/212705/no_gate.json",
+  "benchmarks/results/gates/212705/pytest.json",
+  "benchmarks/ledger/212705.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 3660,
+  "failed": 0,
+  "artifact": "benchmarks/results/gates/212705/pytest.json"
+ },
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

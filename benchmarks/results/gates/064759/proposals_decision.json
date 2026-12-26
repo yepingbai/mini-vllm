@@ -1,0 +1,43 @@
+{
+ "approved": {
+  "id": "064759-p1",
+  "landed": {
+   "commit": "769e7ccda9675f3a4c4a7a42b94daca94073d3af",
+   "files": [
+    "benchmarks/ledger/064759.json",
+    "benchmarks/results/gates/064759/no_gate.json",
+    "benchmarks/results/gates/064759/proposals.json",
+    "benchmarks/results/gates/064759/proposals_decision.json",
+    "benchmarks/results/gates/064759/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_summary_p99_clock.py"
+   ]
+  },
+  "title": "summary 每行的 p99 端到端延迟不会比它自己那口钟还长"
+ },
+ "base_sha": "b2d0551cb2d0edf834451aa97b67c17019981f50",
+ "branch": "bench-dev-improved-064759-agent1",
+ "cycle": "064759",
+ "decided_at": "2026-12-25T06:50:20+08:00",
+ "filed": [
+  "064759-p1",
+  "064759-p2",
+  "064759-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "064759-p2",
+   "reason": "零容差下 9 行因毫秒舍入误报，是舍入不是违规"
+  },
+  {
+   "id": "064759-p3",
+   "reason": "status=ok 却有 preemptions>0，不成不变式"
+  }
+ ],
+ "run_id": "064759",
+ "tl_approval": "APPROVED:064759-p1",
+ "tl_signoff": "APPROVED"
+}

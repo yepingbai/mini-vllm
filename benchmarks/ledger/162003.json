@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "162003",
+  "created_at": "2026-12-04T16:20:52+0800",
+  "branch": "bench-dev-improved-162003-agent1",
+  "proposal_id": "162003-golden-design",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:162003-golden-design",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "the golden workload must match the design its own fields declare; 25 identities, 0 drift; 9 tests; nothing measured, perf lanes closed since 152040",
+  "notes": "release-safety lane (1 filed, deviation from 8). golden.json is the truth A67/A68/A72 measure against; nothing re-read its own claims. 12 accuracy cases each keep exactly max_new_tokens=16 expected tokens, the 12 ids are unique, and the prefill_512 prompt is exactly 512 tokens: 25 identities, 0 drift. Read-only throughout; benchmarks/golden/ untouched. Suite 1887 = 1878 baseline (A77-A81 included) + 9 new tests. Post-publish the archive holds 484 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/162003/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

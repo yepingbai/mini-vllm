@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "191001-r4",
+  "created_at": "2026-12-05T19:15:32+0800",
+  "branch": "bench-dev-improved-191001-r4-agent1",
+  "proposal_id": "191001-r4-pytest-collected-closure",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:191001-r4-pytest-collected-closure",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "no shipped pytest.json may publish a collected count its own parts do not produce. pytest prints a total and its parts as two claims about one run; A231 closes the artifact's delta against passed minus baseline and A59/A122 compare the row's copy of the counts, but collected was named nowhere in check_evidence.py, so a file could carry a denominator no part produces and every ratio a reader computes from it would be against a total the run never had. A234 reads 30 shipped files that carry the count: 26 close against the parts they record and 0 drift, 4 record only a boolean passed and are counted apart. No threshold, no golden byte and no measurement path changed.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/191001-r4/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

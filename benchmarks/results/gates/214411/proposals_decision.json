@@ -1,0 +1,39 @@
+{
+ "run_id": "214411",
+ "cycle": "214411",
+ "branch": "bench-dev-improved-214411-agent1",
+ "base_sha": "6a9ae7480ba68311f1522bd987de275beb1a88d8",
+ "updated_base_sha": null,
+ "filed": [
+  "214411-p1",
+  "214411-p2",
+  "214411-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "214411-p1",
+  "title": "一条请求的分段计时，必须加得出它自己记录的端到端",
+  "landed": {
+   "commit": "a7eab155",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_request_spans.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "214411-p2",
+   "reason": "34/34 满足，但「kv_usage_peak==1.0 当且仅当 preemptions>0」是两条独立字段的巧合（S8 只有 2 份），不是可推导恒等式；而且它与已落地的「一个数必须能从它概括的输入重算」同源（summary 自洽类），同类不重复占名额"
+  },
+  {
+   "id": "214411-p3",
+   "reason": "34/34 满足，但 batch==n_requests 的读法与已落地的 210152 臂（文件名里的 batch 必须是记录里的 batch）同一读法，而记录里的 batch 与 n_requests 又由 summary 的 n_requests 臂覆盖；同类不重复占名额"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:214411-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T21:46:43+08:00"
+}

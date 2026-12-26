@@ -1,0 +1,112 @@
+{
+ "cycle": "074047",
+ "question": "is the gate's per-round noise sample scatter or cell-level drift?",
+ "source_run": "073009/aa (true A/A, identical code, 4 rounds x 2 samples/arm/case)",
+ "method": "one-way random effects on log(per-sample tok/s), 4 round-groups x 2 samples per arm",
+ "caveat": "4 groups / 4 within df: this is indicative, not a variance-component estimate with a tight CI",
+ "cases": {
+  "decode_b1": {
+   "field": "decode_tok_s",
+   "arms": {
+    "baseline": {
+     "round_log_means_tok_s": [
+      17.026,
+      15.846,
+      17.273,
+      15.815
+     ],
+     "sample_log_sd_pct": 1.08,
+     "round_log_sd_pct": 4.59,
+     "cell_mean_log_sd_pct": 4.66
+    },
+    "candidate": {
+     "round_log_means_tok_s": [
+      17.156,
+      16.764,
+      15.845,
+      16.263
+     ],
+     "sample_log_sd_pct": 2.31,
+     "round_log_sd_pct": 3.07,
+     "cell_mean_log_sd_pct": 3.48
+    }
+   },
+   "observed_ratio_log_sd_pct": 6.16,
+   "independent_arms_prediction_pct": 5.81,
+   "arm_round_drift_correlation_rho": -0.14,
+   "cancellation_from_common_drift_pct": -13.0,
+   "sample_scatter_share_of_predicted_var_pct": 10.0,
+   "if_reps2_predicted_pct": 5.67,
+   "if_reps2_sd_ratio": 0.98
+  },
+  "decode_b8": {
+   "field": "decode_tok_s",
+   "arms": {
+    "baseline": {
+     "round_log_means_tok_s": [
+      84.355,
+      85.326,
+      79.511,
+      84.251
+     ],
+     "sample_log_sd_pct": 2.02,
+     "round_log_sd_pct": 2.84,
+     "cell_mean_log_sd_pct": 3.18
+    },
+    "candidate": {
+     "round_log_means_tok_s": [
+      80.12,
+      84.248,
+      78.374,
+      83.614
+     ],
+     "sample_log_sd_pct": 1.98,
+     "round_log_sd_pct": 3.16,
+     "cell_mean_log_sd_pct": 3.45
+    }
+   },
+   "observed_ratio_log_sd_pct": 2.01,
+   "independent_arms_prediction_pct": 4.69,
+   "arm_round_drift_correlation_rho": 0.82,
+   "cancellation_from_common_drift_pct": 82.0,
+   "sample_scatter_share_of_predicted_var_pct": 18.0,
+   "if_reps2_predicted_pct": 4.47,
+   "if_reps2_sd_ratio": 0.95
+  },
+  "prefill_512": {
+   "field": "out_tok_s",
+   "arms": {
+    "baseline": {
+     "round_log_means_tok_s": [
+      1.126,
+      1.121,
+      1.067,
+      1.122
+     ],
+     "sample_log_sd_pct": 2.29,
+     "round_log_sd_pct": 2.03,
+     "cell_mean_log_sd_pct": 2.59
+    },
+    "candidate": {
+     "round_log_means_tok_s": [
+      1.11,
+      1.134,
+      1.094,
+      1.109
+     ],
+     "sample_log_sd_pct": 1.74,
+     "round_log_sd_pct": 0.86,
+     "cell_mean_log_sd_pct": 1.5
+    }
+   },
+   "observed_ratio_log_sd_pct": 1.89,
+   "independent_arms_prediction_pct": 3.0,
+   "arm_round_drift_correlation_rho": 0.68,
+   "cancellation_from_common_drift_pct": 60.0,
+   "sample_scatter_share_of_predicted_var_pct": 46.0,
+   "if_reps2_predicted_pct": 2.63,
+   "if_reps2_sd_ratio": 0.88
+  }
+ },
+ "verdict": "cell-level drift owns 82-90% of the per-round ratio variance (b1 90%, b8 82%) -- only 10-46% is sample scatter -- so doubling samples per round (--reps 2, ~2x gate time) would shrink the per-round sd by only 2-12% (b1 0.98, b8 0.95, prefill 0.88). The b1 sampling lead opened in 073009 is closed: b1 is noisy because its two arms' round drifts are uncorrelated (rho -0.14), so the ratio cannot cancel the common-mode drift the way b8 (rho 0.82, 82% cancelled) and prefill (rho 0.68, 60%) already do. The only lever on this term is rounds, which is exactly what calibration option E (8 rounds) / H (16 rounds) buys."
+}

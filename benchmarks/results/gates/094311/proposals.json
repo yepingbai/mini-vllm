@@ -1,0 +1,66 @@
+{
+ "cycle": "094311",
+ "dispatched": 8,
+ "submitted": 8,
+ "lanes": [
+  {
+   "lane": "u1a198",
+   "question": "are the A198 false positives real, and what is the rule?",
+   "filed": true,
+   "proposal_id": "u1a198",
+   "finding": "~6 of 7 A198-doc-cli-flag findings are false positives: the doc cites scripts/run_gate.py:475 for a flag that run_gate.py forwards to bench_gate.py, so it is absent from the cited slice. A ~14-line rule that follows the citation (whole-token match, so --out is not satisfied by --out_dir) clears 6 and leaves 2 correctly flagged. FILED, NOT LANDED: it edits the checker that judges this same cycle's PASS."
+  },
+  {
+   "lane": "u2trend",
+   "question": "is the published absolute anchor misleading, and what is the minimal honest fix?",
+   "filed": true,
+   "proposal_id": "u2trend",
+   "finding": "Yes, by label only. The trio is accepted[-1]'s candidate side (033005, 2026-12-03); the same site's baselines are now B1 17.1186 / B8 83.0376 (031204), ~5% higher. But the number must not move: 033005's own decode_b8 ratio was 0.9808 (below baseline 80.30) and it passed on prefill 1.2837; cross-cycle absolutes are not controlled by the archive's ABBA design. One f-string appending the row and date keeps A23 bound (the trigger literal `\u6700\u65b0 B1` must stay contiguous; a label placed before it silently drops 3 of 12282 comparisons with no error)."
+  },
+  {
+   "lane": "u3perf",
+   "question": "re-price the b8 mechanisms",
+   "filed": false,
+   "finding": "The 093152 census stands: GEMM 70.26 of 99.46 ms at 101% of a filed M=8 ceiling; the pad's point estimate 1.031942 is above the bar but below the 1.0321 drift floor, needs a re-port (PANEL_STRIDE_PAD is not an ancestor of HEAD) and does not fit a 6-minute build. No variant clears the bar with a build that fits."
+  },
+  {
+   "lane": "u4risk",
+   "question": "may a cycle edit the checker that judges it?",
+   "filed": false,
+   "finding": "Nothing forbids it, which is exactly why it should not be done casually: a change that removes 6 WARN findings makes the cycle's own PASS easier and is not independently reviewed. The distinction that matters is whether the edit changes what the checker *can see*. A label in a report the checker parses does not; a rule in the checker does."
+  },
+  {
+   "lane": "u5outdir",
+   "question": "the --out-dir hint, third filing",
+   "filed": true,
+   "proposal_id": "u5outdir",
+   "finding": "Reproduced again. Safe as a stderr warning (13 test files pass --out-dir tmp_path; nothing asserts stderr emptiness), unsafe as a refusal. Filed: the wording choice belongs in a round that also decides whether scratch rows should be allowed at all."
+  },
+  {
+   "lane": "u6verify",
+   "question": "does the label survive the real pipeline?",
+   "filed": false,
+   "finding": "Checked in a copy: A23 counters unchanged at 12282 compared / 12282 matched, overall PASS, prelease_publish's byte-compare accepts the regenerated page, re-render is idempotent and only line 11 differs from HEAD, and the five affected test files pass."
+  },
+  {
+   "lane": "u7anchor",
+   "question": "could a b8-only verdict sidestep the noise floor?",
+   "filed": false,
+   "finding": "Not legally today: the gate statistic is the 3-case geometric mean and no archived row landed on a single case. Routing around the bar is a human-reserved amendment (bar/admission), so the round could only file it. Filed as a question, not a proposal."
+  },
+  {
+   "lane": "u8red",
+   "question": "is another supplement negligent?",
+   "filed": false,
+   "finding": "Fifth/sixth consecutive no_gate round; last accept 033005, 16 days back at 1.100; 11 accepted of 1364 rows. The red lane's point is strongest about the *published* record, which is what this round fixes and does not fix: the anchor now admits its date, but the ~5% absolute drift remains unattributable and the bar remains inside the noise."
+  }
+ ],
+ "filed": [
+  "u2trend",
+  "u1a198",
+  "u5outdir"
+ ],
+ "approved": "u2trend",
+ "decision": "approved 1 (u2trend: label the trend anchor with the accepted row and date it came from - benchmarks/make_trend.py + the regenerated page + one test; a pure tool supplement under TEAM_PROTOCOL.md:143, no timed-path file). Filed not landed: u1a198 (the A198 citation rule, because it edits the checker that judges this cycle's PASS), u5outdir (third filing; needs a wording decision). No perf variable attempted: u3perf re-priced the three b8 mechanisms and none clears 1.03 with a build that fits.",
+ "note": "The approved change does not alter any number. The page's trio stays 033005's, because that row's decode_b8 was below its own baseline and the archive controls only within-cycle ratios - publishing a fresher absolute would add a claim no arm witnesses."
+}

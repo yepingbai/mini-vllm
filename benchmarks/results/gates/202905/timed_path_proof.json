@@ -1,0 +1,48 @@
+{
+ "schema_version": 1,
+ "run_id": "202905",
+ "claim": "The timed region of the gate executes none of this round's changed bytecode.",
+ "method": "import-graph and call-site inspection, not a timing claim",
+ "changed_product_files": [
+  "mini_vllm/server/api_server.py"
+ ],
+ "changed_test_files": [
+  "tests/test_api_server_single_encode.py"
+ ],
+ "facts": [
+  "benchmarks/bench_gate.py:254 is the gate's only request driver and calls `engine.generate(...)` directly (AsyncLLMEngine), i.e. the engine API, never the FastAPI layer.",
+  "`grep -rn 'mini_vllm.server' benchmarks/*.py scripts/run_gate.py` returns nothing: no benchmark or gate script imports the HTTP server module at all.",
+  "The changed function is `create_app`'s inner `create_completion` handler (mini_vllm/server/api_server.py:709-...), reachable only from an HTTP request through FastAPI.",
+  "The gate feeds token ids, not strings: benchmarks/bench_gate.py:150 submits `prompt` token lists, so even the engine-side `tokenizer.encode` at llm_engine.py:90 was never reached by the timed cases before this round.",
+  "Therefore a gate on this branch would compare identical timed bytecode and could only report the instrument's noise (empty-distribution sd 1.57pp per lane c6; best archived lever 1.028 < MDE80 1.0423), which is why the round is recorded as a no_gate sentinel row with perf_index pinned at the parity value 1.0 (NOT MEASURED: no comparison ran) rather than burning ~4 minutes of a quiet box."
+ ],
+ "measured_effect_outside_the_gate": {
+  "encode_calls_per_completions_request_before": {
+   "n_1": 2,
+   "n_2": 3,
+   "n_4": 5,
+   "token_id_prompt": 0
+  },
+  "encode_calls_per_completions_request_after": {
+   "n_1": 1,
+   "n_2": 1,
+   "n_4": 1,
+   "token_id_prompt": 0
+  },
+  "encode_cost_ms_median": {
+   "240_tokens": 0.26,
+   "1740_tokens": 1.565
+  },
+  "end_to_end_tiny_model_240_tokens_ms": {
+   "before": 7.6,
+   "after": 6.8
+  }
+ },
+ "verification": {
+  "red_first": "tests/test_api_server_single_encode.py -> 3 failed, 1 passed on base 7afc1408; 4 passed on 99f75001",
+  "neighbourhood": "python -m pytest -q tests/ -k 'api_server or prompt or token or chat' -> 440 passed, 4931 deselected",
+  "repo_state_before_code_commit": "git status --porcelain empty at HEAD 7afc1408"
+ },
+ "timed_path_intersection": [],
+ "timed_path_intersection_note": "empty by construction: the timed set is the bytecode benchmarks/bench_gate.py executes (output tokenizer, model_runner, attention/kv, scheduler, sampler, lm head). mini_vllm/server/api_server.py is imported only by the HTTP layer, so this cycle's diff intersects the timed set in zero files."
+}

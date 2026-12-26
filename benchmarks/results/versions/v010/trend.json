@@ -1,0 +1,1751 @@
+{
+ "this_version_perf_index": 1.1659242746272722,
+ "cumulative": 2.580304890857378,
+ "gate": 1.03,
+ "points": [
+  {
+   "n": 1,
+   "run_id": "20261130-004831",
+   "created_at": "2026-11-30T00:55:53+0800",
+   "decision": "accepted",
+   "perf_index": 1.0969167441521719,
+   "cumulative": 1.0969167441521719
+  },
+  {
+   "n": 2,
+   "run_id": "010008",
+   "created_at": "2026-11-30T01:17:36+0800",
+   "decision": "inconclusive",
+   "perf_index": 1.0913108129196412,
+   "cumulative": 1.0969167441521719
+  },
+  {
+   "n": 3,
+   "run_id": "011820",
+   "created_at": "2026-11-30T01:41:24+0800",
+   "decision": "accepted",
+   "perf_index": 1.130756377762904,
+   "cumulative": 1.2403456043249879
+  },
+  {
+   "n": 4,
+   "run_id": "015004",
+   "created_at": "2026-11-30T02:09:02+0800",
+   "decision": "inconclusive",
+   "perf_index": 0.994096866610854,
+   "cumulative": 1.2403456043249879
+  },
+  {
+   "n": 5,
+   "run_id": "021011",
+   "created_at": "2026-11-30T02:23:30+0800",
+   "decision": "rejected",
+   "perf_index": 0.9313425944988253,
+   "cumulative": 1.2403456043249879
+  },
+  {
+   "n": 6,
+   "run_id": "023005",
+   "created_at": "2026-11-30T02:49:15+0800",
+   "decision": "inconclusive",
+   "perf_index": 1.0353399860802122,
+   "cumulative": 1.2403456043249879
+  },
+  {
+   "n": 7,
+   "run_id": "025005",
+   "created_at": "2026-11-30T03:03:03+0800",
+   "decision": "inconclusive",
+   "perf_index": 0.9440986723431917,
+   "cumulative": 1.2403456043249879
+  },
+  {
+   "n": 8,
+   "run_id": "031005",
+   "created_at": "2026-11-30T03:24:35+0800",
+   "decision": "accepted",
+   "perf_index": 1.2775983032600229,
+   "cumulative": 1.5846634395416321
+  },
+  {
+   "n": 9,
+   "run_id": "033007",
+   "created_at": "2026-11-30T03:39:15+0800",
+   "decision": "rejected",
+   "perf_index": 1.002216624558711,
+   "cumulative": 1.5846634395416321
+  },
+  {
+   "n": 10,
+   "run_id": "034009",
+   "created_at": "2026-11-30T03:54:16+0800",
+   "decision": "rejected",
+   "perf_index": 1.0065205524734797,
+   "cumulative": 1.5846634395416321
+  },
+  {
+   "n": 11,
+   "run_id": "040006",
+   "created_at": "2026-11-30T04:12:36+0800",
+   "decision": "accepted",
+   "perf_index": 1.057303704257758,
+   "cumulative": 1.6754705246292074
+  },
+  {
+   "n": 12,
+   "run_id": "042006",
+   "created_at": "2026-11-30T04:33:04+0800",
+   "decision": "accepted",
+   "perf_index": 1.0461577537118592,
+   "cumulative": 1.7528064804565218
+  },
+  {
+   "n": 13,
+   "run_id": "044012",
+   "created_at": "2026-11-30T04:49:19+0800",
+   "decision": "accepted",
+   "perf_index": 1.1152877849240952,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 14,
+   "run_id": "045003",
+   "created_at": "2026-11-30T05:03:00+0800",
+   "decision": "rejected",
+   "perf_index": 0.9186420640111447,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 15,
+   "run_id": "051009",
+   "created_at": "2026-11-30T05:19:55+0800",
+   "decision": "rejected",
+   "perf_index": 1.0130831987301916,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 16,
+   "run_id": "052008",
+   "created_at": "2026-11-30T05:25:08+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 17,
+   "run_id": "053005",
+   "created_at": "2026-11-30T05:37:36+0800",
+   "decision": "rejected",
+   "perf_index": 0.991623950993782,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 18,
+   "run_id": "054005",
+   "created_at": "2026-11-30T05:55:02+0800",
+   "decision": "rejected",
+   "perf_index": 0.8996326148071762,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 19,
+   "run_id": "060012",
+   "created_at": "2026-11-30T06:08:29+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 20,
+   "run_id": "061009",
+   "created_at": "2026-11-30T06:20:47+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 21,
+   "run_id": "063006",
+   "created_at": "2026-11-30T06:41:17+0800",
+   "decision": "rejected",
+   "perf_index": 0.9966576457861805,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 22,
+   "run_id": "065006",
+   "created_at": "2026-11-30T06:54:49+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 23,
+   "run_id": "070004",
+   "created_at": "2026-11-30T07:04:58+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 24,
+   "run_id": "071008",
+   "created_at": "2026-11-30T07:15:49+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 25,
+   "run_id": "072008",
+   "created_at": "2026-11-30T07:29:00+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 26,
+   "run_id": "073004",
+   "created_at": "2026-11-30T07:35:46+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 27,
+   "run_id": "074008",
+   "created_at": "2026-11-30T07:51:24+0800",
+   "decision": "rejected",
+   "perf_index": 1.0239867280933326,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 28,
+   "run_id": "080007",
+   "created_at": "2026-11-30T08:08:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0244433945830114,
+   "cumulative": 1.9548836569889536
+  },
+  {
+   "n": 29,
+   "run_id": "081008",
+   "created_at": "2026-11-30T08:20:58+0800",
+   "decision": "accepted",
+   "perf_index": 1.0351848503047913,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 30,
+   "run_id": "083006",
+   "created_at": "2026-11-30T08:36:10+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 31,
+   "run_id": "084008",
+   "created_at": "2026-11-30T08:52:29",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 32,
+   "run_id": "090005",
+   "created_at": "2026-11-30T09:04:17+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 33,
+   "run_id": "091006",
+   "created_at": "2026-11-30T09:22:39+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 34,
+   "run_id": "093004",
+   "created_at": "2026-11-30T09:35:36+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 35,
+   "run_id": "094009",
+   "created_at": "2026-11-30T09:50:30+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 36,
+   "run_id": "100041",
+   "created_at": "2026-11-30T10:03:02+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 37,
+   "run_id": "101004",
+   "created_at": "2026-11-30T10:13:17+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 38,
+   "run_id": "102001",
+   "created_at": "2026-11-30T10:26:12+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 39,
+   "run_id": "103009",
+   "created_at": "2026-11-30T10:37:52+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 40,
+   "run_id": "104009",
+   "created_at": "2026-11-30T10:45:14+0800",
+   "decision": "rejected",
+   "perf_index": 1.0187904330204491,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 41,
+   "run_id": "105009",
+   "created_at": "2026-11-30T10:55:04+0800",
+   "decision": "rejected",
+   "perf_index": 1.0290213670611388,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 42,
+   "run_id": "110009",
+   "created_at": "2026-11-30T11:03:13+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 43,
+   "run_id": "111014",
+   "created_at": "2026-11-30T11:18:46+0800",
+   "decision": "rejected",
+   "perf_index": 1.0051162737807882,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 44,
+   "run_id": "112001",
+   "created_at": "2026-11-30T11:30:12+0800",
+   "decision": "rejected",
+   "perf_index": 0.9996056178318475,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 45,
+   "run_id": "113036",
+   "created_at": "2026-11-30T11:34:26+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 46,
+   "run_id": "114011",
+   "created_at": "2026-11-30T11:45:55+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 47,
+   "run_id": "115006",
+   "created_at": "2026-11-30T12:07:31+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 48,
+   "run_id": "120804",
+   "created_at": "2026-11-30T12:27:12+0800",
+   "decision": "rejected",
+   "perf_index": 1.0075922083176303,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 49,
+   "run_id": "122800",
+   "created_at": "2026-11-30T12:38:12+0800",
+   "decision": "rejected",
+   "perf_index": 1.0128756843559223,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 50,
+   "run_id": "123839",
+   "created_at": "2026-11-30T12:53:12+0800",
+   "decision": "rejected",
+   "perf_index": 1.0036807340155929,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 51,
+   "run_id": "125347",
+   "created_at": "2026-11-30T12:59:38+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 52,
+   "run_id": "130009",
+   "created_at": "2026-11-30T13:17:01+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 53,
+   "run_id": "131730",
+   "created_at": "2026-11-30T13:33:44+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 54,
+   "run_id": "133419",
+   "created_at": "2026-11-30T13:51:33+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 55,
+   "run_id": "135205",
+   "created_at": "2026-11-30T13:57:55+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 56,
+   "run_id": "140001",
+   "created_at": "2026-11-30T14:11:30+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 57,
+   "run_id": "141216",
+   "created_at": "2026-11-30T14:20:34+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 58,
+   "run_id": "142146",
+   "created_at": "2026-11-30T14:26:51+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 59,
+   "run_id": "143001",
+   "created_at": "2026-11-30T14:35:08+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 60,
+   "run_id": "144001",
+   "created_at": "2026-11-30T14:48:59+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 61,
+   "run_id": "145008",
+   "created_at": "2026-11-30T15:00:30+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 62,
+   "run_id": "150354",
+   "created_at": "2026-11-30T15:11:30+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 63,
+   "run_id": "151152",
+   "created_at": "2026-11-30T15:17:19+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 64,
+   "run_id": "152002",
+   "created_at": "2026-11-30T15:31:20+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 65,
+   "run_id": "153137",
+   "created_at": "2026-11-30T15:43:05+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 66,
+   "run_id": "154326",
+   "created_at": "2026-11-30T15:51:18+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 67,
+   "run_id": "155137",
+   "created_at": "2026-11-30T15:57:31+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 68,
+   "run_id": "160003",
+   "created_at": "2026-11-30T16:14:51+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 69,
+   "run_id": "161533",
+   "created_at": "2026-11-30T16:21:30+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 70,
+   "run_id": "162157",
+   "created_at": "2026-11-30T16:29:13+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 71,
+   "run_id": "163001",
+   "created_at": "2026-11-30T16:37:28+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 72,
+   "run_id": "164007",
+   "created_at": "2026-11-30T16:43:18+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 73,
+   "run_id": "165003",
+   "created_at": "2026-11-30T17:02:16+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 74,
+   "run_id": "170256",
+   "created_at": "2026-11-30T17:12:38+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 75,
+   "run_id": "171253",
+   "created_at": "2026-11-30T17:16:53+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393
+  },
+  {
+   "n": 76,
+   "run_id": "172002",
+   "created_at": "2026-11-30T17:26:54+0800",
+   "decision": "accepted",
+   "perf_index": 1.043554161820279,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 77,
+   "run_id": "173005",
+   "created_at": "2026-11-30T17:31:46+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 78,
+   "run_id": "174002",
+   "created_at": "2026-11-30T17:41:18+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 79,
+   "run_id": "175001",
+   "created_at": "2026-11-30T17:56:07+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 80,
+   "run_id": "180002",
+   "created_at": "2026-11-30T18:05:31+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 81,
+   "run_id": "181001",
+   "created_at": "2026-11-30T18:20:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 82,
+   "run_id": "182109",
+   "created_at": "2026-11-30T18:27:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 83,
+   "run_id": "183001",
+   "created_at": "2026-11-30T18:48:51+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 84,
+   "run_id": "184940",
+   "created_at": "2026-11-30T19:02:19+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 85,
+   "run_id": "190244",
+   "created_at": "2026-11-30T19:08:50+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 86,
+   "run_id": "191001",
+   "created_at": "2026-11-30T19:14:59+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 87,
+   "run_id": "192001",
+   "created_at": "2026-11-30T19:29:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 88,
+   "run_id": "193007",
+   "created_at": "2026-11-30T19:37:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 89,
+   "run_id": "194006",
+   "created_at": "2026-11-30T19:43:53+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 90,
+   "run_id": "200001",
+   "created_at": "2026-11-30T20:04:50+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 91,
+   "run_id": "201005",
+   "created_at": "2026-11-30T20:16:14+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 92,
+   "run_id": "203001",
+   "created_at": "2026-11-30T20:31:03+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 93,
+   "run_id": "204001",
+   "created_at": "2026-11-30T20:50:40+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 94,
+   "run_id": "205057",
+   "created_at": "2026-11-30T20:55:41+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 95,
+   "run_id": "210002",
+   "created_at": "2026-11-30T21:04:46+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 96,
+   "run_id": "211001",
+   "created_at": "2026-11-30T21:14:40+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 97,
+   "run_id": "212002",
+   "created_at": "2026-11-30T21:23:20+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 98,
+   "run_id": "213002",
+   "created_at": "2026-11-30T21:33:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 99,
+   "run_id": "214001",
+   "created_at": "2026-11-30T21:43:50+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 100,
+   "run_id": "215002",
+   "created_at": "2026-11-30T21:52:19+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 101,
+   "run_id": "220003",
+   "created_at": "2026-11-30T22:04:46+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 102,
+   "run_id": "221001",
+   "created_at": "2026-11-30T22:15:57+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 103,
+   "run_id": "222002",
+   "created_at": "2026-11-30T22:25:32+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 104,
+   "run_id": "223002",
+   "created_at": "2026-11-30T22:36:23+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 105,
+   "run_id": "224003",
+   "created_at": "2026-11-30T22:44:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 106,
+   "run_id": "225001",
+   "created_at": "2026-11-30T22:54:32+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 107,
+   "run_id": "225538",
+   "created_at": "2026-11-30T23:05:19+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 108,
+   "run_id": "230536",
+   "created_at": "2026-11-30T23:17:12+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 109,
+   "run_id": "231811",
+   "created_at": "2026-11-30T23:28:01+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 110,
+   "run_id": "232819",
+   "created_at": "2026-11-30T23:34:23+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 111,
+   "run_id": "233439",
+   "created_at": "2026-11-30T23:42:06+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 112,
+   "run_id": "234227",
+   "created_at": "2026-11-30T23:57:39+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 113,
+   "run_id": "235754",
+   "created_at": "2026-12-01T00:22:13+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 114,
+   "run_id": "002252",
+   "created_at": "2026-12-01T00:36:32+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 115,
+   "run_id": "003730",
+   "created_at": "2026-12-01T00:51:42+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 116,
+   "run_id": "005237",
+   "created_at": "2026-12-01T01:17:53+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 117,
+   "run_id": "011824",
+   "created_at": "2026-12-01T01:44:57+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 118,
+   "run_id": "014602",
+   "created_at": "2026-12-01T02:21:48+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 119,
+   "run_id": "022241",
+   "created_at": "2026-12-01T03:06:41+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 120,
+   "run_id": "030704",
+   "created_at": "2026-12-01T03:43:32+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 121,
+   "run_id": "034350",
+   "created_at": "2026-12-01T03:57:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 122,
+   "run_id": "035759",
+   "created_at": "2026-12-01T04:11:42+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 123,
+   "run_id": "041205",
+   "created_at": "2026-12-01T05:02:22+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 124,
+   "run_id": "050312",
+   "created_at": "2026-12-01T05:21:56+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 125,
+   "run_id": "052241",
+   "created_at": "2026-12-01T05:33:27+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 126,
+   "run_id": "053951",
+   "created_at": "2026-12-01T05:51:29+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 127,
+   "run_id": "055436",
+   "created_at": "2026-12-01T06:05:24+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 128,
+   "run_id": "060611",
+   "created_at": "2026-12-01T06:20:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 129,
+   "run_id": "062055",
+   "created_at": "2026-12-01T06:32:09+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 130,
+   "run_id": "063237",
+   "created_at": "2026-12-01T06:45:39+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 131,
+   "run_id": "064602",
+   "created_at": "2026-12-01T06:59:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 132,
+   "run_id": "070003",
+   "created_at": "2026-12-01T07:03:43+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 133,
+   "run_id": "071002",
+   "created_at": "2026-12-01T07:12:54+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 134,
+   "run_id": "072002",
+   "created_at": "2026-12-01T07:25:13+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 135,
+   "run_id": "073003",
+   "created_at": "2026-12-01T07:34:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 136,
+   "run_id": "074006",
+   "created_at": "2026-12-01T07:46:23+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 137,
+   "run_id": "075002",
+   "created_at": "2026-12-01T08:10:13+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 138,
+   "run_id": "081107",
+   "created_at": "2026-12-01T08:27:48+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 139,
+   "run_id": "082843",
+   "created_at": "2026-12-01T08:40:11+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 140,
+   "run_id": "084118",
+   "created_at": "2026-12-01T09:03:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 141,
+   "run_id": "090436",
+   "created_at": "2026-12-01T09:26:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 142,
+   "run_id": "092654",
+   "created_at": "2026-12-01T09:59:04+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 143,
+   "run_id": "095921",
+   "created_at": "2026-12-01T10:09:11+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 144,
+   "run_id": "101021",
+   "created_at": "2026-12-01T10:20:27+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 145,
+   "run_id": "102117",
+   "created_at": "2026-12-01T10:31:13+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 146,
+   "run_id": "103200",
+   "created_at": "2026-12-01T10:44:16+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 147,
+   "run_id": "104950",
+   "created_at": "2026-12-01T10:58:46+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 148,
+   "run_id": "105920",
+   "created_at": "2026-12-01T11:08:24+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 149,
+   "run_id": "110939",
+   "created_at": "2026-12-01T11:23:16+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 150,
+   "run_id": "112435",
+   "created_at": "2026-12-01T11:33:07+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 151,
+   "run_id": "113341",
+   "created_at": "2026-12-01T11:43:47+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 152,
+   "run_id": "114408",
+   "created_at": "2026-12-01T12:03:24+0800",
+   "decision": "rejected",
+   "perf_index": 1.0072415836022457,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 153,
+   "run_id": "120420",
+   "created_at": "2026-12-01T12:31:47+0800",
+   "decision": "rejected",
+   "perf_index": 0.9929759880882917,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 154,
+   "run_id": "123215",
+   "created_at": "2026-12-01T12:47:40+0800",
+   "decision": "rejected",
+   "perf_index": 0.9913032364430616,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 155,
+   "run_id": "124848",
+   "created_at": "2026-12-01T13:01:04+0800",
+   "decision": "rejected",
+   "perf_index": 1.0138238779977857,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 156,
+   "run_id": "130141",
+   "created_at": "2026-12-01T13:20:00+0800",
+   "decision": "rejected",
+   "perf_index": 0.9868057013152691,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 157,
+   "run_id": "132037",
+   "created_at": "2026-12-01T13:43:47+0800",
+   "decision": "rejected",
+   "perf_index": 0.992630839088761,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 158,
+   "run_id": "134408",
+   "created_at": "2026-12-01T14:05:19+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 159,
+   "run_id": "140620",
+   "created_at": "2026-12-01T14:25:47+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 160,
+   "run_id": "142609",
+   "created_at": "2026-12-01T14:39:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 161,
+   "run_id": "150015",
+   "created_at": "2026-12-01T15:16:06+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 162,
+   "run_id": "151625",
+   "created_at": "2026-12-01T15:33:21+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 163,
+   "run_id": "153348",
+   "created_at": "2026-12-01T15:48:40+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 164,
+   "run_id": "154905",
+   "created_at": "2026-12-01T16:06:34+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 165,
+   "run_id": "160658",
+   "created_at": "2026-12-01T16:18:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 166,
+   "run_id": "161911",
+   "created_at": "2026-12-01T16:33:50+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 167,
+   "run_id": "163446",
+   "created_at": "2026-12-01T17:06:55+0800",
+   "decision": "rejected",
+   "perf_index": 0.999997235957,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 168,
+   "run_id": "170725",
+   "created_at": "2026-12-01T17:26:51+0800",
+   "decision": "rejected",
+   "perf_index": 1.0277828306106862,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 169,
+   "run_id": "172746",
+   "created_at": "2026-12-01T17:33:51+0800",
+   "decision": "rejected",
+   "perf_index": 0.9999946680136543,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 170,
+   "run_id": "173425",
+   "created_at": "2026-12-01T17:53:07+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 171,
+   "run_id": "175339",
+   "created_at": "2026-12-01T18:06:01+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 172,
+   "run_id": "180643",
+   "created_at": "2026-12-01T18:23:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 173,
+   "run_id": "182416",
+   "created_at": "2026-12-01T18:35:58+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 174,
+   "run_id": "183626",
+   "created_at": "2026-12-01T18:54:05+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 175,
+   "run_id": "185431",
+   "created_at": "2026-12-01T19:21:58+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 176,
+   "run_id": "192243",
+   "created_at": "2026-12-01T20:05:12+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 177,
+   "run_id": "200739",
+   "created_at": "2026-12-01T20:32:32+0800",
+   "decision": "rejected",
+   "perf_index": 1.027357705087405,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 178,
+   "run_id": "203302",
+   "created_at": "2026-12-01T20:42:26+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 179,
+   "run_id": "204426",
+   "created_at": "2026-12-01T21:01:04+0800",
+   "decision": "rejected",
+   "perf_index": 1.0099012193282082,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 180,
+   "run_id": "210328",
+   "created_at": "2026-12-01T21:16:32+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 181,
+   "run_id": "211737",
+   "created_at": "2026-12-01T21:28:37+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 182,
+   "run_id": "212955",
+   "created_at": "2026-12-01T21:48:53+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 183,
+   "run_id": "215201",
+   "created_at": "2026-12-01T22:00:07+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 184,
+   "run_id": "220218",
+   "created_at": "2026-12-01T22:11:59+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 185,
+   "run_id": "221308",
+   "created_at": "2026-12-01T22:24:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 186,
+   "run_id": "222644",
+   "created_at": "2026-12-01T22:45:48+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 187,
+   "run_id": "224801",
+   "created_at": "2026-12-01T23:10:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 188,
+   "run_id": "231304",
+   "created_at": "2026-12-01T23:31:23+0800",
+   "decision": "rejected",
+   "perf_index": 1.0176993577395392,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 189,
+   "run_id": "233337",
+   "created_at": "2026-12-01T23:43:10+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 190,
+   "run_id": "234419",
+   "created_at": "2026-12-01T23:58:22+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 191,
+   "run_id": "235932",
+   "created_at": "2026-12-02T00:14:22+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 192,
+   "run_id": "001511",
+   "created_at": "2026-12-02T01:01:04+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 193,
+   "run_id": "010139",
+   "created_at": "2026-12-02T02:25:37+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 194,
+   "run_id": "022616",
+   "created_at": "2026-12-02T03:22:37+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 195,
+   "run_id": "032309",
+   "created_at": "2026-12-02T03:39:33+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 196,
+   "run_id": "034015",
+   "created_at": "2026-12-02T03:49:55+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 197,
+   "run_id": "035026",
+   "created_at": "2026-12-02T04:17:26+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 198,
+   "run_id": "041759",
+   "created_at": "2026-12-02T04:25:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 199,
+   "run_id": "042613",
+   "created_at": "2026-12-02T04:39:36+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 200,
+   "run_id": "044045",
+   "created_at": "2026-12-02T04:44:25+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 201,
+   "run_id": "045005",
+   "created_at": "2026-12-02T05:00:55+0800",
+   "decision": "rejected",
+   "perf_index": 0.9947289307976362,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 202,
+   "run_id": "050157",
+   "created_at": "2026-12-02T05:12:08+0800",
+   "decision": "rejected",
+   "perf_index": 0.9936034184588282,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 203,
+   "run_id": "051250",
+   "created_at": "2026-12-02T05:20:54+0800",
+   "decision": "rejected",
+   "perf_index": 0.9986794836529613,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 204,
+   "run_id": "052121",
+   "created_at": "2026-12-02T05:34:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0032172898475764,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 205,
+   "run_id": "053641",
+   "created_at": "2026-12-02T05:54:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0236994404798927,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 206,
+   "run_id": "055510",
+   "created_at": "2026-12-02T06:03:37+0800",
+   "decision": "rejected",
+   "perf_index": 0.9993126724475884,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 207,
+   "run_id": "060435",
+   "created_at": "2026-12-02T06:19:51+0800",
+   "decision": "rejected",
+   "perf_index": 1.016652347528514,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 208,
+   "run_id": "062041",
+   "created_at": "2026-12-02T06:30:36+0800",
+   "decision": "rejected",
+   "perf_index": 0.9937912225516558,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 209,
+   "run_id": "063119",
+   "created_at": "2026-12-02T06:44:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0115245564685014,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 210,
+   "run_id": "064432",
+   "created_at": "2026-12-02T06:58:40+0800",
+   "decision": "rejected",
+   "perf_index": 1.0149857837160443,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 211,
+   "run_id": "065907",
+   "created_at": "2026-12-02T07:21:21+0800",
+   "decision": "rejected",
+   "perf_index": 0.9955435994382039,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 212,
+   "run_id": "072201",
+   "created_at": "2026-12-02T07:33:25+0800",
+   "decision": "rejected",
+   "perf_index": 0.9945981523510091,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 213,
+   "run_id": "073351",
+   "created_at": "2026-12-02T07:53:32+0800",
+   "decision": "rejected",
+   "perf_index": 0.9923065184863648,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 214,
+   "run_id": "075357",
+   "created_at": "2026-12-02T08:04:18+0800",
+   "decision": "rejected",
+   "perf_index": 0.9961462044311886,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 215,
+   "run_id": "080448",
+   "created_at": "2026-12-02T08:22:32+0800",
+   "decision": "rejected",
+   "perf_index": 1.0079545745420084,
+   "cumulative": 2.1118050198979734
+  },
+  {
+   "n": 216,
+   "run_id": "082254",
+   "created_at": "2026-12-02T08:57:29+0800",
+   "decision": "accepted",
+   "perf_index": 1.047965204985951,
+   "cumulative": 2.21309818056774
+  },
+  {
+   "n": 217,
+   "run_id": "085813",
+   "created_at": "2026-12-02T09:15:39+0800",
+   "decision": "rejected",
+   "perf_index": 1.000682358623734,
+   "cumulative": 2.21309818056774
+  },
+  {
+   "n": 218,
+   "run_id": "091641",
+   "created_at": "2026-12-02T09:58:30+0800",
+   "decision": "accepted",
+   "perf_index": 1.1659242746272722,
+   "cumulative": 2.580304890857378
+  }
+ ]
+}

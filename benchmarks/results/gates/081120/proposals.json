@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-081120-agent1",
+ "cycle": "081120",
+ "filed_at": "2026-12-25T08:11:43+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T08:11:43+08:00",
+   "id": "081120-p1",
+   "lane": "evidence",
+   "measured": {
+    "binds": 11,
+    "breaks": 0,
+    "detail": "11 份快照的 CSV 都与 manifest 逐格对得上（v011：15.0944/15.9362/1.0558 等），但 check_release_state.py 里 metrics.csv 已被读 17 处、check_evidence.py 50 处，关系已有臂"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "versions/vNNN/metrics.csv（3 行 case）-> manifest.json cases 的 baseline/candidate/ratio",
+   "title": "版本快照里的表格必须就是 manifest 那三个 case"
+  },
+  {
+   "filed_at": "2026-12-25T08:11:43+08:00",
+   "id": "081120-p2",
+   "lane": "verification",
+   "measured": {
+    "binds": 1,
+    "breaks": 0,
+    "detail": "核到 1 条：README 的 2.837× 与 versions/index.json 的 cumulative 2.8371683108159402 在 3 位小数上一致，0 破；正文里的 42.3/5.5/25.9 tok/s 是另一台机器、另一套口径的探测，归档里没有对应条目，不作判读"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "README.md 的性能数字（42.3 tok/s、2.837×）-> 版本链/台账",
+   "title": "README 印的吞吐与倍数必须是归档里的数"
+  },
+  {
+   "filed_at": "2026-12-25T08:11:43+08:00",
+   "id": "081120-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 407,
+    "breaks": 8,
+    "detail": "407 条臂里 399 条在 tests/ 里被按名提及；剩下 8 条（_results_recommendations_cite_the_measurement、_repeat_counts_are_the_runs_the_archive_holds、_published_standard_is_the_gate_it_enforces、_superlatives_are_the_extremum_they_name、_environment_claims_are_the_probe_record、_protocol_is_the_parameters_the_run_recorded、_raw_files_hold_the_coordinates_they_are_named_by、_finish_reasons_are_the_counts_they_describe）没有专门模块，逐个看都是有臂无独立用例、行为已被相邻模块间接覆盖，写\"每条臂都有用例\"这条不变式会在 8 处误报，不成不变式"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "scripts/check_release_state.py 的 407 条 _..._unbound 臂 -> tests/ 里的用例",
+   "title": "每条只读臂都至少有一个用例读它"
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+{
+ "passed": 1771,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1764,
+ "raw": "1771 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_accuracy_ground_truth.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-140001-r2-agent1: 1771 = 1764 baseline + 7 new tests for the accuracy-ground-truth arm."
+}

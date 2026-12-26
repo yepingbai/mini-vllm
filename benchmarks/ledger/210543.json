@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-210543-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T21:08:12+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/210543/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: the doc's 8-sample description must be re-derivable from cv_attribution.json). docs/PROPOSAL_CV_DECOMPOSITION.md 2.2 listed the eight samples whose only breach is ttft_cv as 001005, 20261203-012417, 20261203-023154, 20261203-035023, 20261203-061214, aa10_122003, 20261202-213032, 20261202-220126 and said their decode-side TTFT breaches appeared in the baseline arm only. Recomputing over benchmarks/results/gates/094005/cv_attribution.json (n_dirs_after_dedupe=62, cap 0.08) gives the true set as 001005, 20261203-012417, 20261203-030207, 20261203-035023, 20261203-053142, 20261203-061214, aa10_122003, 20261202-220126: 023154 and 213032 are not ttft-only (they also breach primary_tok_s_cv), and 030207 and 053142 were missing. Of the eight, 6 breach decode TTFT in the baseline arm only; 030207 and 053142 also breach decode_b8|candidate|ttft_cv. The only property all eight share is primary_tok_s_cv staying under 0.08, so 2.1's parenthetical 'CV 全在 0.08 以内' was also wrong and now reads 'throughput-side primary_tok_s_cv'. Verified exact in the same pass: 2.1's 13/8/0/21 of 62 = 0.339 table and 2.3's L1_lt_8 n=33 / L1_ge_10 n=23 buckets. No inference path touched: no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+  "perf_index": 1.0,
+  "proposal_id": "210543-sample-list-fidelity",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. The CV proposal's central observation is 'eight draws were rejected on queueing spread alone', and section 2.2 is where a decider checks that number. Its sample list could not be reproduced: two of the eight ids it named are not ttft-only draws, two real ones were missing, and the claim that the candidate arm was stable in all eight is false for two of them (20261203-030207 and 20261203-053142 also breach decode_b8|candidate|ttft_cv). The section now lists the eight ids that the artifact actually contains, states that the baseline-only reading covers six of them, and 2.1 no longer claims all CVs are under the cap in a sentence about ttft breaches. The 2.1 counts and 2.3 buckets were re-derived and are untouched. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "210543",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:210543-sample-list-fidelity",
+  "tl_signoff": "agent1 (TL)"
+}

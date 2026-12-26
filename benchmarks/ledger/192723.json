@@ -1,0 +1,77 @@
+{
+ "schema_version": 1,
+ "run_id": "192723",
+ "created_at": "2026-12-21T19:27:56+0800",
+ "branch": "bench-dev-improved-192723-agent1",
+ "proposal_id": "192723-reader-gate-row-duration",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:192723-reader-gate-row-duration",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "no perf claim: one read-only reader arm (the duration a ledger row files must be the duration its gate recorded), timed path untouched",
+ "notes": "",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/192723/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_unread_variable"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "13947be831335cef9167f5172aa5b61b1d036f00",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_duration_is_the_rows_duration.py",
+  "benchmarks/results/gates/192723/proposals.json",
+  "benchmarks/results/gates/192723/proposals_decision.json",
+  "benchmarks/results/gates/192723/no_gate.json",
+  "benchmarks/results/gates/192723/pytest.json",
+  "benchmarks/ledger/192723.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "a hundred-and-fifty-sixth reader arm: a gate's duration_s must equal the gate_duration_s its ledger row files (74 gates, 0 diffs). No timed file is read or written.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/192723/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope192723.txt)",
+  "passed": 3524,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": {
+   "passed": 3368,
+   "failed": 0
+  }
+ },
+ "cycle": "192723"
+}

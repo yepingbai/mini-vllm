@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "143737-p1",
+  "title": "一份提案册不能把同一个 id 收两次",
+  "landed": {
+   "commit": "4bd73349f",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_filing_duplicate_id.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "base_sha": "7a6c6f78bba29028b6fc1ac902ae2dc526e91ace",
+ "branch": "bench-dev-improved-143737-agent1",
+ "cycle": "143737",
+ "decided_at": "2026-12-24T14:38:05+08:00",
+ "filed": [
+  "143737-p1",
+  "143737-p2",
+  "143737-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "143737-p2",
+   "reason": "322/1573 份产物没列自己的台账行，关系立不住"
+  },
+  {
+   "id": "143737-p3",
+   "reason": "127/1910 份声明改了 mini_vllm/ 下非计时路径文件，语义不同，关系立不住"
+  }
+ ],
+ "run_id": "143737",
+ "tl_approval": "APPROVED:143737-p1",
+ "tl_signoff": "APPROVED"
+}

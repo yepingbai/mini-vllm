@@ -1,0 +1,13 @@
+{
+ "passed": 1684,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1678,
+ "raw": "1684 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_doc_line_citations.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-024003-agent1: 1684 = 1678 baseline + 6 new tests for the doc-citation arm."
+}

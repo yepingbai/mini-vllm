@@ -1,0 +1,41 @@
+{
+ "approved": {
+  "id": "203024-live-cycles-projection",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "1 bundle considered, 5436 values re-derived from the ledger, 5436 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_live_cycles_data.py"
+   ],
+   "predicate": "window.__CYCLES__ in benchmarks/results/dashboard/live-cycles-data.js must inline exactly one cycle per ledger row in (created_at, run_id) order, agreeing on run_id, created_at, decision, proposal_id, perf_index, accuracy exact/total and each case's baseline/candidate; the payload's gate must equal the archived 1.03 bar and its ledger_dir must name the ledger directory scanned",
+   "tests_added": 6
+  },
+  "single_variable": "whether the static per-cycle page's inlined bundle is re-derived from the ledger rows it renders, or is trusted as data the page can only read back",
+  "tl_approval": "approved as the cycle's single construction; additive on the archive (5436/5436), one code, and the bundle the offline board renders had no reader at all.",
+  "why": "make_live_cycles.py projects every cycle into window.__CYCLES__ on publish; nothing re-read a cell, so a stale or edited bundle still rendered a coherent history."
+ },
+ "base_sha": "8dfd261",
+ "branch": "bench-dev-improved-203024-agent1",
+ "carried": {
+  "accepted-rederived-not-bound": "dashboard.json's per-row 'cumulative' chain and its accepted/pending classification stay unbound rather than duplicating make_dashboard's re-derivation.",
+  "bundle-derived-fields-not-bound": "the live bundle's cumulative/cv_max/sha cells are writer-derived (bundles, gates, git) and stay unbound this round; A25 binds the ledger's own fields.",
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive.",
+  "unread-board-body": "dashboard.html's per-case panels and charts stay unparsed (A13 badge+vcard, A21 six cells).",
+  "unread-trend-prose": "A23 binds the summary block and every table row; the report's prose sections above the table are not parsed."
+ },
+ "cycle": "203024",
+ "filed": [
+  "203024-live-cycles-projection"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "203024",
+ "tl_signoff": "agent1 (TL)"
+}

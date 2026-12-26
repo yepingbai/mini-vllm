@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "kind": "pytest",
+ "run_id": "203837",
+ "passed": 4946,
+ "failed": 0,
+ "errors": 0,
+ "green": true,
+ "skipped": 0,
+ "xfailed": 1,
+ "raw": "4946 passed, 1 xfailed, 1 warning in 1255.70s (0:20:55)",
+ "duration_s": 1255.7,
+ "log": "/data/home/lucasbai/dsh_output/203837/prod/full_suite_pass2.log",
+ "git_commit": "1b0223eabbdc2a7e18f12e0184278025172e9331",
+ "git_tree": "4200cb1e0bcf5a90ea601c626a4afaa0acf8ef64",
+ "git_dirty": true,
+ "command": "python -m pytest -q",
+ "note": "Authoritative pass, started at 21:19 on the finished M2 tree (HEAD 1b0223ea, tree 4200cb1e0bcf5a90...), i.e. after the cycle's gate directory was written complete in one shot. The worktree was NOT clean in the `git ls-files` sense and this is recorded rather than papered over: the single untracked path was `benchmarks/results/gates/203837/` (verified by `git status --porcelain=v1` immediately before launch: one `??` line, nothing else; no tracked file modified), so the suite read exactly the bytes that M2 commits, plus that directory, which is why git_dirty is true while the tracked tree is HEAD's. Only pytest.json itself, the ledger row and the publish-generated dashboards are added after this run -- the same recursion every cycle has. The first pass (red, same tree minus commit 1b0223ea) is kept in `history`: its one failure was an inherited stale census literal in tests/test_gate_registry.py, not this cycle's change. No OMP_NUM_THREADS override: pinning it collides with tests/test_prefill_threads.py.",
+ "git_dirty_paths": [
+  "benchmarks/results/gates/203837/"
+ ],
+ "git_dirty_paths_source": "`git status --porcelain=v1` run immediately before the suite started: one line, `?? benchmarks/results/gates/203837/`; no tracked path modified.",
+ "history": [
+  {
+   "passed": 4945,
+   "failed": 1,
+   "errors": 0,
+   "green": false,
+   "skipped": 0,
+   "xfailed": 1,
+   "raw": "1 failed, 4945 passed, 1 xfailed, 1 warning in 1247.56s (0:20:47)",
+   "duration_s": 1247.56,
+   "log": "/data/home/lucasbai/dsh_output/203837/prod/full_suite_pass1.log",
+   "git_commit": "17d4dfb79b889cbe6093a7aacc4d406f4d3fc19b",
+   "git_tree": "4200cb1e0bcf5a90ea601c626a4afaa0acf8ef64",
+   "git_dirty": true,
+   "command": "python -m pytest -q",
+   "note": "First full-suite pass, on the M1 tree before this cycle's gate directory existed: 1 failed, 4945 passed. The single failure was tests/test_gate_registry.py::test_recorded_false_entries_are_real_measured_failures -- an inherited stale census literal, not this cycle's change: 191509 published a G4=false row (measured ttft CV breaches) after its own suite had already run, so the literal was never re-checked. Repaired in 1b0223ea by appending 191509 to MEASURED_UNSTABLE (the list is documented as growing by one a cycle, which is the measurement history); scoped re-run of that file afterwards: 22 passed. Both passes are kept here rather than replacing the red with the green."
+  }
+ ],
+ "published": {
+  "final_head": "1b0223eabbdc2a7e18f12e0184278025172e9331",
+  "final_tree": "4200cb1e0bcf5a90ea601c626a4afaa0acf8ef64",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-203837-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

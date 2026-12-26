@@ -1,0 +1,25 @@
+{
+  "id": "035303-p4",
+  "lane": "memory/residency/allocator (KV pool, mirror sizing, block_manager)",
+  "agent": "r4-035303",
+  "hypothesis": "No single bit-exact variable in this lane can reach index 1.03. The lane's only lever on step time is ATen allocation overhead (b8: 1847 allocs / 63.19 MiB per step); freeing 100% of it measures 1.0201, i.e. below the 1.03 bar. Mirror/block sizing changes GPU read traffic, not allocation count, so it cannot exceed that ceiling.",
+  "single_variable": "fraction of the 1847 per-step ATen allocations eliminated (allocator/pool reuse); mirror row count is a read-bandwidth variable and is orthogonal to the alloc count",
+  "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/engine/block_manager.py"
+  ],
+  "expected_effect": "Arithmetic: row_bytes = stride * per_token = 160 * 229376 = 36,700,160 B = 35.00 MiB; rows = min(max_num_seqs, floor(300*2^20 / 36,700,160)) = floor(314,572,800 / 36,700,160) = 8; mirror total = 8 * 36,700,160 = 293,601,280 B = 280.0 MiB (line 321). To gain 1.03 you need a 3.0% step-time cut; the entire allocatable budget is 1.0201 (1.97%). Since 1.0201 < 1.03, no bit-exact allocator/pool variable in this lane clears the bar; the mirror can at best remove read time already counted inside that 1.0201 envelope, because a mirror hit does not delete a single one of the 1847 allocations.",
+  "perf_index_max": 1.0201,
+  "below_bar": true,
+  "ceiling_basis": "b8 alloc census (1847 ATen allocs / 63.19 MiB per step) with 100% of allocations freed measuring 1.0201, inside the A/A null band 0.9695-1.0290; THP and MALLOC_* already burned as nulls, so the remaining headroom is bounded by that measured 1.0201.",
+  "measurements": [
+    "transcribed not re-measured: b8 = 1847 ATen allocations / 63.19 MiB per step",
+    "transcribed not re-measured: free 100% of allocations -> index 1.0201, inside A/A null band 0.9695-1.0290",
+    "transcribed not re-measured: THP and MALLOC_* are burned nulls",
+    "derived: row_bytes = 160 * 229376 = 36,700,160 B (35.00 MiB); mirror = 8 rows = 280.0 MiB = 0.933 of the 300 MiB budget",
+    "source read: model_runner.py:62 MIRROR_MAX_LEN_DEFAULT = 160; :321 rows = min(self.config.max_num_seqs, (budget_mb * 2**20) // (stride * per_token)); :431 if len(seqs) > self.mirror_seqs: return"
+  ],
+  "risk": "Perf-only: the 8-row cliff is not a correctness risk. plan_kv_mirror (line 431) returns with _mirror_plan = None, and the step falls back to the exact paged gather, so results stay bit-identical; only bandwidth is lost, silently, and only on the step that exceeds 8 concurrent seqs. Because the mirror is eager-decode only (:306-308) and skips batch-1 (:433) and ragged decode (:439), the gate batch of 8 sits exactly on the cliff, so any 9-request step reports as if the mirror did not exist.",
+  "test_plan": "No benchmark or gate run in this lane. Ticket (recommended, low priority, perf-only, not a 1.03 lever): the all-or-nothing fallback at :431 is a defect in sizing policy, not in correctness. Cheapest bit-exact fix: size rows from the config cap instead of the byte budget, i.e. rows = min(self.config.max_num_seqs, ...) with the budget solved for it, since :258 already charges the mirror to the KV sizer -- 9 rows costs 315.0 MiB, +35 MiB, and the pool shrinks by the same amount, keeping total residency constant. Full per-row degrade is NOT cheap: attention would need a mixed mirror/gather path per sequence. Minimum change if the pool cannot spare 35 MiB: emit one log warning at :431 so the cliff stops being silent.",
+  "transcribed": false
+}

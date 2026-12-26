@@ -1,0 +1,47 @@
+{
+ "run_id": "212248",
+ "cycle": "212248",
+ "branch": "bench-dev-improved-212248-agent1",
+ "filed_at": "2026-12-23T21:24:52+08:00",
+ "proposals": [
+  {
+   "id": "212248-p1",
+   "lane": "tooling",
+   "title": "每条请求记录的停止原因，必须是它自己的 token 数说的那个",
+   "relation": "each request record's finish_reason -> the reason its out_tokens against the trace's output_len implies",
+   "measured": {
+    "binds": 170,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T21:24:52+08:00"
+  },
+  {
+   "id": "212248-p2",
+   "lane": "tooling",
+   "title": "summary 记录的分位数列必须满足 p99 ≥ p50",
+   "relation": "stated high quantile -> stated median of the same column",
+   "measured": {
+    "binds": 96,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T21:24:52+08:00"
+  },
+  {
+   "id": "212248-p3",
+   "lane": "tooling",
+   "title": "文档 R=1 的例外清单必须覆盖归档里只跑一次的点",
+   "relation": "stated single-repeat exception list -> scenarios the archive measured once",
+   "measured": {
+    "binds": 2,
+    "breaks": 1
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T21:24:52+08:00"
+  }
+ ]
+}

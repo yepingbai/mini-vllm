@@ -1,0 +1,196 @@
+{
+ "id": "153501-l1",
+ "lane": "anchor-tree-drift-ab",
+ "kind": "no_admissible",
+ "hypothesis": "Some of the 41 commits between the last accepted candidate 324e09d6 and HEAD 17709968 added per-step time to the timed greedy-decode path, so reverting the offender would be one admissible variable that narrows the frozen-anchor gap.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": {
+  "trees_compared": [
+   "324e09d6 (last accepted candidate / v011)",
+   "17709968 (HEAD)"
+  ],
+  "method": "git archive of both trees into /tmp/r153501/l1/{anchor,head}, imported side by side in ONE process, real LLMEngine/ModelRunner, gate engine config, stepped in lock step",
+  "token_equality": {
+   "identical": true,
+   "b1_digest": "336d4acbb5cfd8c4",
+   "b8_digest": "2e9b58e4b58a0245",
+   "b1_rounds": 7,
+   "b8_rounds": 4,
+   "tokens_per_seq": 16
+  },
+  "code_attributable_delta_ms": {
+   "b1": 0.075,
+   "b8": 0.0,
+   "b8_upper_bound": 0.05
+  },
+  "index_contribution": {
+   "b1": 0.00118,
+   "b8": 0.0
+  },
+  "frozen_anchors": {
+   "b1_ms_per_step": 63.4455,
+   "b8_ms_per_step": 105.95
+  }
+ },
+ "risk": "Reverting the sampler scrub restores a known wrong-answer path (NaN logits make argmax return index 0, which may be a banned min_tokens/eos id) for 0.075 ms/step at b1 and 0 at b8. Every other revert among the 41 commits removes a correctness/refusal guard (duplicate admission, preempt detach, KV-mirror atomic commit, cache-view overrun, out-of-vocab stop ids, dtype=auto fp32 resolution) with no measured per-step benefit.",
+ "test_plan": "Re-run /tmp/r153501/l1/step_paired.py on an idle box (loadavg < 2) for >= 8 rounds and require a paired per-step ratio median < 0.99 with per-round spread < 3% before claiming a win; the two sampler tests the scrub exists for are tests/test_sampler_greedy_nonfinite_penalty.py and tests/test_sampler_vocab_bound.py. Today's design repeatability is +/-10-20% per round, 30-300x the effect, so no engine-level run on this box can adjudicate it.",
+ "measurements": {
+  "per_tree_ms": {
+   "estimator": "min over 4 lock-step rounds, least-contended per generation index; absolutes are upper bounds at loadavg 39-71",
+   "b1": {
+    "anchor": 100.903,
+    "head": 106.403
+   },
+   "b8": {
+    "anchor": 179.693,
+    "head": 147.039
+   },
+   "pooled_median_all_decode_steps": {
+    "b1": {
+     "anchor": 156.918,
+     "head": 160.175
+    },
+    "b8": {
+     "anchor": 279.286,
+     "head": 289.954
+    }
+   },
+   "note": "neither tree reproduces the frozen 63.4455 / 105.95 ms on this box; both are 1.6-2.7x higher"
+  },
+  "delta_ms": {
+   "b1_paired_median_of_rounds": 1.567,
+   "b1_per_round": [
+    2.249,
+    -5.341,
+    0.884,
+    82.577
+   ],
+   "b8_paired_median_of_rounds": 12.801,
+   "b8_per_round": [
+    8.671,
+    16.931,
+    54.418,
+    -4.893
+   ],
+   "b8_min_of_rounds": -32.653,
+   "sign_is_estimator_dependent": true,
+   "per_round_ratio_b1": [
+    1.0233,
+    0.9693,
+    1.0059,
+    1.4626
+   ],
+   "per_round_ratio_b8": [
+    1.0252,
+    1.0634,
+    1.0437,
+    0.9663
+   ],
+   "extra_b1_balanced_order_ratios": [
+    1.1079,
+    1.0878,
+    0.977
+   ],
+   "code_attributable_delta_b1_ms": 0.075,
+   "code_attributable_delta_b8_ms": 0.0,
+   "estimator_repeatability": "+/-10-20% per round (b1 and b8 residuals span 0.97-1.46 across 7 b1 rounds)"
+  },
+  "sampler_forward_isolated": {
+   "method": "both trees' Sampler.forward in one process on identical (batch,151936) fp32 logits, temperature=0, 400 calls per tree, separate processes alternating",
+   "anchor_min_ms": {
+    "b1": [
+     0.2775,
+     0.2863
+    ],
+    "b8": [
+     0.4162,
+     0.4202
+    ]
+   },
+   "head_min_ms": {
+    "b1": [
+     0.3524,
+     0.3533
+    ],
+    "b8": [
+     0.3623,
+     0.3972
+    ]
+   },
+   "delta_min_ms": {
+    "b1": [
+     0.0749,
+     0.067
+    ],
+    "b8": [
+     -0.0539,
+     -0.023
+    ]
+   },
+   "p10_delta_ms": {
+    "b1": [
+     0.0767,
+     0.0966
+    ]
+   }
+  },
+  "sensitivity_control": {
+   "injected_ms": 2.0,
+   "recovered_delta_ms": [
+    2.135,
+    2.985,
+    3.437,
+    5.402
+   ]
+  },
+  "timed_path_additions": [
+   "mini_vllm/layers/sampler.py:204 unconditional torch.nan_to_num over (batch,151936) logits",
+   "mini_vllm/layers/sampler.py:218 max()+isneginf()+any() replaces argmax() (cheaper or equal at b8)",
+   "mini_vllm/layers/attention.py:442 scale=self.scale kwarg into the naive-decode SDPA (numerics identical for head_dim**-0.5)",
+   "mini_vllm/layers/layernorm.py:37,46 dtype tuple membership instead of identity (~100 ns per norm call)",
+   "mini_vllm/engine/model_runner.py:506 mirror-plan staging copies of <= 8-element containers",
+   "mini_vllm/engine/scheduler.py:106,118,176 _requeue_unaccounted to the top of _schedule, prefill-streak counter, one extra _schedule_decode() call"
+  ],
+  "loadavg": {
+   "start": [
+    0.89,
+    2.01,
+    4.37
+   ],
+   "during_engine_runs": [
+    39.16,
+    71.31
+   ],
+   "during_sampler_micro": [
+    58.39,
+    68.86
+   ],
+   "final": [
+    64.22,
+    64.91,
+    57.0
+   ],
+   "logical_cpus": 32,
+   "cgroup_quota": "none (nr_periods 0, nr_throttled 0)"
+  }
+ },
+ "bound": "The hypothesis is refuted and the drift is numerically inert. Both trees, driven through the real engine with the gate's config and golden prompts, emit byte-identical tokens at b1 and b8 in every round (7 and 4 rounds). The entire per-step cost the 41 commits added is one sampler statement worth +0.075 ms/step at b1 and 0.00 ms (bounded by 0.05 ms) at b8 - 0.12% and <=0.05% of the frozen 63.4455 / 105.95 ms steps - with a sensitivity control that recovers an injected +2 ms per call. Everything else on the timed loop is a kwarg pass, a dtype membership test, an <=8-element staging copy or a scheduler counter. Independently of the audit, the box cannot reproduce either frozen anchor from either tree (b1 100.9/106.4 ms, b8 179.7/147.0 ms), so the gap between the anchors and today's tree is host contention, not 41 commits of added work.",
+ "verdict": "no_admissible",
+ "note": "Read-only: HEAD stayed 17709968 on bench-dev-improved-153501-agent1, git status --porcelain empty, no worktree added, both trees materialised with git archive | tar -x and imported with PYTHONDONTWRITEBYTECODE=1. Caveats: both engines lived in one process (~9.5 GB RSS: two 2.4 GB fp32 models, two 1.88 GB KV pools, two 300 MB eager mirrors) so the two trees compete with each other and with the seven sibling lanes - symmetric, but it makes every absolute an upper bound; only decode steps are scored; the b1 balanced-order run stopped after 3 of 10 rounds at loadavg 71; the 0.075 ms figure is a minimum-of-400 statistic because medians under this load inflate 10-30x from descheduling.",
+ "evidence": [
+  "git -C /data/home/lucasbai/code/mini-vllm archive 324e09d6 | tar -x -C /tmp/r153501/l1/anchor",
+  "git -C /data/home/lucasbai/code/mini-vllm archive 17709968 | tar -x -C /tmp/r153501/l1/head",
+  "/tmp/r153501/l1/paired4.json (4 lock-step rounds, b1 and b8, both trees in one process)",
+  "/tmp/r153501/l1/sampler_forward_final.json (400-call minima, both trees, two process orders)",
+  "mini_vllm/layers/sampler.py:204,218-228",
+  "mini_vllm/engine/llm_engine.py:157-180",
+  "mini_vllm/engine/model_runner.py:505-508,561-566",
+  "benchmarks/bench_gate.py:143,192,217,228,233,250",
+  "benchmarks/golden/golden.json:404,536"
+ ],
+ "schema_version": 1,
+ "cycle": "153501",
+ "agent": "agent1",
+ "read_only": true
+}

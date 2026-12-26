@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "run_id": "160722",
+ "cycle": "160722",
+ "created_at": "2026-12-23T16:09:50+08:00",
+ "branch": "bench-dev-improved-160722-agent1",
+ "proposal_id": "160722-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:160722-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reporting surface only: one more reader arm on the results page (its hardware probe must be the probe file's numbers); no runtime or scheduling change, so no perf claim and no version bump",
+ "notes": "arm `_probe_numbers_on_the_page_are_the_probe_it_ran_unbound`: benchmarks/results/hw.json (previously unread by the checker) is held to the probe rows, the noise ratio, the bandwidth repeated in the roofline sentence and the bf16-vs-fp32 share printed on RESULTS.md -- 7 readings, 0 breaks; scope 350 -> 351 files; 5562 + 17 = 5579; runbook sections 8.116 (arm) and 8.117 (result) added this round",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/160722/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "ff7967b5e7b00404524ae03195fb32106d5b9ebf",
+ "changed_files": [
+  "benchmarks/ledger/160722.json",
+  "benchmarks/results/gates/160722/no_gate.json",
+  "benchmarks/results/gates/160722/proposals.json",
+  "benchmarks/results/gates/160722/proposals_decision.json",
+  "benchmarks/results/gates/160722/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_probe_numbers.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "160722-p1",
+  "filed": [
+   "160722-p1",
+   "160722-p2",
+   "160722-p3"
+  ],
+  "record": "benchmarks/results/gates/160722/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 351,
+  "passed": 5579,
+  "failed": 0
+ }
+}

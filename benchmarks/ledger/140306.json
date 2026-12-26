@@ -1,0 +1,72 @@
+{
+ "schema_version": 1,
+ "run_id": "140306",
+ "created_at": "2026-12-19T14:04:28+0800",
+ "branch": "bench-dev-improved-140306-agent1",
+ "proposal_id": "tlbind",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:tlbind",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling, zero tok/s: tl_proposal_id was the last named ledger field with no reader; the verifier now requires a row that records it to record its own proposal_id (5 archived rows, all self-bound, so no grandfather set)",
+ "notes": "tooling round, no gate. Construction commit 43c6464f at 14:03:45, inside the box (start 14:03:06). Protocol deviation recorded in the decision artifact: the census was done by the TL, so construction preceded the two verification lanes. Amended at b4c4af57 after both lanes reported: two fail-opens closed (blank id compared equal to a row naming nothing; non-object entry skipped), docstring corrected. The field's larger population (436 gate artifacts, 3 cross-wired) is recorded as next round's rule.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/140306/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "140306",
+ "base_sha": "fd10e542644b5c615cecb05427cd536879727d99",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_tl_proposal_binding.py",
+  "benchmarks/ledger/140306.json",
+  "benchmarks/results/gates/140306/no_gate.json",
+  "benchmarks/results/gates/140306/proposals.json",
+  "benchmarks/results/gates/140306/proposals_decision.json",
+  "benchmarks/results/gates/140306/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "the release verifier reads tl_proposal_id and requires it to name the row's own proposal_id; no threshold, no golden case, no gate semantic, no benchmark load",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/140306/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider <38 files>",
+  "passed": 496,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 485
+ }
+}

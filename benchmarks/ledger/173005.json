@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "run_id": "173005",
+  "created_at": "2026-11-30T17:31:46+0800",
+  "branch": "bench-dev-improved-173005-agent1",
+  "proposal_id": "mem-164007-config-sentinel",
+  "agent": "agent1",
+  "tl_approval": "mem-164007-config-sentinel",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "Config: num_kvcache_blocks below -1 now rejected at construction; -1 and 0 sentinels stay exempt. Also moved two gate-registry count pins 28->29 after v008 landed. No perf claim, no gate burned",
+  "notes": "Landed 7ca0225 (single-parent, file checkout from a9af53f). Diff: mini_vllm/config.py (+8), tests/test_engine_e2e.py (+11), tests/test_gate_registry.py (2 pins), 3 doc lines. Bite: revert config.py -> DID NOT RAISE ValueError. Suite 444 passed / 11.04 s at loadavg 0.68-5.3. NOTE: the registry pins broke because v008 added the 29th measured row after last cycle's suite run -- after any accepted cycle the registry refresh must be followed by tests/test_gate_registry.py. Deferred: corr-164007 3 lifecycle interleavings (abandon after _submit guard decodes 1 token, generate() after shutdown hangs, duplicate ids cross-deliver); sched-164007 arg-order pins; attn-164007 prefill-window oracle; samp-164007 docstring; doc-164007 README inventory; attn-165003 perf-only hash-index miss.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/173005/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

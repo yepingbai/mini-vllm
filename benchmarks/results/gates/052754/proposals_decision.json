@@ -1,0 +1,38 @@
+{
+ "run_id": "052754",
+ "cycle": "052754",
+ "branch": "bench-dev-improved-052754-agent1",
+ "base_sha": "2bc567bf063532f4a3212f7edb7eddac3be779dc",
+ "filed": [
+  "052754-p1",
+  "052754-p2",
+  "052754-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "052754-p1",
+  "title": "发布标准的条款号必须连续且归位",
+  "landed": {
+   "commit": "113e236d",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_standard_clause_numbers.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "052754-p2",
+   "reason": "读法被自己的测量否掉：16 个被引脚本里 5 个不在树上，其中 `scripts/x.py` 与 `scripts/../scripts/x.py` 是文档里的示例占位、另 3 个是旧名；把它们都算断链会误判 5 处，关系不成立，不占名额"
+  },
+  {
+   "id": "052754-p3",
+   "reason": "读法被自己的测量否掉：2104 处 `§` 引用散在 16 页，多是指向别的分析页的小节（§7.26 之类在 11 个顶层节的发布标准里根本不存在），没有可判定的解析基准，不占名额"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:052754-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-24T05:29:10+08:00"
+}

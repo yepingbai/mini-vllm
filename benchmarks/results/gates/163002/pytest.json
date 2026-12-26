@@ -1,0 +1,23 @@
+{
+  "passed": 1136,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1126,
+  "summary": "1136 passed, 1 warning in 42.38s",
+  "raw": "1136 passed, 1 warning in 42.38s",
+  "command": "python3 -m pytest tests -q",
+  "new_tests": [
+    "tests/test_sampling_params_stop_types.py::test_a_non_string_stop_entry_is_refused_at_admission",
+    "tests/test_sampling_params_stop_types.py::test_the_refusal_names_the_offending_type[bad_entry0-dict]",
+    "tests/test_sampling_params_stop_types.py::test_the_refusal_names_the_offending_type[\\n\\n-bytes]",
+    "tests/test_sampling_params_stop_types.py::test_the_refusal_names_the_offending_type[bad_entry2-list]",
+    "tests/test_sampling_params_stop_types.py::test_the_refusal_names_the_offending_type[3.5-float]",
+    "tests/test_sampling_params_stop_types.py::test_a_bare_scalar_is_refused_by_name_not_by_TypeError",
+    "tests/test_sampling_params_stop_types.py::test_a_string_stop_is_still_wrapped_and_a_missing_stop_is_still_empty",
+    "tests/test_sampling_params_stop_types.py::test_empty_entries_are_still_dropped_rather_than_refused",
+    "tests/test_sampling_params_stop_types.py::test_admitted_params_always_build_a_detokenizer",
+    "tests/test_sampling_params_stop_types.py::test_the_detokenizer_is_what_would_otherwise_raise"
+  ],
+  "note": "full suite on the patched prerelease tree (1500b63): 1136 passed, 0 failed, which is the base commit's 1126 plus the ten new cases in tests/test_sampling_params_stop_types.py. Six of those ten are the red ones: against the unpatched mini_vllm/sampling_params.py the file is 6 failed / 4 passed, the failures being the integer entry, the four parametrised entry types (dict, bytes, list, float) and the bare-scalar case. The four controls -- wrap/None, empty-string filter, admitted params build a detokenizer, and the detokenizer still raises TypeError when handed [5] -- pass on the base tree too, which is what stops the check from narrowing legitimate stops."
+}

@@ -1,0 +1,32 @@
+{
+ "run_id": "135556",
+ "agent": "agent1",
+ "base_sha": "019e512e46a4af3938a357ee52caef9601fbe833",
+ "proposals": [
+  {
+   "id": "135556-reader-round-count",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate archives as many rounds as it declares",
+   "why": "comparison.json states config.rounds and archives one record per round run, but no arm compares the two, so a gate could plan four rounds, archive two and still be summarized as a four-round sample against the four-round MDE",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_count_is_its_own_round_records.py"
+   ]
+  },
+  {
+   "id": "135556-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "135556-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "passed": 1653,
+ "failed": 0,
+ "summary": "1653 passed, 1 warning in 68.57s",
+ "failed_tests": [],
+ "elapsed_s": 68.57,
+ "command": "python -m pytest -q",
+ "note": "full suite on branch bench-dev-improved-013006-agent1 with the suite-arithmetic arm in place (1653 = 1648 baseline + 5 new tests)."
+}

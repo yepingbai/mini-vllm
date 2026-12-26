@@ -1,0 +1,52 @@
+{
+  "cycle": "213111",
+  "run_id": "213111",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-213111-agent1",
+  "base_sha": "932ebbc0",
+  "approved_proposal": "accuracy-case-count",
+  "tl_approval": "APPROVED:accuracy-case-count",
+  "tl_signoff": "SIGNED:213111",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_accuracy_case_count.py",
+    "tests/test_release_state.py",
+    "benchmarks/ledger/213111.json",
+    "benchmarks/results/gates/213111/proposals.json",
+    "benchmarks/results/gates/213111/proposals_decision.json",
+    "benchmarks/results/gates/213111/no_gate.json",
+    "benchmarks/results/gates/213111/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/213111/pytest.json",
+    "command": "python -m pytest -q <65 files>",
+    "passed": 879,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 863
+  },
+  "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "an accuracy block's total must be the twelve cases the gate fixes: 71 artifacts and 129 rows state a total, all 12",
+  "reason": "tooling, zero tok/s. A declared accuracy pass is held to exact == total, so a round that measured three cases and got all three reads as a sweep; total says how many were measured and nothing compared it to the case set the gate fixes.",
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "notes": "no gate: no perf claim, so run_gate.py was not invoked and B8 was not timed. Suite 879 = 863 (211848 post-publish) + 16 new cases; the stale 8-case fixture in tests/test_release_state.py was corrected to the twelve the standard fixes. Timed roots untouched."
+}

@@ -1,0 +1,11 @@
+{
+ "passed": 2120,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 2120,
+ "raw": "2120 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [],
+ "note": "full suite on branch bench-dev-improved-212002-r2-agent1: 2120 passed, unchanged -- a timeout cycle writes artifacts only."
+}

@@ -1,0 +1,45 @@
+{
+ "schema_version": 1,
+ "cycle": "130438",
+ "run_id": "130438",
+ "agent": "agent1",
+ "base_sha": "ef9ecf588870eaaf30c113c34abfb00eea146955",
+ "branch": "bench-dev-improved-130438-agent1",
+ "filed": [
+  "130438-r1",
+  "130438-r2",
+  "130438-r3",
+  "130438-r4",
+  "130438-r5",
+  "130438-r6",
+  "130438-r7",
+  "130438-r8"
+ ],
+ "lane_count": 8,
+ "dispatched_in_one_message": true,
+ "tl_approval": null,
+ "approved": null,
+ "one_variable": "none - no lane filed an admissible proposal, so this round spends no variable and no gate run. Every lane was a read-only falsification probe on ef9ecf58.",
+ "rejected": [
+  "130438-r1",
+  "130438-r2",
+  "130438-r3",
+  "130438-r4",
+  "130438-r5",
+  "130438-r6",
+  "130438-r7",
+  "130438-r8"
+ ],
+ "reject_notes": {
+  "130438-r1": "ceiling 1.0112 and only 3.3-3.4 ms of true unattributed tail; the 34 ms residual resolves into LM head 18.8 + RMSNorm 6.0 + RoPE 3.5 + SiLU 1.9 + sampler 0.5 + host 0.23 ms. Best measured single variable 1.16 ms/step (greedy sampler short-circuit), rejected on size and on semantics (it drops nan_to_num and the ban-aware degenerate-row fallback). Panel and thread arms 19-20 ms slower.",
+  "130438-r2": "ceiling 1.05; the 294 MB / 33 GB/s bandwidth story measures a path that does not execute (dense mirror live for the whole b8 case). Cache-resident control keeps 6.64 of the 8.9 ms, so it is kernel/launch-bound; every Python reformulation is slower and the mirror (9.5 ms) is already shipped.",
+  "130438-r3": "ceiling 1.0239; block already at 83-99% of the measured 146.1 GFLOP/s M=8 platform, 4.00 FLOP/byte fixed, lm_head required arithmetic for greedy, 4-panel head the measured optimum. Best admissible delta 0.6 ms worse.",
+  "130438-r4": "ceiling 1.004; the gate already pins OMP/MKL/intra-op to 8 before import, warms every shape and reuses one engine; 9 threads worth <=1.1 ms, scoped-16 8% slower. Only finding is doc drift (torch intra-op default 16, not 32), a claim-vs-runtime defect, not a lever.",
+  "130438-r5": "ceiling 1.0036; whole engine loop <=0.37 ms/step, zero GC collections inside the 15-step window, biggest removable item 0.0603 ms/step with a 0.135 ms ceiling.",
+  "130438-r6": "ceiling 1.0 on the layout axis: uniform context lengths (mask never built), mirror 159-needed/160-given with 8/8 rows used, zero padded positions, one bmm per weight. Streams 2273.5 MB weights + 278.2 MB KV at ~25.5 GB/s = the 8-thread roofline. Best surviving variable -2.41 ms, inside noise.",
+  "130438-r7": "ceiling 1.0; the anchor is not a divisor (the divisor is the same-run prerelease worktree), within-run b8 CV 1.83% with 0/134 breaches, MDE90 13.92 ms/step and power 0.50 at the bar. The one real defect (run_gate.py:381 zero-weight ttft_cv veto) is TL/human-reserved and already adjudicated - not autonomously fixable.",
+  "130438-r8": "ceiling 1.0; registry/ledger/index all 1338, check_evidence 0 errors, every projection re-derives, timed roots blob-identical to prerelease. The only unread claim surface is the documented 123951 pytest strand whose remedy RELEASE_STANDARD.md:117 forbids."
+ },
+ "note": "All eight lanes returned NO_ADMISSIBLE; no proposal was approved and no gate was run. The round's ceiling is the best lane bound, 1.05 (lane 2), which sits inside the archived A/A envelope and below both the 1.03 bar and the 1.0504 four-round MDE, so a gate run could not have discriminated anything: it would have been an A/A draw at 50% power.",
+ "dispatched_lanes_in_one_message": true
+}

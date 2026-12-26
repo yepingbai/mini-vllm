@@ -1,0 +1,9 @@
+{
+ "passed": 1642,
+ "failed": 0,
+ "summary": "1642 passed, 1 warning in 67.29s",
+ "failed_tests": [],
+ "elapsed_s": 67.29,
+ "command": "python -m pytest -q",
+ "note": "full suite on branch bench-dev-improved-011001-agent1 with the registry-tallies arm in place (1642 = 1637 baseline + 5 new tests)."
+}

@@ -1,0 +1,29 @@
+{
+ "schema_version": 1,
+ "run_id": "123951",
+ "branch": "bench-dev-improved-123951-agent1",
+ "base_sha": "3e48b87fb78a91ca053e9c2f58becb83a9d3a49a",
+ "lane": 7,
+ "role": "correctness-tests",
+ "verdict": "PROPOSED",
+ "proposal_id": "123951-r7",
+ "perf_index_upper_bound": 1.0,
+ "title": "A330-gate-suite-subset: gates.G1_tests is true even when pytest.json records failures",
+ "hypothesis": "record_ledger.py derives gates.G1_tests from the mere presence of a sibling pytest.json, so a run whose suite recorded failed or errors still publishes G1_tests: true.",
+ "evidence": "8 joined live findings among 1050 rows that both record gates.G1_tests:true and have a sibling pytest.json: 160143 (failed=1 of 5360), 031012 (1 of 1293), and 073009 / 074047 / 065005 / 072010 / 075006 / 071007 (failed=20 of 1275 each). Disjoint from E4 because E4 screens accepted rows only.",
+ "why": "Proposed by the lane (arm id renumbered from A326, which is already owned by a stranded arm on 083307): bounded to rows that already claim G1_tests:true and have a readable pytest.json, WARN-only, no gate row.",
+ "files": [
+  "scripts/record_ledger.py",
+  "scripts/check_evidence.py"
+ ],
+ "change_scope": [
+  "scripts/check_evidence.py",
+  "tests/"
+ ],
+ "expected_effect": "no perf effect; +8 WARN lines.",
+ "accuracy_risk": "none -- reads stored pytest.json counts.",
+ "risk": "all 8 findings are self-disclosed in the artifact's own note prose as expected-red dev-branch runs, so the arm's semantics ('G1 means a green run' vs 'G1 means no regression') is arguable from the artifacts; a reader could read it as re-litigating prose the archive already explains.",
+ "test_plan": "red-first against base plus a grandfather census of the 1042 rows that record no suite scope.",
+ "estimated_minutes": 40,
+ "tl_decision": "rejected"
+}

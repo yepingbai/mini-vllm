@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-235057-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T23:51:20+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/235057/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: a doc's code pointers must resolve to the mechanism the doc accuses). docs/FINDING_THREAD_REACHABILITY.md claimed two locations: (a) '在测量之后（scripts/run_gate.py:700-703）' for the loadavg stamp -- 700-703 is 'row[\"perf_index\"] = (triad[0]*triad[1]*triad[2]) ** (1/3)' plus rounds.append, i.e. the round assignment; the stamp is :721 and the metrics write it follows is :715. (b) '每侧 8 个样本的 pooled 中位数（run_gate.py:687-693）' -- 685-696 is the round dict, the ABBA/BAAB order label and the per-case loop; the statistic is collect() at :298 (docstring: 'Aggregate the raw per-case samples for one variant'), invoked separately per side at :695-696 on that side's -2*reps tail, with medians at :312-317 (out_tok_s, decode_tok_s, primary_tok_s, ttft_p50_ms). Both citations corrected, and the sentence now says the 8 samples are per side so the 'pooled' wording cannot be read as sides-merged. Verified in the same pass: the document's other pointers (:512-536 pass_windows) resolve, its numbers (1.0069 vs 0.9924, 1.2396 vs 1.1818) are unchanged readings of 015313, and no source file was modified.",
+  "perf_index": 1.0,
+  "proposal_id": "235057-instrument-citation",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. FINDING_THREAD_REACHABILITY.md diagnoses a measurement instrument defect and points at two code sites for it, and both pointers miss. It cites run_gate.py:700-703 for the loadavg sample point, which is the per-round perf_index assignment; the stamp is :721 (comparison['loadavg'] = _loadavg()), after the per-case metrics are written at :715. It cites :687-693 for the per-side pooled median, which is the round/order dict and the case loop; the aggregation is collect() at :298, called once per side at :695-696, with the field medians at :312-317. Both spans are now corrected and the sentence states that the 8 samples are per side rather than pooled across sides. The finding's substance and its numbers are unchanged. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "235057",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:214238-bucket-completeness",
+  "tl_signoff": "agent1 (TL)"
+}

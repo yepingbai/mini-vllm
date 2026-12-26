@@ -1,0 +1,36 @@
+{
+ "run_id": "184440",
+ "cycle": "184440",
+ "branch": "bench-dev-improved-184440-agent1",
+ "base_sha": "3d9232d4d89c52411fc52a0ed963a61d9a9d8d93",
+ "filed": [
+  "184440-p1",
+  "184440-p2",
+  "184440-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "184440-p1",
+  "title": "An approval lands the files its proposal filed",
+  "landed": {
+   "commit": "d82f6196",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_landed_files_are_the_files_its_proposal_filed.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "184440-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+  },
+  {
+   "id": "184440-p3",
+   "reason": "the command's scope file is already bound by the scope-file arms (outside the tree, agreement, count); requiring the literal spelling is a style rule"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:184440-p1",
+ "decided_at": "2026-12-22T18:45:50+08:00"
+}

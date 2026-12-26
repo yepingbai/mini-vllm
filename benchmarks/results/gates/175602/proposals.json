@@ -1,0 +1,103 @@
+{
+ "approved": [
+  "175602-k1-docs"
+ ],
+ "counts": {
+  "approved": 1,
+  "filed": 8,
+  "findings": 1,
+  "rejected": 5,
+  "viable_but_unapproved": 1
+ },
+ "created_at": "2026-12-16T18:08:00+08:00",
+ "filed": [
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-175602/proposals/175602-k1-docs.json",
+   "lane": "k1 (benchmark methodology / published-report truth)",
+   "proposal_id": "175602-k1-docs",
+   "title": "RESULTS.md 单流 roofline 分母写成「2.38 GB 权重」——读者按公示算式得 28.6 tok/s / 53%，与同句的 28.1 / 54% 矛盾",
+   "verdict": "APPROVED",
+   "viable": true,
+   "why": "make_report.py:343 divides by weight_bytes + batch*context_len*kv_bytes_per_token and :560 passes context_len=160, batch=1, so the real divisor is 2,420,899,790 B = 2.4209 GB -> 68.1/2.4209 = 28.13 -> 28.1 and 15.116/28.13 = 53.7% -> 54%; the page printed `68.1 GB/s ÷ 2.38 GB 权重`, which recomputes to 28.56 / 52.9% -> 53%. Ceiling and percentage are already right and were not touched, so the repair is disclosure-only at both emission sites."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-175602/proposals/175602-k2-kv.json",
+   "lane": "k2 (attention / kv-cache)",
+   "proposal_id": "175602-k2-kv",
+   "title": "Shrink KV traffic or per-layer attention overhead in _naive_decode (block padding / bf16 KV / SDPA path)",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "b8 is 78.76 tok/s = 101.6 ms/step and the mandatory 2,384,199,680 B weight stream alone is 34-44 ms at the 54-70 GB/s roof, so the step is not KV-bound. KV read at bench lengths (128-token prompt + 16 greedy steps, max_len<=144) is 8*144*229,376 B = 264 MB, ~10% of the 2.62 GB total, and bench_gate.py runs enforce_eager=True so attention.py:338-341 reads it as a zero-copy k_mirror[:batch,:max_len] view -- no gather, no block padding, no allocation. Block_size 256->16 would only avoid 8*(256-144)*229376 = 205 MB of bytes nobody reads today; even a free attention caps at ~5 ms of 101.6 ms (ratio ~1.05) and bf16 KV at ~1.02, both below the 1.0927 a pass needs."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-175602/proposals/175602-k3-linear.json",
+   "lane": "k3 (linear / GEMM, precision-forbidden zone)",
+   "proposal_id": "175602-k3-linear",
+   "title": "No single-variable linear/GEMM change moves decode_b1 or decode_b8 by >=8.5%; the lane is closed by bytes-vs-bandwidth arithmetic",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "b1 is 62.735 ms/step, so 8.5% = 5.33 ms and the 2,384,199,680 B stream may take at most 33.13 ms = 71.96 GB/s; b8 is 101.57 ms/step, 8.5% = 8.63 ms, at most 29.83 ms = 79.9 GB/s. Both exceed the 54-70 GB/s envelope and the 62 GB/s already achieved, so panelling/packing/padding/dispatch work cannot pass the gate -- the kernels are at the roof, not at a shape penalty. The only other route is fewer bytes, and with LC=0 every parameter is needed next token, so a 13.9% (b1) / 22.4% (b8) cut means storing 86%/78% of the weights at reduced precision, forbidden by RELEASE_STANDARD. The largest single sub-object, the 622 MB head at 10.73 ms (17.1% of the b1 step) at 58 GB/s, would need 116 GB/s merely to erase itself for an 8.5% win."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-175602/proposals/175602-k4-mem.json",
+   "lane": "k4 (memory / allocation / page behaviour)",
+   "proposal_id": "175602-k4-mem",
+   "title": "No unclosed single-variable memory/allocation change clears 8.5%: residual per-step allocations are 0.05% of the 2.384 GB stream",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Measured: every page/layout variable is already registered closed (CLOSED_DOORS #5 at 1.0085-1.0147, #5-b closed with b8 at 0.939, #9 THP 1.0103-1.0177), and b1 KV is zero-copy. Arithmetic: the only per-step allocations outside layer activations are the 607,744 B logits (0.051% of the 2,384,199,680 B stream) and O(batch) index tensors (<1 KB); 8.5% of a 55.9 ms step is 4.75 ms, which at 67.5 GB/s means removing 320 MB/step = 13.4% of the stream, but linear.py already touches each weight byte exactly once per step, so no such traffic exists."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-175602/proposals/175602-k5-samp.json",
+   "lane": "k5 (tokenizer / sampling / detokenization)",
+   "proposal_id": "175602-k5-samp",
+   "title": "No viable tokenizer/sampling/detokenizer change: the gate's timed path never detokenizes, and a 5-token decode costs 5.3 us",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Structural: the gate times engine.step(), which contains no tokenizer encode and no detokenization -- the detokenizer is built only by generate() (llm_engine.py:199-203), which bench_gate.py:143-150 never calls, so nothing in this lane can move a gate number. Quantitative: on the generate() path the whole detokenizer is ~11 us/step/sequence (two measured 5.3 us decode calls); b1 needs 4.7 ms of removable overhead and has 0.011 ms, b8 needs ~0.8 ms per 10.4 ms step and has 0.088 ms (~0.85%), so even a free detokenizer is ratio ~1.008 against 1.0927."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-175602/proposals/175602-k6-sched.json",
+   "lane": "k6 (scheduler / batching / engine step loop)",
+   "proposal_id": "175602-k6-sched",
+   "title": "Close scheduler/batching/step-loop lane: all non-forward Python in a b8 decode step is 0.0194 ms = 0.019% of a 101.6 ms step, 445x below the bar",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Measured on the real classes with the gate's own configuration: schedule() 0.0080 ms + postprocess() 0.0114 ms = 0.0194 ms per b8 decode step, against a ~101.6 ms step (15 steps for 120 decode tokens at 78.76 tok/s). Even a physically impossible 'delete scheduler and postprocess' buys 0.019% (ratio 1.00019) against a required 8.5% (ratio 1.0927), a 445x shortfall. The remaining structural candidates are closed upstream or provably inert on this case: the case feeds exactly 8 prompts into max_num_seqs=16 so batch heuristics have no queue, the prefill-streak guard needs a non-empty waiting deque that a decode-only case never has, and hash_blocks early-returns on every 1-token step."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-175602/proposals/175602-k7-test.json",
+   "lane": "k7 (correctness / tests / guards)",
+   "proposal_id": "175602-k7-test",
+   "title": "Make the RESULTS.md §1 `单流 ITL p50 56.37 ms` headline recomputable: publish the ITL column in the S3 table and name the source row in the bullet",
+   "verdict": "VIABLE_BUT_UNAPPROVED",
+   "viable": true,
+   "why": "Queued, not rejected. RESULTS.md:11's `单流 ITL p50 56.37 ms` is the only value in the opening bullet block with no column to check it against: its sole source is benchmarks/results/summary.csv:13 (S3/B=1/L=128, itl_p50_ms=56.365), because the S3 table at make_report.py:766-768 emits L_in / TTFT / E2E / total tok/s / out tok/s only, and the bullet at :642 selects the row with min() without naming it. The fix is one tuple plus one sentence. It was not this round's variable because this round approved lane k1's same-file but different-claim repair (the roofline divisor), and a report page takes one claim per cycle."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-175602/proposals/175602-k8-release.json",
+   "lane": "k8 (release engineering / accounting integrity)",
+   "proposal_id": "175602-k8-release",
+   "title": "A post-freeze amendment mechanism DOES exist in name (`errata`) but has zero tooling and zero readers",
+   "verdict": "FINDING",
+   "viable": false,
+   "why": "No token/s; it answers last cycle's open question. There is no amendment subcommand and no --errata flag, and a row for an existing run_id is hard-refused by record_ledger.py:424-425 -- but the sanctioned channel is an `errata` array hand-appended to the frozen row (docs/CYCLE_RUNBOOK.md:1280-1306, corroborated by scripts/prelease_publish.py:144-149, precedents benchmarks/ledger/121236.json and 122003.json). The edit itself is the mechanism, and it must be COMMITTED before prelease_publish.py runs, because that guard (:1637-1646) compares working tree/index to HEAD. Boundary worth stating: nothing reads errata (0 hits in record_ledger.py, prelease_publish.py and check_evidence.py), so it is documentation, not enforcement. Acted on this cycle: the errata entry appended to benchmarks/ledger/173004-r2.json, plus the correction at the end of docs/CYCLE_RUNBOOK.md section 7.446."
+  }
+ ],
+ "findings": [
+  "175602-k8-release"
+ ],
+ "rejected": [
+  "175602-k2-kv",
+  "175602-k3-linear",
+  "175602-k4-mem",
+  "175602-k5-samp",
+  "175602-k6-sched"
+ ],
+ "run_id": "175602",
+ "signoff": "agent1 (TL)",
+ "signoff_note": "Eight lanes reported and one was approved. The approved item is narrow and checkable: RESULTS.md published a ceiling of 28.1 tok/s for a 68.1 GB/s read bandwidth and printed the weights alone as the divisor, while make_report.py:343 divides by weights plus the KV read of the 160-token context (:560) -- 2.4209 GB, which is what makes 68.1/2.4209 = 28.13 -> 28.1 and 15.116/28.13 = 53.7% -> 54%. A reader who did the printed arithmetic got 28.56 / 53%, so the page contradicted itself by 0.46 tok/s and 1.1 pp. Both sentences that print the ceiling now print the divisor that produced it, and no conclusion number moved. The five perf lanes (k2 KV, k3 linear, k4 memory, k5 sampling, k6 scheduler) were all closed by arithmetic rather than by measurement, each with a number a reader can recheck: k2's mandatory weight stream is 34-44 ms of a 101.6 ms b8 step so the step is not KV-bound and its KV read is already a zero-copy mirror view; k3 needs 71.96 GB/s (b1) or 79.9 GB/s (b8), above the 54-70 GB/s envelope, and the only byte cut is precision, which RELEASE_STANDARD forbids; k4 has 0.05% of the stream in per-step allocations and would need to remove 13.4% of the weights; k5's lane is not on the timed path at all (engine.step() never detokenizes) and is worth ~1.008 if it were; k6 is 0.0194 ms of a 101.6 ms step, 445x short. Lane k7 filed the next repair in this same report -- the unbacked `56.37 ms` ITL headline -- and is queued rather than rejected: one claim per page per cycle. Lane k8 answered last cycle's open question and was acted on: `errata` is the ledger's sanctioned amendment channel, the entry appended to benchmarks/ledger/173004-r2.json corrects the claim that a late lane filing had no place to go, and section 7.446 now carries the correction.",
+ "viable_but_unapproved": [
+  "175602-k7-test"
+ ]
+}

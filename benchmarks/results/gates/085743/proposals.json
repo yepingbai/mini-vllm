@@ -1,0 +1,117 @@
+{
+ "schema_version": 1,
+ "cycle": "085743",
+ "filed_lanes": "[{\"lane\": \"laneA\", \"id\": \"laneA-085743-sched-batching-ceiling-final\", \"title\": \"调度/批处理这条路上没有任何东西还能买到 >=3%：不是因为'没找到'，而是因为(a)算术上整块归零也只到 1.002503（gate 基线步时口径）/1.002262（上一轮插桩步时口径），比 1.03 差 12 倍；(b)结构上 gate 的两个解码形状把调度器的全部决策分支都变成 no-op——b8 是 8 条等长 128 token 的请求，prefill 一步装得下（\", \"filed_at\": \"/data/home/lucasbai/dsh_output/085743/laneA/proposal.json\", \"filed_clock\": \"09:03:24\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneB\", \"id\": \"laneB-085743-attn-read-side-ceiling\", \"title\": \"The decode attention READ side cannot pay 3% either.\", \"filed_at\": \"/data/home/lucasbai/dsh_output/085743/laneB/proposal.json\", \"filed_clock\": \"09:11:41\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneC\", \"id\": \"laneC-085743-kernel-list-b1-panel-merge\", \"title\": \"队列第 2 项（runbook :37378 「b1 八面板头作为 kernel-list 一步（行感知调度已落地，只剩内核）」）指的不是一次调度改动，而是 kernel 清单的第一步：调度这一侧（rows==1 走 8 面板、rows==8 走 4 面板）已经被测死——b1 八面板 9.048 ms 已经是 622.33 MB 纯读地板 9.008 ms 的 99.56%，只\", \"filed_at\": \"/data/home/lucasbai/dsh_output/085743/laneC/proposal.json\", \"filed_clock\": \"09:03:48\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneD\", \"id\": \"laneD-085743-alloc-count-measured\", \"title\": \"The decode step does NOT hide a large allocation count: counting every tensor-materializing site on the decode path gives 56 allocations per decoder layer (b1) / 57 (b8, +1 for the mirror sl\", \"filed_at\": \"/data/home/lucasbai/dsh_output/085743/laneD/proposal.json\", \"filed_clock\": \"09:04:22\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneE\", \"id\": \"laneE-085743-greedy-tail-no-excluded-sync\", \"title\": \"The lane is CLOSED at the number the archive already carries, and it is closed for a structural reason, not for lack of looking: every per-step cost the brief asks me to hunt for is either (\", \"filed_at\": \"/data/home/lucasbai/dsh_output/085743/laneE/proposal.json\", \"filed_clock\": \"09:04:02\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneF\", \"id\": \"laneF-085743-carried-b8-side-claim\", \"title\": \"The carried-B8 convention ('unchanged; accepted vNNN level = ledger/<id>.json metrics.decode_b8.candidate.primary_tok_s <num>') is the one piece of the no-gate record whose numbers nothing r\", \"filed_at\": \"/data/home/lucasbai/dsh_output/085743/laneF/proposal.json\", \"filed_clock\": \"09:04:43\", \"gate_required\": false, \"verdict\": \"REJECTED_QUEUED\"}, {\"lane\": \"laneG\", \"id\": \"laneG-085743-a198-span-owner-msg\", \"title\": \"A198 (check_doc_cli_flags) judges a doc --flag against the span owner (scripts/check_evidence.py:17608-17614: candidates = [span_owner] when the flag sits in an inline-code span, else the li\", \"filed_at\": \"/data/home/lucasbai/dsh_output/085743/laneG/proposal.json\", \"filed_clock\": \"09:02:11\", \"gate_required\": false, \"verdict\": \"APPROVED\"}, {\"lane\": \"laneH\", \"id\": \"laneH-085743-audit-081148-release\", \"title\": \"Read-only audit of the previous release (cycle 081148, ledger row 1198, commits 41e87eb1 -> 7425821d -> 46a0ab17, version v011) against docs/RELEASE_STANDARD.md.\", \"filed_at\": \"/data/home/lucasbai/dsh_output/085743/laneH/proposal.json\", \"filed_clock\": \"09:04:15\", \"gate_required\": false, \"verdict\": \"AUDIT\"}]",
+ "filed": "[\"laneG\", \"laneA\", \"laneC\", \"laneE\", \"laneH\", \"laneD\", \"laneF\", \"laneB\"]",
+ "lane_count": 8,
+ "not_filed": "[]",
+ "late_filed": "[]",
+ "filed_after_decision": "[]",
+ "approved": "laneG-085743-a198-span-owner-msg",
+ "approved_lane": "laneG",
+ "record": "每份提案的完整 JSON 在 /data/home/lucasbai/dsh_output/085743/<lane>/proposal.json；本文件只留 id、单变量与裁决。",
+ "note": "8 个只读 worker 各写 1 份，全部早于裁决（最晚 09:11:41，裁决 09:12:00）；TL 只批 1 个。",
+ "proposals": {
+  "laneA": {
+   "lane": "laneA",
+   "id": "laneA-085743-sched-batching-ceiling-final",
+   "title": "调度/批处理这条路上没有任何东西还能买到 >=3%：不是因为'没找到'，而是因为(a)算术上整块归零也只到 1.002503（gate 基线步时口径）/1.002262（上一轮插桩步时口径），比 1.03 差 12 倍；(b)结构上 gate 的两个解码形状把调度器的全部决策分支都变成 no-op——b8 是 8 条等长 128 token 的请求，prefill 一步装得下（",
+   "single_variable": null
+  },
+  "laneB": {
+   "lane": "laneB",
+   "id": "laneB-085743-attn-read-side-ceiling",
+   "title": "The decode attention READ side cannot pay 3% either.",
+   "single_variable": "None is gate-ready. The only remaining candidate shape (recorded here so the lane is not re-opened on the same idea twice) is a single-file change in mini_vllm/layers/attention.py::_naive_decode (mirrored branch, lines 333-349): hand SDPA born-contiguous head-major k/v operands instead of the strided [B, H_kv, L, D] transpose views. It is closed on measurement, not on taste: SDPA drops 4.25 -> 3.42 ms/step at b8 (-0.83) while the copy that makes the operands contiguous costs 1.65 ms/step, i.e. net +0.82 ms/step SLOWER (and +0.34 ms/step at b1); re-laying the mirror head-major at allocation time to avoid the copy (mini_vllm/engine/model_runner.py:319-330) moves the same cost into the per-step mirror scatter, which is the already-closed write line."
+  },
+  "laneC": {
+   "lane": "laneC",
+   "id": "laneC-085743-kernel-list-b1-panel-merge",
+   "title": "队列第 2 项（runbook :37378 「b1 八面板头作为 kernel-list 一步（行感知调度已落地，只剩内核）」）指的不是一次调度改动，而是 kernel 清单的第一步：调度这一侧（rows==1 走 8 面板、rows==8 走 4 面板）已经被测死——b1 八面板 9.048 ms 已经是 622.33 MB 纯读地板 9.008 ms 的 99.56%，只",
+   "single_variable": {
+    "file": "mini_vllm/layers/linear.py",
+    "line": "116 (torch.bmm，8 panel 已经是同一次调用) / 114-120 (plan -> bmm -> transpose/reshape) / 99 (rows 桶守卫 0<rows<=8) / 59-63 (_panel_plan 只按 weight.numel() 选面板数，不看 rows) / 109 (缓存键不含 rows 桶) / 82-83 (未切片单 GEMM 的实测 M=1 34.8 ms)",
+    "change": "本项**不是**候选改动：它是「合并 8 个 panel 调用 / 重排 kernel 清单」在 1.03 下的关闭判决。可施工的等价形式只有一种——把 row 桶写进 `_linear` 的 plan 缓存键（:109），让 rows==1 取 8 面板、rows>=2 取 4 面板（即 170725 的 807d44d，未合并），其全部收益是 b1 1.775 ms + prefill 1.775 ms，index 1.01042；这不是 3%。",
+    "status": "closed at the 1.03 bar; keep as the first (deferred) entry of the kernel list"
+   }
+  },
+  "laneD": {
+   "lane": "laneD",
+   "id": "laneD-085743-alloc-count-measured",
+   "title": "The decode step does NOT hide a large allocation count: counting every tensor-materializing site on the decode path gives 56 allocations per decoder layer (b1) / 57 (b8, +1 for the mirror sl",
+   "single_variable": "the number of tensor allocations executed per decode step on the mini-vllm CPU eager path (measurement only; no source edit is proposed because the count times the archived marginal cost cannot reach the gate)"
+  },
+  "laneE": {
+   "lane": "laneE",
+   "id": "laneE-085743-greedy-tail-no-excluded-sync",
+   "title": "The lane is CLOSED at the number the archive already carries, and it is closed for a structural reason, not for lack of looking: every per-step cost the brief asks me to hunt for is either (",
+   "single_variable": {
+    "file": "mini_vllm/engine/model_runner.py",
+    "function": "ModelRunner.prepare_sample (574-597), called unconditionally from run() at 748",
+    "line": "577-578",
+    "change": "The only constructible variable left in this lane: when every sequence is greedy, do not build the top_ks/top_ps tensors at all (pass None), because sampler.py:144-146 returns logits.argmax(dim=-1) before :149-152 ever read them.",
+    "measured_ceiling": "removing 2 of 4 per-step tensor builds is worth ~0.010 ms (081148 measured all four at 0.019 ms b1 / 0.021 ms b8) => r_b1=1.000158, r_b8=1.000089, perf_index ~1.00009. Registers as 'measured to the bound, not built'.",
+    "decision": "not worth a gate slot: 0.00009 of index against a 1.03 bar and a 0.97-1.03 A/A null band."
+   }
+  },
+  "laneF": {
+   "lane": "laneF",
+   "id": "laneF-085743-carried-b8-side-claim",
+   "title": "The carried-B8 convention ('unchanged; accepted vNNN level = ledger/<id>.json metrics.decode_b8.candidate.primary_tok_s <num>') is the one piece of the no-gate record whose numbers nothing r",
+   "single_variable": "Which prose forms count as a verifiable B8 provenance claim in check_b8_provenance(), i.e. the A121 claim grammar only: add (a) 'metrics.decode_b8.candidate.primary_tok_s <num>' resolved against the ledger row named in the same clause, and (b) the literal 'accepted vNNN level' resolved against versions/vNNN/metrics.csv. No new check id (extend A121), no tolerance change (A121_TOL 0.0051 unchanged), no severity change (WARN), no change to what is compared — both the quoted number and the artifact's own b8_tok_s must equal the same side, exactly as A121 already does."
+  },
+  "laneG": {
+   "lane": "laneG",
+   "id": "laneG-085743-a198-span-owner-msg",
+   "title": "A198 (check_doc_cli_flags) judges a doc --flag against the span owner (scripts/check_evidence.py:17608-17614: candidates = [span_owner] when the flag sits in an inline-code span, else the li",
+   "single_variable": {
+    "kind": "one message/condition inside one WARN branch",
+    "file": "scripts/check_evidence.py",
+    "line": "17616-17623 (replace 17616-17620, +3 lines; new `judged` assignment goes after :17615 `docflag_counts[2] += 1`)",
+    "change": "Insert `judged = \"scripts/\" + (span_owner or name)` plus the divergence note when span_owner is not None and != name; change the f-string `for scripts/%s` + `name` to `for %s` + `judged` and 'that script's argument parser' to 'that parser'. Predicate (:17608-17614), severity WARN, id A198-doc-cli-flag, `path, number`, and docflag_counts stay byte-identical.",
+    "before": [
+     "                add(rep, \"docs\", \"WARN\", \"A198-doc-cli-flag\",",
+     "                    \"%s:%d quotes %s for scripts/%s, but that script's argument parser defines no \"",
+     "                    \"such flag; the page is the command an operator copies, so the quoted line \"",
+     "                    \"would exit on an unknown argument -- the page and the parser are both \"",
+     "                    \"committed, so the drift stays advisory\" % (page, number, flag, name), path, number)"
+    ],
+    "after": [
+     "                judged = \"scripts/\" + (span_owner or name) + (",
+     "                    \"\" if span_owner in (None, name) else",
+     "                    \" (the span's parser; the line's first cited script is scripts/%s)\" % name)",
+     "                add(rep, \"docs\", \"WARN\", \"A198-doc-cli-flag\",",
+     "                    \"%s:%d quotes %s for %s, but that parser defines no such flag; the page is the \"",
+     "                    \"command an operator copies, so the quoted line would exit on an unknown \"",
+     "                    \"argument -- the page and the parser are both committed, so the drift stays \"",
+     "                    \"advisory\" % (page, number, flag, judged), path, number)"
+    ],
+    "notes": "4 placeholders / 4 args (patched branch was executed, no TypeError). Line widths 62/57/95/61/100/94/97/76, all <=100. `span_owner or name` keeps the old wording when the flag is outside any span (span_owner is None), and when owner == name the parentheses are omitted."
+   }
+  },
+  "laneH": {
+   "lane": "laneH",
+   "id": "laneH-085743-audit-081148-release",
+   "title": "Read-only audit of the previous release (cycle 081148, ledger row 1198, commits 41e87eb1 -> 7425821d -> 46a0ab17, version v011) against docs/RELEASE_STANDARD.md.",
+   "single_variable": "None — this lane is read-only audit; no file in /data/home/lucasbai/code/mini-vllm is edited and no gate is run. The only proposed repair is a one-line numeric correction appended to a future runbook section (never an in-place edit of §7.368.L, which is an append-only historical entry) plus the same string in the probe copy dsh_output/081148/prod/section_7_368_L.md."
+  }
+ },
+ "verdicts": {
+  "laneA-085743-sched-batching-ceiling-final": "REJECTED_CLOSED",
+  "laneB-085743-attn-read-side-ceiling": "REJECTED_CLOSED",
+  "laneC-085743-kernel-list-b1-panel-merge": "REJECTED_CLOSED",
+  "laneD-085743-alloc-count-measured": "REJECTED_CLOSED",
+  "laneE-085743-greedy-tail-no-excluded-sync": "REJECTED_CLOSED",
+  "laneF-085743-carried-b8-side-claim": "REJECTED_QUEUED",
+  "laneG-085743-a198-span-owner-msg": "APPROVED",
+  "laneH-085743-audit-081148-release": "AUDIT"
+ },
+ "verdict_vocabulary": {
+  "APPROVED": "本轮唯一施工的变量",
+  "REJECTED_NEEDS_INFO": "提案自身的事实基础有错或与已批准变量争同一个值的判定，须收窄/重测后再提",
+  "REJECTED_QUEUED": "提案成立且可施工，但本轮已批了别的变量（一轮一变量），排进下一轮队列",
+  "REJECTED_MEASUREMENT_ONLY": "本轮只交付度量与`删除上界`算术，不构成可提交的性能变量",
+  "REJECTED_CLOSED": "本轮用算术把自己的假设关死，这条线从候选池划掉"
+ },
+ "verdicts_note": "裁决原文逐条在 proposals_decision.json 的 `verdicts` / `failure_reasons` / `queue_carried`；本字段只做词表解释，不新增判断。"
+}

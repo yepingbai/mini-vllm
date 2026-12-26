@@ -1,0 +1,37 @@
+{
+ "cycle": "180002-r2",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-180002-r2-agent1",
+ "base_sha": "d545678",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "every version catalogue entry must join to an accepted ledger row",
+ "one_variable": "whether every entry in benchmarks/results/versions/index.json still names a run the ledger calls accepted: for each catalogued vNNN the arm opens benchmarks/ledger/<run_id>.json and joins four fields (perf_index to 1e-9, candidate_sha as a prefix of the row's full 40-char sha, proposal_id, created_at) plus the row's decision; 11 entries, 55 fields joined, 0 drift; 8 tests; no measurement",
+ "reason": "whether every entry in benchmarks/results/versions/index.json still names a run the ledger calls accepted: for each catalogued vNNN the arm opens benchmarks/ledger/<run_id>.json and joins four fields (perf_index to 1e-9, candidate_sha as a prefix of the row's full 40-char sha, proposal_id, created_at) plus the row's decision; 11 entries, 55 fields joined, 0 drift; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_provenance.py",
+  "benchmarks/results/gates/180002-r2/proposals_decision.json",
+  "benchmarks/results/gates/180002-r2/pytest.json",
+  "benchmarks/results/gates/180002-r2/no_gate.json",
+  ".orchestrator/proposals/180002-r2/",
+  "benchmarks/ledger/180002-r2.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/180002-r2/pytest.json",
+  "baseline": 1972,
+  "passed": 1980,
+  "failed": 0,
+  "delta": 8,
+  "raw": "1980 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-180002-r2-agent1 with the version-provenance arm in place (1980 = 1972 baseline, which already carries A77-A91, + 8 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. versions/index.json and the ledger were read, never written by the arm.",
+ "note": "release-safety lane: 11 catalogued versions join their rows on 55 fields -- 0 drift."
+}

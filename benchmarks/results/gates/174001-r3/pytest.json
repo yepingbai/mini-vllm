@@ -1,0 +1,13 @@
+{
+ "passed": 1964,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1955,
+ "raw": "1964 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_benchmark_doc.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-174001-r3-agent1: 1964 = 1955 baseline (A77-A89 included) + 9 new tests for the benchmark-doc arm."
+}

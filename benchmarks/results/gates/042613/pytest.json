@@ -1,0 +1,16 @@
+{
+ "passed": 993,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 989,
+ "raw": "993 passed, 1 warning in 42.35s",
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_prelease_measured_predicate.py::test_has_measurement_rejects_sentinel_rows",
+  "tests/test_prelease_measured_predicate.py::test_summary_measured_count_is_samples_not_perf_index",
+  "tests/test_prelease_measured_predicate.py::test_dashboard_json_exports_the_measured_flag",
+  "tests/test_prelease_measured_predicate.py::test_trend_publishes_no_sentinel_cell_or_dot"
+ ],
+ "note": "989 on base 57deece + 4 new = 993. The 4 new pins use the real 198-row archive, so they are counts, not fixtures. Red-first impossible as an import: with the three generators stashed back to 57deece the module cannot import has_measurement at all (ImportError, collection error). The behavioural red is recorded from the base generators directly: 'cycles 198 \u00b7 accepted 8 \u00b7 measured 148 \u00b7 \u7d2f\u8ba1 2.112\u00d7' against 39 rows that carry a metrics block. An intermediate full-suite run showed 7 failures in tests/test_prelease_check.py and tests/test_prelease_trend_check.py; those were the committed derived artifacts being stale against the new generator (publish --check listed 4 stale files), not a code defect -- after regenerating the 4 artifacts the same 7 pass (32 passed across those two files). No existing assertion was changed."
+}

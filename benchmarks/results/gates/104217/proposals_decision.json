@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "104217-encoding-name",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "b1725450",
+ "branch": "bench-dev-improved-104217-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_encoding_name.py",
+  "benchmarks/ledger/104217.json",
+  "benchmarks/results/gates/104217/no_gate.json",
+  "benchmarks/results/gates/104217/proposals_decision.json",
+  "benchmarks/results/gates/104217/pytest.json"
+ ],
+ "cycle": "104217",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A305, which reports a string literal passed to a keyword argument named encoding that codecs.lookup refuses -- open() resolves the codec only when the line runs, so a typo in a rarely taken branch raises LookupError instead of reading the file, and nothing re-resolves the name. 445 files read, 1118 literals, 0 unresolved",
+ "one_variable": "encoding-name",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/104217/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/104217/pytest.json",
+  "baseline": 4363,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A305",
+  "passed": true,
+  "raw": "4377 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat b1725450..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

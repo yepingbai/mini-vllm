@@ -1,0 +1,103 @@
+{
+ "id": "053123-y4",
+ "lane": "y4-memory",
+ "verdict": "closed",
+ "hypothesis": "A bit-exact removal of the remaining allocation/copy work in the step path (block_manager per-step bookkeeping, kv_mirror row churn, torch.empty/cat/contiguous, the prefill [0,start) gather, output/logits tensor reallocs) could pay >=9.3% on one gate case. Measured false: the entire copy+allocation op family is 8.28 ms of a 95.64 ms b8 decode step (8.66%), and 3.73 ms of that is the mandatory paged+mirror KV scatter, i.e. the closed write-once-KV lane. The rest (4.55 ms = 4.76%) is dispatch-bound micro-op overhead spread over ~1,400 calls/step (torch.empty 209, empty_strided 312, copy_ 396, _to_copy 283, cat 56, clone 113, fill_ 116) with no bit-exact removal that reaches the 9.2727% single-case bar.",
+ "single_variable": "none: no single bit-exact edit in the copy/allocation path of one gate case moves that case by >=9.2727% (largest single item is the panel-path reshape copy, 2.05 ms = 2.1% of a b8 step).",
+ "files": [
+  "mini_vllm/engine/block_manager.py",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/engine/scheduler.py",
+  "mini_vllm/layers/attention.py",
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/layernorm.py",
+  "mini_vllm/layers/rotary_embedding.py"
+ ],
+ "expected_effect": "Nothing proposable. Measured lane budget vs. the 9.2727% bar (which requires 9.24 ms off a 99.69 ms b8 step, 4.41 ms off a ~52 ms b1 step, or 77 ms off the 898.7 ms prefill_512 ttft): (a) decode_b8: all copy+alloc ops = 8.28 ms of 95.64 ms self-CPU = 8.66%; excluding the closed KV-scatter item (index_copy_ 3.73 ms) the removable pool is 4.55 ms = 4.76% -> best-case ratio 1.0500 -> perf_index 1.0164. Even deleting 100.00% of every copy AND every allocation including the mandatory KV write gives ratio 95.64/87.36 = 1.0948 -> perf_index 1.0306, i.e. the lane only touches the bar if the whole family vanishes exactly, which is impossible. (b) decode_b1: lane 2.69 ms of 51.93 ms = 5.18% (non-KV 1.80 ms = 3.47% -> ratio 1.0359 -> perf_index 1.0118). (c) prefill_512: lane 40.7 ms of 898.7 ms = 4.53%, of which index_copy_ 24.2 ms is the 512-token KV scatter (117 MB at 4.7 GB/s); non-KV 16.5 ms = 1.84% -> ratio 1.0187 -> perf_index 1.0062. Byte view: ~22 MB copied and ~44 MB transiently allocated per b8 step against 2.61 GB of unavoidable traffic (2.38 GB weights + 231 MB KV reads) = 0.85% of bytes, so the lane is call-count bound, not byte bound. block_manager contributes 0.03-0.07 ms/step (schedule_ms from LLMEngine.trace) = 0.07%, and with --no-prefix-cache both can_allocate and hash_blocks early-return. Prefill gather volume on every gate case is exactly 0 B.",
+ "risk": "LOW",
+ "test_plan": "Reopen only with a counterfactual measurement, not a code change: (1) run benchmarks/bench_gate.py --repo <candidate> --no-prefix-cache --threads 8 --reps 2 ABBA against the prerelease worktree, taking the gate primary metric per case (decode_b8/decode_b1 = decode_tok_s over the first-to-last-token window, prefill_512 = ttft) so that a prefill win cannot masquerade as a decode win; require the winning case ratio >= 1.0927 (perf_index >= 1.03) at max_cv 0.08 with loadavg recorded. (2) Without touching the repo, confirm the ceiling first by profiling 8 steady decode steps of the gate's decode_b8 prompt set with torch.profiler(activities=[CPU], profile_memory=True) after one warm prefill, and checking that the sum of self_cpu_time for aten::{copy_,clone,cat,empty,empty_like,empty_strided,fill_,_to_copy,index_copy_,index_select} is >=9.24 ms/step (it measured 8.28 ms, and 3.73 ms of it is index_copy_). (3) Accuracy must stay exact 12/12 (benchmarks/check_accuracy.py, mode=exact) for any accepted change; the gate also needs the 993-test suite green.",
+ "ceiling_estimate": "decode_b8: bar needs 9.24 ms/step (9.2727% of 99.69 ms). Measured 95.64 ms/step self-CPU = bmm 67.27 + SDPA 6.50 + everything else 21.87; the copy+alloc family is 8.28 ms (8.66%), its non-KV-write subset 4.55 ms (4.76%), its largest single removable item (panel reshape copy, linear.py:119) 2.05 ms (2.1%). Ceiling for any realistic bit-exact subset: perf_index <= 1.0164; absolute arithmetic ceiling with the whole family deleted: 1.0306. decode_b1: bar needs 4.41 ms of 51.93 ms (8.49%); non-KV copy+alloc pool is 1.80 ms (3.47%) -> perf_index <= 1.0118, absolute 1.0364. prefill_512: bar needs 77 ms of 898.7 ms; non-KV pool is 16.5 ms (1.84%) -> perf_index <= 1.0062, absolute 1.0191. No case reaches 1.03 under any bit-exact member of this lane, so the lane is closed.",
+ "measurements": [
+  {
+   "what": "decode_b8 steady-step cost and full op breakdown (gate config: 8x128 prompt, fp32, 8 threads, --no-prefix-cache, enforce_eager)",
+   "value": "95.64 ms/step self-CPU over 8 steady steps; top: bmm 67.27 (113 calls), SDPA_flash 6.50 (28), index_copy_ 3.73 (112), mul 2.27 (478), copy_ 2.05 (396), silu 1.19, add 0.99, pow 0.98, as_strided 0.93, div_ 0.79, sum 0.68, _to_copy 0.60 (283), slice 0.55, transpose 0.50, index 0.48, mean 0.47",
+   "how": "in-process torch.profiler(CPU, profile_memory=True) around 8 eng.step() calls after 1 warm prefill + 1 warm case; matches the gate's 99.69 ms/step (-4.0 ms of host/python outside the forward)"
+  },
+  {
+   "what": "total copy+allocation op time per decode_b8 step (the whole lane)",
+   "value": "8.28 ms/step = 8.66% of the step; empty 0.42 (209 calls), empty_strided 0.46 (312), empty_like 0.21 (142), copy_ 2.05 (396), clone 0.24 (113), cat 0.37 (56), fill_ 0.19 (116), _to_copy 0.60 (283), index_copy_ 3.73 (112), index_select 0.02 (1)",
+   "how": "same profiler run, sum of self_cpu_time_total for aten::{copy_,clone,cat,empty,empty_like,empty_strided,fill_,_to_copy,index_copy_,index_select}; contiguous never appears in the step path"
+  },
+  {
+   "what": "split of index_copy_ (the only large copy): paged KV scatter vs dense-mirror write",
+   "value": "112 calls/step = 4 per layer x 28 = (flat_k, flat_v) for the paged cache + (flat_k, flat_v) for the mirror; 32 KB per call, 3.6 MB/step, 3.73 ms -> ~33 us/call, i.e. dispatch-bound; belongs to the closed write-once-KV / mirror-write lane",
+   "how": "call count from profiler matched against attention.store_kvcache + _store_kvcache_mirror; per-call bytes = 8 rows x 8 kv_heads x 128 head_dim x 4 B"
+  },
+  {
+   "what": "the largest single bit-exact-removable copy: panel-path output re-layout",
+   "value": "113 calls/step (28 layers x 4 linears + lm_head), 15.9 MB/step copied, ~2.05 ms/step = 2.1% of the step; only exists for rows>1 (b8), free at b1",
+   "how": "linear.py:116-120: bmm produces [C, rows, out/C] whose transpose(0,1) is non-mergeable for rows>1, so reshape copies; copy_ call count 396 - _to_copy 283 = 113 confirms the attribution"
+  },
+  {
+   "what": "slot/index dtype conversions per step (_to_copy)",
+   "value": "283 calls/step, 0.60 ms = 0.63%; 112 of them are slot_mapping.to(torch.long) / mirror_index.to(torch.long) inside _store_kvcache_torch/_store_kvcache_mirror",
+   "how": "profiler count; attention.py:75,98 convert int32 slot tensors to int64 on every layer; making prepare_decode emit int64 would be bit-exact but saves <=0.3-0.6 ms/step"
+  },
+  {
+   "what": "decode_b1 lane share",
+   "value": "51.93 ms/step self-CPU; lane 2.69 ms = 5.18% (index_copy_ 0.89 with 56 calls, copy_ 0.40, _to_copy 0.47, empty_strided 0.38, empty 0.12, fill_ 0.12, cat 0.24); non-KV pool 1.80 ms = 3.47%",
+   "how": "fresh engine, torch.profiler over 8 steady decode steps of the gate decode_b1 prompt; b1 reads KV through the zero-copy _cache_view (attention.py:196-221)"
+  },
+  {
+   "what": "prefill_512 lane share",
+   "value": "898.7 ms for the single prefill step (ttft_p50 in the gate was 2849 ms for b8, 898 ms here for 512 tokens): mm 651.2, SDPA 106.2, mul 33.1, index_copy_ 24.2 (56 calls), bmm 14.9, pow 10.6, add 10.0, sum 8.6, cat 7.0, silu 6.8; lane total 40.7 ms = 4.53%, non-KV 16.5 ms = 1.84%",
+   "how": "torch.profiler around the single prefill step; index_copy_ moves 512 tokens x 8 kv_heads x 128 x 4 B x2 x28 layers = 117 MB at ~4.8 GB/s"
+  },
+  {
+   "what": "prefill [0,start) gather volume on every gate case",
+   "value": "0 calls, 0 B for decode_b8 (8x128), decode_b1 (1x128) and prefill_512 (1x512); the only gather in the engine (22,020,096 B, 46-51 ms) is the prefix-cache-hit rebuild that is already closed",
+   "how": "wrapped attention._gather_cached with a call/byte counter and ran all three cases end to end (b8 wall 3.99 s incl. 2.36 s prefill, b1 1.33 s, prefill_512 0.90 s)"
+  },
+  {
+   "what": "block_manager cost per step under --no-prefix-cache",
+   "value": "schedule 0.03-0.07 ms/step, postprocess 0.03-0.08 ms/step (=> block_manager <=0.07% of a step); 0 block allocations during decode except ~1 at the 129th token and 3 more over 15 steps; no per-step torch allocation at all",
+   "how": "LLMEngine(trace=...) per-step schedule_ms/forward_ms/postprocess_ms on all three cases; block_manager.py:143-144 and 219-220 early-return with prefix caching off"
+  },
+  {
+   "what": "kv_mirror row churn / fallback check (is the zero-copy read actually taken?)",
+   "value": "b8: mirror plan non-None on 16/16 steps, 0 paged gathers, _mirror_rows_arg returns None (identity rows) so k/v are pure views of k_mirror[:8,:129]; 0 mirror rebuilds; rows are released and reused cleanly across cases (b1 then b8 in the same engine still got identity rows)",
+   "how": "monkeypatched plan_kv_mirror/_gather_cached/_linear in-process and printed per-step plan presence + row bindings; no rebuild, no hole, no index_select on the mirror row dim"
+  },
+  {
+   "what": "unavoidable per-step traffic vs lane bytes",
+   "value": "weights streamed once per step = 596.0M params x 4 B = 2.38 GB; KV read 8 x 129 x 224 KB = 231 MB; total 2.61 GB in 95.64 ms = 27.3 GB/s, and bmm alone does 2.38 GB in 67.27 ms = 35.4 GB/s (75% of the ~46 GB/s ceiling). Lane copies ~22 MB and transiently allocates ~44 MB (net 0) per step = 0.85% of the bytes",
+   "how": "param counts from Qwen3-0.6B config (28 layers, hidden 1024, inter 3072, 16 q / 8 kv heads, head_dim 128, vocab 151936, tied lm_head); bytes from profiler alloc counters + index_copy_/copy_ call bytes"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/engine/block_manager.py:143",
+  "mini_vllm/engine/block_manager.py:144",
+  "mini_vllm/engine/block_manager.py:219",
+  "mini_vllm/engine/scheduler.py:257",
+  "mini_vllm/engine/model_runner.py:613",
+  "mini_vllm/engine/model_runner.py:641",
+  "mini_vllm/engine/model_runner.py:646",
+  "mini_vllm/engine/model_runner.py:658",
+  "mini_vllm/engine/model_runner.py:672",
+  "mini_vllm/engine/model_runner.py:842",
+  "mini_vllm/layers/attention.py:75",
+  "mini_vllm/layers/attention.py:76",
+  "mini_vllm/layers/attention.py:98",
+  "mini_vllm/layers/attention.py:100",
+  "mini_vllm/layers/attention.py:184",
+  "mini_vllm/layers/attention.py:196",
+  "mini_vllm/layers/attention.py:237",
+  "mini_vllm/layers/attention.py:240",
+  "mini_vllm/layers/attention.py:340",
+  "mini_vllm/layers/linear.py:116",
+  "mini_vllm/layers/linear.py:119",
+  "mini_vllm/layers/layernorm.py:21",
+  "mini_vllm/layers/rotary_embedding.py:23"
+ ],
+ "transcribed": false
+}

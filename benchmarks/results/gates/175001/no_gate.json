@@ -1,0 +1,85 @@
+{
+ "run_id": "175001",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-175001-agent1",
+ "base_sha": "67cb58a0329a51e6455ce4c354bfb45ca7779f13",
+ "release_commit": "2029ee6",
+ "generated_at": "2026-11-30T17:55:43+08:00",
+ "gate_invoked": false,
+ "decision": "rejected (kv-mirror row-identity correctness fix, no gate burned)",
+ "reason": "v008's dense decode mirror owns rows per sequence, but _naive_decode read the mirror by batch index. A row released mid-batch leaves a hole (0,1,2,4,5,6,7), so every batch entry after the hole silently read another sequence's K/V -- wrong tokens, no error. The write side already used the real row through mirror_index; only the read side assumed row == batch index, and the only layer-level test built mirror_index with row == batch index so it could not see it. prepare_decode now publishes the batch-order row list and decode gathers it when it is not the identity. No gate: the gate path is provably unchanged (gate_shape below) and no lane could reach the bar this round.",
+ "approved": "attn-175001-mirror-row-identity",
+ "supplement": "none; the row-map test ships with the approved change",
+ "gate_inert_proof": {
+  "claim": "decode_b1, decode_b8 and prefill_512 cannot move.",
+  "argument": [
+   "diff: mini_vllm/utils/context.py (+10), mini_vllm/engine/model_runner.py (+21), mini_vllm/layers/attention.py (+11), tests/test_kv_mirror.py (+55), 3 doc lines.",
+   "The gate's decode_b8 batch is dense by construction: 8 sequences admitted together, greedy + ignore_eos + max_tokens=16, so all 8 finish on the same step and no row is released mid-batch. gate_shape proves rows == [0..7] and _mirror_rows_arg returns None on that plan.",
+   "With mirror_rows None, decode executes the identical k_mirror[:batch, :max_len] slice that 172002 measured; the only new work is one attribute read plus a numel comparison per layer.",
+   "decode_b1 never uses the mirror (_cache_view or gather at B==1), so its path is untouched.",
+   "prefill never sets mirror_rows and never reads the mirror; its window/store path is unchanged.",
+   "446 passed in 11.15 s, including the pre-existing bit-exact mirror-vs-gather test at 8 rows x 144 tokens."
+  ],
+  "measured_cost": "Zero in-gate: identical tensor operations on the dense path."
+ },
+ "gate_shape": {
+  "method": "ModelRunner with the gate geometry (8 mirror rows x stride 160, block_size 32, fp32) driven through the real planner over the decode_b8 shape: 8 seqs prefilled, then one decode token each.",
+  "dense_plan": {
+   "rows": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "mirror_rows_arg": null,
+   "meaning": "_mirror_rows_arg returns None, so decode takes the untouched k_mirror[:batch, :max_len] slice -- the exact path 172002 measured."
+  },
+  "hole_plan": {
+   "rows": [
+    0,
+    1,
+    2,
+    4,
+    5,
+    6,
+    7
+   ],
+   "mirror_rows_arg": [
+    0,
+    1,
+    2,
+    4,
+    5,
+    6,
+    7
+   ],
+   "meaning": "with the sequence on row 3 finished, the row list is published and decode gathers exactly those rows."
+  },
+  "why_the_gate_is_dense": "bench_gate.py runs decode_b8 with ignore_eos=True, greedy, max_tokens=16; all 8 sequences are admitted together and finish on the same step, so no row is released mid-batch. num_kvcache_blocks=256 for 8 seqs x 8 blocks means no preemption either."
+ },
+ "defect": {
+  "where": "mini_vllm/layers/attention.py:_naive_decode, mirrored branch (base 67cb58a, :265-266)",
+  "what": "k = k_mirror[:batch, :max_len] indexes the mirror by batch position, while plan_kv_mirror assigns each sequence a persistent row (_mirror_row_of) and _take_mirror_row / _release_finished_mirror_rows leave holes instead of renumbering. prepare_decode encoded the true row in mirror_index for the store side only; nothing told the read side.",
+  "impact": "Any decode step whose live rows are not exactly 0..batch-1 in batch order feeds entry i the K/V of whichever sequence owns row i. The release case is routine: one sequence finishes, its row is freed, the next step has rows 0,1,2,4,5,6,7 and entry 3 reads the released row while entry 6 reads row 6's owner instead of row 7's. Silent: no exception, wrong tokens.",
+  "repro": "New layer test: store rows 0,1,2,4,5,6,7 through store_kvcache with mirror_index, then compare _naive_decode(mirror) against the paged gather. At base the outputs differ; with the row list they are bit-equal.",
+  "fix": "Context.mirror_rows carries the batch-order row list; prepare_decode publishes it via _mirror_rows_arg (None when it is exactly range(batch)); _naive_decode index_selects those rows when it is set.",
+  "hard_part": "The hole is a planner property, not a layer property, so a layer test that fabricates mirror_index (as the existing one does, row == batch index) is blind to it by construction."
+ },
+ "bite": {
+  "method": "git checkout -- mini_vllm/layers/attention.py with the new test kept, run tests/test_kv_mirror.py, restore.",
+  "result": "Pre-fix: 1 failed / 2 passed (test_non_identity_rows_are_gathered_in_batch_order). Post-fix: 3 passed. Full suite 446 passed."
+ },
+ "queued_next": [
+  "Keep the mirror alive after a mid-batch completion: the hole now forces a row gather (index_select), which is correct but copies B*L*H*D per layer; dense row repacking or a permutation-aware batch order would restore the zero-copy slice.",
+  "corr-175001 B (verified by live repro): generate() after a graceful shutdown hangs forever and leaves the entry in _requests; fix is a _shutdown.is_set() precondition after _raise_if_fatal.",
+  "corr-175001 C: duplicate request_id replaces _requests[rid], both streams cross-deliver and _seq_to_request is stranded.",
+  "rel-175001: check_release_state.py checks gate KEY presence, never VALUES, so an accepted ledger entry carrying G1_tests=false verifies green (a sweep of all 8 accepted entries found none today).",
+  "sched-175001: the scheduler's 'KV cache is too small' raise uses a can_allocate verdict cached before preemption freed blocks; the in-code claim that preemption frees nothing is wrong.",
+  "mth-175001: grading perf_index from per-round paired ratios cuts null sd 26.0pp -> 19.0pp and removes the CV guard's false kill on identical code (gate_aa4 b8 0.086/0.090); protocol change, needs its own A/A re-declaration.",
+  "samp-175001: the OpenAI seed field is accepted by extra='allow' and silently dropped; there is no per-request generator."
+ ]
+}

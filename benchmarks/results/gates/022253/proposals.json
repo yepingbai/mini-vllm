@@ -1,0 +1,28 @@
+{
+ "run_id": "022253",
+ "agent": "agent1",
+ "base_sha": "cc2dd7f0dd1f2c4adadcf9abe5c3a4486db1fc61",
+ "proposals": [
+  {
+   "id": "022253-reader-version-commit-chain",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a version's published commit must be the commit its round measured",
+   "why": "index sha, manifest sha and the ledger's candidate.sha are the only link between a version and the code that was gated",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_candidate_sha_is_the_measured_commit.py"
+   ]
+  },
+  {
+   "id": "022253-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "block table reuse",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

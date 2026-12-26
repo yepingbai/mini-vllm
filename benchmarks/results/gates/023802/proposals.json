@@ -1,0 +1,58 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "scheduler.py + block_manager.py + sequence.py 跨模块联动契约二十条（只读探针：不载权重、不建引擎，用确定性伪 token 驱动真 schedule/postprocess，23 个观测点）：（1）门禁几何 256 块 × 32 token = 8192 token 池，满长 2048 请求 64 块，最多 4 个满长请求共存；（2）max_num_batched_tokens < kvcache_block_size 时被 Config 夹到块大小（16→32）；（3）块几何有两个发布点：调度器读 Config、Sequence 读类属性（默认 256），Config 不发布后者；（4）两者不一致时 schedule 成功、postprocess 在 hash_blocks 抛 IndexError；（5）96 token prompt 一步 prefill 完成并在同一步吐首 token，max_tokens=8 共 8 步、reason=length；（6）结束后块全归还（free 256）但 3 条哈希条目保留；（7）已结束请求的缓存复用 can_allocate=2 却仍收 3 块；两个存活孪生只收 1 块（ref 2,2,1）；（8）原因是只有 owner 在 used_block_ids 时才从 num_new_blocks 扣减；（9）最后一块永不共享，单块 prompt 复用率恒 0；（10）共享 64 token 前缀后分叉，前 2 块照常复用；（11）块哈希链式且位置敏感，同 token 三种位置三个哈希，重算稳定；（12）max_num_seqs=16 硬上限：20 请求一步进 16 个、只用 256/2048 token；（13）预算 128 装下 100+20、剩 8；预算 110 只装 head、tail 块表为空；（14）512 token prompt 预算 64 → 8 个 chunk，块表一次给满 16 块，第 8 步才出 token；（15）池 4 块 × 3 请求 decode 触发 1 次抢占，被抢者 cached 归 0、块表清空、退回 waiting；（16）池装不下单序列抛 RuntimeError 并报出总数/块大小/需求/两个旋钮；（17）enable_prefix_caching=False 时全量重算、哈希索引为空、所有块 hash 保持 -1；（18）运行中 abort 精确归还 3 块，finish_reason=abort；（19）丢弃一步后重新 prefill（块 id 0,1,2→3,4,5）且不增加 preemptions；（20）free+used 守恒、freelist 长度、ref_count 两侧、块表长度 = ceil(cached/block) 四条不变量全部成立。本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "文档记录：门禁几何（16/2048/32/256）下 schedule→postprocess 链的跨模块不变量——块几何双发布点与 IndexError、prefill 同一步出首 token、存活孪生共享 vs 已结束缓存复用收账不同、最后一块永不共享、哈希链位置敏感、预算装填、分块预填充、抢占/拒绝/归还与四条账本不变量",
+    "verdict": "approved",
+    "id": "scheduler-prefix-cache-integration"
+  },
+  {
+    "agent": "w2",
+    "claim": "首 token 应在 prefill 之后单独一步产出",
+    "measured": false,
+    "variable": "同一步产出",
+    "verdict": "refuted",
+    "id": "prefill-token-next-step-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "最后一块也应参与前缀共享",
+    "measured": false,
+    "variable": "永不共享",
+    "verdict": "refuted",
+    "id": "last-block-also-shareable-b2"
+  },
+  {
+    "agent": "k4",
+    "claim": "块哈希只该看 token、与位置无关",
+    "measured": false,
+    "variable": "链式位置敏感",
+    "verdict": "refuted",
+    "id": "hash-ignores-position-k3"
+  },
+  {
+    "agent": "k5",
+    "claim": "Config 应顺手把 block_size 发布给 Sequence",
+    "measured": false,
+    "variable": "不发布",
+    "verdict": "refuted",
+    "id": "config-publishes-block-size-k4"
+  },
+  {
+    "agent": "k6",
+    "claim": "已结束请求的缓存命中应省下块",
+    "measured": false,
+    "variable": "仍收 3 块",
+    "verdict": "refuted",
+    "id": "finished-cache-saves-blocks-k5"
+  },
+  {
+    "agent": "k7",
+    "claim": "丢弃一步应记一次抢占",
+    "measured": false,
+    "variable": "不计数",
+    "verdict": "refuted",
+    "id": "dropped-step-counts-preempt-k6"
+  }
+]

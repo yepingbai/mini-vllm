@@ -1,0 +1,25 @@
+{
+ "run_id": "004548-r2",
+ "scope_file": "/tmp/scope004548-r2.txt",
+ "files": 159,
+ "command": "python -m pytest $(cat /tmp/scope004548-r2.txt) -q",
+ "baseline": {
+  "passed": 2285
+ },
+ "predicted": {
+  "passed": 2301
+ },
+ "passed": 2301,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: 2301 passed / 0 failed in 315.31s; previous slice (158 files, 2285) plus the new module (+16). No red pre-publish. Slice landed 00:51:44, inside T+6 00:51:48 by 4s.",
+ "published": {
+  "final_head": "b764660560ee72c3fc582158897d3ffe495bca05",
+  "final_tree": "3a0fa9dab7e49af938714962243df8438e99e194",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-004548-r2-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

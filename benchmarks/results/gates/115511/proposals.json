@@ -1,0 +1,57 @@
+{
+  "run_id": "115511",
+  "agent": "agent1",
+  "base_sha": "399f9a7422ebbc40795e423dd838fdb95d9e2146",
+  "proposals": [
+    {
+      "id": "runbook-start-clock-115511",
+      "lane": "read-only-checker",
+      "claim": "a closing section's stated 起 is the clock its run id names, to within the second the guard cuts it at",
+      "measured": {
+        "sections_stating_a_start_beside_a_run": 85,
+        "within_one_second": 4,
+        "beyond_two_seconds": 0
+      },
+      "outcome": "approved",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_runbook_start_clock.py"
+      ],
+      "note": "no timed file is read or written; the arm reads only docs/CYCLE_RUNBOOK.md"
+    },
+    {
+      "id": "ledger-created-at-clock",
+      "lane": "read-only-checker",
+      "claim": "a ledger row's created_at is between the run id's clock and the guard's lock ttl after it",
+      "measured": {
+        "rows_judged": 1463,
+        "created_at_before_run_id": 7,
+        "created_at_more_than_60_min_after": 23
+      },
+      "outcome": "rejected",
+      "note": "30 real violations: five rows were written after midnight, so created_at is the previous day's clock (232209, 232842, 233808, 234634, 235754, 235932 all read as -1393..-1425 minutes), and 23 rows publish past an hour; the relation is violated by honest behaviour"
+    },
+    {
+      "id": "gate-baseline-chain",
+      "lane": "read-only-checker",
+      "claim": "each gate dir's pytest.json.baseline.passed equals the previous dir's passed",
+      "measured": {
+        "comparisons": 1381,
+        "mismatches": 16
+      },
+      "outcome": "rejected",
+      "note": "the passed column means a full-suite count in some eras and a scoped count in others (4490, 5372, 84), so 16 published rows would red for a scoping difference"
+    },
+    {
+      "id": "changed-files-timed-contradiction",
+      "lane": "read-only-checker",
+      "claim": "a row claiming timed_path_untouched lists no file under a timed root",
+      "measured": {
+        "rows_with_changed_files": 127,
+        "contradictions": 2
+      },
+      "outcome": "rejected",
+      "note": "two published rows contradict it (155631 lists mini_vllm/server/api_server.py, 233002 lists mini_vllm/utils/loader.py); enforcing needs a grandfather set for exactly those two"
+    }
+  ]
+}

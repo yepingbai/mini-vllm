@@ -1,0 +1,103 @@
+{
+ "id": "121459-c1",
+ "lane": 1,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "A single-variable change in batch-admission/queue policy or engine main-loop structure (admission order, batch assembly, prepare/forward/postprocess overlap, prefill-decode interleaving) could cut measured step time at bit-identical tokens. Examined and quantified: every such variable is structurally un-exercised by the three gate cases, and the whole host-side loop it could remove is 0.504 ms/case — an index ceiling of 1.0046, i.e. at least 4.4x below the 1.03 bar and still below the 1.02 honesty line.",
+ "single_variable": "none — no variable in this lane survives the exposure test: the gate hands all requests to the scheduler before step 0 (bench_gate.py:147-186), max_num_batched_tokens=2048 >= the 1024-token b8 prefill, and 256 blocks x 32 tokens is 7x the 1152 tokens b8 needs, so queue order / admission order / chunking / preemption / the MAX_CONSECUTIVE_PREFILL_ONLY_STEPS fairness guard are all constant in the gate geometry (1 prefill pass + 15 decode passes per decode case, 0 preemptions, 0 chunk-only passes).",
+ "files": [
+  "mini_vllm/engine/scheduler.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/model_runner.py",
+  "benchmarks/bench_gate.py",
+  "benchmarks/golden/golden.json",
+  "docs/CLOSED_DOORS.md",
+  "docs/ANALYSIS_STEP_PROFILE_2026.md",
+  "docs/RELEASE_STANDARD.md"
+ ],
+ "expected_effect": "0.0 for policy variables (structural, not measured: they never take a different branch in gate geometry). Upper bound on the maximum physically reachable effect of the entire host loop = index 1.0046, and that bound requires deleting argmax itself, which is 0.217 ms of the 0.504 and irreducible under RELEASE_STANDARD.md:108 token-exactness.",
+ "risk": "none (no change proposed). The residual risk being avoided: any 'reordering/overlap' proposal here would be landed on code paths the gate never enters, so it would show up as ~0.00-0.02 index movement inside the 2.59%/round log-noise and MDE 1.0423, i.e. indistinguishable from A/A, while still touching the scheduler's ownership/preemption invariants (scheduler.py:52-97 guards) that already carry correctness bugs of their own.",
+ "test_plan": "No gate burn. If a later round insists on reopening this lane, it must first change the instrument, not the engine: (a) add a case where requests arrive mid-run (waiting non-empty on step >= 1) so admission order/chunking/fairness-guard branches are actually entered; (b) expose the decode-only wall to the profiler (ANALYSIS_STEP_PROFILE_2026.md §5.2 already names bench_gate.py:182-187 as owning that window). Until then any scheduler-policy A/B returns 1.000 by construction and cannot clear the 4-round MDE 1.0423.",
+ "ceiling_estimate": "index <= cbrt(r_b1 * r_b8 * r_pre) with r = step/(step - removable_host): deleting the ENTIRE host tail (schedule 0.024 + prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 + tolist 0.006 = 0.504 ms, CLOSED_DOORS.md #11 / gates/133419 b1_host_tail_case_ratio 1.008059) gives r_b1 1.00801, r_b8 1.00508, r_pre 1.00058 => index 1.00455. Deleting only the non-argmax part (0.287 ms) gives 1.00258. Both < 1.02 => honest NO-PROPOSAL. For comparison, 1.03 needs a product of 1.092727, i.e. b1*b8 >= 1.0925 even with r_pre = 1.000, which is 23x the full host tail.",
+ "measurements": {
+  "host_tail_total_ms": 0.504,
+  "host_tail_parts_ms": {
+   "schedule": 0.024,
+   "prepare_decode": 0.082,
+   "prepare_sample": 0.035,
+   "sampler": 0.357,
+   "tolist_argmax_floor": 0.217,
+   "tolist": 0.006
+  },
+  "gate_step_ms": {
+   "decode_b1": 63.4455,
+   "decode_b8": 99.69,
+   "prefill_512": 876.6
+  },
+  "full_host_deletion_case_ratios": {
+   "r_b1": 1.00801,
+   "r_b8": 1.00508,
+   "r_pre": 1.00058,
+   "perf_index": 1.00455
+  },
+  "non_argmax_deletion_perf_index": 1.00258,
+  "index_needed": 1.03,
+  "product_needed": 1.092727,
+  "product_at_full_host_deletion": 1.01367,
+  "policy_branch_exposure_in_gate_geometry": {
+   "requests_per_case": {
+    "decode_b1": 1,
+    "decode_b8": 8,
+    "prefill_512": 1
+   },
+   "prompt_tokens": {
+    "decode_b1": 128,
+    "decode_b8": 1024,
+    "prefill_512": 512
+   },
+   "max_tokens": {
+    "decode_b1": 16,
+    "decode_b8": 16,
+    "prefill_512": 1
+   },
+   "max_num_batched_tokens": 2048,
+   "prefill_passes": {
+    "decode_b1": 1,
+    "decode_b8": 1,
+    "prefill_512": 1
+   },
+   "decode_passes": {
+    "decode_b1": 15,
+    "decode_b8": 15,
+    "prefill_512": 0
+   },
+   "chunk_only_prefill_passes": 0,
+   "fairness_guard_triggers": 0,
+   "preemptions": 0,
+   "kv_tokens_needed_decode_b8": 1152,
+   "kv_tokens_capacity": 8192,
+   "kv_headroom_factor": 7.11,
+   "mid_run_admissions": 0
+  },
+  "decode_step_composition_pct": {
+   "bmm": 70.6,
+   "sdpa": 13.0,
+   "gemm_plus_attention": 83.7,
+   "non_gemm_rest": 29.3
+  },
+  "residual_b8_mirror_append_ms": 2.643,
+  "residual_b8_mirror_append_ceiling_index": 1.0162
+ },
+ "evidence": [
+  "docs/CLOSED_DOORS.md #11: schedule 0.0082-0.0117 + postprocess 0.0177-0.0280 ms = 0.0259 ms = 0.041% of b1 step 63.4455 ms / 0.026% of b8 99.69 ms; even deleting the whole LM-head tail (prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 + tolist 0.006 + schedule 0.024 = 0.504 ms, argmax 0.217 unavoidable) is only 1.0081*, and gates/133419 b1_host_tail_case_ratio 1.008059 / index 1.004306 — this lane's ceiling is already booked as a closed door.",
+  "docs/ANALYSIS_STEP_PROFILE_2026.md §2: decode-only composition per step = body linear 54.35 ms (bmm), LM head 17.20 (bmm), attention 13.19, i.e. bmm ~70.6% + SDPA 13.0%; host/scheduler structure is not in the top 83.7% at all.",
+  "benchmarks/bench_gate.py:147-186: all requests are added before the step loop, and decode_tok_s is taken over the decode-only window (max(all_times)-min(all_times)), so prefill-side scheduling and any prefill/decode interleaving cannot move the decode numerator; prefill_512 has max_tokens=1 => 0 decode passes.",
+  "benchmarks/bench_gate.py:220-230 + benchmarks/golden/golden.json: max_num_seqs=16, max_num_batched_tokens=2048, num_kvcache_blocks=256, block_size=32; b8 = 8x128 = 1024 prompt tokens => exactly one prefill pass (1024 <= 2048), 1152 required KV tokens vs 8192 capacity => 0 preemptions.",
+  "mini_vllm/engine/scheduler.py:112-172: queue order, chunk splitting, the num_prefill_only_streak fairness guard and preemption are all reachable only when `waiting` is non-empty at a pass that also has running decoders or when blocks_needed exceeds free blocks — neither happens in an all-at-once, 7x-headroom gate run, so a policy edit changes no branch.",
+  "docs/CLOSED_DOORS.md #1 (landed, 172002): the only remaining b8 loop-level block, mirror append 2.643 ms/step, is ceiling 1.0162 (045851) — below this lane's 1.02 honesty line and already inside the 4-round MDE 1.0423.",
+  "docs/CLOSED_DOORS.md #3/#4/#6: batch-assembly-adjacent kernel levers (P8 panels 1.019, packed weights ~1.025*, b1 body panel) are all measured < 1.03; #12 prefill non-GEMM ceiling is 1.0314 only by deleting ~15 mandatory elementwise ops, and is explicitly 'not a single variable'.",
+  "docs/RELEASE_STANDARD.md:27,108,219: perf_index >= 1.03 with b1/b8 >= 0.98x and prefill <= 1.0526x, fp32 greedy token-identical, 4-round MDE 1.0423 — a 1.0046-ceiling lane cannot reach the bar under any measurement luck that would not also invalidate the gate."
+ ],
+ "patch_sketch": "none — no patch. The honest close is arithmetic, not code: removable host loop 0.504 ms vs a 1.0927 product requirement (23x). The only legitimate follow-up is instrument-side and out of this lane's write scope (add a mid-run-arrival case; hand run_case's decode_wall to step_profile.py, ANALYSIS_STEP_PROFILE_2026.md §5.2).",
+ "red_first": "The red test that would have to exist before any scheduler-policy A/B is meaningful: assert that a gate case actually enters the branch under test — e.g. a counter on scheduler.py:130 (`remaining < num_tokens and scheduled_seqs`) and scheduler.py:112 (`num_prefill_only_streak >= max`) must be > 0 during decode_b8. Today both are 0 for every gate case (all-at-once arrival, 1024 <= 2048 budget), so the A/B is red-by-construction: candidate and baseline take identical branches and can only differ by noise.",
+ "transcribed": false
+}

@@ -1,0 +1,28 @@
+{
+ "run_id": "135321",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-round-index-135321",
+  "landed": {
+   "commit": null,
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_index.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "round-start-order-alternates",
+   "why": "0 of 74 alternate round by round; the archive balances the tally instead"
+  },
+  {
+   "id": "metrics-ratio-is-round-median",
+   "why": "all 148 pairs differ: the reported ratio is pooled over samples, not a per-round median"
+  },
+  {
+   "id": "round-order-vocabulary",
+   "why": "clean but pins a label the config already states and the estimate does not depend on"
+  }
+ ]
+}

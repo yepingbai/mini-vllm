@@ -1,0 +1,47 @@
+{
+ "run_id": "193300",
+ "cycle": "193300",
+ "branch": "bench-dev-improved-193300-agent1",
+ "filed_at": "2026-12-23T19:38:24+08:00",
+ "proposals": [
+  {
+   "id": "193300-p1",
+   "lane": "tooling",
+   "title": "发布标准里写的门槛，必须是 gate 真正在用的门槛",
+   "relation": "published threshold in RELEASE_STANDARD.md G2/G3 -> the number run_gate.py reads (--min-perf-index default, CASE_FLOORS, CASES) and golden.json (accuracy_cases, perf_cases)",
+   "measured": {
+    "binds": 7,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T19:38:24+08:00"
+  },
+  {
+   "id": "193300-p2",
+   "lane": "tooling",
+   "title": "RESULTS.md §12.1 的 MFU 列必须能由同表吞吐与硬件峰值重算",
+   "relation": "thread-scaling efficiency -> tok/s column of the same table",
+   "measured": {
+    "binds": 6,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T19:38:24+08:00"
+  },
+  {
+   "id": "193300-p3",
+   "lane": "tooling",
+   "title": "figs/s2_batch.svg 的两条线必须重画 summary.csv 里 S2 两列",
+   "relation": "plotted vertex -> tok/s and ITL == summary.csv S2 row",
+   "measured": {
+    "binds": 10,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T19:38:24+08:00"
+  }
+ ]
+}

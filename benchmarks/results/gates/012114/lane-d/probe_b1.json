@@ -1,0 +1,5 @@
+{
+ "b1_cache_view_only_ms_28layers": 0.538,
+ "b1_view_plus_sdpa_ms_28layers": 1.699,
+ "b1_sdpa_only_ms_28layers": 0.804
+}

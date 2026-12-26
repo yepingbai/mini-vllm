@@ -1,0 +1,37 @@
+{
+ "id": "105644-y7",
+ "lane": "7 (correctness/tests)",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "Candidate A: `Scheduler.abort()` on a sequence that is mid-prefill -- a chunked-prefill head still queued in `waiting` but already holding an allocated `block_table` (scheduler.py:130-141 allocates before the prompt completes, so the head stays WAITING with blocks) -- fails to return its blocks to the pool and/or leaves `stats()` disagreeing with `is_finished()` after the abort. Tested; the hypothesis is FALSE on HEAD 93f57a82: abort() detaches the head from `waiting` (scheduler.py:68-73), deallocates because `seq.block_table` is non-empty (scheduler.py:74-75), and deallocate() drops ref_counts, resets `num_cached_tokens` and clears the table (block_manager.py:182-190).",
+ "single_variable": "Abort target state: a chunked-prefill head (in `waiting`, block_table non-empty, num_cached_tokens=4 of 10) vs the already-pinned case (a fully prefilled sequence in `running`).",
+ "files": [
+  "/data/home/lucasbai/dsh_output/l7-105644/test_abort_mid_prefill.py",
+  "/data/home/lucasbai/dsh_output/l7-105644/probe.py",
+  "/data/home/lucasbai/dsh_output/l7-105644/probe2.py"
+ ],
+ "expected_effect": "None -- no patch is proposed. The candidate test is green on HEAD, so it pins nothing that HEAD gets wrong; filing it would only add a regression net for a behaviour that is already correct (and already exercised end-to-end at tests/test_engine_e2e.py:178 and, for the running case, tests/test_scheduler.py:244).",
+ "risk": "Low, and that is precisely why it is not filed as a proposal: any patch here would have no failing test to justify it, and the two neighbouring behaviours that *were* wrong (duplicate admission, dropped-step requeue) already landed as tests/test_scheduler_add_admission.py and tests/test_scheduler_unaccounted_step.py.",
+ "test_plan": "python -m pytest /data/home/lucasbai/dsh_output/l7-105644/test_abort_mid_prefill.py -q (run from /data/home/lucasbai/code/mini-vllm). The test uses only the Scheduler with a SimpleNamespace config (max_num_batched_tokens=4, kvcache_block_size=4, num_kvcache_blocks=8, enable_prefix_caching=True) and a 10-token prompt, so no checkpoint and no model forward is involved.",
+ "ceiling_estimate": "0 new pinned behaviours found (ceiling of this candidate: 0, since it is green). Probe budget spent: 2 scratch probes + 1 formal candidate test, ~5.1s of test runtime.",
+ "measurements": {
+  "candidate_run": "python -m pytest /data/home/lucasbai/dsh_output/l7-105644/test_abort_mid_prefill.py -q -> '1 passed in 5.09s' (exit 0), HEAD 93f57a82 -- GREEN, so this pins nothing.",
+  "probe_pre_abort": "probe.py on HEAD: after one 4-token chunk of a 10-token prompt: stats={'waiting': 1, 'running': 0, 'num_kvcache_blocks': 8, 'num_free_kvcache_blocks': 5, 'kv_cache_usage': 0.375, 'preemptions': 0}; seq.num_cached_tokens=4; len(seq.block_table)=3; seq.status=WAITING; len(hash_to_block_id)=1.",
+  "probe_post_abort": "probe.py on HEAD: after scheduler.abort(seq): stats={'waiting': 0, 'running': 0, 'num_kvcache_blocks': 8, 'num_free_kvcache_blocks': 8, 'kv_cache_usage': 0.0, 'preemptions': 0}; seq.is_finished=True; seq.finish_reason='abort'; num_free_blocks == num_total_blocks == 8; scheduler.is_finished()=True.",
+  "probe_followup": "probe.py on HEAD: an identical 10-token prompt admitted after the abort reuses the one hashed block: num_cached_tokens=4, len(block_table)=3, is_prefill=True, free blocks 8->5 (no leak, no double charge).",
+  "probe_shared_prefix": "probe2.py on HEAD: resident seq a keeps len(block_table)=3 and status=RUNNING while a same-prefix head b is aborted; free blocks 4->5 (the shared cached block's ref_count is decremented exactly once) and a is still scheduled for decode ([0], is_prefill=False) afterwards.",
+  "repo_line_reads": "scheduler.py:67-77 abort (detach both queues / deallocate when block_table non-empty / FINISHED + finish_reason='abort'); block_manager.py:182-190 deallocate (ref_count--, _deallocate_block at 0, num_cached_tokens=0, block_table.clear()); scheduler.py:140 allocate() on the first chunk, i.e. the head holds blocks while WAITING; scheduler.py:78-86 stats() keys."
+ },
+ "evidence": [
+  "mini_vllm/engine/scheduler.py:67-77 -- abort() removes the seq from both queues, calls block_manager.deallocate() only when seq.block_table is non-empty, then sets status FINISHED and finish_reason 'abort'; there is no mid-prefill special case and none is needed.",
+  "mini_vllm/engine/block_manager.py:182-190 -- deallocate() walks the table in reverse decrementing ref_count, frees a block at ref_count==0, and resets seq.num_cached_tokens=0 and seq.block_table.clear(), so the aborted head leaves no residue.",
+  "mini_vllm/engine/scheduler.py:130-141 -- allocate() runs before the prompt is complete, which is what puts the chunked head in the (waiting + block_table non-empty) state under test; schedule() then recomputes num_tokens = seq.num_tokens - seq.num_cached_tokens on the next pass.",
+  "tests/test_scheduler.py:244 -- test_abort_releases_blocks already pins the abort-blocks-returned invariant, but only after finish_prefill() moved the seq to `running`; the mid-prefill `waiting` state is the uncovered variant and it is green.",
+  "tests/test_engine_e2e.py:178 -- test_abort_request_stops_generation pins llm.abort_request -> free==total==32 at the engine level (after one step).",
+  "tests/test_scheduler_unaccounted_step.py:1-20 -- the dropped-step requeue ('engine rollback after a failed step', scheduler half) is already pinned; tests/test_generate_step_failure_rollback.py:1-20 pins the generate() rollback half, so neither candidate lane is open.",
+  "tests/test_api_server_suffix_refused.py:111-116 -- the 'unknown kwarg' surface is already covered: n genuinely drives the choice count and best_of stays accepted-and-ignored by design, alongside typed-400 tests for echo (tests/test_api_server_echo_refused.py:87), suffix, tools, logit_bias (tests/test_api_server_logit_bias_refused.py:119), logprobs and response_format, matching the six refusal units at mini_vllm/server/api_server.py:139-340.",
+  "tests/test_scheduler_add_admission.py:1-20 -- the scheduler admission guard landed last cycle (waiting/running predicate), so that target is excluded by the lane brief."
+ ],
+ "patch_sketch": "No patch. The only honest artefact from this round is the green candidate test at /data/home/lucasbai/dsh_output/l7-105644/test_abort_mid_prefill.py, which could later be adopted as a pure regression net (abort() while a chunked head is in `waiting`, expecting free==total==8, kv_cache_usage==0.0, finish_reason=='abort') without claiming any behaviour change -- explicitly NOT proposed here because it fails on nothing.",
+ "red_first": "No red line exists: `python -m pytest /data/home/lucasbai/dsh_output/l7-105644/test_abort_mid_prefill.py -q` printed '1 passed in 5.09s' on HEAD 93f57a82. Per the lane rule ('if your candidate passes on HEAD, it pins nothing new'), this round files NO-PROPOSAL rather than a manufactured red.",
+ "transcribed": false
+}

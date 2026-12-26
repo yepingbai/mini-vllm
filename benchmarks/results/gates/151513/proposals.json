@@ -1,0 +1,88 @@
+{
+  "branch": "bench-dev-improved-151513-agent1",
+  "cycle": "151513",
+  "filed_at": "2026-12-26T15:17:50+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-26T15:17:50+08:00",
+      "filed_clock": "15:17:50",
+      "id": "151513-p1",
+      "lane": "probe",
+      "measured": {
+        "binds": 40,
+        "breaks": 0,
+        "detail": "本轮实测 40 份 pytest.json 有 recorded_at：都不早于开轮，0 破，但只有 40 份写了这个落款，样本太薄不足以立臂"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "pytest.json 的 recorded_at -> 目录名 HHMMSS",
+      "title": "复跑记录的落款不早于开轮",
+      "why": "复跑是在这一轮里跑的。"
+    },
+    {
+      "filed_at": "2026-12-26T15:17:50+08:00",
+      "filed_clock": "15:17:50",
+      "id": "151513-p2",
+      "lane": "probe",
+      "measured": {
+        "binds": 37,
+        "breaks": 0,
+        "detail": "本轮实测 37 份能对上提案的 pytest.json：复跑落款都在最后一条提案之后，0 破，同样太薄"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "pytest.json 的 recorded_at -> 各提案 filed_at 的最大值",
+      "title": "复跑记录的落款在提案之后",
+      "why": "先交提案才跑复跑。"
+    },
+    {
+      "filed_at": "2026-12-26T15:17:50+08:00",
+      "filed_clock": "15:17:50",
+      "id": "151513-p3",
+      "lane": "probe",
+      "measured": {
+        "binds": 76,
+        "breaks": 1,
+        "detail": "本轮实测 76 份 no_gate 有 created_at 且目录名是六位时钟：234634 一份落款早于开轮，需要例外集合才成立"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "no_gate.json 的 created_at -> 目录名 HHMMSS",
+      "title": "收据的落款不早于开轮",
+      "why": "收据是在这一轮里攒的。"
+    },
+    {
+      "filed_at": "2026-12-26T15:17:50+08:00",
+      "filed_clock": "15:17:50",
+      "id": "151513-p4",
+      "lane": "probe",
+      "measured": {
+        "binds": 1653,
+        "breaks": 10,
+        "detail": "本轮实测 1653 行台账的 created_at：10 行落款早于开轮（补记的行），已有 _ledger_created_at_falls_inside_its_round_unbound 覆盖"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "benchmarks/ledger/<run>.json 的 created_at -> 目录名 HHMMSS",
+      "title": "台账的落款落在它自己那一轮里",
+      "why": "行是在那一轮里写的。"
+    },
+    {
+      "expected_effect": "这一臂立起来之后，收据的落款不能早于它归档的那份裁定，照草稿或别轮抄来的收据会在提交前被拦下来。",
+      "filed_at": "2026-12-26T15:17:50+08:00",
+      "filed_clock": "15:17:50",
+      "id": "151513-p5",
+      "lane": "probe",
+      "measured": {
+        "binds": 19,
+        "breaks": 0,
+        "detail": "19 轮归档同时写着两个落款，逐轮按瞬间比对，收据都在裁定之后攒出，0 破；没有旁边那份决策单的不判、缺任一个落款的不判、写不成 ISO 时间戳的不判"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json|gate.json 的 created_at -> 同目录 proposals_decision.json 的 decided_at",
+      "title": "收据不会早于它归档的那份裁定",
+      "why": "一轮先登记提案，TL 裁定并把结果盖进 proposals_decision.json 的 decided_at，之后才攒出这一轮的收据（no_gate.json / gate.json），收据自己带 created_at。收据里写着批准的编号和它归到哪个文件，所以它是一份已经存在的裁定的摘要：落款比裁定还早的收据，是照着草稿写的、或者从别轮抄来的，而按这两个落款给一轮排阶段的读者，会把摘要排在它摘要的东西之前。已有臂把 decided_at 对过它裁定的那些提案、也把版本包里的批准落款对过 decided_at，没有一条把它和同一门禁目录里收据自己的 created_at 比过。"
+    }
+  ]
+}

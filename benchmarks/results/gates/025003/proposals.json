@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "flat-test-suite-census: 候选审计项，测 4490 用例的组织方式",
+  "id": "flat-test-suite-census",
+  "measured": true,
+  "variable": "flat-test-suite-census",
+  "verdict": "approved"
+ },
+ {
+  "agent": "w2",
+  "claim": "no-test-classes-census: 候选审计项，测 4490 用例的组织方式",
+  "id": "no-test-classes-census",
+  "measured": true,
+  "variable": "no-test-classes-census",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w3",
+  "claim": "parametrize-expansion-share: 候选审计项，测 4490 用例的组织方式",
+  "id": "parametrize-expansion-share",
+  "measured": true,
+  "variable": "parametrize-expansion-share",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w4",
+  "claim": "fixture-count-census: 候选审计项，测 4490 用例的组织方式",
+  "id": "fixture-count-census",
+  "measured": true,
+  "variable": "fixture-count-census",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w5",
+  "claim": "suite-runtime-budget: 候选审计项，测 4490 用例的组织方式",
+  "id": "suite-runtime-budget",
+  "measured": true,
+  "variable": "suite-runtime-budget",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w6",
+  "claim": "conftest-autouse-scope: 候选审计项，测 4490 用例的组织方式",
+  "id": "conftest-autouse-scope",
+  "measured": true,
+  "variable": "conftest-autouse-scope",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w7",
+  "claim": "pytest-ini-options: 候选审计项，测 4490 用例的组织方式",
+  "id": "pytest-ini-options",
+  "measured": true,
+  "variable": "pytest-ini-options",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w8",
+  "claim": "collect-only-cost: 候选审计项，测 4490 用例的组织方式",
+  "id": "collect-only-cost",
+  "measured": true,
+  "variable": "collect-only-cost",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

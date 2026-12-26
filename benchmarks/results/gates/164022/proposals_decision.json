@@ -1,0 +1,28 @@
+{
+ "run_id": "164022",
+ "tl": "agent1",
+ "tl_approval": "APPROVED:headingtwoschemes",
+ "approved_scope": [
+  "tests/test_runbook_numbering.py"
+ ],
+ "approved": {
+  "id": "headingtwoschemes",
+  "landed": {
+   "commit": "8c1117d0"
+  }
+ },
+ "rejected": [],
+ "rejected_scope": [
+  {
+   "id": "perf-gate",
+   "reason": "no untried lever reaches the bar: best is 1.02917 (050019 re-port, 0b299163 not an ancestor) against 1.03 and a 1.0423 four-round MDE; #4 ~1.025*, #5 1.0085-1.0147, #12 <=1.017*, #14 1.017-1.03066 raw / ~1.025 de-biased, #1 1.0162"
+  },
+  {
+   "id": "ref-lint",
+   "reason": "143 of 2222 §-references do not resolve inside their own file or the runbook; most cite another document's numbering (RELEASE_STANDARD, TEAM_PROTOCOL), which needs per-document attribution before a rule can be written -- deferred by name"
+  }
+ ],
+ "one_variable": "the runbook's heading space is parsed with its two schemes instead of one: 481 modern + 82 imported headings, exactly 7.399 and 7.400 in both, no scheme repeating itself",
+ "gate": null,
+ "protocol_note": "Documentation round by construction: a new test module and a runbook section; no engine file, no gate file, no golden case, nothing to time. Construction 8c1117d0 at 16:41:35 inside the box (start 16:40:22, T+6 16:46:22). No perf claim, so no gate run."
+}

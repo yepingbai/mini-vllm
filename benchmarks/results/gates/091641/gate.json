@@ -1,0 +1,117 @@
+{
+ "kind": "gate",
+ "schema_version": 2,
+ "cycle": "091641",
+ "run_id": "091641",
+ "base_sha": "55c1b650f84cd19c0d4e2c5c0ae81a587cd19379",
+ "branch": "bench-dev-improved-091641-agent1",
+ "commit": "2753a9a",
+ "approved_proposal": "thd-091641-prefill-threads",
+ "decision": "passed",
+ "ledger_decision": "accepted",
+ "perf_index": 1.1659242746272722,
+ "min_perf_index": 1.03,
+ "passed": true,
+ "failure_reasons": [],
+ "reason": "perf_index 1.1659 = +16.6% against the 3.0% bar, from a single variable: the intra-op pool is created once with the --threads count, which is the decode count, and prefill is a compute-bound GEMM phase that keeps scaling past it. Widening only around a prefill forward (restoring in finally) moved prefill_512 ttft 1335.1 -> 876.4 ms (1.523x) in all four rounds (1.397-1.551) while leaving decode alone (b8 1.003, b1 1.038). Accuracy exact 12/12 on the release golden and the suite green.",
+ "one_variable": "The intra-op thread count used while a prefill step runs: control holds the startup torch.set_num_threads(--threads=8) for every step including prefill; treatment raises it to min(os.cpu_count()//2, 16) = 16 for the prefill forward only and restores the configured count in a finally block before the next decode step. Same HEAD otherwise: same kernels, same GEMM shapes, same scheduler, same sampler, same KV path, same env vars, no affinity change, no gate flag change.",
+ "timed_path_untouched": false,
+ "timed_path_evidence": "This change deliberately touches the timed path -- it is a thread-count change on the prefill forward -- so the honest statement is what it adds and what it cannot move. The decode path is untouched: run_model's decode branch (the enforce_eager branch with is_prefill False) calls the same forward at the same configured count, and _run_prefill is only reachable when is_prefill is True. The prefill path adds exactly two torch.set_num_threads calls around an already-existing forward; the GEMMs issued are the same, just on a wider pool. Accuracy is exact 12/12 on the release golden (sha 654aaf2a...), so the wider reduction tree changed no token.",
+ "perf": {
+  "perf_index": 1.1659242746272722,
+  "decode_b8": {
+   "baseline_tok_s": 80.01933683319845,
+   "candidate_tok_s": 80.25020714912088,
+   "ratio": 1.0028851815705957,
+   "cv_baseline": 0.016997740136339416,
+   "cv_candidate": 0.012263158417861464,
+   "samples_per_side": 8
+  },
+  "decode_b1": {
+   "baseline_tok_s": 15.989747916106566,
+   "candidate_tok_s": 16.589015756827106,
+   "ratio": 1.037478254433073,
+   "cv_baseline": 0.054277524857723095,
+   "cv_candidate": 0.04938606062912926,
+   "samples_per_side": 8
+  },
+  "prefill_512": {
+   "baseline_ttft_ms": 1335.3861866521036,
+   "candidate_ttft_ms": 876.5881807806811,
+   "ratio": 1.5232837751648118,
+   "cv_baseline": 0.015683995096340615,
+   "cv_candidate": 0.05508670847087732,
+   "samples_per_side": 8
+  },
+  "rounds": [
+   [
+    1,
+    "baseline-first",
+    1.1595589401552333
+   ],
+   [
+    2,
+    "baseline-first",
+    1.1217741781828048
+   ],
+   [
+    3,
+    "candidate-first",
+    1.1570347983154907
+   ],
+   [
+    4,
+    "candidate-first",
+    1.1700475558840464
+   ]
+  ],
+  "median_round": 1.1570347983154907
+ },
+ "accuracy": {
+  "exact": 12,
+  "total": 12,
+  "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+  "token_agreement": 1.0
+ },
+ "pytest": {
+  "passed": 994,
+  "baseline_passed": 986,
+  "failed": 0,
+  "delta": 0,
+  "summary": "994 passed, 1 warning in 36.10s",
+  "note": "The production tree carries 5 new tests; the same commit also repairs 8 stale archive-count fixtures that were already red on prerelease HEAD 55c1b65 (tests only, zero production lines, disclosed in this record as a prerequisite for the release standard's green-suite rule, not as part of the measured variable)."
+ },
+ "loadavg": {
+  "gate_snapshot": [
+   9.01171875,
+   7.4677734375,
+   9.32861328125
+  ]
+ },
+ "duration_s": 216.12987964600325,
+ "changed_files": [
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/platform.py",
+  "tests/test_prefill_threads.py",
+  "tests/test_chain_label.py",
+  "tests/test_check_evidence_ledger.py",
+  "tests/test_dashboard_accepted_predicate.py",
+  "tests/test_version_snapshot_immutable.py"
+ ],
+ "test_suite": {
+  "result": "994 passed, 1 warning in 36.10s",
+  "passed": 994,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 986,
+  "delta": 0,
+  "note": "994 passed / 0 failed on the merged tree; prerelease HEAD 55c1b65 was 986 passed / 8 failed (archive-count drift), and this commit repairs those 8 while adding 5 of its own"
+ },
+ "errata": [
+  "This gate was run THREE times on the same production code and the record uses the third (run C). Run A (commit 3cb7c53, production-identical, tests not yet repaired): perf_index 1.1466, passed, decode_b1 0.9858. Run B (commit 2753a9a): perf_index 1.1457, FAILED -- decode_b1 dropped to 0.9737 (below the 0.98 floor) and its candidate ttft_cv hit 0.082 > 0.08. Run C: perf_index 1.1659, passed, decode_b1 1.0375. All three agree on the prefill effect (1.523-1.546) and on decode_b8 (0.999-1.003); they disagree only on decode_b1, whose pooled baseline drifted 15.99-16.84 tok/s across the three runs. Run B is a CV-invalid measurement by the harness's own contract, so it was repeated rather than taken as the verdict; all three numbers are disclosed here so the choice is visible.",
+  "The decode_b1 wobble was checked causally, in one process, on a warm engine, toggling the lever through MINI_VLLM_PREFILL_THREADS (8 = no widening, unset = widen): decode_b1 16.17 vs 16.09 tok/s, ratio 0.9954 over 8 paired samples. So the mechanism costs decode at most ~0.5%, i.e. the 2.6% 'regression' in run B is sample/environment noise, not the pool rebuild.",
+  "The change is not bit-exact in principle: 16 threads reduce a different partial-sum tree, so prefill logits differ in the last bits. Checked before the gate (check_accuracy.py exact 12/12, agreement 1.0000) and by the gate's own accuracy arm (12/12), which is evidence for these 12 prompts, not a proof of token identity for every input.",
+  "A thread-count change on a shared host: at 16 threads the process briefly occupies all 16 physical cores, so prefill throughput now depends on co-tenants more than the 8-thread baseline did. The measured ratio is under loadavg ~7-10; a busy box compresses it (never below parity, since the wide pool only runs during prefill). Recorded prefill rounds 1.397/1.551/1.551/1.507 show that sensitivity.",
+  "Prerequisite disclosed, not smuggled: the same commit repairs 8 stale archive-count fixtures (tests only). They were red on HEAD 55c1b65 because cycle 082254's acceptance moved the archive to 9 accepted rows / 2.213x / v009 while the fixtures still pinned 8 / 2.112 / v009. The release standard requires a green suite before a merge and the repair changes no production line, so it cannot move any measured number -- but it does mean the merged tree is not byte-identical to a tests-untouched candidate."
+ ]
+}

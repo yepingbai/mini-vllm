@@ -1,0 +1,32 @@
+{
+ "run_id": "124906",
+ "agent": "agent1",
+ "base_sha": "076fab8738941b345fabea2bde84a06653150a76",
+ "proposals": [
+  {
+   "id": "124906-reader-bundle-factor",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a bundle's perf_index must be the one its own gate computed",
+   "why": "a bundle's factor is only ever recomputed from its own ratios; no arm compares it with the number the round's comparison artifact recorded, so a snapshot could state a factor no gate ever computed",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_bundle_factor_is_the_gates_own.py"
+   ]
+  },
+  {
+   "id": "124906-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "prefill attention chunk reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "124906-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate repetition accounting",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

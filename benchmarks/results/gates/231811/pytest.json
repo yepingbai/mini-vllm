@@ -1,0 +1,7 @@
+{
+  "passed": 640,
+  "failed": 0,
+  "raw": "640 passed, 1 warning in 18.55s",
+  "baseline": 632,
+  "note": "full suite on branch bench-dev-improved-231811-agent1 after the publisher guard; 8 new tests in tests/test_prelease_check.py (7 of them red on the pre-patch tree at e190682)"
+}

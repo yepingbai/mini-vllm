@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "171700",
+    "id": "stop-holdback-emit-vs-detect",
+    "note": "文档记录：长停止串的 holdback 只推迟中间增量、不推迟判定步，判定步一次补齐；' Italy' vs 'Italy' 截断差 1 字符；长度上限与停止串同一步时长度输；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

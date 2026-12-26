@@ -1,0 +1,5 @@
+{
+ "note": "本轮为 gate 脚本自身的死标志修复（scripts/run_gate.py 的 --keep-servers 从未被读取），默认路径字节等价：flag 为 store_true，缺省 False 时 close_servers 的关闭循环与改动前逐语句相同，未跑计时路径；B8 复用上次公开中位数 78.76 tok/s",
+ "measured": false,
+ "b8_tok_s": 78.76
+}

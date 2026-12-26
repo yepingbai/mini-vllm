@@ -1,0 +1,28 @@
+{
+ "schema_version": 1,
+ "id": "040239-l7",
+ "lane": "host-and-dispatch-b8",
+ "agent": "specialist-l7",
+ "read_only": true,
+ "verdict": "NO_ADMISSIBLE",
+ "filed": false,
+ "approved": false,
+ "single_variable": null,
+ "title": "the b8 step is not host-bound, and every math-identical hoist together is 0.87 ms",
+ "hypothesis": "Python-side per-layer work (rotary tables, block-table casts, tuple building) may dominate a 101.6 ms step's criticisable share.",
+ "measurements": {
+  "python_step_ms_b8": 0.892,
+  "python_step_ms_b1": 0.682,
+  "rotary_cos_sin_per_layer_ms": 0.33,
+  "block_table_int64_cast_clamp_per_layer_ms": 0.29,
+  "host_bound": false,
+  "total_deletable_ms": 0.87,
+  "bar_ms": 8.62
+ },
+ "why": "The b8 step is GPU-free and CPU-bound, but it is not host-bound: the measured step-level Python is 0.892 ms out of 101.568782, and the two math-identical hoists available (rotary cos/sin rebuilt per layer, 0.33 ms; block-table int64 cast+clamp per layer, 0.29 ms) total 0.87 ms -- exactly the Python share, i.e. 10% of the bar, and only if the rest of the loop becomes free. The lane's 8x512 measurements show a 1.41 GB/step padded paged gather at 13.1 GB/s, which is not the gate shape (8x128) and was not filed.",
+ "files": [],
+ "expected_effect": "0.87 ms total, 10.1% of the bar",
+ "risk": "hoisting changes evaluation order of the rotary tables (bit-exact if the table is identical)",
+ "test_plan": "existing rotary and block-table tests plus 12/12",
+ "edits": 0
+}

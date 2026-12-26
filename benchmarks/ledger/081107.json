@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "081107",
+ "created_at": "2026-12-01T08:27:48+0800",
+ "branch": "bench-dev-improved-081107-agent1",
+ "proposal_id": "081107-decode-sampling-penalty-overflow-row",
+ "agent": "agent1",
+ "tl_approval": "approved",
+ "tl_signoff": "",
+ "decision": "rejected",
+ "reason": "A schema-legal repetition_penalty inside (0,1] overflows fp32 to +inf in _apply_repetition_penalty (positive_logit / 1e-40), softmax of inf-inf returns an all-NaN row, nan_to_num + the 1e-20 renormalise clamp leave an all-zero row, and torch.multinomial raises 'invalid multinomial distribution (sum of probabilities <= 0)' for the whole batch after Scheduler.schedule already charged that step's KV blocks: the sequence stays running, every later step re-raises, and the engine is bricked while the error message names nothing about the parameter. Re-run by me end to end through LLM.generate on a tiny checkpoint (CPU, no injected tensor): unpatched KV 64->63, running [2], the NEXT LEGAL greedy generate also raises, KV 63->62; patched returns [80,80,80,80], KV 64, running [], next greedy [5,93,100,96]. The patch completes the existing  branch (uniform over the row's own finite-logit support, whole-vocabulary fallback only when no token is admissible), so it adds no policy and no threshold. No perf variable and no timing measured, so perf_index stays 1.0.",
+ "notes": "no_gate cycle on the sampler cold path: the added lines sit inside the pre-existing `if not bool(torch.isfinite(probs).all())` guard, whose predicate is unchanged, so healthy steps never reach them (healthy digest [123,123,123,123,123] identical on both trees). Suite 828 -> 838 (+10 new tests); unpatched control 9 failed / 1 passed. check_accuracy.py exact=12/12, token_agreement=1.0000, invalid=0. Gate harness, golden data and thresholds untouched (empty diff). 8 proposals, 1 approved; 3 new defects found this round and the dead block-table carry killed with measurements.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/081107/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": null,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

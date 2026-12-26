@@ -1,0 +1,38 @@
+{
+ "run_id": "180619",
+ "cycle": "180619",
+ "branch": "bench-dev-improved-180619-agent1",
+ "base_sha": "a5fb9803211559d6ffe57979556d9f2c1e575e11",
+ "filed": [
+  "180619-p1",
+  "180619-p2",
+  "180619-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "180619-p1",
+  "title": "figs/s1_threads.svg 上每个画出来的点，必须是 summary.csv 里那一行记的 tok/s",
+  "landed": {
+   "commit": "5af699b2",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_threads_figure.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "180619-p2",
+   "reason": "3 个折点都对，但它与本轮批准的 s1 图是同一类读法（把图上的点按刻度读回 CSV），只是换了一张图；一轮只做一个变量，同类第二种画法不占名额"
+  },
+  {
+   "id": "180619-p3",
+   "reason": "10 个点都对，但与 p1/p2 同属「图 → CSV」的同一读法，且双 y 轴（tok/s 与 ITL）要解两套刻度，读法本身更不确定，留作后续候选"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:180619-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T18:09:57+08:00"
+}

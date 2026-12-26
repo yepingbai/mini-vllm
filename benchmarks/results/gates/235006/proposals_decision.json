@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "235006",
+  "id": "metrics-empty-dict-marks-a-gate-that-never-ran",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/235006/no_gate.json",
+ "base_sha": "39f9ebe0",
+ "branch": "bench-dev-improved-235006-agent1",
+ "cycle": "235006",
+ "decision": "rejected",
+ "filed": [
+  "metrics-empty-dict-marks-a-gate-that-never-ran",
+  "metrics-empty-dict-marks-a-gate-that-never-ran-w2",
+  "metrics-empty-dict-marks-a-gate-that-never-ran-w3",
+  "metrics-empty-dict-marks-a-gate-that-never-ran-w4",
+  "metrics-empty-dict-marks-a-gate-that-never-ran-w5",
+  "metrics-empty-dict-marks-a-gate-that-never-ran-w6",
+  "metrics-empty-dict-marks-a-gate-that-never-ran-w7",
+  "metrics-empty-dict-marks-a-gate-that-never-ran-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/235006/proposals.json",
+ "run_id": "235006"
+}

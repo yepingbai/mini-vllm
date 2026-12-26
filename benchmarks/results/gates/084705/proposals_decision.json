@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "084705",
+    "id": "soak-detection-floor",
+    "note": "文档记录：soak 的 24h 条款落成单侧速率上限（300 s 档 25.9 MB/h、6 h 档 0.33 MB/h、24 h 档 0.08 MB/h），并实证 settling ramp 会把同一条序列的 OLS 抬成 2125.2 MB/h 的假泄漏；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

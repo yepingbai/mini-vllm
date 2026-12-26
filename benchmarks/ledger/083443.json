@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "083443",
+ "created_at": "2026-12-12T09:12:45+0800",
+ "branch": "bench-dev-improved-083443-agent1",
+ "proposal_id": "083443-lane8-refresh-clock-pin",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:083443-lane8-refresh-clock-pin",
+ "tl_signoff": "SIGNED:083443",
+ "decision": "rejected",
+ "reason": "release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是冻结看板的 `generated_at` 取哪个钟——`--refresh-dashboards` 承诺只做模板修复，却把每个已冻结 vNNN/dashboard.html 的「生成于」改成当天（真实归档 11/11，同 bundle 的 README.md 仍写 manifest['snapshot_at'] 且标注内容不可回改）；现在钉到快照自己的钟，刷新一个模板已最新的 bundle 变成字节恒等；不构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 08:39:55 / lane2 08:39:28 / lane3 08:38:49 / lane4 08:38:33 / lane5 08:45:57 / lane6 08:40:12 / lane7 08:39:55 / lane8 08:40:57），8 条都早于裁决 2026-12-12T08:48:03+0800、且都早于 B1 提交 08:52:49，本轮无迟到件；全量套件 4735 passed, 1 xfailed, 1 warning in 1136.20s (0:18:56)（B1 87209129，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS；读文档的 6 个文件在 §7.341 追加后重跑：51 passed in 0.79s（DOC_EXIT=0，doc_tests.log））。本轮唯一变量：**冻结看板的 `generated_at` 取哪个钟**。`--refresh-dashboards` 的 help 写的是「template fixes only」（`scripts/version_snapshot.py:736`），它原地重写 `benchmarks/results/versions/vNNN/dashboard.html`（`:694`）；而 `_version_dashboard()` 走 `build_model()`，`generated_at` 默认取 `time.strftime(now)`（`benchmarks/make_dashboard.py:874`）——于是**一个已发布的命令，在不可变的发布证据上，每跑一次就把看板徽章改成当天**。我在裁决前自己用真实归档副本复现：`cp -a benchmarks/results/versions /tmp/...` 后调用 `snapshot(refresh_dashboards=True)`，`refreshed=11`，11/11 块看板的 `生成于` 全部移动到 `2026-12-12T08:47:2x+0800`（例：v009 `2026-12-02T08:57:32`、v011 `2026-12-03T03:37:08`），而同一个 bundle 里的 `README.md`（`:456`）仍然只写 `manifest['snapshot_at']` 并写着「内容不可回改」——一个冻结 bundle 的两个文件对「何时冻结」各说各话，而该 flag 的自我承诺只是「模板修复」。修法是一行 pin：`model[\"generated_at\"] = manifest.get(\"snapshot_at\") or model[\"generated_at\"]`（`:484`）。`manifest['snapshot_at']` 在 `build_bundle` `:542` 就已写好，`:605` 才渲染看板，所以新建 bundle 也走这条 pin、取到真值；`or` 分支保证缺键时退回原行为，不新增异常。修后同一副本 `refreshed=11`：`v009`–`v011` 各 **0 行差异（字节恒等）**，`v008` 只剩 1 行 KPI 文案（`累计加速` → `累计链乘（非端到端）`），`v001`–`v007` 只剩 2 行文案差（正是这个 flag 存在的理由），11/11 块徽章都等于自己 manifest 的 `snapshot_at`、`grep -l 2026-12-12` 命中 0 块——没有任何一块看板的日期被移到当天；v001–v007 的徽章还从 `09:59:54` 纠回 manifest 的 `09:56:25`（当年就被旧代码刷过一次），所以那 7 块修后仍有 3 行差异，是模板本身旧，不是新增改写。改动 136 增 / 0 删（1 行 pin + 12 行理由），1 个源文件 + 一个新测试文件（2 个函数、2 条用例全绿）。RED→GREEN 都是真实链路：RED（未修的代码 + 想让它通过的测试）`2 failed in 0.18s`、`RED_EXIT=1`，失败体正是缺陷本身（`assert board.read_bytes() == frozen` 在 `At index 9351 diff: b'9' != b'2'` 处炸开，即徽章真被改写）；GREEN `2 passed in 0.14s`、`GREEN_EXIT=0`。两条用例都用哨兵时钟替换 `make_dashboard.time`，而不是「连渲两次赌跨秒」——后者在未修的代码上会偶然变绿，正是本文件要防的假绿。相邻回归 247 passed in 30.42s（`tests/test_version_snapshot_*.py` + `tests/test_prelease_*.py`，`ADJ_EXIT=0`）。批准恰好 1 条（lane8），6 条 DEFER / 0 条 REJECT / 1 条 DROP / 1 条诚实空。DROP 的是 lane3：它自己 `honest_empty=true` 并证伪了队列项（`-O` 下 assert 确实消失，但 CPU 上 `get_tp_size()` 恒 1，`model_runner.py:81-83` 在 `init_parallel_state` 之前就拒了 `world_size>1`），所以这是「退役一条队列项」而不是「驳回一个提案」，REJECT 数为 0。其余 6 条 DEFER 的理由都不是「不重要」：lane1 驻留重复只有直接调公开方法并违反未写明的先决条件才可达（公开契约决定）；lane2 KV 短表越读在 `mini_vllm/layers/attention.py`（计时路径，无门禁档期）；lane4 `0`/`-1` 是精确别名且属注释轮；lane5 采样器空洞证据最硬但修法在计时路径；lane6 `run_gate.py:446` 的死常量是潜伏项（一个 token 改完今天字节不变）；lane7 是干净的二选一策略决定 + 要翻 pinned test。另外两条本轮产物值得记：lane7 把队列的极性纠正了（`rows=1170 bindable=472 strict_ok=471 legacy_only=1`，只有 151003 一行，宽松被钉在 `test_record_ledger_proposal_binding.py:63-66` 与 `test_check_evidence_approval.py:77-83`，队列点名的那个文件钉的其实是严格）；lane5 证伪了上一轮写进 docstring 的前提「采样器只在 `[0, vocab_size)` 内取 token」（真实 logits 上 23040 抽命中 12 个空洞 id），那句话该在下次碰 `api_server.py` 时改掉。`scripts/version_snapshot.py`、`tests/` 与 `docs/` 都不在 `timed_path_files`，`mini_vllm/engine/**`、`mini_vllm/layers/`、`mini_vllm/models/` 与 `benchmarks/bench_gate.py` 零改动（sha256 仍是 662ccd3e…），所以 timed_path_untouched 写 True；不起门禁的许可来自「本轮没有构建任何性能变量」，不是「这段代码不可能变快」。仓库里 0 个归档 bundle 被改写：修的是代码，11 块已冻结看板本轮一个字节都没动（真实测量全在 /tmp 的 `cp -a` 副本上做，这一点由生成脚本断言 `base..B1` 未触碰 `benchmarks/results/versions`）。perf_index 1.0 是占位、不是实测；本轮没有测量任何时间：pin 一格的代价、刷新 11 块看板的耗时一条都没测，台账与本行都不含加速/变慢主张。`refreshed=11` 是当前已冻结版本数，下轮 accepted 后会变，不是稳定量。§7.341 追加后读文档的 6 个测试文件重跑见 gates/083443/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/083443/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

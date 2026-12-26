@@ -1,0 +1,106 @@
+{
+ "run_id": "203845",
+ "cycle": "203845",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-203845-agent1",
+ "base_sha": "2678baec103ff3cf1ecd2a29cf566ca5c4a9b896",
+ "approved": {
+  "id": "203845-w8-adversarial-review",
+  "lane": "w8",
+  "title": "An unreadable created_at must not switch the G1 obligation off",
+  "one_variable": "check_release_state 的豁免判据从「字符串前缀比较」改成「可解析时刻比较」：只有能被解析、且确实早于 2026-11-30T17:00:00+08:00 的 created_at 才豁免；缺失/空/非字符串/无时区/不可解析一律进判决。",
+  "verdict": "PATCH_READY",
+  "reason": "本轮唯一变量。TL 亲验：1154 行账本 accepted 11 行，旧判据 judged 0 / 新判据 judged 0（集合差为空，0 回翻）；账本唯一无时区时间戳是 rejected 行 084008（2026-11-30T08:52:29），不进本 check。RED 补丁前 4 failed 5 passed、GREEN 9 passed（相邻 test_release_state.py 25 passed 合计 34 passed）；真档案 check_release_state.py exit 0 / problems []。缺陷本体：C2 anchor 把 G1_tests != True 的格子交给 C1（:92 注释），而 C1 是裸字符串比较，于是 created_at 缺失/空/epoch 的 accepted 行被当成『早于边界』祖父化，两条 check 都不判——accepted 行可以没有任何测试证据通过发布判据；另有一条真错判：UTC 拼写 2026-11-30T10:00:00Z（=18:00+0800，在边界之后）按字符串排在边界之前而被豁免。",
+  "landed": {
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_test_evidence.py"
+   ],
+   "commit": "fbafc25f4f07f897e03f02f6d42f3fcfe4d5e99d"
+  }
+ },
+ "approved_id": "203845-w8-adversarial-review",
+ "tl_signoff": "SIGNED:203845-w8-adversarial-review",
+ "filed": [
+  "203845-w1-approved-shape",
+  "203845-w2-frozen-errata",
+  "203845-w3-scanner-shape-guards",
+  "203845-w4-stamp-provenance",
+  "203845-w5-pinned-config",
+  "203845-w6-nan-mask",
+  "203845-w7-evidence-boundary",
+  "203845-w8-adversarial-review"
+ ],
+ "lane_count": 8,
+ "rejected": {
+  "w1": "TL 自数 769 份 gates/*/proposals_decision.json = dict 456 / absent 310 / null 3 / truthy-non-dict 0，今天 0 命中；自报 +4/−1，且 archive_proposal_mismatches()（:1216）在任何写之前就崩整个 publish。留作下一轮最小项（队列第 0 顺位保持），本轮让位给能改判决的 w8。",
+  "w2": "自报：三个冻结 README 的 sha256 在各自 freeze commit 与 HEAD 相同（字节未动），真值 9/10/11 由 math.prod(perf_index) 复算与 git ls-tree 双向见证；A110 只有一条正是『ERRATA.md 被引用但树里没有』，新增即可清掉（自报 WARN 3605→3604）。纯文档、不改任何判决，本轮不夹带。队列第 1。",
+  "w3": "自报 AST 普查 301 个 json.load(s) 调用：7 处完全裸用（214/2107/2297/2376/4108/10939/28776）、4 处 `or {}` 只挡 []/null 不挡 42；/tmp 副本注入后 4 个站点崩、0 行 finding、整个 69s 扫描作废（exit 1 属意外 fail-closed）。设计 22 行 helper + 约 10 个接入点 ≈ 50–65 行，且必须按路径去重（同一份 proposals_decision.json 单次运行中位数被解析 15 次、最多 100 次）。体量超出单变量预算，下一轮专门做。",
+  "w4": "自报普查：1119 个 gate 目录 / 1101 份 pytest.json，仅 44 份带 commit 形状的键、81 种键签名，4 条 G1-true accepted 行 0 命中；仓里没有自动写端（只有 ci_local.sh:41,44,46 三个裸字面量），run_gate.py 已经算出 candidate_sha 却不写戳。要求新键会让 4/4 现有 accepted 行 fail-closed，所以只能先落写端。按 DEFER 处理，队列第 6。",
+  "w5": "自报：宿主文件 726 B / sha256 660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd，仓内 0 份同 sha 副本；单文件 baseline 6 passed in 0.12s；无测试钉住该 skip，A297 只扫 scripts/ 所以警告普查不动。测试基建改善，不动任何发布判据，队列第 3。",
+  "w6": "w6 改正了上一轮的行号归因：attention.py:337-338 传的是布尔 key_mask，由 torch 内部转成 −inf，所以『NaN + (−inf)』是 torch 内部行为；实测（torch 2.15.0+cpu）只往被 mask 的 pad 列注入 NaN，整行输出变 NaN，ragged 3/40/70 两处 seam 都复现，最长行保持有限；有限输入下 masked_fill 修法实测逐位相同（torch.equal True）。但生产可达性 UNKNOWN（没有确定性非有限来源，只有 model_runner.py:271,319 的 torch.empty footprint），且 mini_vllm/ 热路径改动按发布标准要先拿到可复现 RED 判据与门禁背书。继续压住，队列第 4。",
+  "w7": "判 CONFIRM，与本轮变量一致（本轮只改比较方式，不动常量）。自报：派生边界 = 2026-11-30T17:26:54+0800（172002），今天与常量集合差 ∅（0 FP / 0 FN）；但 created_at 由写端 time.strftime 生成、ledger_integrity 只校验形状，min() 非增，豁免窗口会随账本追加单向变宽 26m54s，且该窗口非空（165003/170256/171253 三条 rejected 落在里面）；派生域本身还有约 15h 歧义（全体 decisions vs 仅 accepted）。更小的硬化（测试把常量钉到档案里第一条带 G1 的 accepted 行）留下轮。"
+ },
+ "lanes": [
+  "w1",
+  "w2",
+  "w3",
+  "w4",
+  "w5",
+  "w6",
+  "w7",
+  "w8"
+ ],
+ "filed_clocks": {
+  "w1": "20:42:16",
+  "w2": "20:42:48",
+  "w3": "20:49:56",
+  "w4": "20:41:49",
+  "w5": "20:42:04",
+  "w6": "20:42:34",
+  "w7": "20:41:31",
+  "w8": "20:43:18"
+ },
+ "decision_clock": "20:50:25",
+ "filed_after_decision": {},
+ "late_filed": [],
+ "not_filed": [],
+ "one_variable": "check_release_state 的豁免判据从「字符串前缀比较」改成「可解析时刻比较」：只有能被解析、且确实早于 2026-11-30T17:00:00+08:00 的 created_at 才豁免；缺失/空/非字符串/无时区/不可解析一律进判决。",
+ "tl_verified": {
+  "ledger_rows": 1154,
+  "accepted": 11,
+  "judged_under_old_predicate": 0,
+  "judged_under_new_predicate": 0,
+  "exemption_flipped": [],
+  "only_naive_stamp": "084008 (2026-11-30T08:52:29, decision=rejected；不进本 check)",
+  "red": "4 failed, 5 passed in 0.16s",
+  "green": "34 passed in 3.89s（test_check_release_state_test_evidence.py 9 + test_release_state.py 25）",
+  "archive": "check_release_state.py exit 0 / accepted 11 / versions 11 / cumulative 2.8371683108159402 / problems []",
+  "source": "TL 亲跑；worker 的 6 组探针由 TL 在 RED 用例里重跑"
+ },
+ "census": {
+  "ledger_rows": 1154,
+  "accepted": 11,
+  "accepted_g1_true": [
+   "172002",
+   "082254",
+   "091641",
+   "033005"
+  ],
+  "accepted_g1_null": [
+   "20261130-004831",
+   "011820",
+   "031005",
+   "040006",
+   "042006",
+   "044012",
+   "081008"
+  ],
+  "g1_values": {
+   "true": 930,
+   "false": 6,
+   "null": 218
+  },
+  "source": "TL 亲跑（load_cycles + 本地重放两种豁免判据）；g1_values 口径同上一轮，随本轮新增一行账本 null 由 217→218"
+ }
+}

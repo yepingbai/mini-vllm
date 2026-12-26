@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "183701-surface-audit",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only its own gate directory and ledger row, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "f246e06b",
+ "branch": "bench-dev-improved-183701-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/183701/no_gate.json",
+  "benchmarks/results/gates/183701/proposals_decision.json",
+  "benchmarks/results/gates/183701/pytest.json",
+  ".orchestrator/proposals/183701/",
+  "benchmarks/ledger/183701.json"
+ ],
+ "cycle": "183701",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "No construction commit: every surface probed this cycle is already owned by an arm. Ledger metric blocks: primary_tok_s vs median(values) and ttft_p50_ms vs median(ttft_values) (check_throughput_median / A77), cv vs pstdev/mean (A66), len(values) vs 2*reps*rounds (A76), rounds order/start_order alternation (trace-pass arm), doc thresholds in RELEASE_STANDARD.md (frozen-benchmark arm), accuracy sub-fields (A12/A67). All probed clean, but each already re-read, so no arm was built.",
+ "one_variable": "no variable built: each of the six surfaces probed this cycle re-derives cleanly but is already re-read by an existing arm (check_throughput_median, A66, A76, A77, the trace-pass arm, the frozen-benchmark arm), so filing one would duplicate coverage; no code, test, README or golden file was touched.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "183701-surface-audit",
+  "filed": [
+   "183701-surface-audit"
+  ],
+  "record": "benchmarks/results/gates/183701/proposals_decision.json"
+ },
+ "reason": "audit-only arm: cycle 183701 closed rejected with no construction commit. Probes and their outcome -- every one came back clean but already owned: row metrics primary_tok_s vs median of primary_tok_s_values (528 blocks, 0 drift; check_throughput_median), ttft_p50_ms vs median of ttft_values (528 blocks, 0 drift; A77), primary_tok_s_cv/ttft_cv vs population stdev over mean (528 blocks, 0 drift; A66 check_sample_dispersion), len(primary_tok_s_values) vs 2*reps*rounds (360 blocks, 0 drift; A76 sample matrix), rounds[*].order and start_order alternation (60 rows, 0 drift; the trace-pass arm at check_evidence.py:13692), RELEASE_STANDARD.md threshold paragraphs (the frozen-benchmark arm), row accuracy sub-fields exact/total/token_agreement (A12 row-to-artifact binding and A67). No threshold, no golden byte and no measurement path changed; v011 decode_b8 78.76 tok/s stands as the latest measured perf number.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/183701/pytest.json",
+  "baseline": 0,
+  "delta": 0,
+  "failed": 0,
+  "note": "no pytest run this cycle: audit-only cycle with no construction commit, so no test file was added or changed and the suite counts are zero.",
+  "passed": 0,
+  "raw": "no pytest run this cycle: 0 passed, 0 failed"
+ },
+ "timed_path_proof": "no timed path touched: benchmarks/golden/, benchmarks/results/gates/ (except this cycle's own dir), scripts/ and tests/ are all unchanged.",
+ "timed_path_untouched": true
+}

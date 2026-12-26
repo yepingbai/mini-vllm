@@ -1,0 +1,43 @@
+{
+ "run_id": "172001-r2",
+ "round": "the evidence pointer every row carries was read on accepted rows only",
+ "proposals": [
+  {
+   "id": "gate-artifact-resolution",
+   "kind": "construction",
+   "title": "resolve every row's gate_artifact citation",
+   "claim": "gate_artifact is how a row names the file that proves it: 1292 cite benchmarks/results/gates/, one the same tree by absolute path, 95 predate the field, and two cite /tmp. The field is followed only on accepted rows, so every rejected citation was unchecked -- and the two /tmp ones are the proof, their target is gone. Resolve every citation inside the archive; grandfather the two /tmp rows.",
+   "scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_artifact.py"
+   ],
+   "owner": "agent1",
+   "status": "approved"
+  },
+  {
+   "id": "temp-citations-red",
+   "kind": "construction",
+   "title": "red the two /tmp citations outright",
+   "claim": "A citation outside the archive is not evidence, so both rows should fail.",
+   "status": "rejected",
+   "reason": "both predate the write-into-the-repo convention, both are rejected rounds whose numbers were already published, and deleting the citation would rewrite the row; the honest record is the citation plus a documented exemption."
+  },
+  {
+   "id": "citation-presence",
+   "kind": "construction",
+   "title": "require every row to cite an artifact",
+   "claim": "A row with no gate_artifact cannot be read back, so it should be red.",
+   "status": "rejected",
+   "reason": "95 rows predate the field and are well formed; a presence rule reds them for a schema they could not have followed."
+  },
+  {
+   "id": "perf-gate",
+   "kind": "perf",
+   "title": "re-open the perf route",
+   "claim": "An untried lever could clear 1.03.",
+   "status": "rejected",
+   "reason": "documented exhausted: best unmerged 1.02917 (050019 re-port) vs a 1.03 bar and a 1.0423 four-round MDE; the nearest alternatives measure 1.0085-1.03066 raw, ~1.025 de-biased."
+  }
+ ],
+ "note": "Ledger rows are read back by following their own pointers; if the pointer can dangle, the archive is not self-describing."
+}

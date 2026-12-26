@@ -1,0 +1,59 @@
+{
+ "run_id": "141346",
+ "agent": "agent1",
+ "base_sha": "2fd3ae453c812a817d50b4718d6f678c4c7424f2",
+ "proposals": [
+  {
+   "id": "gate-verdict-reason-141346",
+   "lane": "read-only-checker",
+   "claim": "a gate's recorded verdict agrees with the failure reasons recorded beside it",
+   "measured": {
+    "archived_gates_with_a_verdict": 74,
+    "passing_gates": 4,
+    "failing_gates": 70,
+    "passing_gates_that_list_a_reason": 0,
+    "failing_gates_with_no_reason": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_verdict_reason.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/gates/*/comparison.json"
+  },
+  {
+   "id": "gate-index-is-round-median-141346",
+   "lane": "read-only-checker",
+   "claim": "the gate-level perf_index is the median of its per-round indices",
+   "measured": {
+    "pairs": 74,
+    "mismatches": 74,
+    "example": "001005 states 1.05941 against a median of 1.05163"
+   },
+   "outcome": "rejected",
+   "note": "all 74 differ: the published index is pooled rather than the median of the stored round indices, so equality is not the relation"
+  },
+  {
+   "id": "passing-gate-clears-the-bar-141346",
+   "lane": "read-only-checker",
+   "claim": "a gate marked passed states a perf_index at or above the 1.03 bar",
+   "measured": {
+    "passing_gates": 4,
+    "violations": 0
+   },
+   "outcome": "rejected",
+   "note": "clean, but the population is four files and the threshold is already carried by config.min_perf_index, so the arm would re-read a constant rather than a measurement"
+  },
+  {
+   "id": "round-record-key-set-141346",
+   "lane": "read-only-checker",
+   "claim": "every round record carries exactly the seven keys the engine writes",
+   "measured": {
+    "round_records": 296,
+    "distinct_key_sets": 1
+   },
+   "outcome": "rejected",
+   "note": "clean, but it pins a closed schema: any field the engine later adds to a round would red for being new, which is not a contradiction"
+  }
+ ]
+}

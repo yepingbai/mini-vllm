@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "004002",
+  "created_at": "2026-12-05T00:41:24+0800",
+  "branch": "bench-dev-improved-004002-agent1",
+  "proposal_id": "004002-decode-dual-throughput",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:004002-decode-dual-throughput",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "the two throughputs a decode comparison publishes must agree: a decode cell stores one measured token rate under two names -- decode_tok_s, which the tables and summaries quote, and primary_tok_s, which the gate divides -- and no arm compares them, so an edited or cross-copied decode_tok_s publishes two speeds for one run while every checker stays green. 276 decode case arms publish a speed twice, 276 agree, 0 do not; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed.",
+  "notes": "Release-safety arm A130 beside A128/A129. Post-publish archive is 534 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/004002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,123 @@
+{
+  "cycle": "112453",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-112453-agent1",
+  "base_sha": "26f250b",
+  "landed_sha": "7e85cd5",
+  "approved_proposal": "corr-112453-a15-writer-v2 (the writer half of the A15 marker), plus test-112453's red-first tests as the supplement the same clause licenses. No timed-path proposal existed this round: the brief declared a tooling variable and froze mini_vllm/.",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "perf_index_note": "1.0000 is a declaration, not a measurement. No gate was invoked: the diff is scripts/ + tests/ only, it cannot move a timed measurement, and charging 224 s of box time to sample an unchanged runtime would only spend the resource the gate exists to protect. The ledger's no_gate sentinel is the honest value here, and gate_invoked is false.",
+  "gate_invoked": false,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "No timing was run. mini_vllm/, benchmarks/bench_gate.py and every bench harness are byte-identical to prerelease 26f250b, so the expectation is exactly 1.0000 by construction. The B8 quoted in the result line is the last value this archive actually measured (095948), repeated for format compliance, not a reading taken today.",
+  "one_variable": "Exactly one, and it is not a performance variable: the A15 marker lifecycle - benchmarks/results/gates/<cycle>/in_flight.json must exist exactly while a gate for that cycle is running and has no record yet, under every --out location and every crash path, and scripts/check_evidence.py must be able to tell a live marker from a stale one.",
+  "reason": "Tooling round, landed without a gate, and the reason is structural rather than a judgement call. Cycle 103024 shipped the READER half of A15 (IN_FLIGHT honoured only when no ledger row claims the cycle) but no gate has ever written the marker, so for 11 cycles the reader could only ever see nothing and the staging window stayed unguarded. 111041 tried to land corr's writer and verify-111041 killed it measured-not-argued on three defects: written before candidate_dirty is sampled (an in-repo --out, which 21 archived cycles use, would make the gate fail itself with candidate_worktree_dirty), written into dirs that already hold a record (reds the archive with A15-inflight-recorded for the whole rerun window), and deleted unconditionally (a crashed run erases the only surviving statement that its dir has no record). This round rebuilt the writer against the six binding rules those verdicts produced, re-attacked it in verify-112453 (PASS_DESIGN with three open amendments, all three now addressed or explicitly deferred), and landed it. The timed path is untouched: the whole diff is 3 files, one of them a test file, and none of them is imported by the inference process.",
+  "speed_pass_skipped": "deliberate and structural: zero timed-path delta, so there is nothing a gate could measure. The best surviving legal single variable remains outside the one the round was scoped to, and the gate-worthiness threshold this archive derived (mu ~ 1.0376 de-biased) is unmet by every lever still on the map, so a gate today would sample noise.",
+  "proposals": [
+    {
+      "id": "corr-112453-a15-writer-v2",
+      "lane": "corr",
+      "verdict": "approved",
+      "why": "The landing artifact: scripts/run_gate.py _mark_in_flight/_clear_in_flight/IN_FLIGHT/RECORD_NAMES, marker armed after candidate_dirty and before start = time.perf_counter(), skipped when the dir already holds a record, cleared first in finally. scripts/check_evidence.py gained the reader-side staleness classification. Verified byte-identical to the hand-integrated tree (git show c7f4797:<file> | diff - empty for all three files)."
+    },
+    {
+      "id": "test-112453-red-first-pins",
+      "lane": "test",
+      "verdict": "approved as supplement",
+      "why": "tests/test_run_gate_in_flight.py is rule 5's single new test file. corr also authored that path, so exactly one could land: corr's 14-test version was kept because it pins the amended contract more tightly (delete-iff-record inverted from 111041's parked expectations, parametrised no-marker-on-recorded dirs, seam-ordered observations)."
+    },
+    {
+      "id": "verify-112453-design-attack",
+      "lane": "verify",
+      "verdict": "PASS_DESIGN",
+      "why": "Rules 1/2/4 confirmed dead against the real main(); three amendments raised (A1 leftover in an in-repo --out self-fails the NEXT gate, A2 pid is not a proof of life, A3 two gates share one marker path). A2 and A3 are fixed in this landing; A1 is deferred with the reason recorded below."
+    },
+    {
+      "id": "meth-112453-grammar",
+      "lane": "meth",
+      "verdict": "admissible",
+      "why": "A scripts/tests-only diff is ordinary history under A6 (A6 resolves benchmarks/results/gates/ and benchmarks/ledger/ only), so a rejected no_gate row with gate_invoked false and perf_index 1.0 is admissible. Bound: 900 s was the lane's defensible floor, the landed value is 1800 s = 7.3x the worst archived gate."
+    },
+    {
+      "id": "rel-112453-release-state",
+      "lane": "rel",
+      "verdict": "admissible",
+      "why": "Precedents b137fa3 (103024), 25a692f and c735411 land tooling directly on prerelease at perf_index 1.0 under TEAM_PROTOCOL.md:139. A rejected cycle mints no version, so versions/ stays v010 and the result line carries ver=-."
+    },
+    {
+      "id": "docs-112453-pointer-drift",
+      "lane": "docs",
+      "verdict": "no proposal (out of scope)",
+      "why": "Rule 6 forbids touching docs this round. All 14 run_gate.py pointers across 5 docs were already stale at f868671 and the writer shifts every offset again; the lane supplied a symbol-anchored map instead of edits, which is a separate round."
+    },
+    {
+      "id": "perf-112453-marker-cost",
+      "lane": "perf",
+      "verdict": "no proposal",
+      "why": "One question only: the marker is written once ~10 s before any timing and unlinked in finally, so it cannot appear inside a rep. In-block check confirmed the staging window is outside the measurement."
+    },
+    {
+      "id": "lin-112453-orthogonal",
+      "lane": "lin",
+      "verdict": "no proposal",
+      "why": "The marker cannot affect worktree creation (fresh tempfile.mkdtemp, removed in finally), the single git status --porcelain at :394, or the golden comparison."
+    }
+  ],
+  "changed_files": [
+    "scripts/run_gate.py",
+    "scripts/check_evidence.py",
+    "tests/test_run_gate_in_flight.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": "git diff --stat 26f250b..7e85cd5 lists exactly three paths: scripts/run_gate.py (+90), scripts/check_evidence.py (+136), tests/test_run_gate_in_flight.py (+480). No mini_vllm/*, no benchmarks/bench_gate.py, no benchmarks/ payload, no docs. Neither scripts/ file is imported by the inference path: run_gate.py orchestrates a gate around a subprocess, check_evidence.py is an offline archive validator.",
+  "tooling_supplement": {
+    "id": "corr-112453-a15-writer-v2",
+    "licence": "docs/TEAM_PROTOCOL.md:139 - a cycle may approve 1 main proposal + 1 pure test/tooling supplement. Precedent: scripts//tests/ landed directly on prerelease at perf_index 1.0 in 160658, 154905, 153348, 150015, 142609, 140620, 164007 and most recently 103024 (b137fa3, the reader half of this very check).",
+    "defect": "The A15 writer never existed. The reader honours in_flight.json only when no ledger row claims the cycle, but nothing wrote the file, so the staging window - the minutes a gate dir exists with no record yet - was unguarded in exactly the state the check was built for. Worse, the window was invisible to the reader too, because a record-less dir is also what A0-no-evidence fires on, so the same dir could be judged as a missing-evidence error while the gate was still measuring.",
+    "fix": "scripts/run_gate.py arms the marker after out_dir.mkdir and after candidate_dirty is sampled (never between them: an in-repo --out would make git status --porcelain see the marker and the gate would fail itself with candidate_worktree_dirty), skips it when the dir already holds comparison.json/gate.json/no_gate.json (reruns and archived dirs are never covered), and in finally clears it iff comparison.json was actually written, as a compare-and-delete on run_id so a foreign run's marker survives. The payload carries pid, run_id, record, created_at and ttl_s. scripts/check_evidence.py classifies a marker as absent/live/stale: created_at is the start time (mtime only as a fallback for a crash-truncated payload, because git checkout and clone reset mtime and a committed marker would otherwise look live forever), the age bound is min(declared ttl_s, 7200) against a 1800 s default, and a recorded pid may only ever prove death - a live pid is not evidence of a live gate (pid reuse, another host or pid namespace, PermissionError). A stale marker emits WARN A15-inflight-stale and the dir is JUDGED as if the marker were absent, which kills both of D2's end-states: a record-less dir goes exit 1 A0-no-evidence instead of a permanent exit-0 skip, and a recorded dir is judged instead of permanently red with A15-inflight-recorded. The skip WARN now also prints which derivation said the dir is live.",
+    "verification": [
+      "red-first: tests/test_run_gate_in_flight.py fails on 26f250b (corr: 7 failed / 7 passed; test-112453 on its own superseded file: 5 failed / 5 passed) and passes on the landed tree",
+      "the two created_at pins fail at c7f4797 (2 failed / 14 passed) and pass at 8d343e4, so the start-time rule is measured, not asserted",
+      "python -m pytest tests/ -q -p no:cacheprovider: 1013 passed, 1 warning in 37.12s (baseline 996 at 26f250b, so +17 and no pre-existing test edited or weakened)",
+      "python scripts/check_evidence.py (whole archive, marker-free): RESULT: PASS, same verdict set as before the writer landed",
+      "the gate-path ordering is measured in the tests through run_gate.main() with the model, the bench servers and git replaced by observation seams that record whether the marker was on disk at each one - no assertion read off source text",
+      "staged crash matrix on synthetic trees through the real check_evidence.main(): normal run (marker gone), failing verdict that wrote comparison.json (marker gone), SystemExit before any record (marker survives, reader says stale, dir judged), rerun into a recorded dir (no marker ever written)"
+    ],
+    "patch_size": "+702/-4 across scripts/run_gate.py (+90), scripts/check_evidence.py (+136) and tests/test_run_gate_in_flight.py (+480, new file)",
+    "open_amendment_deferred": "verify-112453 A1: a marker left by a crashed run whose --out is INSIDE the candidate tree makes the NEXT gate fail itself, because git status --porcelain at :394 sees the untracked leftover before anything can classify it. The reader cannot help - the failure happens before any scan - and the fix would be a pre-sample unlink in run_gate.py, which is exactly the window rule 1 forbids and could destroy a live foreign marker. Deferred, documented here and in the docstring, not silently accepted: the failure is fail-closed and loud (candidate_worktree_dirty), never a false green."
+  },
+  "correctness_evidence": {
+    "full_suite": "1013 passed, 1 warning in 37.12s",
+    "validator_self_check": "python scripts/check_evidence.py -> RESULT: PASS (whole archive) before recording; --since 112453 -> RESULT: PASS after recording",
+    "no_test_weakened": "no pre-existing test file was touched. The baseline count 996 is 26f250b's own pytest.json; the delta is one new file, and the two 111041-era expectations that had to be inverted (delete-on-crash, honour-on-existence) belong to a test file that was parked and never landed.",
+    "no_gate_by_construction": "gate_invoked false and no benchmarks/results/gates/112453/comparison.json exists; the honest index is 1.0000 and the record says so rather than quoting an unmeasured number.",
+    "archive_regression_baseline": "verify-112453's detector, identical before and after this landing: python scripts/check_evidence.py -> exit 0 | scanned 177 | ERRORS 0 | WARNINGS 17 | PASS, ledger 225 rows, bind 3, bundle 10, identity 164. Any movement in that tuple is a regression.",
+    "verify_matrix": "9 synthetic trees driven through the real check_evidence.py: live 10 s / 300 s -> exit 0 skip; stale 2 h / 1900 s -> exit 1 (A0 + A15-inflight-stale); recorded + live marker -> exit 1 A15-inflight-recorded; recorded + stale marker -> exit 0 (was exit 1 forever); raw.json only + stale -> exit 1; dead pid fresh -> exit 1; truncated payload 2 h -> exit 1."
+  },
+  "test_suite": {
+    "command": "python -m pytest tests/ -q -p no:cacheprovider",
+    "result": "1013 passed, 1 warning in 37.12s",
+    "baseline": 996,
+    "new_tests": [
+      "tests/test_run_gate_in_flight.py (17)"
+    ],
+    "subsets": []
+  },
+  "deferred_findings": [
+    "A15 WRITER - A1 MUST-FIX FROM verify-112453 (open, documented in tooling_supplement): a marker left by a crashed run whose --out is INSIDE the candidate tree makes the NEXT gate fail itself. In-repo --out is not gitignored (git check-ignore rc=1) and 21 of 42 archived cycles used it, so the debris is seen by git status --porcelain at the pre-sample seam, the run burns ~4 min and writes a false rejected record against a clean candidate tree. Fail-closed and loud (candidate_worktree_dirty), never a false green. The fix is a provably-stale unlink between mkdir and the sample - deleting can only reduce dirt - but it needs the staleness test in run_gate.py, and it belongs to a round with time to re-run the seam matrix, not to the last 10 minutes of this one.",
+    "A15 READER - A2 SHOULD-FIX: pid is honoured only as proof of DEATH (sound on the host that wrote the marker). A marker copied from another host or pid namespace reads as stale 30 minutes early and the dir is judged -> A0-no-evidence, i.e. fail-closed but a false error. The clean fix is a host field in the payload and a same-host guard before the pid branch; the age bound already bounds the damage, so it is not blocking.",
+    "A15 WRITER - A4 one-liner: scale ttl_s with --reps instead of a flat 1800 s, and add comparison_precommit_dirty.json to RECORD_NAMES so the pre-commit-dirty variant also suppresses the marker.",
+    "DOCS: 14 run_gate.py line pointers across 5 docs were already stale at f868671 and this writer shifts every offset again. Rule 6 forbade touching them. The docs lane produced a symbol-anchored map; that is a round of its own.",
+    "CLOSED_DOORS.md:48 cites a RELEASE_STANDARD.md 114.75/115.12 pointer that does not exist.",
+    "corr-105040-batch-sweep-needs-a-quiet-box, corr-105040-mirror-row-hole-coverage (model_runner.py:567) and corr-105040-linear-pad-fallback-is-dead remain unlanded from 105040.",
+    "The lin panel-width arm (index about 1.023) is still the best surviving legal lever and still below the gate-worthiness threshold; no round has had a quiet enough box to test it at 8 reps.",
+    "BLIND SPOT verify-112453 measured: the archive scan and the writer tests are BOTH blind to reader-internal regressions - a transient NameError shipped for ~90 s while the archive stayed PASS and 14 writer tests stayed green. Only tests that drive check_evidence.main() with a marker present catch that class, which is what this round's 17 tests now do."
+  ],
+  "main_touched": false,
+  "loadavg": {
+    "at_start": "0.78 at 11:24 (the quietest start in 8 rounds) - deliberately unused: this round claims no timing",
+    "at_close": "1.60/2.57/4.21 at 11:41, and no measurement in this cycle depends on it"
+  }
+}

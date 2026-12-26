@@ -1,0 +1,127 @@
+{
+ "kind": "gate",
+ "schema_version": 1,
+ "cycle": "072201",
+ "run_id": "072201",
+ "base_sha": "6d9429b8b8849b0c04c7fa5ce1fa1ce3d6663172",
+ "branch": "bench-dev-improved-072201-agent1",
+ "commit": "270d2e3a93bc2677038e7ecaa6b8301265bdf515",
+ "approved_proposal": "corr-072201-terminal-publish-release-order",
+ "decision": "rejected",
+ "perf_index": 0.9945981523510091,
+ "min_perf_index": 1.03,
+ "passed": false,
+ "failure_reasons": [
+  "perf_index=0.995<1.03"
+ ],
+ "reason": "Correctness fix, not a performance lever. The patch only reorders two idempotent dict pops relative to the terminal publish; it adds and removes no work from the timed step loop, so its expected perf_index is 1.000 by construction and the measured 0.9946 with all three cases inside paired noise (b8 1.0010, b1 0.9847, prefill 0.9981) is the ordinary null, not a regression. The branch stays unmerged per the contract because the bar is 1.03. Note the consistency rule was satisfied (per-round median 1.0017) -- the rejection is purely the pooled index against the bar.",
+ "one_variable": "Move the two reservation pops (_seq_to_request.pop(seq.seq_id) and _requests.pop(state.request_id)) ABOVE the terminal publish in both mini_vllm/engine/async_engine.py::_process (was after self._emit(state, _DONE), now immediately after state.finished = True) and ::. _finish (abort / stop-string path, same two pops, same move). state.finished is still set first, so every other path (_fail, _fail_pending, _abort_request, _abort_all, _process re-entry) skips the state exactly as before.",
+ "timed_path_untouched": true,
+ "timed_path_evidence": "The moved statements are two dict pops already executed once per finished request; the diff only changes their position relative to a coroutine hand-off, so the number of bytecodes on the decode/prefill step path is unchanged (the pops were already O(1) and unconditional). The gate confirms it empirically: the three case ratios straddle 1.0 with no case outside paired noise, and the frozen bound for this lane was already 1.0066 for the entire linear epilogue.",
+ "perf": {
+  "perf_index": 0.9945981523510091,
+  "decode_b8": {
+   "baseline_tok_s": 81.35948673528179,
+   "candidate_tok_s": 81.43994115676071,
+   "ratio": 1.0009888757255891,
+   "cv_baseline": 0.007407760116876377,
+   "cv_candidate": 0.009887213176224947,
+   "samples_per_side": 8
+  },
+  "decode_b1": {
+   "baseline_tok_s": 16.456266975623432,
+   "candidate_tok_s": 16.205047362806507,
+   "ratio": 0.9847341068792178,
+   "cv_baseline": 0.04179432348211194,
+   "cv_candidate": 0.037299176567075806,
+   "samples_per_side": 8
+  },
+  "prefill_512": {
+   "baseline_ttft_p50_ms": 1310.5788948014379,
+   "candidate_ttft_p50_ms": 1313.0112793296576,
+   "ratio_base_over_candidate": 0.9981474762886564,
+   "cv_baseline": 0.007616531811417542,
+   "cv_candidate": 0.015672941103174843,
+   "samples_per_side": 8
+  },
+  "rounds": [
+   1.002847857920165,
+   1.0004537600968408,
+   1.0039548640492502,
+   0.9995950324956802
+  ],
+  "rounds_median": 1.001650809008503,
+  "accuracy": {
+   "mode": "exact",
+   "exact": 12,
+   "total": 12,
+   "token_agreement": 1.0,
+   "invalid_token_ids": [],
+   "passed": true
+  },
+  "loadavg_at_gate_end": [
+   6.46826171875,
+   4.4501953125,
+   3.56982421875
+  ],
+  "duration_s": 229.64681776612997
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "mode": "exact",
+  "token_agreement": 1.0,
+  "artifact": "benchmarks/results/gates/072201/accuracy.json"
+ },
+ "pytest": {
+  "passed": 991,
+  "failed": 0,
+  "errors": 0,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "artifact": "benchmarks/results/gates/072201/pytest.json"
+ },
+ "test_suite": {
+  "baseline_passed": 989,
+  "new_tests": 2,
+  "red_first": "2 failed in 0.50s",
+  "red_first_detail": "Deterministic: _emit is wrapped to sleep after the terminal publish in both variants, so the consumer resumes inside the window. Old order -> 'legal request_id retry refused' and 'stats() still reports 1 active'. Natural rate measured separately on base: 30/300 refusals, 75% from a tight retry loop.",
+  "green_after": "991 passed, 1 warning in 35.14s"
+ },
+ "changed_files": [
+  "mini_vllm/engine/async_engine.py",
+  "tests/test_async_engine_reissue_race.py"
+ ],
+ "cycle_notes": [
+  "Lock taken at 07:22:01 (run_id 072201, base_sha 6d9429b) after cycle_guard.py start; pre-gate loadavg 1.27 2.00 2.76, gate-end 6.47 4.45 3.57 (the 1-min load rose during the run; every case CV stayed under 4.2%, so the paired estimate was not degraded).",
+  "8 read-only lanes ran; 3 submitted a proposal (corr, samp, rel), 5 returned a measured no_lever with arithmetic (lin, attn, sched, mem, meth). Nothing in the repo was edited by a lane.",
+  "Only corr-072201 was approved. It is the sole proposal with a wire-visible failure rate on a legal client idiom (stream a response, then retry with the same request_id), a deterministic red-first proof, and a pure ordering change that adds and removes no work from any timed path. samp (out-of-vocabulary stop ids silently never match) and rel (accuracy.json git_dirty false positive) are both genuine and both one-variable-legal, but they are lower-consequence: the samp defect needs a caller to pass an id above the vocabulary, and the rel defect is a wrong provenance bit in an artifact. The single-variable rule allows exactly one build.",
+  "The late pop is also keyed by request_id, so the window was worse than a spurious refusal: a retry accepted inside it would have had its NEW state evicted by the incumbent's pop, leaving an in-flight request with no reservation (double-admit on the next retry). That is why the fix moves the pops above the publish in _finish as well.",
+  "The rejected gate is not evidence of a bad proposal: the proposal never claimed a speedup (projected_perf_index 1.000 by construction) and the branch is kept unmerged so a later cycle or a human can land the fix on its merits."
+ ],
+ "errata": [
+  {
+   "target": "benchmarks/results/gates/064432/gate.json (harness_finding)",
+   "error": "It reports a 0.9% false-pass probability for a no-effect candidate, derived from the 21 near-neutral archived gates.",
+   "correction": "That 21-gate set is selected on the outcome (+/-5/5/3% band keeps 53.6% of pure-A/A draws and shrinks sd from 2.26 pp to 1.02 pp). The unbiased figure over 30-34 gates is sd 1.3-1.7 pp and P(pass|null) 5.9-12.9%. The 1.03 bar corresponds to a true +2.61% effect. Repeated in 065907; still the operative number."
+  },
+  {
+   "target": "benchmarks/results/gates/072201/accuracy.json (git_dirty)",
+   "error": "It records git_dirty=true while comparison.json records candidate.dirty=false for the same tree at commit 270d2e3, in this cycle too.",
+   "correction": "benchmarks/check_accuracy.py:171 uses a bare 'git status --porcelain', which is true whenever any untracked file exists (here the gate's own artifacts). rel-072201 re-measured the census: 40/76 archived accuracy.json say dirty, 12/31 of those self-contradict the paired comparison.json, and the negative control (a genuinely clean tree) still passes. Read git_dirty from comparison.json, not from accuracy.json. The one-token fix (--untracked-files=no) is still unclaimed by all 40 refs."
+  },
+  {
+   "target": "lin handoff from cycles 064432/065907 (linear epilogue = 3.19 ms/step = 4.0% of b1)",
+   "error": "Stale: the figure is now quoted as a ceiling that no longer exists, and mini_vllm/layers/linear.py:52-61 still carries a docstring claiming ~10.5 ms.",
+   "correction": "lin re-measured this cycle: isolated epilogue is 0.778 ms/step b1 / 1.946 ms b8, so the whole epilogue lane is worth at most index 1.0066 even if removed for free. The remaining residue is the bmm out= path, which regresses rows=8. Do not re-open on the old 3.19 ms number."
+  }
+ ],
+ "deferred_next": [
+  "rel-072201: the one-token benchmarks/check_accuracy.py:171 fix (--untracked-files=no). Unclaimed by every branch, red/green reproducible, gate-inert. Land it as its own variable before any future audit that reads accuracy.json.",
+  "samp-072201: widen the vocabulary bounds check to stop_token_ids (sampling_params.py:151 int(t) silently truncates 151645.9 -> 151645, and prepare_bans silently drops out-of-vocabulary ids), so an out-of-vocabulary stop id is rejected at the HTTP edge instead of silently never matching.",
+  "meth-072201 needs a human decision, not another cycle: either lower min_perf_index to something this machine can demonstrate (measured headroom on every remaining lane is ~1.01) or raise the round count until the honest null sd makes 1.03 mean what it says. It also re-confirmed the claimed +2.2% b1 candidate-role bias is not stationary: over the 31 gates that actually have rounds, b1 mean is +0.43% (SE 1.45 pp, n=4) and the consistency rule changed 0 of 31 archived decisions.",
+  "corr follow-on (still unclaimed): stats() counters are lock-free and can under-report in-flight work between a claim and its first publish; and _finish/HTTP mapping gaps for a request that fails during the first prefill chunk were documented but not repaired.",
+  "Stranded correctness work awaiting a human, now 16 approved-but-unmerged branches (065907's sequence release and 072201's reissue ordering are the two newest). The 065907 leak and the 072201 race are both still live on prerelease because the gate measures throughput and both fixes are gate-inert by construction."
+ ],
+ "harness_finding": "The performance bar, not the search, is the binding constraint, and this is the 8th consecutive block (053641, 055510, 060435, 062041, 063119, 064432, 065907, 072201). The harness now knows the size of the error: honest null sd of the pooled perf_index is 1.3-1.7 pp, so P(pass|null) is 5.9-12.9% (about 1 in 8-17), and 1.03 corresponds to a true +2.61% effect. meth-072201 additionally retired two suspected harness biases this cycle: the consistency rule is decision-inert (0 of 31 archived decisions changed) and the b1 candidate-role bias is not visible in the archive. Every one of the 8 lanes priced its ceiling below the +9.27% a single case needs, and the aggregate linear-lane ceiling is 1.0066. The decode linear path runs at 87% of the measured fp32 GEMM peak, SDPA is the attention floor, the scheduler plan is already minimal (16 steps for 16 tokens, 0 preemptions, worst-case lane bound 1.00439), and the memory allocator accounts for 0.014-0.016% of a step with a 20-run stress harness finding zero violations. The cycle therefore spent its one variable on the highest-value landable defect (a wire-visible spurious refusal in the ordinary stream-then-retry idiom), which is the only thing a 10-minute budget can still buy."
+}

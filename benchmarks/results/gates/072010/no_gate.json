@@ -1,0 +1,39 @@
+{
+ "cycle": "072010",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-072010-agent1",
+ "base_sha": "4cc835f",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 84.57,
+ "b8_basis": "unchanged; not re-measured, 本轮无候选代码、未跑门禁。",
+ "one_variable": "none built。本轮是决策件：把 bar / 轮数 / 估计量三条旋钮一起定价（9 万抽/格），写成 docs/PROPOSAL_GATE_CALIBRATION.md，等人类一票。",
+ "changed_files": [
+  "docs/PROPOSAL_GATE_CALIBRATION.md",
+  "benchmarks/results/gates/072010/calibration_options.json",
+  "benchmarks/results/gates/072010/calibration_options.py",
+  "benchmarks/results/gates/072010/no_gate.json",
+  "benchmarks/results/gates/072010/pytest.json",
+  "benchmarks/ledger/072010.json",
+  ".orchestrator/proposals/072010/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/072010/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat 4cc835f -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/072010/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值与脚本默认值一字未改；提案 §4 只给 diff 草图"
+ ],
+ "reason": "上一轮把三个 case 的在位分解做完了（b1 1.0277*、b8 GEMM 70.7% 已到平台、prefill 1.0280*+TTFT 876.6 ms），所以剩下唯一能推进项目的动作是把「改仪器」变成可裁决的提案。本轮用已测噪声（2.59pp/轮 shipped、1.90pp/轮 paired）给 10 个选项各做 9 万抽：现状 A（1.03/4 轮）假通过 1.84%、MDE 1.0422、**真实 1.028 只有 44.5% 概率被认证**；推荐 E（1.02/8 轮）假通过 3.17%、MDE 1.0292、认证率 76.9%、门禁 ~11 min；保守 H（1.02/16 轮）假通过 0.54%、认证率 84.2%、~20 min。并写明 MDE≈bar+0.84×sd 这一反直觉点：降 bar 本身不提高分辨率，只有买轮数或换估计量有效。提案明确「默认值不动、周期传参」以免追溯改写历史 run 语义，并列出假通过率与不做决定的代价。未改任何阈值/代码：不跑门禁、不合并、不分配版本（最新 v011）。",
+ "correctness_evidence": {
+  "bite": "前几轮我一直在找「够大的变量」，却没算过「当前 bar 下真实 1.028 的杠杆有多少概率被认下来」——算出来是 44.5%，也就是说我过去至少一半的失败判决本来就不该被当成「这个杠杆不行」。本轮把它量化并交成决策件。",
+  "before_after": "before: 'bar 1.03 是项目标准，达不到就是变量不够好。' after: 'bar 1.03/4 轮下真实 1.028 只有 44.5% 概率通过、MDE 1.0422；达到 1.03 的标准在当前仪器下意味着真实效应要 ~1.042，本项目不存在这样的单变量。'"
+ },
+ "next_variable": "无代码变量可派。下一轮若人类仍无裁决：只做台账/证据质量工作（MEASURED_UNSTABLE 与 registry 的派生一致性、~172 个未合并分支的可清理清单、fix(scope) 落地路径文档化），不再开单 case 微优化轮。",
+ "extra": "决策件轮；无 --no-ff 合并；无新版本；阈值/脚本默认值未改。"
+}

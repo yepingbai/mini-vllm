@@ -1,0 +1,103 @@
+{
+ "approved": [
+  "181245-k7-test"
+ ],
+ "counts": {
+  "approved": 1,
+  "filed": 8,
+  "findings": 1,
+  "rejected": 5,
+  "viable_but_unapproved": 1
+ },
+ "created_at": "2026-12-16T18:24:00+08:00",
+ "filed": [
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-181245/proposals/181245-k1-docs.json",
+   "lane": "k1 (benchmark methodology / published-report truth)",
+   "proposal_id": "181245-k1-docs",
+   "title": "RESULTS.md:11 的 `单流 ITL p50 56.37 ms` 在页面上没有可核对的格子：来源场景 S3 表（make_report.py:765-767）没有 ITL 列",
+   "verdict": "VIABLE_BUT_UNAPPROVED",
+   "viable": true,
+   "why": "S1 (RESULTS.md:45) and S2 (:61) both publish an ITL p50 column; only S3 -- the scenario that actually produced the 56.365 value (summary.csv:13, S3/B=1/L=128) -- does not. So the fastest B=1 ITL a reader can find on the page is 59.38 ms (RESULTS.md:49, S1 T16), a 3.01 ms / 5.1% gap from the headline. The emitter at make_report.py:641 takes min() over the 7 B=1 rows and :642 prints the value without naming the row. Repair is one tuple plus a provenance phrase: add (\"ITL p50 (ms)\", \"itl_p50_ms\") to the S3 table at make_report.py:765-767 and name `fastest` in the bullet. 6 of RESULTS.md's 168 lines change; 28.1 / 54% / 52.0 / 15.1 untouched. Queued for the next window: this round's one variable was the assertion in the same file's test."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-181245/proposals/181245-k2-kv.json",
+   "lane": "k2 (attention / kv-cache)",
+   "proposal_id": "181245-k2-kv",
+   "title": "B8 attention/KV lane is exhausted: the mirror is already zero-copy and the only bit-identical residue is 30.7% of the required delta",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "b8 step is 101.569 ms, so a b8-only change must remove 8.617 ms (ratio 1.0927). At gate geometry (8 x 128-token prompts, 16 max_tokens, mirror stride 160 >= context 143) attention.py:338-341 already reads KV as a zero-copy k_mirror view, so the gather cost sits inside the shipped 1.0436. The only bit-identical work left is the duplicate mirror append (attention.py:142-143 plus the paged scatter), measured 2.643 ms -> ratio 1.0267, index 1.0088, i.e. 30.7% of the required delta. Deleting 100% of attention+KV caps at 1.052 (CLOSED_DOORS.md:10). b1 is worse: attention is 3.45% of the step = 2.163 ms against the 5.319 ms needed, max 1.0357. KV is 9.48% of the 2.634 GB/step at 25.9 GB/s achieved against a 68.1 GB/s roof -- not bandwidth-bound."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-181245/proposals/181245-k3-linear.json",
+   "lane": "k3 (linear / GEMM, quantization-forbidden)",
+   "proposal_id": "181245-k3-linear",
+   "title": "Linear lane closed: closing 8.5% needs 71.96 GB/s (b1) or 79.93 GB/s (b8), i.e. 1.057x / 1.174x the envelope",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Stream identity re-derived exactly: qkv 4096x1024, o_proj 1024x2048, gate_up 6144x1024, down 1024x3072 x28 layers + 151936x1024 head + 65,536 norm params = 596,049,920 fp32 elements = 2,384,199,680 B; floor at the 68.1 GB/s envelope is 35.010 ms. Decode already takes the panel bmm for every weight (linear.py:99, :116), the 4-panel head is committed (:40-47), the pad fallback is dead (:121-125) and the plan is cached (:141); the head shares it via embed_head.py:72. At 62 GB/s the stream is 38.455 ms of the 62.735 ms b1 step, so closing 5.322 ms needs 33.133 ms = 71.96 GB/s; b8 needs 79.93 GB/s. The head alone would need 93.2 GB/s (1.37x the envelope) and a perfect head saves only 2.86 ms -> index 1.0157. The absolute ceiling (every byte at the envelope) is index 1.0308 -- 0.08% over the bar, 17x under the measured gemm noise of 1.34%."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-181245/proposals/181245-k4-mem.json",
+   "lane": "k4 (memory / allocation / page behaviour)",
+   "proposal_id": "181245-k4-mem",
+   "title": "Memory lane closed: non-weight step traffic is 40.2 MB = 1.66%, so b1's ceiling ratio is 1.0169 against 1.0927",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Bytes re-derived exactly: per-layer 15,728,640 params -> 62,914,560 B x28 = 1,761,607,680 B, + tied head 622,329,856 B + norms 262,144 B = 2,384,199,680 B, one pass, no duplicate read. Everything else in the step is KV 36.70 MB (already the roofline divisor at make_report.py:343), K/V store 0.229 MB, logits 0.608 MB + greedy argmax 0.608 MB (sampler.py:166; the gate is temperature 0), activations < 1 MB and a mirror write of 0 B at b1 (model_runner.py:433-437): 40.2 MB total = 1.66%, ceiling r_b1 <= 1.0169. b1 achieves only 38.6 GB/s of the 68 GB/s roof, so the 5.33 ms the bar demands corresponds to 206-362 MB that cannot exist. Surviving items were already measured negative: b1 fragmented-table gather 6.4-6.9% is DO NOT APPLY, and the b1 mirror measured worse (65.3 vs 60.1 ms)."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-181245/proposals/181245-k5-samp.json",
+   "lane": "k5 (tokenizer / sampling / detokenization)",
+   "proposal_id": "181245-k5-samp",
+   "title": "Sampling lane closed: the whole lane is 0.43% of a b1 step and is worth index 1.0025 if it vanished",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Verified on disk: bench_gate.py:143 run_case calls add_request then engine.step() (:159) only, while IncrementalDetokenizer is built solely in generate() (llm_engine.py:201, used :244/:251), so detokenization is 0 us on the gate path. The timed region is llm_engine.py:147/151/153 and the in-lane part is model_runner.py:769-773 -> sampler.py:144-167, ending at logits.argmax(dim=-1) (:167). Measured at 8 threads: the whole greedy Sampler.forward is 271.2 us (b1) / 283.3 us (b8) = 0.43% / 0.28% of a step; the detokenizer is 14.5 us/seq/step (116 us/step for 8 rows, 0.11%). Logits are 607,744 B against a ~2.4 GB stream. Ceiling if 100% of the lane vanished: r = 1.00434 / 1.00280 / 1.00032 -> index 1.0025, about 37x short of the bar."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-181245/proposals/181245-k6-sched.json",
+   "lane": "k6 (scheduler / batching / engine step loop)",
+   "proposal_id": "181245-k6-sched",
+   "title": "Scheduler lane closed: the whole non-transformer envelope is 0.604 ms of a 102.29 ms b8 step (14.4x short)",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Instrumented the gate's exact b8 shape with driver-process timers (prefill excluded, bench_gate.py:187): the decode step median is 102.29 ms, so the bar needs 8.678 ms removed for 1.0927. schedule+postprocess is 0.048 ms -> ratio 1.00047, 181x short; the whole non-transformer envelope (schedule, postprocess, plan_kv_mirror, prepare_decode/sample/seeds/bans, release, Sampler) is 0.604 ms -> ratio 1.00594, 14.4x short. The opposite direction was checked too: the only real batch-scaling per-step cost outside the 0.0194 ms accounting is compute_logits = lm_head (qwen3.py:175) at 17.65 ms b8 vs 11.93 ms b1, and deleting even that full 5.72 ms excess yields 1.059 < 1.0927, so decode_b8 cannot pass on scheduler work."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-181245/proposals/181245-k7-test.json",
+   "lane": "k7 (correctness / tests / guards)",
+   "proposal_id": "181245-k7-test",
+   "title": "Pin the printed roofline divisor to the weights+KV it is made of, inside an existing test so the collected total does not move",
+   "verdict": "APPROVED",
+   "viable": true,
+   "why": "The cheapest guard that would have caught 175602: parse `÷ A GB 每步读取 = B GB 权重 + C GB KV` out of the emitted bullet and assert |A-(B+C)| <= 0.015 (the largest residual three 2-dp roundings can produce). Discrimination verified on the real generator in both directions: the shipped text gives 2.42 / 2.40 + 0.02 -> residual 0.000, while the pre-175602 shape (weights alone in the divisor slot) gives 0.04, and a missing annotation fails the regex match itself. Cost is zero on both axes that usually make a test expensive: it is appended INSIDE test_render_report_reports_peak_throughput_and_roofline (tests/test_make_report.py:376) rather than added as a new function, so `pytest -q --collect-only` still returns 5,219 and A119's README claim (5219 个测试, README.md:252) needs no edit; and tests/ is outside GATE_TIMED_ROOTS (check_evidence.py:24675-24676). What it misses is stated in the row: the ceiling's own 1-dp rounding, the choice of context_len=160, and the ITL provenance defect."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-181245/proposals/181245-k8-release.json",
+   "lane": "k8 (release engineering / accounting integrity)",
+   "proposal_id": "181245-k8-release",
+   "title": "No approval-binding check can see a no_gate row: all three twins skip when gates/<run>/proposals_decision.json is absent, and 0 of 58 no_gate dirs ship it",
+   "verdict": "FINDING",
+   "viable": false,
+   "why": "No tok/s; it is an integrity finding with a measurement. All three approval-binding twins share one precondition -- gates/<run>/proposals_decision.json -- and each `continue`s when it is missing: A17 at check_evidence.py:2102-2104, the publish twin at prelease_publish.py:564-567, the writer twin at record_ledger.py:375-377. Measured: 58 perf_index-null no_gate dirs exist and 0 of them ship that file, including gates/175602/ and gates/181245/ (which carry only no_gate.json + proposals.json). So the last twelve cycles' tl_approval is bound by nothing, and A17's own docstring (:2071-2074) files those rows as 'counted, not accused'. The id is already on disk -- gates/175602/proposals.json:1 carries {\"approved\": [\"175602-k1-docs\"]} -- and 12 dirs have such a list with 0 mismatches today, so a check comparing tl_approval against proposals.json is green on arrival (~8-12 lines). Also corrected a stale cite carried in earlier rows: the append-only refusal is record_ledger.py:669-670, not :424-425."
+  }
+ ],
+ "findings": [
+  "181245-k8-release"
+ ],
+ "rejected": [
+  "181245-k2-kv",
+  "181245-k3-linear",
+  "181245-k4-mem",
+  "181245-k5-samp",
+  "181245-k6-sched"
+ ],
+ "run_id": "181245",
+ "signoff": "agent1 (TL)",
+ "signoff_note": "Eight lanes filed, one approved, and the approved item is a guard rather than a speedup -- the five perf lanes were closed by arithmetic again, each with numbers a reader can recheck (k2: the only bit-identical attention residue is 2.643 ms = ratio 1.0267, 30.7% of the required 8.617 ms; k3: closing 8.5% needs 71.96 GB/s at b1 or 79.93 GB/s at b8, above the 54-70 GB/s envelope, and the absolute all-bytes-at-the-roof ceiling is index 1.0308; k4: everything that is not the weight stream is 40.2 MB = 1.66%, so b1's ceiling ratio is 1.0169; k5: the whole sampling lane is 0.43% of a step and index 1.0025 if it vanished; k6: the entire non-transformer envelope is 0.604 ms of a 102.29 ms b8 step, 14.4x short). So this round hardens the thing that has actually been failing: the last two cycles each shipped a recomputable claim in RESULTS.md that no assertion covered, and 175602's was a generator-internal arithmetic slip (the divisor printed as weights alone while the ceiling was computed from weights + KV) that A88 cannot see because A88 re-renders with the same generator. The approved assertion parses the emitted bullet and requires the printed divisor to equal the weights plus KV on the same line, and it was verified to fail on the pre-fix shape and pass on the shipped one. Crucially it costs nothing: appended inside an existing test, so the collected total stays 5,219 and A119's README claim does not move -- a new test function would have made this a two-variable cycle. Lane k1 filed the better user-facing repair (the unbacked 56.37 ms ITL headline: S1 and S2 both publish an ITL column, S3 -- the scenario that produced the value -- does not, so the fastest B=1 ITL a reader can find on the page is 59.38 ms, 5.1% away from the headline) and it is queued rather than rejected: one page gets one claim per cycle. Lane k8 found that the approval-binding check cannot see any no_gate row at all -- all three twins skip when gates/<run>/proposals_decision.json is absent and 0 of 58 no_gate dirs ship it -- and also corrected a stale cite that earlier rows carried (record_ledger.py:669-670, not :424-425).",
+ "viable_but_unapproved": [
+  "181245-k1-docs"
+ ]
+}

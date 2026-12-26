@@ -1,0 +1,34 @@
+{
+  "run_id": "042113",
+  "base_sha": "d42e66bf",
+  "branch": "bench-dev-improved-042113-agent1",
+  "agent": "agent1",
+  "kind": "no_gate",
+  "gate": "not_run",
+  "reason": "tooling-only round: no timed root, no perf claim",
+  "decision": "rejected",
+  "tl_approval": "APPROVED:proposal-trend-chain",
+  "timed_path_untouched": true,
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_trend_chain.py",
+    "benchmarks/results/gates/042113/proposals.json",
+    "benchmarks/results/gates/042113/proposals_decision.json",
+    "benchmarks/results/gates/042113/no_gate.json",
+    "benchmarks/results/gates/042113/pytest.json",
+    "benchmarks/ledger/042113.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "comparison": null,
+  "note": "a reader arm cannot move perf_index; the perf route is documented exhausted",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

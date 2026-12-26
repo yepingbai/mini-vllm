@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "run_id": "212350",
+  "created_at": "2026-12-24T21:24:53+0800",
+  "branch": "bench-dev-improved-212350-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "NONE (timeout: nothing built, no gate)",
+  "tl_signoff": "NONE (perf_index never measured)",
+  "decision": "timeout",
+  "reason": "cycle timeout: T+6min 内没有可施工的新只读关系（候选都已被既有臂覆盖），未施工、未跑门禁",
+  "notes": "探测覆盖：版本快照 files 存在性 11/11、看板台账索引 1779、登记表分类计数、approval.at 与台账 created_at 13 破、提案 id 位置化 284/442 破、回执与台账 changed_files 5/351 破",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/212350/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "timeout"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

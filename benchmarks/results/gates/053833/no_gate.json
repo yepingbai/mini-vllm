@@ -1,0 +1,48 @@
+{
+ "run_id": "053833",
+ "cycle": "053833",
+ "branch": "bench-dev-improved-053833-agent1",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "perf_index": null,
+ "base_sha": "5e366742adea042d67d4a8abe1eaf0b0f84f1bcc",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_retries_are_numbered_from_two_without_gaps.py",
+  "benchmarks/results/gates/053833/proposals.json",
+  "benchmarks/results/gates/053833/proposals_decision.json",
+  "benchmarks/results/gates/053833/no_gate.json",
+  "benchmarks/results/gates/053833/pytest.json",
+  "benchmarks/ledger/053833.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "one reader variable: a hundred-and-eighty-eighth read-only reader arm. No timed file is read or written.",
+ "test_suite": {
+  "files": 259,
+  "passed": 4077,
+  "failed": 0
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "reason": "no perf claim: one read-only reader arm (a run's retries are numbered from two without gaps), timed path untouched",
+ "proposals": {
+  "approved": 1,
+  "filed": 3,
+  "record": "benchmarks/results/gates/053833/proposals.json"
+ },
+ "main_touched": false,
+ "passed": false,
+ "schema_version": 1,
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

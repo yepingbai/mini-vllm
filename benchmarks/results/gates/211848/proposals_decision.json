@@ -1,0 +1,38 @@
+{
+  "run_id": "211848",
+  "tl": "agent1",
+  "tl_approval": "APPROVED:row-suite-artifact",
+  "approved_scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_row_suite_artifact.py"
+  ],
+  "approved": {
+    "id": "row-suite-artifact",
+    "landed": {
+      "commit": "2090afe6"
+    }
+  },
+  "rejected": [
+    {
+      "id": "approval-names-its-proposal",
+      "reason": "454 judged and 6 real contradictions (a stale decision beside a newer artifact); grandfathering six contradictions would be a lie"
+    },
+    {
+      "id": "candidate-differs-from-baseline",
+      "reason": "107 rows carry both blocks and 30 state the same sha by design: a no_gate round compares nothing"
+    },
+    {
+      "id": "correctness-evidence-shape",
+      "reason": "233 mappings with free-form keys, 20 lists, 19 strings: no field to bind"
+    }
+  ],
+  "rejected_scope": [
+    {
+      "id": "perf-gate",
+      "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+    }
+  ],
+  "one_variable": "a ledger row's test_suite counts must equal the pytest.json it cites: 47 rows cite one, all resolve, all 47 repeat the five counts exactly",
+  "gate": null,
+  "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module (15 cases); no engine file, no gate file, no golden case. Construction 2090afe6 at 21:19:23 inside the box (start 21:18:48, T+6 21:24:48). No perf claim, so no gate run."
+}

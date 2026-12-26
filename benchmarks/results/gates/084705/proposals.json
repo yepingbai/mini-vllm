@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "soak 的 24h 条款今天不可执行：全树 grep soak 只命中散文与单点 run，没有 harness，而『无泄漏』本身不可观测。300 s / 224 次请求的实测给出：排空态 VmRSS 在 0.1 MB 格点上 26 个点全等 4729.8 MB（净增长 0.0 MB），含 settling ramp 的全窗口 OLS 却是 2125.2 MB/h（24h 外推 51.0 GB，比可用内存还多），可用的只有单侧界 r ≤ 2·D_min/T：300 s 档 25.9 MB/h、6 h 档 0.33 MB/h、24 h 档 0.08 MB/h；而『24h 内不 OOM』要到 1.8 GB/h 才失败，两个判据差 2.1e4 倍。块账本 28/28 排空点 free==256，但 136/256 块的结构走不到抢占",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "approved",
+    "id": "soak-detection-floor"
+  },
+  {
+    "agent": "w2",
+    "claim": "调度器这一档已经关闭：schedule_ms + postprocess_ms 只占步长的 0.013–0.041%，再优化上限不到 0.05%，值得写的是预算表与『长预填掉进 decode 批时 ITL 的 p99』，而不是代码",
+    "measured": false,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "scheduler-budget-table-w2"
+  },
+  {
+    "agent": "w3",
+    "claim": "KV store 的账被记重了：隔离探针给 paged store 22.8 µs/层、mirror 23.0 µs/层 = 1.28 ms/步，而 133419 的 ledger 记的是 5.33 ms；改成切片写后 15.0 µs/层（0.22 ms/步），但 perf_index 只到 1.001",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "kv-store-accounting-split-w3"
+  },
+  {
+    "agent": "w4",
+    "claim": "_BMM_PANELS 8→16 在 M=1 时 gate_up 从 0.188 降到 0.088 ms（intra=16），上限约 4.4 ms/步；intra=8 时中性，够不到 3%",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "bmm-panels-16-w4"
+  },
+  {
+    "agent": "w5",
+    "claim": "贪心 B8 的采样器 8 线程只值 0.50 ms（约步长 101 ms 的 0.5%，其中 argmax 占 88%）；§7.200 的 32.3% 只对 temp=0.7 成立，贪心路径没有腾挪空间",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "greedy-b8-sampler-share-w5"
+  },
+  {
+    "agent": "w6",
+    "claim": "22 份同 sha 的 comparison.json（85 行）给出每档 A/A 噪声底：sd 3.70% / 3.34% / 4.52%，4 轮 SEM 1.85% / 1.67% / 2.26%，说明 1.03 的门槛离噪声只有 1.3–1.8 个 SEM",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "lane-aa-noise-floor-w6"
+  },
+  {
+    "agent": "w7",
+    "claim": "pytest 偶发失败不是 fp32 噪声（引擎与 HF 差 ≤ 2.1e-07，事故那步与噪声差 200 倍）；失败步固定是第 4 个 decode step（lens 13/8/16、row0 logit[15]=0.3411、top1−top2=0.01403），而 _CONTEXT 是进程级单例、AsyncLLMEngine 跑在 daemon 线程上，是唯一能同时解释偶发与越界取值的机制，需插桩取证",
+    "measured": false,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "ctx-provenance-flake-w7"
+  },
+  {
+    "agent": "w8",
+    "claim": "release 侧 7 个计数器可复算：1036 行里 895 行 perf_index==1.0 且 metrics==null、88 行有 metrics、90 行非 1.0、720 行自 033005 起零 accepted，最后一个 accepted 是 v011；78.76 是 v011 的候选值（ratio 0.9808）而不是本轮测量",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "accepted-counter-recompute-w8"
+  }
+]

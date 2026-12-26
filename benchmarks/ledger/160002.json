@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "160002",
+  "created_at": "2026-12-04T16:00:59+0800",
+  "branch": "bench-dev-improved-160002-agent1",
+  "proposal_id": "160002-round-inventory",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:160002-round-inventory",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "a row must keep the rounds its own config declares, numbered 1..N; 60 rows, 120 identities, 0 drift; 9 tests; nothing measured, perf lanes closed since 152040",
+  "notes": "release-safety lane (1 filed, deviation from 8). 60 rows store rounds beside config.rounds; every array holds exactly the declared number of entries numbered 1..N, 0 drift. A76 derives the expected sample count from len(rounds), so a row that lost a pass would lower its own expectation and pass clean. Also measured and REFUSED the B8-headline arm: 212 of 330 no_gate artifacts quote a B8 that is not the latest accepted value at their own timestamp, so it would flood advisors. Suite 1869 = 1860 baseline (A77-A79 included) + 9 new tests. Post-publish the archive holds 482 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/160002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

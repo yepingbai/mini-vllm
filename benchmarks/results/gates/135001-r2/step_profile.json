@@ -1,0 +1,254 @@
+{
+ "decode_b8": {
+  "wall_s": 3.511,
+  "profiled_total_ms": 3531.04,
+  "top_ops": [
+   {
+    "name": "aten::mm",
+    "share": 0.4952,
+    "self_ms": 1748.48,
+    "calls": 112
+   },
+   {
+    "name": "aten::bmm",
+    "share": 0.3059,
+    "self_ms": 1079.99,
+    "calls": 1696
+   },
+   {
+    "name": "aten::_scaled_dot_product_flash_attention_for_cpu",
+    "share": 0.0612,
+    "self_ms": 216.05,
+    "calls": 644
+   },
+   {
+    "name": "aten::mul",
+    "share": 0.0235,
+    "self_ms": 82.84,
+    "calls": 7648
+   },
+   {
+    "name": "aten::index_copy_",
+    "share": 0.0219,
+    "self_ms": 77.35,
+    "calls": 1792
+   },
+   {
+    "name": "aten::copy_",
+    "share": 0.0124,
+    "self_ms": 43.67,
+    "calls": 6450
+   },
+   {
+    "name": "aten::silu",
+    "share": 0.0099,
+    "self_ms": 35.01,
+    "calls": 448
+   },
+   {
+    "name": "aten::pow",
+    "share": 0.0092,
+    "self_ms": 32.55,
+    "calls": 1808
+   },
+   {
+    "name": "aten::add",
+    "share": 0.0089,
+    "self_ms": 31.42,
+    "calls": 3600
+   },
+   {
+    "name": "aten::as_strided",
+    "share": 0.0044,
+    "self_ms": 15.55,
+    "calls": 23373
+   },
+   {
+    "name": "aten::sum",
+    "share": 0.0038,
+    "self_ms": 13.38,
+    "calls": 1808
+   },
+   {
+    "name": "aten::cat",
+    "share": 0.0035,
+    "self_ms": 12.47,
+    "calls": 896
+   },
+   {
+    "name": "aten::div_",
+    "share": 0.0032,
+    "self_ms": 11.15,
+    "calls": 1808
+   },
+   {
+    "name": "aten::sub",
+    "share": 0.0028,
+    "self_ms": 9.74,
+    "calls": 898
+   },
+   {
+    "name": "aten::transpose",
+    "share": 0.0027,
+    "self_ms": 9.66,
+    "calls": 7424
+   },
+   {
+    "name": "aten::slice",
+    "share": 0.0026,
+    "self_ms": 9.25,
+    "calls": 7075
+   },
+   {
+    "name": "aten::_to_copy",
+    "share": 0.0026,
+    "self_ms": 9.18,
+    "calls": 4530
+   },
+   {
+    "name": "aten::index",
+    "share": 0.0023,
+    "self_ms": 8.22,
+    "calls": 449
+   }
+  ],
+  "module_share": {
+   "linear": 0.0002,
+   "attention": 0.3684,
+   "norm": 0.0,
+   "rope": 0.0,
+   "embed_head": 0.0,
+   "sampler": 0.0012,
+   "other": 0.6301
+  }
+ },
+ "prefill_512": {
+  "wall_s": 0.892,
+  "profiled_total_ms": 854.44,
+  "top_ops": [
+   {
+    "name": "aten::mm",
+    "share": 0.7315,
+    "self_ms": 625.03,
+    "calls": 112
+   },
+   {
+    "name": "aten::_scaled_dot_product_flash_attention_for_cpu",
+    "share": 0.12,
+    "self_ms": 102.53,
+    "calls": 28
+   },
+   {
+    "name": "aten::mul",
+    "share": 0.0413,
+    "self_ms": 35.32,
+    "calls": 478
+   },
+   {
+    "name": "aten::index_copy_",
+    "share": 0.0159,
+    "self_ms": 13.59,
+    "calls": 56
+   },
+   {
+    "name": "aten::bmm",
+    "share": 0.0137,
+    "self_ms": 11.72,
+    "calls": 1
+   },
+   {
+    "name": "aten::pow",
+    "share": 0.0134,
+    "self_ms": 11.43,
+    "calls": 113
+   },
+   {
+    "name": "aten::add",
+    "share": 0.0115,
+    "self_ms": 9.87,
+    "calls": 225
+   },
+   {
+    "name": "aten::cat",
+    "share": 0.0088,
+    "self_ms": 7.55,
+    "calls": 56
+   },
+   {
+    "name": "aten::sum",
+    "share": 0.0083,
+    "self_ms": 7.09,
+    "calls": 113
+   },
+   {
+    "name": "aten::silu",
+    "share": 0.0081,
+    "self_ms": 6.9,
+    "calls": 28
+   },
+   {
+    "name": "aten::copy_",
+    "share": 0.0068,
+    "self_ms": 5.78,
+    "calls": 286
+   },
+   {
+    "name": "aten::sub",
+    "share": 0.0031,
+    "self_ms": 2.64,
+    "calls": 58
+   },
+   {
+    "name": "aten::div_",
+    "share": 0.002,
+    "self_ms": 1.67,
+    "calls": 113
+   },
+   {
+    "name": "aten::as_strided",
+    "share": 0.0014,
+    "self_ms": 1.21,
+    "calls": 1104
+   },
+   {
+    "name": "aten::index",
+    "share": 0.0013,
+    "self_ms": 1.11,
+    "calls": 29
+   },
+   {
+    "name": "aten::_to_copy",
+    "share": 0.0012,
+    "self_ms": 1.02,
+    "calls": 257
+   },
+   {
+    "name": "aten::mean",
+    "share": 0.0011,
+    "self_ms": 0.96,
+    "calls": 113
+   },
+   {
+    "name": "aten::linear",
+    "share": 0.0009,
+    "self_ms": 0.77,
+    "calls": 112
+   }
+  ],
+  "module_share": {
+   "linear": 0.0009,
+   "attention": 0.1341,
+   "norm": 0.0,
+   "rope": 0.0,
+   "embed_head": 0.0,
+   "sampler": 0.0004,
+   "other": 0.8647
+  }
+ },
+ "implied_decode_bw_gbs": {
+  "assumption": "b8 decode = 2 steps for 16 tokens; each step streams the full fp32 weight set",
+  "gb_per_step": 2.4,
+  "step_ms_if_all_wall_is_weight_streaming": 1755.5,
+  "bw_gbs": 1.4
+ }
+}

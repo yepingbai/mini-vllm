@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "185003-release-notes-instruction",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "bbe0a6b1",
+ "branch": "bench-dev-improved-185003-agent1",
+ "changed_files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/ledger/185003.json",
+  "benchmarks/results/gates/185003/no_gate.json",
+  "benchmarks/results/gates/185003/proposals_decision.json",
+  "benchmarks/results/gates/185003/pytest.json",
+  ".orchestrator/proposals/185003/"
+ ],
+ "cycle": "185003",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: the post-release bullet must name a file the repo has, or say it has none). Measured: 388 backticked file refs in docs/*.md and README.md; resolving each by basename against the whole tree leaves 6 that do not exist -- benchmarks/ledger/NNNNNN.json (a deliberate placeholder), /tmp/head125/probe.py, micro.json, bench.py, prerelease_publish.py (bare script names whose real paths do exist) and benchmarks/results/RELEASE_NOTES.md, the only one that is an instruction. Verified the publisher's real outputs from scripts/prelease_publish.py (gate_registry.json and GATE_REGISTRY.md, PERF_TREND.md, figs/*.svg, dashboard/index.html and live.html, versions/vNNN) and that --check exists. Refuted in the same pass (not edited): ANALYSIS_REDRAW_COST.md's 53-row snapshot arithmetic, BRANCH_INVENTORY.md's partition, and every doc section reference. Suite collects 4489, check_evidence 0 errors / 386 warnings, 50 doc tests green.",
+ "one_variable": "release-notes-instruction",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/185003/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. RELEASE_STANDARD.md §8.3 told the operator to update benchmarks/results/RELEASE_NOTES.md after a release, but that file has never existed: no copy in the tree, and git log --all for the path is empty across 748 cycles and 11 landed versions. The bullet now says so and names what the publisher actually rewrites (gate_registry.{json,md}, PERF_TREND.md + figs, dashboard/index.html, and the versions/vNNN snapshot for accepted rounds), with --check as the post-release gate. A110 had exempted this name precisely because the standard told the operator to create it at publish time; with the instruction repaired that exemption is inert. No inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/185003/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; 50 doc/prelease tests re-run green, suite still collects 4489",
+  "passed": true,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat bbe0a6b1..HEAD lists docs/RELEASE_STANDARD.md and the ledger/gate bookkeeping only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

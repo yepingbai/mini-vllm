@@ -1,0 +1,13 @@
+{
+ "passed": 1927,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1917,
+ "raw": "1927 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_registry_table.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-170002-agent1: 1927 = 1917 baseline (A77-A85 included) + 10 new tests for the registry-table arm."
+}

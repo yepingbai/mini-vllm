@@ -1,0 +1,47 @@
+{
+  "run_id": "083805",
+  "cycle": "083805",
+  "branch": "bench-dev-improved-083805-agent1",
+  "filed_at": "2026-12-23T08:41:04+08:00",
+  "proposals": [
+    {
+      "id": "083805-p1",
+      "lane": "correctness",
+      "title": "pytest 记录的 suite_size 必须是它自己几项件数之和",
+      "relation": "pytest.json.suite_size == passed + failed + errors + skipped（只算它写下的）",
+      "measured": {
+        "binds": 386,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T08:41:04+08:00"
+    },
+    {
+      "id": "083805-p2",
+      "lane": "correctness",
+      "title": "决策作出时刻不得早于它批准的那份提案的提交时刻",
+      "relation": "proposals_decision.decided_at >= 被批准提案的 filed_at",
+      "measured": {
+        "binds": 36,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T08:41:04+08:00"
+    },
+    {
+      "id": "083805-p3",
+      "lane": "tooling",
+      "title": "回执目录里每份自报 run_id 的记录都要说出自己所在的那一轮",
+      "relation": "gates/<dir>/*.json 的 run_id == 目录名",
+      "measured": {
+        "binds": 2158,
+        "breaks": 50
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T08:41:04+08:00"
+    }
+  ]
+}

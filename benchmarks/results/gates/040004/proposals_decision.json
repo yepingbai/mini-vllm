@@ -1,0 +1,45 @@
+{
+  "cycle": "040004",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "branch": "bench-dev-improved-040004-agent1",
+  "base_sha": "03e24e8",
+  "main_touched": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "failure_reasons": [],
+  "b8_tok_s": 78.76,
+  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+  "approved_proposal": "040004-comparison-metric-shape",
+  "proposals": {
+    "filed": [
+      "040004-comparison-metric-shape"
+    ],
+    "approved": "040004-comparison-metric-shape",
+    "record": "benchmarks/results/gates/040004/proposals_decision.json"
+  },
+  "one_variable": "one variable: a pooled case block's own shape is now checked. A148 requires every comparison.json case block to state exactly baseline, candidate and that case's ratio key (ratio_tok_s for decode_b1 and decode_b8, ratio_ttft_base_over_candidate for prefill_512), the ratio to be a finite positive number, and the two sides to be blocks that agree on their measurements and each report a positive integer samples. No threshold, no golden byte and no measurement path changed.",
+  "reason": "one variable: a pooled case block's own shape is now checked. A148 requires every comparison.json case block to state exactly baseline, candidate and that case's ratio key (ratio_tok_s for decode_b1 and decode_b8, ratio_ttft_base_over_candidate for prefill_512), the ratio to be a finite positive number, and the two sides to be blocks that agree on their measurements and each report a positive integer samples. No threshold, no golden byte and no measurement path changed.",
+  "changed_files": [
+    "benchmarks/results/gates/040004/proposals_decision.json",
+    "benchmarks/results/gates/040004/pytest.json",
+    "benchmarks/results/gates/040004/no_gate.json",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_comparison_metric_shape.py",
+    "README.md",
+    ".orchestrator/proposals/040004/",
+    "benchmarks/ledger/040004.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/040004/pytest.json",
+    "baseline": 2400,
+    "passed": 2408,
+    "failed": 0,
+    "delta": 8,
+    "raw": "2408 passed, 1 warning",
+    "note": "8 new tests for A148; the rest of the archive is unchanged."
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_comparison_metric_shape.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+  "note": "A148 continues the set-coverage lane into the gate's pooled numbers: after the case set (A140) and the raw sample shape (A146), the pooled block's own shape is the next stored claim no arm re-reads. 207 blocks over 69 comparisons, one shape per case, 0 drifted. Measured while building: the two sides of every block state the same nine measurements (out_tok_s, decode_tok_s, primary_tok_s, primary_tok_s_values, primary_tok_s_cv, ttft_p50_ms, ttft_values, ttft_cv, samples) even for prefill_512, which is the next surface a field arm could bind."
+}

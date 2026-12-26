@@ -1,0 +1,47 @@
+{
+ "run_id": "142749",
+ "cycle": "142749",
+ "branch": "bench-dev-improved-142749-agent1",
+ "filed_at": "2026-12-23T14:30:20+08:00",
+ "proposals": [
+  {
+   "id": "142749-p1",
+   "lane": "correctness",
+   "title": "dashboard 的 <series>_delta 百分比，必须是它所点的那一轮到最新值的比值",
+   "relation": "dashboard.summary[<k>_delta] == round((summary[k]/cycles[n==N][k]-1)*100,1) with the N the string names",
+   "measured": {
+    "binds": 3,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T14:30:20+08:00"
+  },
+  {
+   "id": "142749-p2",
+   "lane": "tooling",
+   "title": "ledger-index 的 runs 必须按名字排好序",
+   "relation": "ledger-index.runs == sorted(ledger-index.runs)",
+   "measured": {
+    "binds": 1703,
+    "breaks": 25
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T14:30:20+08:00"
+  },
+  {
+   "id": "142749-p3",
+   "lane": "tooling",
+   "title": "ledger-index 的 count 必须等于 runs 的长度",
+   "relation": "ledger-index.count == len(ledger-index.runs)",
+   "measured": {
+    "binds": 1,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T14:30:20+08:00"
+  }
+ ]
+}

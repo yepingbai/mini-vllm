@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "cycle": "232842",
+  "filed_lanes": [
+    {
+      "lane": "lane1",
+      "id": "lane1-232842-lock-busy-lease",
+      "filed_at": "/data/home/lucasbai/dsh_output/232842/lane1/proposal.json",
+      "filed_clock": "23:32:38",
+      "single_variable": "What the lock_busy refusal payload says about the held lock's lease, and nothing else. The guard adds exactly three keys to that one refusal dict -- lock_ttl_min (the effective lease in minutes that _lease_ttl_min(owner, args.ttl_min) returned for THIS decision), lease_source (\"holder\" when owner.json carried a usable lock_ttl_min, \"caller\" when it did not, including holder: null), and lease_remaining_s (round(max(0.0, lock_ttl_min*60 - age), 1) on the same age reading as age_s). acquire()'s signature and 2-tuple (bool, owner) shape, the staleness comparison at :208, lock_age_s(), the rename-first protocol (:211-219), release_checked/_reattach, heartbeat, status, every exit code (lock_busy still returns 0), and every other payload key are unchanged. The only structural edit is extracting the existing validity predicate into _declared_lease(owner) -> int | None so that the payload and the decision cannot disagree about what counts as a usable recorded lease; _lease_ttl_min becomes declared if declared is not None else ttl_min, which is the identical int for every input.",
+      "effort_minutes": 25,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Correct and cheap (RED 4 failed / 1 passed measured; the only existing lock_busy assertion is key-by-key at tests/test_cycle_guard_start_exit.py:125-129), but it is an operator-convenience field on a refusal message: nothing false is frozen and no invariant becomes enforceable. It also adds a third payload key-set to a refusal path whose semantics (holder-decided lease) are still undocumented at docs/CYCLE_RUNBOOK.md:59-65 -- landing the payload before the bullet that explains it would leave the same documentation debt it is meant to serve. Queue #1 again next round, paired with lane3."
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-232842-contract-write-presence",
+      "filed_at": "/data/home/lucasbai/dsh_output/232842/lane2/proposal.json",
+      "filed_clock": "23:36:01",
+      "single_variable": "One new refusal in _freeze_preconditions (plus the four-key tuple it reads), placed after the proposal_id refusal and before `return source`: contract = _contract(cycle); refuse a non-dict contract, refuse any key whose value is None. Nothing else changes: _contract still types dtype/device by hand, the manifest layout, BUNDLE_FILES, the staging/rename write, the A20 read arm (scripts/check_evidence.py:2324-2430), prelease_publish.py and dry_run semantics are all untouched.",
+      "effort_minutes": 30,
+      "gate_required": false,
+      "verdict": "approve",
+      "verdict_reason": "Earliest enforceable point for an invariant the archive states but nobody checks at write time: the bundle's contract is typed in by _contract and dropped unvalidated into an immutable manifest, so a partial contract can only be accused afterwards (A20) on evidence that can never be repaired. The refusal lands in _freeze_preconditions, the single rules object both write callers already use, so it is write-free (snapshot()'s pre-pass raises before the refresh loop and before any vNNN/.tmp-* exists -- the RED shows the refresh path otherwise overwriting an immutable v001/dashboard.html). Measured non-breaking: 11/11 frozen bundles and 11/11 accepted rows already state all four keys, and _contract is total at HEAD, so the clause refuses nothing historical. This cycle's own publish is the integration test."
+    },
+    {
+      "lane": "lane3",
+      "id": "lane3-232842-lock-ttl-bullet-anchors-and-recorded-lease",
+      "filed_at": "/data/home/lucasbai/dsh_output/232842/lane3/proposal.json",
+      "filed_clock": "23:36:34",
+      "single_variable": "只向 docs/CYCLE_RUNBOOK.md 末尾追加一节（50 行，新文件 35626 行 = 35576 + 50）；:59-65 及其余任何已有行 0 修改 / 0 删除，scripts/、mini_vllm/、benchmarks/、tests/、ledger 与派生工件全部不动。",
+      "effort_minutes": 30,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Good append (measured: 5 of 6 numeric anchors in the :59-65 bullet now point at unrelated code, and the bullet's 'only touch the lock dir' claim is itself wrong since heartbeat touches LOCK and OWNER). Deferred only because lane1's payload change is the natural predecessor: the corrected bullet should document the lease payload and the holder-decided TTL in one append rather than two. Also needs the §7.356.F.4 self-correction recorded (that mapping was wrong in 3 of 4 pairs while cycle_guard.py was unchanged)."
+    },
+    {
+      "lane": "lane4",
+      "id": "lane4-232842-kv-blocks-zero-sentinel-supersedes-registry",
+      "filed_at": "/data/home/lucasbai/dsh_output/232842/lane4/proposal.json",
+      "filed_clock": "23:40:46",
+      "single_variable": "One appended runbook section (§7.359, 237 lines, no existing line touched) containing a single fenced JSON supersedes registry, plus one new test file that reads it. No production code, no existing doc line, no gate, no timing-path change.",
+      "effort_minutes": 35,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "The executable registry is the right shape (RED 3 fail / 2 pass naming exactly 7 stale loci, GREEN 5 pass, and both mutation receipts land), and it honestly reports that the queued '724 citations' reproduces under no counting method. Deferred because 4 of the 5 code arms are pass-to-pass at HEAD by the author's own admission, so the landing's enforceable half is a text scan plus an append-only registry -- better done after the runbook has had this cycle's section appended, so the registry cites a stable tail."
+    },
+    {
+      "lane": "lane5",
+      "id": "lane5-232842-linear-anchor-symbol-binding",
+      "filed_at": "/data/home/lucasbai/dsh_output/232842/lane5/proposal.json",
+      "filed_clock": "23:37:35",
+      "single_variable": "Replace six stale line-number citations with the numbers the anchor symbols actually occupy at HEAD, and add one test file (tests/test_linear_anchor_citations.py) that binds each citation to a symbol instead of a number. One variable: the enforcement mechanism for existing prose (bounds -> symbol binding). No source code under mini_vllm/ changes, no gate behaviour changes, no new gate.",
+      "effort_minutes": 50,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Strongest test design of the eight (symbol binding, not bounds: measured 7 failed at HEAD, 0 failed after the six-line fix, and mutation A proves a pure bounds assertion stays byte-identical while the anchors rot). Deferred because half its diff is prose edits in tests/ and docs/ that restate numbers the anchors already make computable -- and because the queued '9 sites / 1 sealed by ARTIFACT_ROOTS' did not reproduce (55 sites / 6 files, ARTIFACT_ROOTS covers neither linear.py nor docs/), so its census needs one more round of agreement before it becomes a permanent test."
+    },
+    {
+      "lane": "lane6",
+      "id": "lane6-232842-per-row-temperature-top-k-column-plumbing",
+      "filed_at": "/data/home/lucasbai/dsh_output/232842/lane6/proposal.json",
+      "filed_clock": "23:38:03",
+      "single_variable": "Which seq's SamplingParams supplies the NON-FIRST row's temperature/top_k column entry. Correct build: seq[1] (its own params). Mutations: seq[0]'s entry broadcast or swapped in, or the entry zeroed/disabled. Everything else is held fixed - identical logits for both rows, identical draw count (256), one seed, one tensor shape, same code path - so the only degree of freedom that can make the two rows behave differently is the column entry's row index.",
+      "effort_minutes": 45,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Honest coverage-only proposal that corrects two of its own premises (mixed-row top_k columns do exist and an [-1,1] swap is already RED in two tests; the real gap is the column builder). Deferred because it is structurally unable to be this cycle's variable: measured 3/3 PASS at HEAD, so there is no defect to prove, and the gate path is temperature=0.0 (greedy short-circuit returns before the columns are read) -- a gate round would be bit-identical."
+    },
+    {
+      "lane": "lane7",
+      "id": "lane7-232842-record-stated-provenance",
+      "filed_at": "/data/home/lucasbai/dsh_output/232842/lane7/proposal.json",
+      "filed_clock": "23:36:14",
+      "single_variable": "The value assigned to the row's `provenance` key at scripts/record_ledger.py:502 (one expression, one variable): `\"provenance\": comparison.get(\"provenance\")` becomes `\"provenance\": stated_provenance(comparison)`, where the helper returns the comparison's dict verbatim when it is a dict, and otherwise returns `{\"kind\": \"unavailable\", \"why\": <derived from comparison kind/type>}` only when `comparison.get(\"config\")` is a dict; when config is absent the value stays None. The `config` copy at :501, the 26-key row shape, every gate/refusal rule, and the atomic append-only publish are untouched. The regression test is NOT the variable: it can pin the invariant but cannot make it true, and this lane is read-only, so it is named as a follow-up (tests/test_record_ledger_stated_provenance.py) rather than shipped.",
+      "effort_minutes": 45,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Closes the write side of the arm this series minted last cycle (A315), and the refusal-vs-record analysis is decisive (refusing would block the entire no_gate chain that produced the 3 accused rows, including the last cycle's own). Deferred by one round so it can land on top of lane2 rather than beside it: both are 'the writer must state what the reader will demand', and two write-side edits in one cycle would be two variables. Runner-up."
+    },
+    {
+      "lane": "lane8",
+      "id": "lane8-232842-fused-kv-scatter-attribution",
+      "filed_at": "/data/home/lucasbai/dsh_output/232842/lane8/proposal.json",
+      "filed_clock": "23:36:50",
+      "single_variable": "The per-step cost of scattering one token per sequence of decode K/V into 28 layers' paged KV cache (plus the dense-mirror append, which is the b8 configuration), measured with the real mini_vllm.layers.attention.store_kvcache entry point at the shipped gate geometry. Baseline = 28 per-layer store_kvcache calls; alternative = one fused index_copy_ per tensor over a stacked [28*8, 8, 128] source with layer-offset flat slots; null control = the same 28-iteration loop with the write removed. Training/eval code, thresholds, dtypes, thread count and the repo tree are untouched — this row proposes no edit, only a measurement.",
+      "effort_minutes": 25,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "The most valuable measurement of the round: the 28-layer KV scatter is 2.098 ms (store+mirror) not 5.33 ms -- that figure was a profiler window mixing a 512-row prefill store with 15 decode stores -- so the paged-store deletion that was going to buy r_b8=1.0581 actually yields perf_index 1.00698 against a 1.03 bar, and the carried free-store ceiling 1.0297 back-solves to 8.54 ms, 4.1x the measurement. Deferred because it proposes no edit (files: []) and its correct home is a measurement appendix after the arithmetic in this cycle's section, not a code change."
+    }
+  ],
+  "filed": 8,
+  "lane_count": 8,
+  "not_filed": [],
+  "late_filed": [],
+  "filed_after_decision": [],
+  "approved": "lane2-232842-contract-write-presence",
+  "approved_lane": "lane2",
+  "record": "8 个只读 worker 各写 1 份 proposal.json 到 `/data/home/lucasbai/dsh_output/232842/laneN/proposal.json`，全部在裁决之前落盘（最晚 23:40:46，裁决 23:42:19），裁决之后没有再写、也没有补写。本文件只转录 id / 单变量 / 工时 / 门禁需求 / 裁决，不改写提案正文。",
+  "note": "本轮最值钱的两份证据都在**否定自己**这一侧：lane8 把上一轮队列里那句 5.33 ms/step 拆开重测——28 层 KV scatter 的 store+mirror 实测中位数 2.098 ms（不是 5.33），5.33 是 profiler 窗口把一次 512 行 prefill 与 15 次 decode 混在一起的均值；于是「删掉 paged store 换 r_b8=1.0581」实际只能给到 perf_index 1.00698，而队列里那个 1.0297 的上限反解要 8.54 ms，是实测的 4.1 倍。lane6 同样纠正了自己队列里的两个前提：混合行的 top_k 列**存在**、`[-1,1]` 交换在两个既有测试里已经是 RED，真正的缺口在列构造器。lane5 也把「9 个锚点、1 个被 ARTIFACT_ROOTS 封住」改成实测的 55 个引用 / 6 个文件、ARTIFACT_ROOTS 既不盖 linear.py 也不盖 docs/。这三份提案本轮都被 deferred，但它们让下一轮的队列比这一轮开始时更可信。",
+  "proposals": [
+    {
+      "lane": "lane1",
+      "id": "lane1-232842-lock-busy-lease",
+      "path": "/data/home/lucasbai/dsh_output/232842/lane1/proposal.json"
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-232842-contract-write-presence",
+      "path": "/data/home/lucasbai/dsh_output/232842/lane2/proposal.json"
+    },
+    {
+      "lane": "lane3",
+      "id": "lane3-232842-lock-ttl-bullet-anchors-and-recorded-lease",
+      "path": "/data/home/lucasbai/dsh_output/232842/lane3/proposal.json"
+    },
+    {
+      "lane": "lane4",
+      "id": "lane4-232842-kv-blocks-zero-sentinel-supersedes-registry",
+      "path": "/data/home/lucasbai/dsh_output/232842/lane4/proposal.json"
+    },
+    {
+      "lane": "lane5",
+      "id": "lane5-232842-linear-anchor-symbol-binding",
+      "path": "/data/home/lucasbai/dsh_output/232842/lane5/proposal.json"
+    },
+    {
+      "lane": "lane6",
+      "id": "lane6-232842-per-row-temperature-top-k-column-plumbing",
+      "path": "/data/home/lucasbai/dsh_output/232842/lane6/proposal.json"
+    },
+    {
+      "lane": "lane7",
+      "id": "lane7-232842-record-stated-provenance",
+      "path": "/data/home/lucasbai/dsh_output/232842/lane7/proposal.json"
+    },
+    {
+      "lane": "lane8",
+      "id": "lane8-232842-fused-kv-scatter-attribution",
+      "path": "/data/home/lucasbai/dsh_output/232842/lane8/proposal.json"
+    }
+  ],
+  "verdicts": [
+    {
+      "lane": "lane1",
+      "id": "lane1-232842-lock-busy-lease",
+      "verdict": "defer",
+      "reason": "Correct and cheap (RED 4 failed / 1 passed measured; the only existing lock_busy assertion is key-by-key at tests/test_cycle_guard_start_exit.py:125-129), but it is an operator-convenience field on a refusal message: nothing false is frozen and no invariant becomes enforceable. It also adds a third payload key-set to a refusal path whose semantics (holder-decided lease) are still undocumented at docs/CYCLE_RUNBOOK.md:59-65 -- landing the payload before the bullet that explains it would leave the same documentation debt it is meant to serve. Queue #1 again next round, paired with lane3."
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-232842-contract-write-presence",
+      "verdict": "approve",
+      "reason": "Earliest enforceable point for an invariant the archive states but nobody checks at write time: the bundle's contract is typed in by _contract and dropped unvalidated into an immutable manifest, so a partial contract can only be accused afterwards (A20) on evidence that can never be repaired. The refusal lands in _freeze_preconditions, the single rules object both write callers already use, so it is write-free (snapshot()'s pre-pass raises before the refresh loop and before any vNNN/.tmp-* exists -- the RED shows the refresh path otherwise overwriting an immutable v001/dashboard.html). Measured non-breaking: 11/11 frozen bundles and 11/11 accepted rows already state all four keys, and _contract is total at HEAD, so the clause refuses nothing historical. This cycle's own publish is the integration test."
+    },
+    {
+      "lane": "lane3",
+      "id": "lane3-232842-lock-ttl-bullet-anchors-and-recorded-lease",
+      "verdict": "defer",
+      "reason": "Good append (measured: 5 of 6 numeric anchors in the :59-65 bullet now point at unrelated code, and the bullet's 'only touch the lock dir' claim is itself wrong since heartbeat touches LOCK and OWNER). Deferred only because lane1's payload change is the natural predecessor: the corrected bullet should document the lease payload and the holder-decided TTL in one append rather than two. Also needs the §7.356.F.4 self-correction recorded (that mapping was wrong in 3 of 4 pairs while cycle_guard.py was unchanged)."
+    },
+    {
+      "lane": "lane4",
+      "id": "lane4-232842-kv-blocks-zero-sentinel-supersedes-registry",
+      "verdict": "defer",
+      "reason": "The executable registry is the right shape (RED 3 fail / 2 pass naming exactly 7 stale loci, GREEN 5 pass, and both mutation receipts land), and it honestly reports that the queued '724 citations' reproduces under no counting method. Deferred because 4 of the 5 code arms are pass-to-pass at HEAD by the author's own admission, so the landing's enforceable half is a text scan plus an append-only registry -- better done after the runbook has had this cycle's section appended, so the registry cites a stable tail."
+    },
+    {
+      "lane": "lane5",
+      "id": "lane5-232842-linear-anchor-symbol-binding",
+      "verdict": "defer",
+      "reason": "Strongest test design of the eight (symbol binding, not bounds: measured 7 failed at HEAD, 0 failed after the six-line fix, and mutation A proves a pure bounds assertion stays byte-identical while the anchors rot). Deferred because half its diff is prose edits in tests/ and docs/ that restate numbers the anchors already make computable -- and because the queued '9 sites / 1 sealed by ARTIFACT_ROOTS' did not reproduce (55 sites / 6 files, ARTIFACT_ROOTS covers neither linear.py nor docs/), so its census needs one more round of agreement before it becomes a permanent test."
+    },
+    {
+      "lane": "lane6",
+      "id": "lane6-232842-per-row-temperature-top-k-column-plumbing",
+      "verdict": "defer",
+      "reason": "Honest coverage-only proposal that corrects two of its own premises (mixed-row top_k columns do exist and an [-1,1] swap is already RED in two tests; the real gap is the column builder). Deferred because it is structurally unable to be this cycle's variable: measured 3/3 PASS at HEAD, so there is no defect to prove, and the gate path is temperature=0.0 (greedy short-circuit returns before the columns are read) -- a gate round would be bit-identical."
+    },
+    {
+      "lane": "lane7",
+      "id": "lane7-232842-record-stated-provenance",
+      "verdict": "defer",
+      "reason": "Closes the write side of the arm this series minted last cycle (A315), and the refusal-vs-record analysis is decisive (refusing would block the entire no_gate chain that produced the 3 accused rows, including the last cycle's own). Deferred by one round so it can land on top of lane2 rather than beside it: both are 'the writer must state what the reader will demand', and two write-side edits in one cycle would be two variables. Runner-up."
+    },
+    {
+      "lane": "lane8",
+      "id": "lane8-232842-fused-kv-scatter-attribution",
+      "verdict": "defer",
+      "reason": "The most valuable measurement of the round: the 28-layer KV scatter is 2.098 ms (store+mirror) not 5.33 ms -- that figure was a profiler window mixing a 512-row prefill store with 15 decode stores -- so the paged-store deletion that was going to buy r_b8=1.0581 actually yields perf_index 1.00698 against a 1.03 bar, and the carried free-store ceiling 1.0297 back-solves to 8.54 ms, 4.1x the measurement. Deferred because it proposes no edit (files: []) and its correct home is a measurement appendix after the arithmetic in this cycle's section, not a code change."
+    }
+  ]
+}

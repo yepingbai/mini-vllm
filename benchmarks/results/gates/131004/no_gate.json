@@ -1,0 +1,86 @@
+{
+ "approved_proposal": "verification",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; every commit since (dashboard/ledger/docs only) leaves the engine binary unchanged.",
+ "b8_tok_s": 82.34,
+ "base_sha": "0ce5579",
+ "branch": "bench-dev-improved-131004-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_ROUND_ORDER.md",
+  "benchmarks/results/gates/131004/round_order.py",
+  "benchmarks/results/gates/131004/round_order.json",
+  "benchmarks/results/gates/131004/pass_effect.py",
+  "benchmarks/results/gates/131004/pass_effect.json",
+  "benchmarks/results/gates/131004/pytest.json",
+  "benchmarks/results/gates/131004/no_gate.json",
+  "benchmarks/ledger/131004.json",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "cycle": "131004",
+ "decision": "rejected",
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Artifacts: round_order.py/.json (round-level: position means, pass shift, within-pass drift, last-round-is-min rate) and pass_effect.py/.json (cell-level: signed pass steps, variance share, within-pass CV counterfactual). Read-only: no benchmark run, run_gate never started, no threshold or measurement rule changed. The pass step is already documented in pass_windows() as the ~2% second-server advantage; this cycle measures that it persists for the whole pass (so 4 rounds = 2 blocks) and that removing it does not fix the CV false-reject rate. Reading for the vote: any SE computed as if rounds were independent is ~sqrt(2) too small. No code change; main untouched; branch kept.",
+ "one_variable": "none built. A read-only decomposition of the four-round structure -- how many independent samples --rounds 4 actually buys.",
+ "passed": false,
+ "perf_index": 1.0,
+ "reason": "No candidate: all measured levers are shut and 5 proposals still await a human vote. The cycle answered the accounting question the CV work kept bumping into: are the 4 rounds 4 independent observations? They are not. On the 11 same-code A/A draws, after removing each draw's own 4-round centre, rounds 3-4 (candidate-first pass) sit 1.65% below rounds 1-2 (t = -4.72); the effect is -2.67% on decode_b8, -0.97% on b1 and -1.31% on prefill. It does not decay inside a pass (r2-r1 = +0.19%, t = 0.46), so it is a level shift, not warm-up, and the 4 rounds carry 2 independent blocks. The signed per-cell steps (tok_s baseline +1.21%, candidate -0.42%) differ by -1.63%, matching the round-level -1.65% to 0.02%. But the pass step is only 11-22% of within-cell variance (median share 0.113), and the counterfactual 'compute CV within pass' makes things worse -- breach cells 59 -> 76, breach draws 25 -> 29 -- so that fix is closed too, the fifth independent confirmation of ANALYSIS_CV_MECHANISM.",
+ "round_order": {
+  "aa_n": 11,
+  "all_n": 69,
+  "all_pass_shift_pct": -1.051,
+  "all_pass_shift_t": -3.69,
+  "breach_cells_all_vs_within_pass": [
+   59,
+   76
+  ],
+  "breach_draws_all_vs_within_pass": [
+   25,
+   29
+  ],
+  "doc": "docs/ANALYSIS_ROUND_ORDER.md",
+  "last_round_is_min_rate": 0.455,
+  "pass_share_of_variance": {
+   "mean": 0.214,
+   "median": 0.1131,
+   "share_over_0.5": 0.151
+  },
+  "pass_shift_pct": -1.647,
+  "pass_shift_t": -4.72,
+  "path": "benchmarks/results/gates/131004/pass_effect.json",
+  "per_case_pass_shift_pct": {
+   "decode_b1": -0.966,
+   "decode_b8": -2.667,
+   "prefill_512": -1.311
+  },
+  "position_mean_pct": [
+   0.766,
+   0.88,
+   -0.952,
+   -0.694
+  ],
+  "script": "benchmarks/results/gates/131004/round_order.py",
+  "signed_step_pct": {
+   "primary_tok_s/baseline": 1.206,
+   "primary_tok_s/candidate": -0.418
+  },
+  "within_pass_pooled_pct": 0.186,
+  "within_pass_pooled_t": 0.46
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/131004/pytest.json",
+  "baseline": 1295,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-131004-agent1 with the ledger row and regenerated derived artifacts in place; no test file touched.",
+  "passed": 1295,
+  "raw": "1295 passed, 1 warning in 48.6s"
+ },
+ "timed_path_proof": "git status --porcelain shows only docs/ANALYSIS_ROUND_ORDER.md, benchmarks/results/gates/131004/ and the regenerated derived artifacts. Nothing under mini_vllm/ or benchmarks/golden/ is touched and run_gate was never started, so the cases, floors, --max-cv, accuracy set and perf_index formula are all unchanged.",
+ "timed_path_untouched": true
+}

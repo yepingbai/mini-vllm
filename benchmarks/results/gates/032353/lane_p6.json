@@ -1,0 +1,26 @@
+{
+ "id": "032353-p6",
+ "agent": "r6-032353",
+ "lane": "bench-methodology/ledger",
+ "hypothesis": "scripts/prelease_publish.py documents --check as 'verify only, write nothing' (module docstring, argparse help, tests/test_prelease_check.py), but the git-write block at :1827 is guarded only by `if args.commit:` and never by `not args.check`. Every other write step (dry-run, in-memory registry, trend, dashboard, run-tree stamp at :1653) got the args.check guard; the commit/push block did not. So `--check --commit [--push]` silently performs the irreversible publication it claims merely to preview: git add -A benchmarks, git commit, and with --push `git push origin prerelease`, then exits 0 -- and the summary already prints 'commit: 已提交'.",
+ "single_variable": "Add a `not args.check` guard (or a 3-line up-front refusal when args.check and (args.commit or args.push)) to the commit/push block at :1827, leaving argv parsing and every other step untouched.",
+ "files": [
+  "scripts/prelease_publish.py:1827",
+  "scripts/prelease_publish.py:1815",
+  "scripts/prelease_publish.py:1841",
+  "scripts/prelease_publish.py:1843",
+  "scripts/prelease_publish.py:1846"
+ ],
+ "expected_effect": "A read-only preflight can no longer create or push a commit; the contradiction becomes a legible non-zero refusal before any git write. Zero perf change.",
+ "perf_index_max": 1.0,
+ "below_bar": true,
+ "ceiling_basis": "CLI semantics fix only: no benchmark path, index exactly 1.0.",
+ "measurements": [
+  "grep -n 'args.check' => :1653, :1671, :1698, :1722, :1728, :1817 only; the :1827 block and its git add/commit/push have no check guard",
+  "in-memory probe with fake git: argv ['--check','--commit','--push','--quiet'] => exit 0 and write calls ['add','commit','push']",
+  "control: ['--check'] alone reaches 'commit: 未提交' and records no writes (what tests/test_prelease_check.py pins)"
+ ],
+ "risk": "Low: the guard only refuses a flag combination nobody documents as supported; plain --commit/--push keep byte-identical behaviour.",
+ "test_plan": "One test file reusing the existing monkeypatch fake-git harness: refuse --check --commit and --check --commit --push with no add/commit/push recorded, control --check still 0 and --commit still publishes.",
+ "transcribed": true
+}

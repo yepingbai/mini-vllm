@@ -1,0 +1,108 @@
+{
+  "run_id": "021359",
+  "cycle": "021359",
+  "branch": "bench-dev-improved-021359-agent1",
+  "base_sha": "29ff92c9",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "approved_proposal": "p-021359-lane-h",
+  "one_variable": "发布器的写端顺序：从「build→写两个注册表文件→只报 invariant」改成「build→比对 `tests/test_gate_registry.py` 的 `MEASURED_UNSTABLE` pin→不一致就 exit 1 且不写→一致才写」。派生口径与测试完全一致（`structural_g4 is False`，按 registry 顺序），literal 用 `ast` 静态读（import 测试会执行拉 torch 的模块级代码），读不到即拒绝。不改任何计时路径、阈值、门禁配置：`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py` 一行未改，所以没有变量被测量，perf_index 保持 no_gate 哨兵 1.0。",
+  "main_touched": false,
+  "failure_reasons": [],
+  "proposals": {
+    "approved": "p-021359-lane-h",
+    "filed": [
+      "p-021359-lane-a",
+      "p-021359-lane-b",
+      "p-021359-lane-c",
+      "p-021359-lane-d",
+      "p-021359-lane-e",
+      "p-021359-lane-f",
+      "p-021359-lane-g",
+      "p-021359-lane-h"
+    ],
+    "record": "benchmarks/results/gates/021359/proposals_decision.json"
+  },
+  "filed": [
+    "p-021359-lane-a",
+    "p-021359-lane-b",
+    "p-021359-lane-c",
+    "p-021359-lane-d",
+    "p-021359-lane-e",
+    "p-021359-lane-f",
+    "p-021359-lane-g",
+    "p-021359-lane-h"
+  ],
+  "lane_count": 8,
+  "record": "benchmarks/results/gates/021359/proposals_decision.json",
+  "not_approved": 7,
+  "lanes": [
+    {
+      "id": "p-021359-lane-a",
+      "role": "scheduling/batching",
+      "verdict": "closed",
+      "finding": "没有可构造变量；整条 lane 全删 5.62 ms 也只 1.0202，手写 b8 decode attention 上限 1.0091，host 侧上限 1.0044，调度策略 1.0001"
+    },
+    {
+      "id": "p-021359-lane-b",
+      "role": "attention/KV",
+      "verdict": "closed",
+      "finding": "最好 case 是已上线的 b8 密排镜像 1.0901 ⇒ index 1.0278（去掉 prefill 罚项 1.0292）；b1 attention+SDPA+KV ≤2.6%；`_cache_view` 2100/2100 = 0 ms；prefill 的 block_tables 是 None"
+    },
+    {
+      "id": "p-021359-lane-c",
+      "role": "linear/GEMM",
+      "verdict": "closed",
+      "finding": "b1 body 1.7616 GB @ 48.8 vs 58.2 GB/s ⇒ 3.39 ms ⇒ 1.0184；b8 linear 129.6 GFLOP/s = M=8 平台 93%；panel 宽度最好 1.0229–1.0257（cap 1.026）"
+    },
+    {
+      "id": "p-021359-lane-d",
+      "role": "memory/allocation",
+      "verdict": "below bar",
+      "finding": "唯一可构造变量是把 `slot_mapping.to(long)` 提出 28 层循环 ⇒ 1.0014，落在 A/A 空带内，不能记成移动；整条 lane 乐观天花板 1.0020"
+    },
+    {
+      "id": "p-021359-lane-e",
+      "role": "tokenizer/sampling",
+      "verdict": "closed",
+      "finding": "greedy 路径只有 4 次 host 读；整条 lane 删掉 ⇒ 1.0036"
+    },
+    {
+      "id": "p-021359-lane-f",
+      "role": "benchmark methodology",
+      "verdict": "deferred",
+      "finding": "A/A 包络 population 缺陷：111224 同 sha/干净树/rounds=4 的 1.0316442 在 envelope.max 1.0290214 之外，而 all_inside_frozen_bounds=true（n=4）。真实但 population 规则未定，且提案给的 n=18 与我复扫的 19 不符，故不动已发布标定产物"
+    },
+    {
+      "id": "p-021359-lane-g",
+      "role": "correctness/tests",
+      "verdict": "rejected",
+      "finding": "CLOSED_DOORS 证据列 containment arm 的前提被 `docs/CLOSED_DOORS.md:6` 自己的解析规则推翻：`110009.json` 是 `ledger/110009.json`（6712 B，确实含 `_cache_view`/0.0082/0.0177），其负控只有错解路径才成立；`A118` 也已被 README arm 占用"
+    },
+    {
+      "id": "p-021359-lane-h",
+      "role": "release engineering",
+      "verdict": "approved",
+      "finding": "发布器在写 `GATE_REGISTRY.md`/`gate_registry.json` 前从不比对 `tests/test_gate_registry.py` 的 `MEASURED_UNSTABLE` pin（191509 模式）。改为 build→比对→拒绝(exit 1，可粘贴 tuple)→才写；`ast` 静态读 literal，读不到即拒绝，`null` 不触发"
+    }
+  ],
+  "approved": {
+    "id": "p-021359-lane-h",
+    "note": "只批准 H：把一个已经存在、且已经在 191509 发生过的事故模式挡在写之前，而不是当轮的 perf 变量（本轮没有任何 perf 变量够 1.03：最好可构造 1.0229–1.0257，最高 lane 天花板 1.0292）。落地为 `scripts/prelease_publish.py`（两个 helper + 写前比对，+0.28 s（实测：多一次 build_registry 0.281 s，pin 比对本身 2.35 ms；`--check` 下 0 s），`--check` 下 0 s）、`tests/test_prelease_unstable_pin_preflight.py`（17 pins，含驱动 `main()` 的行为负控与源码顺序 pin；mutation 后两者同时红）、`docs/CYCLE_RUNBOOK.md` §7.386、`docs/CLOSED_DOORS.md` 的 `lane_summary.attention_kv.b1_correction` 精确字段名。脚本与 tests/docs 都在 TIMED 集合之外，timed_path_untouched 为真。",
+    "landed": {
+      "files": [
+        "scripts/prelease_publish.py",
+        "tests/test_prelease_unstable_pin_preflight.py",
+        "docs/CYCLE_RUNBOOK.md",
+        "docs/CLOSED_DOORS.md"
+      ]
+    }
+  },
+  "deferred_findings": [
+    "Lane F（A/A 包络 population）：归档里有同 sha、干净树、rounds=4 的 111224 = 1.0316442212805603，在 `aa_calibration/summary.json` 的 envelope.max 1.0290213670611388 之外，而 `post_freeze_same_sha.all_inside_frozen_bounds` 是手抄 4 个 draw 上的 true。下一步不是改数，而是先定 population 规则（去重键、rounds=2/3/4 是否可池、clean/dirty 如何标记）并让测试自己派生 n——我这一轮按它的规则复扫得到 20 行/去重 19 个，与提案的 18 不符，差 1 就足以让「改数」变成另一处假陈述。",
+    "Lane G（证据列 containment arm）：方向对（CLOSED_DOORS 的证据列应当被重新派生而不是被相信），但必须先按 `docs/CLOSED_DOORS.md:6` 的解析规则实现（`115006`→gates，其余 `NNNNNN`→`benchmarks/ledger/`），否则 arm 会对不存在的输入报 PASS；编号也不能用 A118（README arm 已占）。"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "cycle": "223016",
+  "run_id": "223016",
+  "kind": "no_gate",
+  "reason": "no perf claim: one read-only reader arm (a ledger row must cite a gate artifact filed under its own round), timed path untouched",
+  "decision": "rejected",
+  "perf_index": null,
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_artifact_names_the_rows_own_round.py",
+    "benchmarks/results/gates/223016/proposals.json",
+    "benchmarks/results/gates/223016/proposals_decision.json",
+    "benchmarks/results/gates/223016/no_gate.json",
+    "benchmarks/results/gates/223016/pytest.json",
+    "benchmarks/ledger/223016.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "passed": 3712,
+    "failed": 0,
+    "artifact": "benchmarks/results/gates/223016/pytest.json"
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

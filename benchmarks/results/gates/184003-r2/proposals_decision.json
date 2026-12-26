@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "184003-r2",
+  "id": "perf-trend-row-parseability",
+  "note": "w1 独批：PERF_TREND 970 行里 832 个 1.000 是默认值，只要 88 行有三格数字且全部算术自洽"
+ },
+ "filed": [
+  "perf-trend-row-parseability",
+  "perf-trend-row-parseability-w2",
+  "perf-trend-row-parseability-w3",
+  "perf-trend-row-parseability-w4",
+  "perf-trend-row-parseability-w5",
+  "perf-trend-row-parseability-w6",
+  "perf-trend-row-parseability-w7",
+  "perf-trend-row-parseability-w8"
+ ],
+ "record": "benchmarks/results/gates/184003-r2/proposals.json",
+ "refuted": [
+  "perf-trend-row-parseability-w2",
+  "perf-trend-row-parseability-w3",
+  "perf-trend-row-parseability-w4",
+  "perf-trend-row-parseability-w5",
+  "perf-trend-row-parseability-w6",
+  "perf-trend-row-parseability-w7",
+  "perf-trend-row-parseability-w8"
+ ]
+}

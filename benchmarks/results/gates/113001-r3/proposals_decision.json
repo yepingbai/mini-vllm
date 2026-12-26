@@ -1,0 +1,40 @@
+{
+ "approved": {
+  "cycle": "113001-r3",
+  "id": "conftest-path-anchors",
+  "note": "prelease_publish 的 9 个路径常量在 import 期算好，改 RESULTS 不 redirect FIG_DIR；conftest 的 autouse 只挡 GATES 一根"
+ },
+ "cycle": "113001-r3",
+ "filed": 8,
+ "record": "benchmarks/results/gates/113001-r3/proposals.json",
+ "refuted": [
+  {
+   "id": "conftest-path-anchors-w2",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "conftest-path-anchors-w3",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "conftest-path-anchors-w4",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "conftest-path-anchors-w5",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "conftest-path-anchors-w6",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "conftest-path-anchors-w7",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "conftest-path-anchors-w8",
+   "why": "folded into the approved w1 lane"
+  }
+ ]
+}

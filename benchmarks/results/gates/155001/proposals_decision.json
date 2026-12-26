@@ -1,0 +1,38 @@
+{
+ "run_id": "155001",
+ "cycle": "155001",
+ "branch": "bench-dev-improved-155001-agent1",
+ "base_sha": "5c899ef",
+ "lane_count": 1,
+ "filed": [
+  "155001-sample-count"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "155001-sample-count",
+  "kind": "release-safety",
+  "single_variable": "whether the pass count each row publishes in samples -- the number every consumer reads as how many draws back the row's median, and the number the gate's own --min-samples floor was set against -- is the number of primary_tok_s_values it actually keeps; 88 rows, 528 vectors, 528 counts compared, 0 drift; 9 tests covering a count of three and of eight, a count the vector does not support, a side without a vector, a vector without a count, an empty vector flagged rather than skipped, a one-sample vector, a row without metrics and two rows counted once each, no measurement",
+  "why": "samples is the row's only statement of how large the draw behind its median was, and nothing recomputed it: A76 compares each vector's length with the design and skips a row that records no design, A11 replays an accepted row's index, and A77/A78 recompute the two scalars. A block advertising samples=8 over a vector of six would be read as an eight-pass draw by every consumer while the evidence for it holds six -- and when the design is absent A76 never sees the vector at all.",
+  "tl_approval": "approved as the cycle's single construction; the count that substantiates every row's sample size had no reader that counted.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_sample_count.py"
+   ],
+   "commit": "ef8f8bce5267efb3290ee2b003c4e0286031fcdf",
+   "tests_added": 9,
+   "predicate": "for both sides of every case, the recorded samples must equal len(primary_tok_s_values); a side that keeps no vector is skipped, and an empty vector is a count with nothing under it and is flagged",
+   "archive": "88 rows with a sample vector, 528 vectors counted, 528 counts, 0 drift"
+  }
+ },
+ "carried": {
+  "one-direction": "the arm proves the advertised count equals the stored length; it cannot prove the stored samples are the passes the gate ran (A69 traces kept values into raw.json for the rows that have one).",
+  "design-independence": "A79 needs no config.reps/rounds, so it still judges a row that records no design -- the case A76 skips.",
+  "immutable": "a disagreement is a WARN: the row cannot be repaired and the archive must not turn red."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

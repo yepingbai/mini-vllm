@@ -1,0 +1,37 @@
+{
+ "run_id": "073615",
+ "cycle": "073615",
+ "proposals": [
+  {
+   "id": "073615-p1",
+   "lane": "readonly-verifier",
+   "title": "a gate round must measure the base it branched from",
+   "why": "gate.json.base_sha and comparison.baseline.sha were never put side by side, and neither side's commits were opened; 34 rounds / 132 commits measured, all agree and all open",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_measures_the_base_it_branched_from.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "073615-p2",
+   "lane": "perf",
+   "title": "widen the fused attention tile to 64 keys",
+   "why": "prefill_512 is the weakest case; a wider tile cuts passes over K",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "073615-p3",
+   "lane": "bench",
+   "title": "carry the per-repetition first-token series in raw.json",
+   "why": "ttft spread is judged but its samples are not archived per repetition",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

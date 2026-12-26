@@ -1,0 +1,102 @@
+{
+ "run_id": "044611",
+ "cycle": "044611",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-044611-agent1",
+ "base_sha": "c9111a4daff8a0db7d39dbb5a0c0a62f774038c4",
+ "decided_at": "04:55:37",
+ "decided_at_note": "CORRECTED. 初稿写 04:56:30——那是凭手敲的时间，对不上任何可观测时钟。这里改成该文件落盘时的真实 mtime 04:55:37（本字段的原始记录时间）。同时必须写明：它比 B1 提交 04:55:09 晚 28 s，所以这份裁决**不是**先于代码的预登记，而是「批准唯一变量 + 实现中写测试才发现 `committed_provenance` 的 `[]` 洞、把范围就地扩到同一变量」的事后记录——条件第 6、9 条只有在补丁与测试跑完之后才写得出来（第 9 条直接写 '53 passed at construction time'）。不为了使先后好看而改时间戳：先后就是如此，ledger 与 §7.337.C6 照实写。",
+ "decision_record_lag_s_after_b1": 28,
+ "approved": {
+  "id": "044611-lane8-unreadable-dashboard-json",
+  "lane": "lane8",
+  "one_variable": "发布前 `prelease_publish.py --check` 里 dashboard JSON 解析的异常安全：坏掉或合法但非对象的 `benchmarks/results/dashboard/dashboard.json` 变成一条点名路径的 `<path> (unreadable: …)` `stale` 记录，而不是从 `stale_dashboard_paths` 抛出的裸 `JSONDecodeError`/`AttributeError`；成功路径（掩码、规范化、逐字节比较）不变。没有构建任何性能变量。",
+  "reason": "Queue item #0 of docs/CYCLE_RUNBOOK.md §7.336.K, and the only filed candidate that reaches a reached-and-reproduced defect, sits off the timed path (scripts/ + tests/, neither in timed_path_files, so no perf gate can be claimed and none is needed), and has a deterministic red that needs neither a publish run nor a subprocess. The failure is not cosmetic: scripts/prelease_publish.py:221 parsed the committed dashboard.json through _masked_json with no try, so --check (main step 4, :1310) died inside stale_dashboard_paths; the traceback names no file and stale_derived_paths (:350-357) never reaches the registry/trend checks behind it, so one bad dashboard.json reports 'the check crashed' instead of the other real staleness. Lane8's independent count is 12 json.loads sites, 8 inside try, 4 outside (221/225/692/776) and only 221 reachable from a corrupt file — the earlier note that 692 sits inside 847-851 is wrong, it is called from render_stamped:806 after that try, and 776 is protected by render_stamped:832's except rather than by its own. Writing the test surfaced a second hole the proposal did not name: committed_provenance :246 did json.loads(...).get('git'), so legal-but-non-object JSON ([] / \"x\") raised AttributeError, which no ValueError handler catches; wrapping only _masked_json would still have aborted --check.",
+  "approval_conditions": [
+   "Scope is exactly scripts/prelease_publish.py plus the new tests/test_prelease_masked_json_corrupt.py. No edit to benchmarks/, no edit to any threshold, report aggregation, golden data, dashboard renderer, ledger or check_evidence arm.",
+   "Success path stays byte-identical: same generated_at drop, same git normalisation, same mask_volatile + sort_keys canonicalisation. For readable artifacts _masked_json must return exactly what it returned before.",
+   "The parse must not be swallowed: raise a dedicated MaskedJsonError(ValueError) whose message carries the decoder's reason, so `from scripts import prelease_publish as pp` callers and any existing `except ValueError` keep working, and the operator can tell 'bad JSON' from 'stale bytes'.",
+   "Legal JSON that is not an object must be covered too. `[]` passes json.loads and then dies at data.pop (TypeError/AttributeError), so isinstance(data, dict) is part of the same variable, not a separate change.",
+   "--check must name the file and keep checking: the caller catches (OSError, MaskedJsonError), appends `<rel> (unreadable: <reason>)` to the same `stale` list and `continue`s, so stale_derived_paths still runs the registry and trend checks and the pre-existing STALE + exit 1 path (:1373-1388) still delivers the refusal.",
+   "committed_provenance's non-object hole (:246) is in scope because the approved test proves `[]` otherwise still aborts --check; a non-object record means 'no provenance to mask' (return the empty triple) and must NOT be turned into an error, and a non-dict `git` value gets the same treatment. The file itself is still reported stale by the caller.",
+   "No publish run and no subprocess in the tests: import the module (tests/ already does this at tests/test_prelease_proposal_binding.py:15), feed blobs to _masked_json directly, and drive stale_dashboard_paths with monkeypatched DASHBOARD / run / tempfile so the temp render is a fixture.",
+   "The red must be pinned in both shapes: invalid bytes (`{`) and parseable non-object (`[]`), each asserted to be reported as unreadable while a second, genuinely stale non-JSON dashboard file is still reported in the same call.",
+   "Adjacent prelease tests must stay green (proposal_binding, refusal_before_commit, publish_commit_scope, version_gate) plus the new file, 53 passed total at construction time."
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "04:52:49",
+  "lane2": "04:49:59",
+  "lane3": "04:50:00",
+  "lane4": "04:49:38",
+  "lane5": "04:51:13",
+  "lane6": "04:51:13",
+  "lane7": "04:51:33",
+  "lane8": "04:50:50"
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1_clock": "04:55:09",
+ "verdicts": [
+  {
+   "id": "044611-lane1-preempt-stale-resident-ref",
+   "verdict": "rejected",
+   "reason": "Lane1 did reproduce a real state gap — Scheduler.preempt (:166-171) only touches the target queue while _requeue_unaccounted (:159) and abort (:38-48) clean both, so the same Sequence ends up resident in running and waiting at once (inline repro: waiting == [0, 0], then a decode step of [0, 0], kv_cache_usage 0.25 for one 6-token request) and the two existing tests only assert the waiting side (tests/test_scheduler.py:300, tests/test_benchmarks.py:453). But the same two-line repair (plus the `not seq.block_table` decode guard at :111) is already archived as deferred 103200 (.orchestrator/deferred/103200/prefill-sched.patch:102-110, TL ruling .orchestrator/tl/103200.json), so approving it would be re-litigating a deferred capacity-contract decision mid-cycle, and the fix is on the timed path (mini_vllm/engine/) with no perf lane open. REJECT as this round's variable; queue the gate-free half instead (a strict-xfail test that pins 'preempt removes the old resident reference', which fails today and flips with 103200)."
+  },
+  {
+   "id": "044611-lane2-gather-cached-silent-truncation",
+   "verdict": "deferred",
+   "reason": "Correctly diagnosed and correctly deferred: _gather_cached (attention.py:184) guards only the all-empty block table (:190) and then clamps with [:length] (:191), so a partially short table returns FEWER than `length` KV rows silently; lane2 reproduced it in memory (2 blocks, length 100 -> torch.Size([64,8,128]); a full batch==1 decode returns (1,16,128) logits with no exception) and showed the B>1 path does not even use the helper (attention.py:342-346 has its own gather). The guard is real but the invariant is currently guaranteed upstream (block_manager.py:198 ceil formula, may_append :203, model_runner.py:539), so this is a missing assertion, not a live corruption — and the assertion lands in mini_vllm/layers/, i.e. the timed path, per-layer decode hot loop, with no perf lane open. Also corrects two prior notes: B>1 decode must be covered, and a standalone test would be red until the guard lands. Queue as a same-commit guard + test in a future gate slot."
+  },
+  {
+   "id": "044611-lane3-panel-key-shape",
+   "verdict": "deferred",
+   "reason": "Good audit, no construction: the symbol is linear.py:32 _panel_plan with the cache key at :91 = (weight.data_ptr(), bias is None), so the key really is not shape-complete — but the claimed M=1 vs M=8 collision is false (the plan never reads the row count; rows arrive at :97-101, and lane3 measured M=1/8/1 all bit-identical with one cache entry), and the LM head never passes a cache (embed_head.py:72). The real defect is a same-storage narrowed view (weight.data.set_ on the same data_ptr returns (1,4096) instead of (1,1024)), which is already pinned by tests/test_linear_panel_plan_cache.py:161 xfail(strict=True) — a test that will flip when the key gains shape. Key fix is in mini_vllm/layers/ = timed path, no perf lane open. Two numbers to carry forward: divide() is linear.py:12 bare assert with 4 construction-time call sites and 0 with a panel cache, and the '19 call sites / 3 with cache' note is a count of _linear( in tests/, not of divide()."
+  },
+  {
+   "id": "044611-lane4-thread-width-gate-adjudication",
+   "verdict": "deferred",
+   "reason": "Read-only adjudication, no variable moved, and it is right to withhold it: prefill_threads (platform.py:62) is not the gate's 8 — model_runner.py:714-718 widens the prefill pool to min(24, logical, physical*3//2) = 24 on this 16c/32t host, MINI_VLLM_PREFILL_THREADS is honoured only on the wide branch (:104) with no 24 ceiling (:107), and neither run_gate.py nor bench_gate.py sets or records the variable, so an outer-shell value silently enters the gate unaudited (bench_gate.py:351-356 has no such key). Thread width is a perf variable and needs a perf slot; the route is NOT closed either — PERF_TREND.md:326 (004224) measured perf_index 1.0672 with prefill_512 1139 -> 910 ms and lost only on CV (decode_b8 ttft_cv 0.118, baseline CV 0.090) and decode_b1 0.960. Keeps the num_kvcache_blocks=0 REJECT alive with the mechanism: 0 is not 'disable cache', it shares the <= 0 auto-derive branch at model_runner.py:233-252, so pinning it pins nothing while the gate pins 256 (bench_gate.py:227). The gate-free half — recording MINI_VLLM_PREFILL_THREADS in the bench_gate config block — is queued."
+  },
+  {
+   "id": "044611-lane5-sampler-vocab-hole",
+   "verdict": "deferred",
+   "reason": "The hole is reachable and lane5 proved it end to end, not by inference: all five sampling paths bound themselves by logits width (argmax sampler.py:146, mixed-batch argmax :207, multinomial :204, top-k :17, top-p :71), `grep vocab_size mini_vllm/layers/` is empty, model_runner.py:753 -> scheduler.py:200 -> sequence.py:107-110 pass the id through with no range check, and on the real tokenizer id_to_token(151700) is None with decode([151700]) == '' — so a hole id yields a silently shorter answer. But the fix (mask logits[:, bound:] before :144-146, plus the degenerate-row fallback at :186 which would resurrect the tail at 1.0/probs.size(-1)) is in mini_vllm/layers/sampler.py = timed path with no perf lane open, and Sampler has no __init__/vocab parameter, so it first needs an injection point. Queue as mask + bound injection + strict-xfail test in a gate slot."
+  },
+  {
+   "id": "044611-lane6-run-gate-index-two-aggregations-audit",
+   "verdict": "rejected",
+   "reason": "Honest empty, and the audit is right: there is no second aggregation. run_gate.py:418 and :701 are the same cube root of the three case ratios in the same order, the difference is only the layer being aggregated (pooled over all ABBA samples vs one round's paired sets), comparison.json's perf_index is written at :779 from the same dict that is printed at :782 (so persisted == displayed by construction), and the per-round median is not a competing estimator but a separate AND-ed rule (decide() :421 min_perf_index vs :435-447 median <= 1.0). Two existing tests pin that design (tests/test_gate_min_samples.py:139, tests/test_gate_rounds_consistency_enforced.py:108), so 'fixing' it would be a threshold change by another name. REJECT; the one real report gap (terminal summary shows only the pooled index, never the round median that also decides) is queued as a reporting-completeness item, not a fix."
+  },
+  {
+   "id": "044611-lane7-docstring-callsite-census",
+   "verdict": "deferred",
+   "reason": "The filed proposal's variable is the module docstring of tests/test_linear_panel_plan_cache.py (:29-31), which claims '0 of the 15 test call sites of _linear pass a cache today'. Lane7 is right that both numbers are stale -- there are 18 call sites and 3 of them pass a cache, all three in that same file -- and right that the sentence contradicts the module's own stated purpose ('so the cached branch stops being dead code under test'). Deferred, not approved, for one reason: the sentence sits in the same paragraph as the cache-key-plus-strict-xfail work already queued as this round's #2 (linear.py:91 key shape), so it should be edited once, in that commit, with the call-site census re-derived at the same time; approving it alone buys a one-sentence diff now and a second edit of the same lines later. The lane's own G5 residue (the queue #7 question it was also asked) is recorded as REJECT-no-op: the write side is record_ledger.py:460 `bool(args.tl_signoff) if accepted else False`, so the value range cannot contain None or str; 1166/1166 ledger rows carry gates.G5_review as a bool, and 1060/1060 no_gate.json artifacts have no 'gates' object at all, so a reader-side 'present and bool' rule can never fire; check_evidence.py never reads the field. The only non-empty reader-side rule, tl_signoff->proposal_id binding, would raise 4 ERRORS on immutable history rows (033005/082254/091641/172002) and needs a grandfather list, so it stays deferred behind that table. Verified only what the proposal quoted: 18 call sites and 3 cache call sites are the lane's count, re-read here from tests/ but not re-measured as a census."
+  }
+ ],
+ "census": {
+  "proposals_filed": 8,
+  "proposals_not_filed": 0,
+  "proposals_late_filed": 0,
+  "approved": 1,
+  "deferred": 5,
+  "rejected": 2,
+  "honest_empty": 1,
+  "source_lines_changed": {
+   "added": 145,
+   "removed": 5
+  },
+  "files_changed": 2,
+  "tests_added": 5,
+  "tests_passing": 14,
+  "adjacent_prelease_tests_passing": 53,
+  "timed_path_files_touched": 0,
+  "golden_or_threshold_touched": 0,
+  "cost_measured": false,
+  "pre_release_parses_rechecked": {
+   "total": 12,
+   "unguarded": 4,
+   "reachable_from_corrupt_file": 1
+  }
+ }
+}

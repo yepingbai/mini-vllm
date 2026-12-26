@@ -1,0 +1,225 @@
+{
+ "id": "153245-c4",
+ "lane": 4,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "At batch 1 the linear layer may call a GEMM shape that issues >=50% wasted arithmetic (M padded to 2/8/16, or a bmm whose 8 batch rows duplicate one real row), and reclaiming that padding would shorten the decode_b1 step enough for cbrt(step/(step-saved)) to reach 1.0927 on b1 alone.",
+ "single_variable": "The row extent the linear GEMM actually issues at batch 1: arithmetic issued (bmm batch x M x K x N) versus arithmetic needed (1 x K x N per weight). Measured, not changed; no file was edited.",
+ "files": [
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/embed_head.py"
+ ],
+ "expected_effect": "0.0 ms/step, index 1.0000: at batch 1 the decode path already issues exactly the needed 2*1*K*N FLOPs per weight (595,984,384 MACs = 1.192 GFLOP per step, issued/needed = 1.000), because the bmm batch dimension is a split of the OUTPUT columns (8 panels of N/8, 4 for the 622 MB head), not a duplication of the activation row. The M=2 padded fallback exists only for biased / non-2-D / non-contiguous / out_features%8!=0 weights and is provably not executed for Qwen3-0.6B (0 F.linear calls in 15 decode steps, 113 bmm calls/step). There is no arithmetic to reclaim, so the only b1-only lever the profile exposes is bandwidth (linear stream at 54.5 GB/s vs 61.5 GB/s pure read = 4.93 ms), which is index 1.0282, and the LM head's 11.89 ms, whose removal would still only be index 1.0741 - both under the 1.0927 bar.",
+ "risk": "None: no code change is proposed, so numerics, token-identical fp32 greedy output, thread policy and the three gate cases are untouched. The measurement itself is read-only (engine built exactly as benchmarks/bench_gate.py:219-230, prefix cache off) and writes only under /data/home/lucasbai/dsh_output/l4-153245/; scripts/run_gate.py was not run.",
+ "test_plan": "No patch, so no new test. The two shipped pins already cover this exact branch and pass on HEAD: `python -m pytest -q tests/test_linear_single_row_fallthrough.py tests/test_linear_panel_dispatch_pin.py tests/test_linear_layout.py tests/test_lm_head_last_token.py` -> 26 passed in 3.64s. test_linear_single_row_fallthrough.py:1-19 states the M=2 branch is reachable only for biased models; test_linear_panel_dispatch_pin.py:1-22 pins _BMM_PANELS=8 / 4 / 64M by literal and proves which branch each 0.6B shape takes. The falsifier for this lane is the F.linear row census (below), which needs no repo change and reports 0 padded calls on the b1 path.",
+ "ceiling_estimate": "Realisable arithmetic saving: 0.000 ms -> index cbrt(61.63/(61.63-0.000)) = 1.0000. b1-only ceilings that do not require touching numerics: (a) every linear GEMV to pure-read 61.5 GB/s (2.384 GB -> 38.77 ms instead of 43.70 ms) saves 4.93 ms -> 1.0282; (b) the 622 MB LM head for free saves 11.89 ms -> 1.0741; (c) the whole step at pure-read speed (38.77 ms) -> 1.1671, but that is a BLAS/kernel-level change outside one file and outside this lane. The bar needs a 14.40 ms (23.4%) cut of the 61.63 ms b1 step, and the largest single component (bmm 78.7% of self CPU) is already within 89% of the measured pure-read bandwidth roof.",
+ "measurements": {
+  "commands": [
+   "python /data/home/lucasbai/dsh_output/l4-153245/profile_b1.py        # torch.profiler CPU self-time + bmm shapes, 15 decode steps",
+   "python /data/home/lucasbai/dsh_output/l4-153245/profile_b1_quiet.py  # lower-overhead repeat, op shares",
+   "python /data/home/lucasbai/dsh_output/l4-153245/waste_b1.py          # per-shape M=1 / M=2 / GEMV timing + pure read + 6 step reps",
+   "python /data/home/lucasbai/dsh_output/l4-153245/insitu_b1.py         # in-situ linear wall time + F.linear row census",
+   "python -m pytest -q tests/test_linear_single_row_fallthrough.py tests/test_linear_panel_dispatch_pin.py tests/test_linear_layout.py tests/test_lm_head_last_token.py"
+  ],
+  "engine_config": "identical to benchmarks/bench_gate.py:219-230 (device cpu, dtype float32, max_model_len 2048, max_num_seqs 16, max_num_batched_tokens 2048, kvcache_block_size 32, num_kvcache_blocks 256, enforce_eager True, enable_prefix_caching False), torch 2.15.0+cpu, OMP/MKL/OPENBLAS_NUM_THREADS=8, torch.set_num_threads(8)",
+  "case": {
+   "decode_b1_prompt_tokens": 128,
+   "max_tokens": 16,
+   "engine_steps_per_case": 16,
+   "breakdown": "1 prefill step (128 tokens) + 15 decode steps; the '46 steps' in the brief is 3 reps x 15 decode + 1, and the profile aggregates 15 decode steps",
+   "prefill_step_ms": [
+    447.6,
+    479.0,
+    483.6
+   ],
+   "case_wall_s": [
+    1.44,
+    1.53,
+    1.74,
+    1.79,
+    1.96
+   ]
+  },
+  "decode_step_wall_ms": {
+   "per_run_medians": [
+    60.4,
+    60.4,
+    61.6,
+    64.6,
+    66.3,
+    70.4,
+    73.6,
+    73.8,
+    80.7,
+    82.6,
+    84.5,
+    87.7,
+    94.1
+   ],
+   "representative_ms": 61.63,
+   "archival_gate_cross_check": "benchmarks/make_dashboard.py:850 quotes decode_b1 15.94 tok/s = 62.7 ms/token; my quiet medians 60.4-61.6 ms are 1-4% faster, the noisy ones 1.3-1.5x slower from neighbours (loadavg 6.5-10.6 on the shared 32-logical-CPU host, cpu.max unthrottled)",
+   "case_wall_s_range": "1.44-1.96 s (1 prefill + 15 decode steps)"
+  },
+  "op_profile": {
+   "profiler_cpu_ms_per_step_quiet": 76.42,
+   "unprofiled_same_process_ms": 80.71,
+   "profiler_cpu_ms_per_step_shapes_run": 87.6,
+   "per_step_self_cpu_ms": {
+    "aten::bmm": 60.11,
+    "aten::_scaled_dot_product_flash_attention_for_cpu": 3.12,
+    "aten::mul": 1.14,
+    "aten::index_copy_": 0.92,
+    "aten::as_strided": 0.89,
+    "aten::add": 0.74,
+    "aten::div_": 0.69,
+    "aten::pow": 0.66,
+    "aten::sum": 0.63,
+    "aten::slice": 0.55,
+    "aten::transpose": 0.55,
+    "aten::_to_copy": 0.55,
+    "aten::mean": 0.39,
+    "aten::silu": 0.35,
+    "aten::scaled_dot_product_attention": 0.29,
+    "everything_else_aten_python": 2.71
+   },
+   "bmm_share_pct": 78.66,
+   "shapes_run_bmm_share_pct": 72.74,
+   "note": "profiler inflates absolute times (76.4-87.6 ms/step vs 60.4-70.4 unprofiled); shares are the usable part. bmm 78.7%, SDPA 4.1%, RMSNorm elementwise (mul+div+pow+sum+mean) 4.1%, KV store index_copy 1.2%"
+  },
+  "bmm_shapes_at_batch1": [
+   {
+    "call": "torch.bmm",
+    "shapes": "[[8,1,1024],[8,1024,512]]",
+    "calls_per_step": 28,
+    "out_features": 4096,
+    "panel_split": "8 x 512"
+   },
+   {
+    "call": "torch.bmm",
+    "shapes": "[[8,1,1024],[8,1024,768]]",
+    "calls_per_step": 28,
+    "out_features": 6144,
+    "panel_split": "8 x 768"
+   },
+   {
+    "call": "torch.bmm",
+    "shapes": "[[8,1,3072],[8,3072,128]]",
+    "calls_per_step": 28,
+    "out_features": 1024,
+    "panel_split": "8 x 128"
+   },
+   {
+    "call": "torch.bmm",
+    "shapes": "[[8,1,2048],[8,2048,128]]",
+    "calls_per_step": 28,
+    "out_features": 1024,
+    "panel_split": "8 x 128"
+   },
+   {
+    "call": "torch.bmm",
+    "shapes": "[[4,1,1024],[4,1024,37984]]",
+    "calls_per_step": 1,
+    "out_features": 151936,
+    "panel_split": "4 x 37984"
+   }
+  ],
+  "bandwidth": {
+   "weights_streamed_per_step_gb": 2.384,
+   "weights_streamed_derivation": "28 layers x (4096x1024 + 6144x1024 + 1024x3072 + 1024x2048) + 151936x1024 = 595,984,384 params x 4 B; the tied embedding table contributes one row (4 KB), not a full pass",
+   "gbs_at_step_level": 38.7,
+   "gbs_over_linear_portion": 54.5,
+   "pure_read_gbs_measured_today": 59.5,
+   "pure_read_gbs_hard_fact": 61.5,
+   "bandwidth_floor_ms": 38.77,
+   "step_over_floor_ratio": 1.59,
+   "linear_over_pure_read_ratio": 0.89,
+   "verdict": "compute/launch bound, not bandwidth saturated at the step level: 61.63 ms vs 38.77 ms floor, and 43.70 ms of that is the linear stream whose own rate (54.5 GB/s) is already 89% of pure read. There is no bandwidth lever left in the GEMMs (+4.93 ms at best, index 1.0282); the 17.9 ms above the linear time is SDPA/RMSNorm/KV-store/python, not linear."
+  },
+  "arithmetic": {
+   "flops_needed_per_step": 1191968768,
+   "madds_needed_per_step": 595984384,
+   "madds_issued_per_step": 595984384,
+   "issued_over_needed": 1.0,
+   "bmm_rows_real_vs_issued": "bmm batch 8 (head 4) but each batch entry computes a DISJOINT slice of output columns; no row is duplicated, so M=1 is not padded and no arithmetic is wasted",
+   "measured_gflops": 27.3,
+   "waste_ms": 0.0,
+   "counterfactual_if_M2_padding_were_used": "linear.py:121-125 would feed [2, in] to F.linear: measured on the same weights 22.46 ms/step panel vs 50.36 ms/step padded (head alone 12.86 vs 23.96 ms), i.e. +27.9 ms/step, index 0.60 - the code is already on the correct side of that trap"
+  },
+  "branch_census": {
+   "probe": "wrapped torch.nn.functional.linear and torch.bmm during the real b1 case",
+   "prefill_step_rows_fed_to_F_linear": {
+    "128": 112
+   },
+   "decode_steps_F_linear_rows": {},
+   "decode_F_linear_calls": 0,
+   "decode_bmm_calls_per_step": 113,
+   "reading": "prefill (rows=128 > _BMM_PANELS) falls through to plain F.linear 112 times, which proves the probe is live; decode feeds F.linear zero times, so the panel bmm path handles 100% of the 113 linear calls and the M=2 padding branch at linear.py:121-125 is dead on this model (bias=None, 2-D, contiguous, out_features % 8 == 0 for all five weights)"
+  },
+  "index_math": {
+   "formula": "index = cbrt(step/(step-saved)) when only b1 moves",
+   "step_ms_used": 61.63,
+   "required_saved_ms": 14.4,
+   "required_saved_pct": 23.4,
+   "note": "1 - 1/1.0927 = 8.5% is the linear shortcut; with the stated cube-root index a one-case win needs -23.4% time",
+   "index_for_zero_waste": 1.0,
+   "index_for_linear_at_pure_read": 1.0282,
+   "index_for_free_lm_head": 1.0741,
+   "index_for_whole_step_at_pure_read": 1.1671
+  },
+  "per_shape_microbench_ms_25iters_L3_warm": [
+   {
+    "name": "qkv",
+    "panel_M1": 0.096,
+    "padded_M2": 0.217,
+    "plain_gemv_M1": 1.036,
+    "weight_mb": 16.8
+   },
+   {
+    "name": "gate_up",
+    "panel_M1": 0.111,
+    "padded_M2": 0.451,
+    "plain_gemv_M1": 1.931,
+    "weight_mb": 25.2
+   },
+   {
+    "name": "down",
+    "panel_M1": 0.073,
+    "padded_M2": 0.15,
+    "plain_gemv_M1": 0.431,
+    "weight_mb": 12.6
+   },
+   {
+    "name": "o_proj",
+    "panel_M1": 0.063,
+    "padded_M2": 0.125,
+    "plain_gemv_M1": 0.189,
+    "weight_mb": 8.4
+   },
+   {
+    "name": "lm_head",
+    "panel_M1": 12.855,
+    "padded_M2": 23.96,
+    "plain_gemv_M1": 39.165,
+    "weight_mb": 622.3
+   }
+  ]
+ },
+ "evidence": [
+  "mini_vllm/layers/linear.py:38 _BMM_PANELS = 8 (decode panel count)",
+  "mini_vllm/layers/linear.py:46-47 _LARGE_WEIGHT_ELEMS = 64_000_000 / _BMM_PANELS_LARGE = 4 (the 622 MB head uses 4 panels)",
+  "mini_vllm/layers/linear.py:59-65 _panel_plan: weight.view(n_panels, out/n_panels, in).transpose(1,2) - a view that splits OUTPUT columns, no copy, no duplicated rows",
+  "mini_vllm/layers/linear.py:99 branch taken for 0 < x.size(0) <= 8, i.e. batch 1 decode",
+  "mini_vllm/layers/linear.py:116 out = torch.bmm(x.expand(n_panels,-1,-1), weight_panels): the expand is batch direction over DISJOINT column panels, so MACs = M*K*N exactly",
+  "mini_vllm/layers/linear.py:119-120 transpose(0,1).reshape(rows, out_features) then out[:rows] keeps column order, values unchanged",
+  "mini_vllm/layers/linear.py:121-125 the M=2 padding fallback (x.expand(2,-1)) - only reached when _panel_plan returns None (bias / non-2-D / non-contiguous / out%8!=0); measured 0 calls on the b1 path",
+  "mini_vllm/layers/linear.py:126-127 plain F.linear fall-through for rows>8 (prefill) - measured 112 calls at rows=128 in the prefill step",
+  "mini_vllm/layers/embed_head.py:72 logits = _linear(x, self.weight) - the LM head shares the same panel path (no bias); it is the 4-panel [4,1,1024]x[4,1024,37984] call",
+  "mini_vllm/models/qwen3.py:75-85 attention forward feeds qkv_proj/o_proj with the [1,1024] hidden state and :105-107 MLP feeds gate_up_proj/down_proj, all bias-free 2-D contiguous weights",
+  "benchmarks/bench_gate.py:219-230 the timed engine configuration replicated here; benchmarks/bench_gate.py:234-238 decode_b1 = 128-token prompt, max_tokens 16",
+  "benchmarks/make_dashboard.py:850 decode_b1 15.94 tok/s = 62.7 ms/token, the archive figure my quiet medians (60.4-61.6 ms) reproduce",
+  "tests/test_linear_single_row_fallthrough.py:1-19 documents/pins that the M=2 branch is reachable only for biased weights and that nothing in the suite reaches it for the gate model",
+  "tests/test_linear_panel_dispatch_pin.py:1-22 pins _BMM_PANELS=8, _BMM_PANELS_LARGE=4, _LARGE_WEIGHT_ELEMS=64M by literal and proves which branch each 0.6B shape takes (26 tests pass on HEAD)"
+ ],
+ "patch_sketch": "None. No file is edited: the hypothesis is falsified by measurement (issued arithmetic == needed arithmetic, 0 F.linear calls on the b1 decode path, 113 panel bmm calls/step), so any patch here would be a no-op or a numerics change. Scratch probes live only in /data/home/lucasbai/dsh_output/l4-153245/ (profile_b1.py, profile_b1_quiet.py, waste_b1.py, insitu_b1.py).",
+ "red_first": "Not applicable (no code change). The falsification actually run: (1) F.linear row census during the real b1 case returns {} for the 15 decode steps and {128: 112} for the prefill step - the probe is live and the padding branch is dead; (2) the five bmm shapes multiply back to exactly the five out_features (8x512=4096, 8x768=6144, 8x128=1024 at K=3072, 8x128=1024 at K=2048, 4x37984=151936), so issued MACs 595,984,384 == needed 595,984,384; (3) missing that, a red test would be to force _panel_plan to return None and assert the step slows by ~2x - measured 22.46 -> 50.36 ms/step, which is the cost the current code already avoids.",
+ "transcribed": false
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "181440",
+  "created_at": "2026-12-02T18:21:21+0800",
+  "branch": "bench-dev-improved-181440-agent1",
+  "proposal_id": "t174321",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:t174321",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "tooling landing off the timed path: run_gate.py split an odd --rounds with (rounds+1)//2, giving the baseline-first pass the extra round; since the second server started is ~2% faster and the candidate is the second server in that pass, the leftover bias landed on the candidate (~+0.67% at --rounds 3), the direction that can pass a failing gate. floor division is byte-identical at --rounds 4 and conservative for odd runs. no gate burned, perf_index 1.0",
+  "notes": "base 2090df6; construction 898b0fd cherry-picked to prerelease as d22c237; red-first 5 failed/1 passed on base, 6 passed patched; suite 1180 -> 1186; T0 18:14:40 T+6 18:20:40 commit 18:17:30",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/181440/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

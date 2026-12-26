@@ -1,0 +1,39 @@
+{
+  "run_id": "172419",
+  "cycle": "172419",
+  "branch": "bench-dev-improved-172419-agent1",
+  "filed_at": "2026-12-22T17:26:20+08:00",
+  "proposals": [
+    {
+      "id": "172419-p1",
+      "lane": "correctness",
+      "title": "A ledger row's run_id and cycle must be the same round",
+      "why": "the round is named twice on every row and the two copies are read by different readers; nothing compared them",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_row_names_its_round_the_same_way_twice.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "172419-p2",
+      "lane": "performance",
+      "title": "Batch the expert dispatch in the MLP for short prompts",
+      "why": "fewer python calls per token",
+      "files": [
+        "mini_vllm/layers/mlp.py"
+      ],
+      "timed_path_touched": true
+    },
+    {
+      "id": "172419-p3",
+      "lane": "correctness",
+      "title": "Refuse a runbook heading that repeats a number",
+      "why": "two sections under one number order the log wrongly",
+      "files": [
+        "scripts/check_release_state.py"
+      ],
+      "timed_path_touched": false
+    }
+  ]
+}

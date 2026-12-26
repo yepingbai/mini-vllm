@@ -1,0 +1,96 @@
+{
+ "approved_proposal": "verification",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file.",
+ "b8_tok_s": 82.34,
+ "base_sha": "3bf1de8",
+ "branch": "bench-dev-improved-144009-agent1",
+ "changed_files": [
+  "docs/BALLOT_GATE.md",
+  "docs/PROPOSAL_CV_DECOMPOSITION.md",
+  "benchmarks/results/gates/144009/draws_cost.py",
+  "benchmarks/results/gates/144009/draws_cost.json",
+  "benchmarks/results/gates/144009/pytest.json",
+  "benchmarks/results/gates/144009/no_gate.json",
+  "benchmarks/ledger/144009.json",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "cycle": "144009",
+ "decision": "rejected",
+ "draws_cost": {
+  "doc": "docs/BALLOT_GATE.md",
+  "script": "benchmarks/results/gates/144009/draws_cost.py",
+  "true_2pct_bar1020": {
+   "m1": [
+    0.5,
+    4.4,
+    14.7
+   ],
+   "m4": [
+    0.5,
+    17.6,
+    58.7
+   ]
+  },
+  "true_2pct_bar1030": {
+   "m1": [
+    0.238,
+    9.23,
+    30.8
+   ],
+   "m4": [
+    0.077,
+    113.86,
+    379.5
+   ]
+  },
+  "true_3pct_bar1020": {
+   "m1": [
+    0.762,
+    2.89,
+    9.6
+   ],
+   "m4": [
+    0.923,
+    9.54,
+    31.8
+   ]
+  },
+  "true_3pct_bar1030": {
+   "m1": [
+    0.5,
+    4.4,
+    14.7
+   ],
+   "m4": [
+    0.5,
+    17.6,
+    58.7
+   ]
+  },
+  "verdict": "expected time to landing is monotone increasing in m at every (bar, effect) cell tested, so independent draws buy precision rather than speed; the m>=4 route is dominated"
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Read-only wrt the engine and the gate: arithmetic over measured sigma and CV clear rates; --max-cv, bar, run_gate.py, the golden cases and the accuracy set are untouched and run_gate never started. Model caveat: CV refusal is treated as independent across draws at the measured rate, and the pooled statistic as a mean of the m draw statistics. The five DRAFT proposals are untouched in status and still await a human vote. main untouched; branch kept.",
+ "one_variable": "cost of m independent draws once --max-cv refusals are counted as spent time rather than as a single multiplied rate -- arithmetic over measured sigma and clear rates, no engine or gate change.",
+ "passed": false,
+ "perf_index": 1.0,
+ "reason": "No candidate to gate; this cycle filled the last missing column of the pending vote, the cost of m independent draws. DECISION_PACKET_GATE counted the CV clear rate once when pricing m; because --max-cv is a hard failure a refused draw is 200 s spent, so expected draws = m/c and expected time = 200*m/(c*p_m). With sigma 1.405% and c 0.4545, adding draws NEVER shortens time to a landing: for a true +3% candidate at bar 1.030 the expectation goes 4.40 draws/14.7 min at m=1 to 17.60/58.7 at m=4; at bar 1.020 from 2.89/9.6 to 9.54/31.8; and for a true +2% candidate against bar 1.030 it actively gets worse (pass probability 0.238 -> 0.077) because a sharper estimate only confirms the shortfall, while against bar 1.020 p stays exactly 0.5 at every m. So more draws buy precision, not power per unit time, which means PROPOSAL_GATE_CALIBRATION's 'm>=4 + bar 1.013' is the dominated option and the only levers that shorten time are the bar (paying false accepts) or the CV refusal rate (paying the known 1.0316 false accept). Also recorded in the ballot and as an evidence note in PROPOSAL_CV_DECOMPOSITION.md, whose status remains DRAFT. No threshold, gate code, golden case, measurement rule or proposal status changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/144009/pytest.json",
+  "baseline": 1295,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-144009-agent1 with the ledger row and regenerated derived artifacts in place; no test file touched.",
+  "passed": 1295,
+  "raw": "1295 passed, 1 warning"
+ },
+ "timed_path_proof": "git status --porcelain shows only docs/BALLOT_GATE.md, docs/PROPOSAL_CV_DECOMPOSITION.md, benchmarks/results/gates/144009/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/ or scripts/run_gate.py is touched and run_gate was never started; both docs are DRAFT/状态文件 and the proposal's DRAFT status is unchanged.",
+ "timed_path_untouched": true
+}

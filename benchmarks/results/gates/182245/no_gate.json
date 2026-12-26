@@ -1,0 +1,125 @@
+{
+  "cycle": "182245",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-182245-agent1",
+  "base_sha": "d7e91f9",
+  "approved_proposal": "r180159 (release / ledger lane, filed in 180159, top of the carry queue): `check_release_state.load()` normalised only `JSONDecodeError`/`OSError`, so a document that is valid UTF-8 JSON but not an object ([] , [1], \"x\", 3, null, true) was returned verbatim and the first .get() at a caller raised an uncaught AttributeError -- :102 for a ledger row, :169 for dashboard.json, :176 for a bundle manifest. `check_release_state` is the go/no-go signal before a push, and in that state it exited 1 with zero bytes of its documented JSON report: the verdict the caller came for was replaced by a traceback. Fix: `return data if isinstance(data, dict) else {}`.",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable in the release verifier's input contract: what a readable-but-wrong-shaped file means. Before, four of the six shapes JSON can produce were passed through and the verifier crashed; after, they are normalised to the same empty mapping a parse error already produced, so each one becomes a reported problem and the report is still printed. The shape checks, the checks list, the exit-code rule, the canonical re-derivation and every consumer of a well-formed file are untouched.",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_release_state_load_shape.py",
+    "benchmarks/results/gates/182245/no_gate.json",
+    "benchmarks/results/gates/182245/pytest.json",
+    "benchmarks/ledger/182245.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commit 2bd004d (cherry-picked to prerelease as 43d77ab) touches two files: scripts/check_release_state.py (+20/-2: the docstring stating why shape is normalised, and the two-line return) and the new tests/test_release_state_load_shape.py.",
+    "check_release_state.py is a post-hoc verifier of the ledger archive: it is run after a publish, reads files, prints JSON and exits. Nothing in the engine, the benchmark harness or the gate imports it -- `grep -rn check_release_state mini_vllm/ benchmarks/ scripts/` finds only its own module and the cycle tooling's invocation.",
+    "`git diff d7e91f9 HEAD -- benchmarks/golden/ benchmarks/bench_gate.py scripts/run_gate.py mini_vllm/` is empty: no golden input, no engine file, no gate geometry, no threshold and no measurement convention was touched.",
+    "full suite on 43d77ab: 1191 passed, 1 warning in 43.28s -- the base's 1186 plus the five new cases; the release/ledger test files stay green (55 passed across check_release_state, ledger_integrity and gate_registry)."
+  ],
+  "reason": "A tooling/correctness landing off the timed path, so the 1.03 bar is not in play and no gate was burned. The defect is a verifier that loses its verdict on exactly the input it exists to judge: every caller of load() calls .get() on the result, so a non-object document turned the release gate into an unhandled crash, and the crash landed before the report was printed. The failure mode is the worst one for a safety check -- CI sees exit 1 and a traceback, which reads as 'the verifier is broken' rather than 'the archive is corrupt', so the natural response is to rerun or skip it instead of investigating the archive. Normalising the shape keeps the verifier's contract: bad input is a named entry in problems, and the report is printed either way. It also removes an inconsistency the archive already paid for: ledger_integrity.py calls a list-shaped row a corruption, and the two tools now agree about the same file. perf_index is exactly 1.0 because nothing on the timed path changed.",
+  "correctness_evidence": {
+    "bite": "five cases pin both sides. load('[]') -- and '[1]', '\"x\"', '3', 'null', 'true' -- must return {}, while a real mapping must pass through unchanged (positive control, so the fix cannot be 'return {} always'). Then three end-to-end cases put a list-shaped file at each reachable call site -- a ledger row, dashboard.json, a bundle manifest -- and require the script to exit 1 with a parseable ok:false report whose problems list is non-empty and whose stderr has no traceback.",
+    "red_first": "`python3 -m pytest tests/test_release_state_load_shape.py -q` with scripts/check_release_state.py reverted to d7e91f9 (git stash push -- scripts/check_release_state.py): 4 failed, 1 passed -- the direct-shape case fails on the returned list, and each end-to-end case fails with the real symptom ('check_release_state printed no report at all' with `AttributeError: 'list' object has no attribute 'get'` on stderr); the mapping positive control passes on both trees. With the patch: 5 passed.",
+    "positive_control": "on this checkout's real archive the verifier still reports ok:true with problems:[] -- the normalisation is a no-op for well-formed inputs -- and the release/ledger test files stay green (55 passed across test_release_state.py, test_release_state_load_shape.py, test_ledger_integrity.py, test_gate_registry.py).",
+    "adjacent_regression": "full suite on the patched prerelease tree: 1191 passed, 1 warning in 43.28s."
+  },
+  "rule7_note": "T0 18:22:45, T+6 = 18:28:45. The construction commit 2bd004d was made at 18:24:04 = T+1:19, inside the box, and cherry-picked to prerelease as 43d77ab immediately after; the red run (4 failed / 1 passed) and the quick affected-file suite (55 passed) preceded the commit. No gate existed to start, so the T+7 gate-start target does not apply. The approved variable is the carried r180159 from the 180159 queue, re-derived in-repo rather than trusted: the first version of the test drove the script through subprocess without capturing stderr, so the assertion message could not distinguish 'crash' from 'silent exit 1' until stderr was captured and asserted free of 'Traceback'. This round also retired lane a (nine consecutive nulls) and opened lane n over the engine request lifecycle it used to shadow; n's first proposal (n182653) found a real wedging defect, which supports the re-scoping rather than a fresh retirement. Eight lanes filed between 18:25 and 18:29, all after the construction commit: six produced landable findings (c182703, k182845, l182245, m182245, n182653, r182516) plus one tooling finding (t182245) and one scheduler finding (s182905) recorded as post-decision deferrals. No nulls this round -- the first time in several cycles that every lane produced a candidate.",
+  "proposals": [
+    {
+      "id": "r180159",
+      "lane": "release / ledger (carried from 180159, re-verified this cycle)",
+      "verdict": "ACCEPTED and landed",
+      "gist": "load() normalised syntax but not shape, so a valid-JSON non-object file crashed the verifier at the first .get() and the go/no-go report was never printed. Fix: return data if isinstance(data, dict) else {}.",
+      "red_count": 4
+    },
+    {
+      "id": "r182516",
+      "lane": "release / ledger",
+      "verdict": "rejected this cycle, queued",
+      "gist": "version_snapshot.py:461-468 update_index() re-parses versions/index.json inline and normalises only JSONDecodeError, so a list-shaped index hits previous.items() and raises AttributeError -- while the module's own guarded _load_index() (:98-109) is dead code. The bundle directory is created and renamed before update_index runs, so the crash strands a frozen vNNN with no catalogue entry, prelease_publish aborts, --check stays green (dry-run skips update_index), and it never self-heals. Fix: call _load_index().",
+      "red_count": 2
+    },
+    {
+      "id": "n182653",
+      "lane": "engine request lifecycle (new lane)",
+      "verdict": "rejected this cycle, queued",
+      "gist": "a step-time failure inside LLMEngine.generate leaves the admitted sequence in the waiting queue, so the engine is permanently wedged: the next generate() dies at llm_engine.py:216 with KeyError on the stale sequence. Probed: waiting=1 after the raise, then call2 raises KeyError 0.",
+      "red_count": 2
+    },
+    {
+      "id": "k182845",
+      "lane": "kernel / sampler",
+      "verdict": "rejected this cycle, queued",
+      "gist": "sampler.py:165 builds the degenerate-row fallback's support from torch.isfinite(scaled), so a +inf logit is treated as a mask instead of the row's unique argmax: a legal repetition_penalty < 1 boost that overflows fp32 gets probability zero while every other token gets mass -- the boost is inverted into an exclusion, and the existing test only asserts membership in range(VOCAB).",
+      "red_count": 2
+    },
+    {
+      "id": "m182245",
+      "lane": "memory / KV cache",
+      "verdict": "rejected this cycle, queued",
+      "gist": "model_runner.py:206 and its duplicate at :222 split num_key_value_heads with `// world_size` and no divisibility guard, so a TP size wider than the KV heads yields 0 heads: _kv_block_bytes() returns 0 and the code either raises ZeroDivisionError when dividing the budget or silently allocates a zero-element KV cache that every attention layer receives (block guards >= 1 pass vacuously). TP>1 only, so it is latent on this host.",
+      "red_count": 3
+    },
+    {
+      "id": "c182703",
+      "lane": "client surface",
+      "verdict": "rejected this cycle, queued",
+      "gist": "create_app and --default-max-tokens admit 0 or negative, so the server starts, /health says ok, and every client that omits max_tokens gets 400 'max_tokens must be >= 1' blaming a field it never sent. Adjacent to queued c161020 (--default-max-tokens semantics) but distinct: this is validation at construction, not behaviour of the value.",
+      "red_count": 2
+    },
+    {
+      "id": "l182245",
+      "lane": "loader / config",
+      "verdict": "rejected this cycle, queued",
+      "gist": "models/__init__.py:14 maps MistralForCausalLM onto the dense Llama/Qwen3 implementation, which never reads config.sliding_window (no match for 'sliding' anywhere in mini_vllm/), so every real Mistral checkpoint (sliding_window 4096 by default) loads at exit 0 and returns silently wrong tokens past the window. Fix: fail closed in Qwen3ForCausalLM.__init__.",
+      "red_count": 2
+    },
+    {
+      "id": "t182245",
+      "lane": "tooling / suite hygiene",
+      "verdict": "rejected this cycle, queued",
+      "gist": "the four committed-artifact staleness guards (test_live_cycles.py:203, test_live_dashboard.py:282, test_chain_label.py:52 and :67) call pytest.skip for artifacts git tracks, so the branch is reachable only by deleting the very file the guard protects: the regression exits 0 and the guard is not even counted. Fix: pytest.fail.",
+      "red_count": 2
+    },
+    {
+      "id": "s182905",
+      "lane": "scheduler",
+      "verdict": "rejected this cycle, queued with a policy question attached",
+      "gist": "the decode pass gates on max_num_seqs only, so a step carries up to max_num_seqs tokens regardless of max_num_batched_tokens (probe: 6-token decode step against a 2-token budget), and nothing validates the two knobs against each other, so max_num_batched_tokens < max_num_seqs is legal while the documented per-step cap is exceeded every step. Tension to resolve before landing: s181440 recorded the same asymmetry as intended upstream parity for the prefill-only budget, so this needs a decision, not just a one-line cap.",
+      "red_count": 2
+    }
+  ],
+  "deferred_findings": [
+    "r182516 (2 red, filed this cycle): version_snapshot.py:461-468 update_index() re-parses versions/index.json inline and normalises only JSONDecodeError, so a valid-JSON non-object reaches previous.items() and raises AttributeError; the module's own guarded _load_index() (:98-109, isinstance(data, dict)) is dead code -- the writer kept a drifted copy of the reader. snapshot() creates and renames every pending vNNN bundle (:514-523) before calling update_index (:525-526), so the crash leaves a frozen version directory with no catalogue entry and prelease_publish.py:515 aborts the publish; index.json is never rewritten so every later cycle crashes identically, and --check stays green because both of its paths are dry-run and dry-run skips update_index. Fix: previous = _load_index(versions_dir). This is the same defect class as the landing this cycle, one module over.",
+    "n182653 (2 red, filed this cycle, new lane): a step-time exception in LLMEngine.generate aborts the call but leaves the admitted sequence in the waiting queue, so the engine is permanently wedged -- the next generate() dies at llm_engine.py:216 with KeyError on the stale sequence (probed: waiting=1 after the raise, then call2 raises KeyError 0). An offline engine that cannot recover from one bad request has to be reconstructed by the caller.",
+    "k182845 (2 red, filed this cycle): sampler.py:165 -- the degenerate-row fallback's support = torch.isfinite(scaled) classifies +inf as a mask rather than the row's unique argmax, so a legal repetition_penalty < 1 boost that overflows fp32 is excluded while every other token gets mass: the boost becomes a ban, and the observed draws never include the boosted id (30 seeds). test_inf_row_returns_a_real_token only asserts membership in range(VOCAB). Fix: give a row containing +inf a point mass over its +inf entries, keeping -inf/NaN as masks.",
+    "m182245 (3 red, filed this cycle): model_runner.py:206 and the duplicate at :222 compute the KV shard heads with bare `// world_size` and nothing validates divisibility (config.py only bounds TP to [1,8]), so num_key_value_heads < world_size yields 0 heads: _kv_block_bytes() returns 0, the budget division raises ZeroDivisionError, and torch.empty happily allocates a zero-numel cache that the >= 1 block guards pass vacuously. TP>1 only, hence latent on this host; fix is one _kv_shard_heads() helper used by both sites.",
+    "c182703 (2 red, filed this cycle): api_server.py:224/170 and cli.py:58-63 accept --default-max-tokens <= 0, so create_app succeeds, /health reports ok, and any request omitting max_tokens gets 400 'max_tokens must be >= 1' (sampling_params.py:143-144) naming a field the client never sent. Adjacent to queued c161020, not a duplicate: this is validation at construction.",
+    "l182245 (2 red, filed this cycle): models/__init__.py:14 routes MistralForCausalLM to the dense implementation, and `grep -rn sliding mini_vllm/` finds nothing -- Attention has no window parameter -- so a real Mistral checkpoint silently ignores its sliding window and returns wrong tokens beyond it with no warning. Fix: fail closed in Qwen3ForCausalLM.__init__ rather than pretending to support it.",
+    "t182245 (2 red, filed this cycle, tooling): test_live_cycles.py:203, test_live_dashboard.py:282 and test_chain_label.py:52/:67 skip when a committed artifact is missing, but git ls-files shows those artifacts are tracked, so the skip is reachable only by deleting the file the guard protects: the regression path exits 0 and pytest does not even count the guard. Fix: pytest.fail. This is the same 'guard that cannot fail' family as the two landings before it.",
+    "s182905 (2 red, filed this cycle): scheduler.py:109 admits decode sequences on max_num_seqs alone, so a step can carry max_num_seqs tokens against a max_num_batched_tokens budget that is smaller, and nothing validates the two knobs against each other (config.py only lifts the budget to one KV block). Probe: a 6-token decode step with a 2-token budget. Policy question before landing: s181440 recorded the same asymmetry as documented upstream parity (the budget governs prefill), so either the README claim or the scheduler has to change -- this needs a TL decision rather than a silent one-line cap, because capping decode at the token budget changes batching behaviour on real workloads.",
+    "a-lane retirement stands and lane n replaces it: n produced a landable defect on its first round (n182653), which confirms the old a-lane scope was the exhausted part, not the engine lifecycle. No lane filed a null this round.",
+    "t171158 second finding (still recorded, still not landed: fixing it rewrites the committed gate_registry.json / GATE_REGISTRY.md bytes, i.e. more than one variable): record_ledger.reproducibility() (:99-151) validates every present metrics item's CVs but never requires the three gate cases, so a one-case metrics block earns G4=true and gate_registry publishes it as measured_clean.",
+    "m165440 remains REJECTED (debunked twice; do not resurrect without a scheduler-order reproducer). a165253 stays deferred at zero delta.",
+    "Tooling hazard, still standing: a stale /tmp/mini_vllm shadows imports for `python3 /tmp/*.py`; every lane that probed this cycle pinned sys.path.",
+    "carried queue unchanged, in rank order: t180159 (3 red, check_evidence.py:169-170 rebases an absolute gate_artifact against the checker's own ROOT instead of the archive, so an absolute citation falls outside and a forged perf_index 9.99 behind it exits 0; fix: keep the tail after the last /benchmarks/), l180159 (3 red, config.py:69 overwrites a caller-supplied hf_config in __post_init__; fix `if self.hf_config is None:`), l181440+k181502 (2+3 red, ONE root: llm_engine.py:43-44 sets config.eos = tokenizer.eos_token_id unvalidated -- generation_config.json is never read -- so eos=None silently overruns to max_tokens and any min_tokens>0 request raises TypeError in prepare_bans:634 after KV was charged; resolve from generation_config when in-vocab, fall back to the tokenizer, refuse when neither), c181440 (2 red, llm_engine.py:145-173 fans a bare str prompt out over its characters, serving N one-character requests), r181440 (3 red, record_ledger.py:416 uses --run-id as a path component with no shape check: absolute ids write to /tmp, 'sub/nested' and '../escaped' write outside the ledger dir where no reader sees them, and '' writes benchmarks/ledger/.json which hard-fails every later reader), t181440 (2 red, make_report.py:88 load_raw_dir() swallows truncated raw/*.jsonl lines and main() publishes RESULTS.md with exit 0), m181923 (2 red, platform.py:82 prefill_threads ignores the affinity mask; same item as m160003-r2, land this one first), c175020 (3 red, /v1/detokenize does not bound client ids: [-1] is a 500, [len(tok)] a silent 200 with ''), l175014 (3 red, llm_engine filters kwargs against Config's fields so a misspelled knob is dropped), r175021 (2 red, --check --no-dashboard never runs stale_derived_paths), t175004 (4 red, A10 skips an unreadable ledger row and defers to a module it never imports), s175013/s165423 (3 red, Sequence.__getstate__ omits seq_id/status), r173157 (3 red, record_ledger.py:349 awards G0 for any non-empty --tl-approval; fix startswith('APPROVED:') + non-empty id), t173148 (3 red, prelease_publish --check never re-derives versions/index.json), r171146 (3 red, prelease_publish only pushes inside --commit and inside the else of `if not changed`, so --push alone is a silent no-op), m171200 (3 red, write_shm length word unbounded, peer ranks hang), l172145 (2 red, tokenizer trust_remote_code asymmetry), r172202 (3 red, pushed dashboard cumulative unbound), c172309 (3 red, /health and the stream door test only is_fatal(), so a shut-down engine reports healthy), t172308 (3 red, A11 sample volume unbound), t163002 (3 red, A13 never reads a frozen bundle's own declared file contract), t164002 (3 red, an accepted row may record an unapproved G0 scope; superseded in spirit by r173157, land r173157 first), l174231 (3 red, llm_engine.py:72-101 accepts bytes prompts as token ids and wedges the engine), k174245 (3 red, linear.py:176-177 uses bare `//` instead of divide()), m174211 (2 red, allocate_kv_mirror never clears _mirror_row_of), c174326 (2 red, chat streaming n>1 emits the role frame only for choice 0), l165211 (5 red / 4 on base, api_server.py:139-142 blanket except Exception around apply_chat_template serves an injected transcript), l164001 (4 red, Config accepts any non-floating torch.dtype), c163612 (5 red, unserved model name admitted on all five POST doors), c164257 (3 red, chat content-part text 500 + dropped vision parts), c165118 (3 red, ChatMessage.name admitted then dropped), r164332 (3 red, check_release_state never binds a bundle's own perf_index), r165318 (6 red, dashboard summary fields unbound), r163430 (4 red, accepted row's perf_index not bound to its own ratios), r170410 (3 red, _index_from_ratios guards only None), c170331 (2 red, streaming n>1 include_usage drops prompt_tokens when candidate 0 fails), m170256 (2 red, allocate_kv_mirror env knobs parsed with unguarded int()), a163412 (3 red, attention.py:325 clamp_(min=0) wipes -1 sentinels), m164509 (3 red, the engine never sets torch's intra-op thread count), m163700 (3 red, dense KV mirror sized from a fixed 300 MiB budget), k163002 (3 red, finalize() strips a trailing U+FFFD), s164531 (3 red, unchecked queue membership -- latent), s162001 (3 red, admission reservation granularity, needs protocol ack), c161020 (5 red, --default-max-tokens), t162001 (3 red, invalid_token_ids unread), r162001 (4 red, run_id uniqueness), k160003-r2 (4 red, event-loop tokenizer), c162001 (7 red, seed domain), k162001 (3 red, streamed stop leak below min_tokens), t161020 (2 red, A20 raw.json), r161020 (4 red, remote arm), m162001 (2 red, RLIMIT), meth-160003-r2 (3 red, Z1 id/date), rel-160003-r2 (4 red, versions/index.json), l161020 (2 red, quantised as fp32), l160003-r2 (2 red, skipped keys), s161020 (2 red, preemption counter), m161020/m153001 (3 red, allocate_kv_cache layer count), a160003-r2 (2 red, sentinel read semantics), a161020/a155012 (3 red, Attention.scale dead on naive path; a164147 duplicate), s155012 (2 red), rope_scaling silence (5 red), c155012 (2 red), k155012 (2 red), k165430 (null), t155012 (A18), r155012 (A19), m155012 (cgroup v1), plus tail: mem154122, akv-154122, k153001, s153001, m153001, a153001, meth-153001, l153001, c153001, c154122, k154122, akv-152001, sched-152001, l152001, c152001, mem-152001, samp-152001, k151114, t151114, r151114, s151114, c151114, a151114, l151114."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1191,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/182245/pytest.json",
+    "result": "1191 passed, 1 warning in 43.28s",
+    "note": "full suite on the patched prerelease tree (43d77ab): python3 -m pytest tests -q -> 1191 passed, 0 failed. That is the base commit's 1186 plus the five new cases in tests/test_release_state_load_shape.py; no existing test needed a fixture change."
+  }
+}

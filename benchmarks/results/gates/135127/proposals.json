@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-135127-agent1",
+ "cycle": "135127",
+ "filed_at": "2026-12-24T13:52:20+08:00",
+ "proposals": [
+  {
+   "id": "135127-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "title": "探测目录必须挂在本轮名下",
+   "relation": "gates/<run>/no_gate.json|gate.json probe_dir -> <run>",
+   "measured": {
+    "binds": 166,
+    "breaks": 0,
+    "detail": "166 份裁决写了带轮次号的 probe_dir，路径里最后一个轮次号段都等于裁决自己所在轮次的号"
+   },
+   "filed_at": "2026-12-24T13:52:20+08:00"
+  },
+  {
+   "id": "135127-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "title": "驳回一条提案必须写下理由",
+   "relation": "gates/*/proposals_decision.json rejected[].reason 非空",
+   "measured": {
+    "binds": 1209,
+    "breaks": 800,
+    "detail": "1209 条驳回里有 800 条没有 reason：早期轮次把驳回写成裸 id 字符串，理由只留在别处，这条关系立不住"
+   },
+   "filed_at": "2026-12-24T13:52:20+08:00"
+  },
+  {
+   "id": "135127-p3",
+   "lane": "methodology",
+   "one_variable": true,
+   "read_only": true,
+   "title": "提案 id 带本轮轮次前缀",
+   "relation": "gates/*/proposals.json proposals[].id 前缀 == 目录轮次号",
+   "measured": {
+    "binds": 1612,
+    "breaks": 566,
+    "detail": "1612 个提案 id 里 566 个不带前缀（`published-stamp-ids-full-205053`、`lane2-205219` 这类把轮次号放在尾部），前缀规则立不住"
+   },
+   "filed_at": "2026-12-24T13:52:20+08:00"
+  }
+ ]
+}

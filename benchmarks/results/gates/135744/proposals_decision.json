@@ -1,0 +1,151 @@
+{
+ "run_id": "135744",
+ "cycle": "135744",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-135744-agent1",
+ "base_sha": "b63557d5d277c3c57fc89e3de5ae34a170f73376",
+ "decided_at": "2026-12-12T14:08:20+0800",
+ "decision_precedes_b1": true,
+ "proposals_written_after_b1": false,
+ "proposals_written_after_b1_note": "proposal.json mtimes 是 14:01:50–14:07:09，B1 在 14:08:51——全部早于 B1，所以如实写 false。",
+ "decision_precedes_b1_note": "裁决文件写在 2026-12-12T14:08:20+0800（14:08:20），B1 在 14:08:51，早约 30 秒。裁决里引用的行号（`:191`、`make_live_dashboard.py:533`、`:191`、`live.html:477`）都是**当时**的树；B1 只改 `tests/test_live_dashboard.py`，不移动生成器的行号。",
+ "decision_conditions_quote_implementation": true,
+ "code_existed_at_decision_time": "partial, and stated as such: 裁决前 TL 已经用真实 `build_html(collect_seed())` 把三条待加谓词在三处逐一求值过（正文含片段、整页无方向词、`CASES` 行匹配），但它们**还没被写进测试文件**——文件是 B1 才改的。所以裁决描述的是规格，落实在 B1；变异体证据（`mutate.log`）是 B1 之后跑的。",
+ "approved": {
+  "id": "lane7",
+  "lane": "lane7",
+  "one_variable": "`tests/test_live_dashboard.py::test_prefill_direction_is_documented` 这条守卫**能不能失败**：同一个测试、同一个 fixture、同一个生成器，只把断言表达式从 `assert \"lower_is_better\" not in html or True`（带字面量 `True` 的 BooleanOp，恒真）换成三条真谓词——正文（剥掉 `#seed` JSON 之后）里必须有 `ratio 已按方向归一` 的片段；整页任何位置都不得出现原始 `metrics.csv` 方向词 `lower_is_better`；`CASES` 里 `prefill_512` 必须仍是 `better:'low'`。",
+  "reason": "carried queue item #1. tests/test_live_dashboard.py:191 `assert \"lower_is_better\" not in html or True` is a BooleanOp with a literal True, so it is dead; grep -rn 'or True' --include=*.py over the whole repo returns exactly this one line. It is the only executable guard on the direction-normalisation contract (benchmarks/make_live_dashboard.py:533 says 'ratio 已按方向归一（>1 一律更快，prefill 亦然）', emitted at benchmarks/results/dashboard/live.html:477), so today a page that deletes or inverts that sentence, or that leaks the raw metrics.csv direction vocabulary, still passes the suite. TL-verified on the live tree (read-only, no writes): all three replacement predicates already hold -- note present in the body after stripping the #seed JSON, 'lower_is_better' absent from the whole page (count 0), and the CASES row matches '{key:'prefill_512'[^}]*better:'low''; baseline tests/test_live_dashboard.py is 22 passed in 1.48s. So the change is arming, not behaviour: it cannot go red on today's tree and cannot perturb anything outside tests/.",
+  "approval_conditions": [
+   "test count in tests/test_live_dashboard.py stays 22 -- no new test file, no new test function name beyond the existing one plus one module-level helper",
+   "only tests/test_live_dashboard.py may appear in the B1 diff; benchmarks/, mini_vllm/, scripts/ MUST be byte-identical (this is a tests-only cycle, so timed_path_untouched must be provably true by `git diff --name-only`)",
+   "the three assertions must be exactly: note fragment in the script-stripped body; 'lower_is_better' not in the FULL html; regex on the CASES row pinning better:'low'",
+   "do not pin the full sentence tail (keep the 'ratio 已按方向归一' fragment) so rewording '（>1 一律更快，prefill 亦然）' does not break the test",
+   "RED proof must be an in-/tmp mutation experiment (5 mutants as proposed), never a repo write: the repo tree is the B1 candidate and must stay clean until B1",
+   "report as tests_passing the real `python -m pytest tests/test_live_dashboard.py -q` count on the B1 tree, and label the 5-mutation evidence as TL-measured only if re-run by TL",
+   "no perf claim of any kind: this cycle is rejected/no_gate with perf_index 1.0 as a declared placeholder"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "14:07:09",
+  "lane2": "14:01:50",
+  "lane3": "14:04:50",
+  "lane4": "14:04:33",
+  "lane5": "14:03:31",
+  "lane6": "14:01:58",
+  "lane7": "14:02:50",
+  "lane8": "14:04:27"
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1_clock": "14:08:51",
+ "verdicts": [
+  {
+   "id": "lane1-bounded-prefill-only-streak",
+   "lane": "lane1",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "verdict_as_written": "defer",
+   "reason": "strongest perf-shaped find (28 consecutive prefill-only steps starve residents; guard max_consecutive_prefill_only_steps=1, RED 1 failed). Deferred, not rejected: it changes scheduler admission policy, and its own text says the gate must re-run both prefix-cache modes -- landing a scheduling policy change in a no_gate cycle would be unmeasured. Carried to queue as a perf-candidate that needs a real gate round."
+  },
+  {
+   "id": "lane2",
+   "lane": "lane2",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "verdict_as_written": "defer",
+   "reason": "real but latent (all producers emit int32; only an int64 table corrupts in place). One-line `.to(dtype=torch.long, copy=True)` is cheap and safe, but it fixes a state no caller reaches today, so it loses to a guard that is provably dead right now."
+  },
+  {
+   "id": "lane3",
+   "lane": "lane3",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "verdict_as_written": "defer",
+   "reason": "fp32 cos/sin table measurably destroys float64 RoPE accuracy (abs 3.20e-03, rel 9.43e-04 at pos 40959) -- worth doing, but it is a dtype-behaviour change on the timed path (layers/rotary_embedding.py) and needs its own dedicated dtype cycle with a gate, not a tests-only round."
+  },
+  {
+   "id": "lane4",
+   "lane": "lane4",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "verdict_as_written": "defer",
+   "reason": "real allocator crash (num_kvcache_blocks=1e8 accepted by Config, dies in allocator after weights load) but the fix needs a weights+KV budget to be right, and the false config.py comment rides along; second variable. Deferred with the corrected queue note that geometric ceiling stays refuted."
+  },
+  {
+   "id": "lane5",
+   "lane": "lane5",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "verdict_as_written": "defer",
+   "reason": "Sampler(vocab_limit=None) is inert by construction (zero call-site changes) and the +7.2/+10.8 us measurement is self-reported; it is the right shape for the vocab-hole item but cannot be validated end-to-end this round."
+  },
+  {
+   "id": "lane6",
+   "lane": "lane6",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "verdict_as_written": "defer",
+   "reason": "census correction accepted (the hash lives in timed_path_proof.json bench_gate_sha256, 36/37 files; 0/60 comparison provenance dicts carry it), but the author's own honesty is decisive: 0 discriminating bits today because bench_gate.py has only ever had 2 contents and both are HEAD. Value is purely prospective and it does not repair a live falsehood."
+  },
+  {
+   "id": "lane7",
+   "lane": "lane7",
+   "verdict": "approved",
+   "verdict_uppercase": "APPROVED",
+   "verdict_as_written": "approve",
+   "reason": "dead assertion with a repo-wide unique shape, mutation-proven 5/5, arming-today-green TL-verified, blast radius exactly one tests/ file. Carried queue item #1."
+  },
+  {
+   "id": "lane8",
+   "lane": "lane8",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "verdict_as_written": "defer",
+   "reason": "the strongest behavioural find (prelease_publish.py writes 8 artifacts then RC=1 on 'ledger history: 1 tracked row(s) modified/deleted', and the refused run still gains a published{final_head,contract} block). Deferring precisely because this cycle must publish through that same script: modifying the publisher in the cycle that uses it is avoidable release risk. Top of next queue."
+  }
+ ],
+ "verdict_field_note": "计数取 TL 的裁决（APPROVED/DEFER/REJECT，小写进 `verdict`、原文进 `verdict_uppercase`）。本轮 `decisions[]` 列了全部 8 条车道，**批准的 lane7 也在里面**（不是只列被拒的），所以 1+7+0=8 与 `filed` 对得上。",
+ "queue_carried": [
+  "lane8: prelease_publish.py atomicity -- write artifacts only after the append-only ledger check, and do not let a refused run emit published{} (2-pass fix probe already 2 passed; 21 nearby tests pass)",
+  "lane1: Scheduler bounded prefill-only streak (max_consecutive_prefill_only_steps) -- needs a real gate round in both prefix-cache modes",
+  "lane3: rotary_embedding.py:32-33 fp32 cos/sin table -> dedicated dtype cycle",
+  "lane4: num_kvcache_blocks bounded by weights+KV budget + false config.py:94-95 comment (geometric ceiling remains refuted)",
+  "lane5: Sampler(vocab_limit) opt-in bound (needs call-site threading as the second variable) + sampler vocab-hole item",
+  "lane2: attention/table int64 `.to(dtype=torch.long, copy=True)` latent hardening",
+  "lane6: bench_gate_sha256 in comparison.provenance (run_gate.py:727) + optional A73 resolution retarget",
+  "check_evidence.py:6416-6421 A64 silent-skip blindness; A103 WARN->ERROR stays independent",
+  "main stays untouched at 882232ae; never push main"
+ ],
+ "note_process": "proposals were filed by 8 read-only workers before this decision and before any B1 construction; per-proposal mtimes and sha256 are recorded in proposal_mtimes below and every mtime precedes decided_at. TL re-verified the approved lane's claims itself (grep 'or True', generator:533/live.html:477 note, CASES better:'low', build_html predicate evaluation, 22 passed) instead of trusting the worker's numbers; the 5-mutation experiment remains worker-run in /tmp and is labelled as such unless TL repeats it. One variable only: the guard's ability to fail. Nothing outside tests/ may change.",
+ "census": {
+  "proposals_filed": 8,
+  "proposals_not_filed": 0,
+  "proposals_late_filed": 0,
+  "approved": 1,
+  "deferred": 7,
+  "rejected": 0,
+  "dropped": 0,
+  "honest_empty": 0,
+  "source_lines_changed": {
+   "added": 35,
+   "removed": 2
+  },
+  "files_changed": 1,
+  "tests_added": 0,
+  "tests_passing": 22,
+  "adjacent_regression_tests_passing": 46,
+  "adjacent_regression_seconds": 5.26,
+  "mutants": 5,
+  "mutants_escaping_the_shipped_assertion": 5,
+  "mutants_caught_by_the_replacement": 5,
+  "timed_path_files_touched": 0,
+  "gate_measured_files_touched": 0,
+  "golden_or_threshold_touched": 0,
+  "cost_measured": false,
+  "severity_raised_to_error": false,
+  "production_files_changed": 0,
+  "test_nodes_before": 22,
+  "test_nodes_after": 22
+ }
+}

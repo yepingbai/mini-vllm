@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "run_id": "102132",
+  "created_at": "2026-12-24T10:21:54+0800",
+  "branch": "bench-dev-improved-102132-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "timeout",
+  "reason": "T+6 盒内没有 commit 施工结果，按 timeout 记录",
+  "notes": "候选一（agent 词表）、候选二（切片文件数）被既有臂或数据否掉；已为下一轮测好「段内 N passed 对上 pytest.json.passed」的读取臂与 3 个祖父行",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/102132/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

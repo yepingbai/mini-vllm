@@ -1,0 +1,34 @@
+{
+  "id": "093047-y1",
+  "lane": "y1-publisher-declares-regenerated-projections",
+  "verdict": "PROPOSABLE",
+  "hypothesis": "A317 exempts publish-rendered artifacts from a record's `changed_files`, but reads that exemption from the record itself (check_evidence.py:19963), so a round that never states the field is judged against files its cycle could not have declared. 085005 declared 16 paths and was told 9 were missing; all nine were projections the publisher had just rendered from the ledger.",
+  "single_variable": "Who declares the artifacts publication itself regenerates: whether a round has to hand-list the projections `prelease_publish.py` renders from the ledger, or the tool that rendered them states them in the record.",
+  "files": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_stamp_regenerated_artifacts.py",
+    "README.md"
+  ],
+  "expected_effect": "The record states what publish rewrote, so the A317 exemption becomes reachable from the record instead of depending on an operator remembering ten paths; an under-declared row can only be under-declared in the part the cycle actually authored.",
+  "risk": "Low: the field is advisory (A317 is WARN by design), the stamp only names projections present in `git status`, an absent or unreadable record is reported rather than raised, and a second publish stamps nothing new. 73 related prelease cases pass beside the 7 new ones.",
+  "test_plan": "Seven cases: only projections are accepted by `is_projection`; porcelain parsing keeps both sides of a rename, rejects short lines, and repairs the first line whose leading space `git()` stripped; a dirty tree stamps exactly the four dirty projections out of seven dirty paths; the field is idempotent and prefers `no_gate.json`; a tree with no dirty projection writes nothing; an absent or unreadable record is reported, not raised.",
+  "ceiling_estimate": "perf_index_max 1.000 (publisher only).",
+  "measurements": {
+    "new_cases": 7,
+    "related_cases": 73,
+    "readme_count_before": 5281,
+    "readme_count_after": 5288,
+    "declared_paths": 18,
+    "projections_left_to_the_stamp": 9
+  },
+  "evidence": [
+    "scripts/check_evidence.py:19963 (A317 reads regenerated_artifacts_by_publish from the record)",
+    "scripts/check_evidence.py:20089 (the skip set the stamp feeds)",
+    "docs/RELEASE_STANDARD.md 10.1 (the rule this enforces)",
+    "benchmarks/results/gates/085005/no_gate.json (9 of 16 paths reported, all nine projections)",
+    "benchmarks/results/gates/091920/no_gate.json (28 paths listed by hand)"
+  ],
+  "patch_sketch": "Add `is_projection`, `_dirty_paths` and `stamp_regenerated_artifacts` to `prelease_publish.py`; call the stamp after steps 1-4 render, so the list is what this publish wrote and not the previous publish's tree.",
+  "red_first": "Against the base commit (a `git worktree` with the new test file copied in): `6 failed in 0.56s`, every one an AttributeError because neither `is_projection` nor `stamp_regenerated_artifacts` existed. Two of the seven cases then failed against this change's own first cut, and both were real defects: the helper used `gates_dir` as the run directory instead of its parent, so every call reported \"has no gate record to stamp\"; and the first publish of this very round stamped 8 projections where the tree had 9, because `git()` strips its stdout and the first porcelain line arrived as `M path` instead of ` M path`. The fix pins the counted path, not the count.",
+  "transcribed": false
+}

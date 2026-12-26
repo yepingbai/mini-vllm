@@ -1,0 +1,61 @@
+{
+  "base_sha": "edc036df8b8ca9d1150a4878f422b1ce72f9bf12",
+  "branch": "bench-dev-improved-031743-agent1",
+  "changed_files": [
+    "benchmarks/ledger/031743.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/031743/no_gate.json",
+    "benchmarks/results/gates/031743/proposals.json",
+    "benchmarks/results/gates/031743/proposals_decision.json",
+    "benchmarks/results/gates/031743/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_flake_run_count.py"
+  ],
+  "cycle": "031743",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "提案 flake 只读臂：flake 必须写明这一轮花了几个整跑（正整数）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "flake: every pytest record that reports a flake states runs_this_cycle as a positive whole number",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "031743-p5",
+    "filed": [
+      "031743-p1",
+      "031743-p2",
+      "031743-p3",
+      "031743-p4",
+      "031743-p5"
+    ],
+    "record": "benchmarks/results/gates/031743/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a pytest record that reports a flake must state how many runs this cycle spent on it -- 65 records carry a flake block, 64 state runs_this_cycle as a positive int and 105523 filed one without a count) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "提案的 flake 记录说的是这一轮花了几个整跑来判它：正整数（65 份 0 破）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/031743/pytest.json",
+    "failed": 0,
+    "files": 473,
+    "passed": 7329
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

@@ -1,0 +1,44 @@
+{
+  "run_id": "013001",
+  "cycle": "013001",
+  "branch": "bench-dev-improved-013001-agent1",
+  "base_sha": "a2cb6e5",
+  "lane_count": 1,
+  "filed": [
+    "013001-gate-config-frozen"
+  ],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "not_filed": [],
+  "rejected": {},
+  "approved": {
+    "id": "013001-gate-config-frozen",
+    "kind": "release-safety",
+    "single_variable": "whether the acceptance function a gate artifact records in its own comparison.json config -- the three per-case floors, the perf-index bar, the CV ceiling, the minimum sample count, the cooldown, the burn-in, the two sentinel limits and the consistency rule with its threshold -- is the one scripts/run_gate.py enforces, or is trusted because the artifact is internally consistent and A71 only compares the ledger copy of the same run; eight tests covering a clean config, a loosened floor, a laxer bar, a reduced sample floor, an omitted key, a source that states no settings, an unreadable artifact and several drifts in one file, no measurement.",
+    "why": "A71 compares a ledger row's config with run_gate.py's CASE_FLOORS and argparse defaults, and A64 compares that source with docs/RELEASE_STANDARD.md. The artifact copy -- the file a reader opens beside the numbers it explains -- was read by nothing: a gate artifact whose floors were looser than the script now holds would show a pass the script would not grant, and every other arm would agree, because the artifact is internally consistent and the index is divided from the ratios it stores. This is the artifact's own claim about the bar it met, the defect class this lane has been mining.",
+    "tl_approval": "approved as the cycle's single construction; A71 pins the ledger copy of the config and A64 the source against the docs, this pins the config the artifact itself ships.",
+    "landed": {
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_gate_config_frozen.py"
+      ],
+      "commit": "112c318b379478064c923a042f05f41bf0ad38cc",
+      "tests_added": 8,
+      "predicate": "every comparison.json that records a config must state, for each key both it and scripts/run_gate.py carry, the value the source states: floors against CASE_FLOORS per case, min_perf_index / max_cv / min_samples / cooldown / burn_in / sentinel_min_ratio / sentinel_max_cv against the argparse defaults, consistency.rule and consistency.threshold against the module constants; a key the artifact omits or a pattern the source no longer matches is skipped",
+      "archive": "69 gate artifacts record a config, 720 values compared with run_gate.py, 0 drifted; check_evidence RESULT: PASS, 0 errors, 354 warnings (unchanged by the arm)"
+    }
+  },
+  "carried": {
+    "registry-status-classification": "A45 binds identity and A46 recounts statuses, but measured_clean/measured_unstable/not_assessed stays the writer's own classifier.",
+    "registry-column-types": "A47 recounts the G4 numbers a row publishes; whether the row's own recorded_g4/structural_g4 columns were derived correctly is the writer's derivation.",
+    "bundle-freeze-mechanism": "A41 can only report: a bundle is frozen at accept time.",
+    "metrics-identity-frozen": "A43 cannot repair a bundle it reports for the same reason.",
+    "artifact-prose-unread": "A42 reads one sentence pattern; other prose in an artifact stays unread.",
+    "ci-derivation-unrerun": "A36 binds the note to the record's ci95; the bootstrap behind 1.903/2.107 is not re-run.",
+    "landed-commit-pending": "approved.landed.commit stays 'PENDING'.",
+    "rowclaim-immutable": "A42 can only WARN: ledger rows are immutable.",
+    "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically still passes.",
+    "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist.",
+    "unchecked-contract-dtype": "contract.dtype is still a writer constant.",
+    "empty-reason-rows": "85 of 445 rows carry no reason at all, so the reason arm only proves the page printed nothing."
+  }
+}

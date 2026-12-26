@@ -1,0 +1,43 @@
+{
+ "approved": {
+  "id": "015356-p1",
+  "landed": {
+   "commit": "eb6894d82",
+   "files": [
+    "benchmarks/ledger/015356.json",
+    "benchmarks/results/gates/015356/no_gate.json",
+    "benchmarks/results/gates/015356/proposals.json",
+    "benchmarks/results/gates/015356/proposals_decision.json",
+    "benchmarks/results/gates/015356/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_live_accuracy_total.py"
+   ]
+  },
+  "title": "看板每轮 accuracy 的分母必须是 golden 集自己的题数"
+ },
+ "base_sha": "517184b3485a92e3ab8ae685d08661ace8e21b50",
+ "branch": "bench-dev-improved-015356-agent1",
+ "cycle": "015356",
+ "decided_at": "2026-12-25T01:54:30+08:00",
+ "filed": [
+  "015356-p1",
+  "015356-p2",
+  "015356-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "015356-p2",
+   "reason": "常量映射，不具备判读价值"
+  },
+  {
+   "id": "015356-p3",
+   "reason": "固定文案，判读价值不足"
+  }
+ ],
+ "run_id": "015356",
+ "tl_approval": "APPROVED:015356-p1",
+ "tl_signoff": "APPROVED"
+}

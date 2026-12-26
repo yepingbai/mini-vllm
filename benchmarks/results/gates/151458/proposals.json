@@ -1,0 +1,32 @@
+{
+ "run_id": "151458",
+ "agent": "agent1",
+ "base_sha": "912d47e9cc9f33cc09eb4f1f9b10e1e0ea6bdc07",
+ "proposals": [
+  {
+   "id": "151458-reader-proof-identity",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a timing proof must name the round it is filed under",
+   "why": "the proof is the only record of whether a round moved the timed path, and its own run stamp was never compared with the directory holding it, so a proof can sit under one round while describing another",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_timing_proof_is_filed_under_its_round.py"
+   ]
+  },
+  {
+   "id": "151458-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "151458-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "101251",
+  "created_at": "2026-12-11T10:33:37+0800",
+  "branch": "bench-dev-improved-101251-agent1",
+  "proposal_id": "101251-detokenize-vocab-bound",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:101251-detokenize-vocab-bound",
+  "tl_signoff": "SIGNED:101251",
+  "decision": "rejected",
+  "reason": "no perf lane is open; release-safety record",
+  "notes": "server 契约修复：/v1/detokenize 在 tokenizer.decode 前复用 prompt 路径的 _model_vocab_size/_first_invalid_token_id 做词表边界校验；越界 id（-1、2**32、表/词表间隙 9999）过去是 500 server_error 或 200 静默空串，现在是 400 invalid_request_error，与 /v1/completions 同 id 同状态码；+19 行（1 处守卫），0 删除，mini_vllm/server/api_server.py 单文件。新测试 5 条：未修树 4 failed/1 passed，修后 5 passed；相邻 45 passed。诚实边界：只探 tiny WordLevel tokenizer（vocab 128），真实 Qwen3-0.6B 的 151669 上界与 267 个间隙 id 未重测；只走 Starlette TestClient，未验 uvicorn keep-alive；词表大小不可解析时 fail-closed 返回 500。未跑门禁、未跑 12 条 golden；计时路径零改动（bench_gate.py sha256 未变 662ccd3e…6523），但改动确实在 mini_vllm/server/ 下、不在 LLMEngine 的 import 闭包里。下一轮第一顺位：w6 审计的 new_defect #1（092332 自己引入的 record_ledger.py AttributeError，approved 为 truthy 非 dict 时 .get 崩溃，A17 用 isinstance 守卫）。runbook §7.314。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/101251/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,61 @@
+{
+  "base_sha": "e328b725bdab347350327bbf02d11b9d822ded95",
+  "branch": "bench-dev-improved-130534-agent1",
+  "changed_files": [
+    "benchmarks/ledger/130534.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/130534/no_gate.json",
+    "benchmarks/results/gates/130534/proposals.json",
+    "benchmarks/results/gates/130534/proposals_decision.json",
+    "benchmarks/results/gates/130534/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_mean_bracket.py"
+  ],
+  "cycle": "130534",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "均值夹在端点之间的只读臂",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "a stated mean is bracketed by its own extremes: every statistics block that prints mean beside min and max keeps the centre inside the ends, so a block cannot move its range",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "130534-p5",
+    "filed": [
+      "130534-p1",
+      "130534-p2",
+      "130534-p3",
+      "130534-p4",
+      "130534-p5"
+    ],
+    "record": "benchmarks/results/gates/130534/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a statistics block's mean must lie within the min and max printed beside it -- 22 blocks, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "写出来的均值，落在它自己那两个端之间：22 个方块 0 破",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/130534/pytest.json",
+    "failed": 0,
+    "files": 488,
+    "passed": 7529
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

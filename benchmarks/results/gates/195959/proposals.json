@@ -1,0 +1,32 @@
+{
+ "run_id": "195959",
+ "agent": "agent1",
+ "base_sha": "c8ea23260d0e0e23b7c36f1d08c72f737e06fbc8",
+ "proposals": [
+  {
+   "id": "195959-reader-gate-ttft-median",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the median first-token wait a ledger row files must be the one its gate printed",
+   "why": "comparison.json prints ttft_p50_ms and the row files the same summary for the same round, and no arm compares the two published medians, so a row can summarize a wait its gate never printed",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_ttft_median_is_the_rows_median.py"
+   ]
+  },
+  {
+   "id": "195959-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "195959-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

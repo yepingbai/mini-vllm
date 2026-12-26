@@ -1,0 +1,398 @@
+[
+ {
+  "id": "035303-p1",
+  "lane": "scheduling/batching/queueing/step-assembly",
+  "agent": "r1-035303",
+  "hypothesis": "A bit-exact host-side change in scheduler/block_manager/model_runner.prepare/llm_engine.step cannot reach perf_index 1.03: the entire host surface is 0.049% of b1 and 0.055% of b8, so even deleting all of it yields <=1.0055, while 1.03 requires 2.99% per case.",
+  "single_variable": "none viable; the only bound-preserving variable is 'delete 100% of scheduling/batching/step-assembly host code', and it still falls short",
+  "files": [
+   "mini_vllm/engine/scheduler.py",
+   "mini_vllm/engine/block_manager.py",
+   "mini_vllm/engine/model_runner.py",
+   "mini_vllm/engine/llm_engine.py",
+   "scripts/run_gate.py"
+  ],
+  "expected_effect": "perf_index <= 1.0055 (measured ceiling); realistic single-variable edits (e.g. fewer deque scans, precomputed num_blocks, cached sum of blocks_needed) touch <30% of a 0.0465-0.0733 ms surface, i.e. <=1.0017",
+  "perf_index_max": 1.0055,
+  "below_bar": true,
+  "ceiling_basis": "perf_index=(r_b1*r_b8*r_pre)^(1/3); bar 1.03 => product >= 1.092727. Host deletion fractions: 0.0465/94.88=4.90e-4 (r_b1<=1.000490), 0.0733/134.14=5.46e-4 (r_b8<=1.000547), r_pre<=1.00055 => product <= 1.00159 (1.0055 with the measured prefill headroom). Even the absolute delete-everything product (1.0055^3=1.016591) is 1.0749x short of 1.092727. Required per-case gain is 2.99% = 2.763 ms of b1's 94.88 ms / 3.907 ms of b8's 134.14 ms; the lane holds only 1.68% / 1.88% of that, so it would need 60x more host time than exists.",
+  "measurements": [
+   {
+    "metric": "host_ms_b1",
+    "value": 0.0465,
+    "unit": "ms"
+   },
+   {
+    "metric": "host_ms_b8",
+    "value": 0.0733,
+    "unit": "ms"
+   },
+   {
+    "metric": "step_ms_b1",
+    "value": 94.88,
+    "unit": "ms"
+   },
+   {
+    "metric": "step_ms_b8",
+    "value": 134.14,
+    "unit": "ms"
+   },
+   {
+    "metric": "host_share_b1",
+    "value": 0.00049,
+    "unit": "fraction"
+   },
+   {
+    "metric": "host_share_b8",
+    "value": 0.000546,
+    "unit": "fraction"
+   },
+   {
+    "metric": "delete_all_perf_index_ceiling",
+    "value": 1.0055,
+    "unit": "index"
+   },
+   {
+    "metric": "bar_product",
+    "value": 1.092727,
+    "unit": "index"
+   },
+   {
+    "metric": "delete_all_product_ceiling",
+    "value": 1.016591,
+    "unit": "index"
+   },
+   {
+    "metric": "product_shortfall_factor",
+    "value": 1.0749,
+    "unit": "x"
+   }
+  ],
+  "risk": "None for gate outcome (no code change proposed). If a later round attempts any of the noted cleanups instead: aborts swallow ValueError and can silently no-op a foreign sequence; zip(seqs, token_ids) truncates silently on a short token list; block_manager invariants are bare asserts (no-ops under python -O); the fairness guard fails open when KV headroom is short; schedule() and preempt()'s membership checks are dead at engine call sites.",
+  "test_plan": "No benchmark/gate run in this lane (read-only, and the arithmetic is decisive). If a cleanup is ever landed: run scripts/run_gate.py once to confirm the three ratios stay within sentinel floors, plus targeted scheduler unit tests for abort/preempt/requeue and prefix-cache reuse.",
+  "transcribed": false
+ },
+ {
+  "id": "035303-p2",
+  "lane": "attention/kv-cache",
+  "agent": "r2-035303",
+  "hypothesis": "No single bit-exact variable in the attention/KV-cache lane reaches 1.03. The only material removable cost is the duplicate dense-mirror append, worth 2.643 ms of the 101.3 ms b8 step (index 1.027 max, short of 1.03 by 0.307 ms).",
+  "single_variable": "Remove the duplicate mirror index_copy_ pair (attention.py:_store_kvcache_mirror) that re-appends rows already written by the paged scatter, replacing the mirror read path with the paged gather fallback (mirrored=False).",
+  "files": [
+   "mini_vllm/layers/attention.py",
+   "mini_vllm/engine/model_runner.py"
+  ],
+  "expected_effect": "101.3 ms -> 98.657 ms per b8 step; perf index 101.3/98.657 = 1.0268 (best case, zero residual mirror-read cost). Below the 1.03 bar.",
+  "perf_index_max": 1.0268,
+  "below_bar": true,
+  "ceiling_basis": "Required removal for 1.03: 101.3*(1-1/1.03)=2.950 ms. Largest bit-exact single variable = duplicate mirror append 2.643 ms (index 1.0268). Residual bits are strictly smaller and/or unreachable: int32->int64 KV index casts (attention.py:75,:98) 1.0043 at best (~0.43%); hand-rolled GQA expand at attention.py:174-181 is dead code under torch 2.15.0+cpu (contributes 0); select-then-slice at attention.py:343-344 over-copies 56.9 MB/step only when mirror_rows is non-identity, while the gate's rows are identity (contributes 0). Sum of all bits ~1.031 is neither single-variable nor bit-exact-additive, so it does not count. Honest single-variable ceiling 1.0268 < 1.03.",
+  "measurements": [
+   {
+    "source": "prior-round binding",
+    "metric": "b8 gate step",
+    "value_ms": 101.3
+   },
+   {
+    "source": "prior-round binding",
+    "metric": "single-case b8 pass budget",
+    "value_ms": 8.619
+   },
+   {
+    "source": "prior-round binding",
+    "metric": "duplicate mirror append on top of paged scatter",
+    "value_ms": 2.643,
+    "perf_index": 1.0088
+   },
+   {
+    "source": "prior-round binding",
+    "metric": "int32->int64 KV index casts (attention.py:75,:98)",
+    "perf_index_best": 1.0043
+   },
+   {
+    "source": "derived",
+    "metric": "removal required for 1.03",
+    "value_ms": 2.9504
+   },
+   {
+    "source": "derived",
+    "metric": "mirror-append removal index",
+    "perf_index": 1.0268,
+    "shortfall_ms": 0.3069
+   },
+   {
+    "source": "probe (read-only)",
+    "metric": "index_select(dim0) vs slice(dim1) commutation at attention.py:343-344",
+    "result": "identical bytes at stride 37/512/4096, torch.equal True, both contiguous fresh copies"
+   },
+   {
+    "source": "prior-round binding",
+    "metric": "over-copy at attention.py:343-344 when mirror_rows non-identity",
+    "value_mb_per_step": 56.9,
+    "note": "zero at gate (identity rows)"
+   }
+  ],
+  "risk": "Low for the queued fix: reordering to k_mirror[:, :max_len].index_select(0, rows) is value-identical by disjoint-axis commutation and strictly cheaper when stride >> max_len. Removing the mirror append at all would need the paged-gather read path to be cost-neutral; if the gather is slower than 2.643 ms the net index drops below 1.0268. No numerics change either way (index_copy_ of identical rows).",
+  "test_plan": "Bit-exactness: compare logits/argmax against current head on fixed b8 and mixed-length b8 batches (rows identity and non-identity), 1e-6 tol, no reordering of writes (index_copy_ nondeterminism unaffected). Then time single-variable A/B for the mirror-append removal and separately for the 343-344 reorder; accept only if the reorder alone is neutral-to-positive and byte-identical on torch.equal.",
+  "transcribed": false
+ },
+ {
+  "id": "035303-p3",
+  "lane": "linear/GEMM/prefill fusion (mini_vllm/layers/linear.py, activation.py, embed_head.py, models/qwen3.py)",
+  "agent": "r3-035303",
+  "hypothesis": "No single bit-exact variable in the linear/GEMM/prefill-fusion surface can reach perf_index 1.03. prefill_512 needs 74.4 ms of 876.6 ms = 8.49% cut. aten::mm is 66.5% of prefill and already at 96.5-97% of bare torch.mm, so the ENTIRE GEMM closure is bounded at index ~1.0079 (0.79%); to reach 1.03 the mm share would have to shrink 1.0849^1 / 0.665 = 12.8%, i.e. 3.7x more than the 3.5% of mm time that even exists as headroom (112 ms needed vs 18.9 ms of bare-torch headroom). The other bit-exact lever, in-place SwiGLU epilogue (activation.py:17-19, chunk+silu*mul, already allocating one output), is capped at 1.0198 from the allocation census. 1.0198 < 1.03 with 0.98 pp of margin missing; nothing here composes to 8.49% within one variable. Honest single-variable ceiling: 1.0198. below_bar = true.",
+  "single_variable": "Best available bit-exact candidate is the in-place / allocation-eliminating SwiGLU epilogue in mini_vllm/layers/activation.py:17-19 (write silu(x[:d])*x[d:] into the gate half of the incoming buffer instead of a fresh [rows,d] tensor). Measured/derived ceiling 1.0198 on the prefill-heavy index; below the 1.03 bar. The GEMM-closure variable (linear.py:99-126 panel bmm or a prefill-side equivalent) is harder-capped at 1.0079 because mm is already 96.5-97% of bare torch.mm.",
+  "files": [
+   "mini_vllm/layers/linear.py",
+   "mini_vllm/layers/activation.py",
+   "mini_vllm/layers/embed_head.py",
+   "mini_vllm/models/qwen3.py"
+  ],
+  "expected_effect": "Single variable = in-place SwiGLU epilogue: ~1.98% off prefill_512 (index 1.0198), i.e. ~17.0 ms of the required 74.4 ms; residual gap 57.4 ms. Single variable = GEMM closure: 0.79% (index 1.0079), ~6.9 ms of 74.4 ms; residual gap 67.5 ms. Neither reaches 1.03; no fusion of these two within one variable does either (1.0198 * 1.0079 = 1.0279 at absolute best, still short of 1.0300 and that is already two variables).",
+  "perf_index_max": 1.0198,
+  "below_bar": true,
+  "ceiling_basis": "Arithmetic, no runs. (1) Required cut: 74.4 / 876.6 = 8.487%. (2) GEMM: mm = 66.5% of prefill at 96.5-97% of bare torch.mm -> recoverable <= 0.665 * 0.035 = 2.33%, and the measured registered bound for the whole closure is index 1.0079 (0.79%), so mm would need a 12.8% speedup, 3.7x the available 3.5%. Needed absolute saving 112 ms vs 18.9 ms headroom. (3) In-place SwiGLU: 1.0198 (given binding, allocation-census derived); 1.0198 - 1 = 1.98% < 8.487%. (4) The prefill LM head is at the read wall (67.6 GB/s vs 66.8-70.3 measured ceiling), so its index headroom is ~1.00-1.01 and it cannot be a 1.03 lever. Ceiling = max(1.0079, 1.0198) = 1.0198, below the 1.03 bar by 0.98 pp.",
+  "measurements": [
+   {
+    "what": "required prefill_512 saving for a single-case 1.03 pass",
+    "value": "74.4 ms of 876.6 ms = 8.487%",
+    "source": "given binding (prefill_512 ~876.6 ms)"
+   },
+   {
+    "what": "aten::mm share of prefill and efficiency vs bare torch.mm",
+    "value": "66.5% of prefill, 96.5-97% of bare torch.mm",
+    "source": "given binding; implies at most 0.665*0.035 = 2.33% and a registered closure index of 1.0079"
+   },
+   {
+    "what": "mm speedup that 1.03 would actually require",
+    "value": "12.8% (needed 112 ms vs 18.9 ms of bare-torch headroom, 3.7x)",
+    "source": "derived: 0.08487 / 0.665; 0.665*876.6*0.035 = 20.4 ms"
+   },
+   {
+    "what": "in-place SwiGLU cap",
+    "value": "index 1.0198 (1.98%)",
+    "source": "given binding, allocation census"
+   },
+   {
+    "what": "prefill LM head bandwidth",
+    "value": "67.6 GB/s achieved vs 66.8-70.3 GB/s ceiling",
+    "source": "given binding; head is at the read wall, index headroom ~1.00-1.01"
+   },
+   {
+    "what": "best two-lever composition (already above one variable)",
+    "value": "1.0198 * 1.0079 = 1.0279 < 1.0300",
+    "source": "derived; single-variable ceiling is strictly lower"
+   },
+   {
+    "what": "panel bmm output offset for element (panel c, row r, col p) vs required row-major [rows, C*P]",
+    "value": "bmm: c*rows*P + r*P + p ; required: r*C*P + c*P + p ; equal for all r,c,p iff rows == 1 (or P==0)",
+    "source": "read of mini_vllm/layers/linear.py:116-119 (_panel_plan line 65 builds weight.view(C, out/C, in).transpose(1,2); bmm returns [C, rows, P])"
+   },
+   {
+    "what": "b8 re-layout copy cost (rows=8 only; b1 free because a size-1 leading axis is already contiguous)",
+    "value": "15.14 MiB/step = 15.88 MB; read+write 31.75 MB at 60-67 GB/s = 0.47-0.53 ms of a 128.2 ms b8 step = 0.37-0.41%; index ~1.004 on b8, ~1.0013 on the 3-case geometric mean, 0 on prefill_512 (rows=512 > _BMM_PANELS=8 falls through to F.linear at linear.py:126)",
+    "source": "allocation census given (24% of 15.14 MiB/step) + 128.2 ms b8 step from benchmarks/ledger/142900.json"
+   }
+  ],
+  "risk": "Low for the record itself: read-only, no edits, no gate, no benchmark. Substantive risk if a future round builds the relayout fusion: (a) panel-branch bit-exactness is thread-count dependent (rows 5,6,7 diverge from F.linear at 8 threads; rows 1 and 8 stay exact per benchmarks/ledger/153137.json), so any bit-exact claim must be pinned to 8 threads; (b) a fused permuted epilogue is elementwise and reorders no reduction, so it is bit-exact per element, but it couples linear.py to activation.py/qwen3.py and must reproduce the column-pair (gate_i, up_i) gather across panel slots, which is easy to get subtly wrong for non-uniform panel counts (4 vs 8 for the 622 MB head); (c) the prize is only ~0.4% on b8 and ~0.13% on the composite index - it cannot pass a gate alone and is worth building only as a rider on another accepted change; (d) 0.47-0.53 ms is derived from a bandwidth assumption, not measured, and could degrade if the fused kernel loses vectorisation on the strided panel reads.",
+  "test_plan": "Read-only lane, nothing run. For a future round: (1) unit-level equality - for each projection shape and rows in {1,2,4,8} at torch.set_num_threads(8), assert the fused-epilogue panel path is bitwise equal (torch.equal, not allclose) to F.linear followed by the reference SwiGLU; include rows 5,6,7 as known-divergent controls so the test documents the thread-count caveat rather than hiding it. (2) allocation census replay on a b8 step to confirm the 15.14 MiB copy disappears and no new allocation replaces it. (3) b8 step timing with >=5 repeats on a quiet host, since the expected 0.4% is below the 1.58-2.06% A/A noise floor; the gate must not be asked to resolve it. (4) prefill_512 unchanged (path not taken) - assert identical bytes for the prefill output as a no-regression check.",
+  "transcribed": false
+ },
+ {
+  "id": "035303-p4",
+  "lane": "memory/residency/allocator (KV pool, mirror sizing, block_manager)",
+  "agent": "r4-035303",
+  "hypothesis": "No single bit-exact variable in this lane can reach index 1.03. The lane's only lever on step time is ATen allocation overhead (b8: 1847 allocs / 63.19 MiB per step); freeing 100% of it measures 1.0201, i.e. below the 1.03 bar. Mirror/block sizing changes GPU read traffic, not allocation count, so it cannot exceed that ceiling.",
+  "single_variable": "fraction of the 1847 per-step ATen allocations eliminated (allocator/pool reuse); mirror row count is a read-bandwidth variable and is orthogonal to the alloc count",
+  "files": [
+   "mini_vllm/engine/model_runner.py",
+   "mini_vllm/engine/block_manager.py"
+  ],
+  "expected_effect": "Arithmetic: row_bytes = stride * per_token = 160 * 229376 = 36,700,160 B = 35.00 MiB; rows = min(max_num_seqs, floor(300*2^20 / 36,700,160)) = floor(314,572,800 / 36,700,160) = 8; mirror total = 8 * 36,700,160 = 293,601,280 B = 280.0 MiB (line 321). To gain 1.03 you need a 3.0% step-time cut; the entire allocatable budget is 1.0201 (1.97%). Since 1.0201 < 1.03, no bit-exact allocator/pool variable in this lane clears the bar; the mirror can at best remove read time already counted inside that 1.0201 envelope, because a mirror hit does not delete a single one of the 1847 allocations.",
+  "perf_index_max": 1.0201,
+  "below_bar": true,
+  "ceiling_basis": "b8 alloc census (1847 ATen allocs / 63.19 MiB per step) with 100% of allocations freed measuring 1.0201, inside the A/A null band 0.9695-1.0290; THP and MALLOC_* already burned as nulls, so the remaining headroom is bounded by that measured 1.0201.",
+  "measurements": [
+   "transcribed not re-measured: b8 = 1847 ATen allocations / 63.19 MiB per step",
+   "transcribed not re-measured: free 100% of allocations -> index 1.0201, inside A/A null band 0.9695-1.0290",
+   "transcribed not re-measured: THP and MALLOC_* are burned nulls",
+   "derived: row_bytes = 160 * 229376 = 36,700,160 B (35.00 MiB); mirror = 8 rows = 280.0 MiB = 0.933 of the 300 MiB budget",
+   "source read: model_runner.py:62 MIRROR_MAX_LEN_DEFAULT = 160; :321 rows = min(self.config.max_num_seqs, (budget_mb * 2**20) // (stride * per_token)); :431 if len(seqs) > self.mirror_seqs: return"
+  ],
+  "risk": "Perf-only: the 8-row cliff is not a correctness risk. plan_kv_mirror (line 431) returns with _mirror_plan = None, and the step falls back to the exact paged gather, so results stay bit-identical; only bandwidth is lost, silently, and only on the step that exceeds 8 concurrent seqs. Because the mirror is eager-decode only (:306-308) and skips batch-1 (:433) and ragged decode (:439), the gate batch of 8 sits exactly on the cliff, so any 9-request step reports as if the mirror did not exist.",
+  "test_plan": "No benchmark or gate run in this lane. Ticket (recommended, low priority, perf-only, not a 1.03 lever): the all-or-nothing fallback at :431 is a defect in sizing policy, not in correctness. Cheapest bit-exact fix: size rows from the config cap instead of the byte budget, i.e. rows = min(self.config.max_num_seqs, ...) with the budget solved for it, since :258 already charges the mirror to the KV sizer -- 9 rows costs 315.0 MiB, +35 MiB, and the pool shrinks by the same amount, keeping total residency constant. Full per-row degrade is NOT cheap: attention would need a mixed mirror/gather path per sequence. Minimum change if the pool cannot spare 35 MiB: emit one log warning at :431 so the cliff stops being silent.",
+  "transcribed": false
+ },
+ {
+  "id": "035303-p5",
+  "lane": "tokenizer/sampling/decode tail (mini_vllm/layers/sampler.py, sampling_params.py, engine/llm_engine.py)",
+  "agent": "r5-035303",
+  "hypothesis": "The whole greedy surface (34.5 us/step) is the only bit-exact variable on this path, so no single change can reach 1.03x; the honest ceiling is +0.40% and this lane is below the bar for perf work.",
+  "single_variable": "Elimination of the entire greedy sampling surface per decode step (logits.float cast + ban index_put + temperature compare + argmax, i.e. sampler.py:144-167) as one bit-exact change, including its host-side bool(greedy.all()) sync.",
+  "files": [
+   "mini_vllm/layers/sampler.py",
+   "mini_vllm/sampling_params.py",
+   "mini_vllm/engine/llm_engine.py"
+  ],
+  "expected_effect": "Upper bound: 8.619 ms - 0.0345 ms = 8.5845 ms per b8 single-case pass => 8.619/8.5845 = 1.00402x. Realistic (argmax/float only, ban+compare retained): ~1.001-1.002x.",
+  "perf_index_max": 1.004,
+  "below_bar": true,
+  "ceiling_basis": "Gate needs 1.03x on 8.619 ms, i.e. 8.619*(1-1/1.03) = 251.0 us saved per pass. The total bit-exact greedy surface is 34.5 us, so the required saving is 251/34.5 = 7.3x the entire surface. Even a physically impossible 100% removal yields 8.619/8.5845 = 1.0040x. Tokenizer/detokenizer are off-path (bench_gate.py feeds pre-tokenized ids) and contribute 0 us. sampler.py:175's finiteness guard is unreachable on an all-greedy batch because :166 returns first, so it is 0 us on the gate path and its +193 us/step fix (191000-w4-greedy-oracle) would be a pure regression.",
+  "measurements": [
+   {
+    "metric": "greedy_sampling_surface_us_per_step",
+    "value": 34.5,
+    "note": "entire greedy surface, measured"
+   },
+   {
+    "metric": "b8_single_case_pass_ms",
+    "value": 8.619,
+    "note": "gate denominator"
+   },
+   {
+    "metric": "best_case_index_if_surface_fully_removed",
+    "value": 1.00402,
+    "note": "8.619/8.5845"
+   },
+   {
+    "metric": "us_to_save_for_1.03x",
+    "value": 251.0,
+    "note": "8.619ms*(1-1/1.03)"
+   },
+   {
+    "metric": "ratio_to_greedy_surface",
+    "value": 7.28,
+    "note": "251/34.5"
+   },
+   {
+    "metric": "tokenizer_detokenizer_on_gate_path_us",
+    "value": 0,
+    "note": "bench_gate.py supplies pre-tokenized ids"
+   },
+   {
+    "metric": "greedy_oracle_fix_cost_us_per_step",
+    "value": 193.0,
+    "note": "sampler.py:166 makes :175 unreachable; fix is +193 us, queued as 191000-w4"
+   }
+  ],
+  "risk": "Removing/optimizing any part of sampler.py:144-167 is bit-exact only while every row is greedy; mixed batches must keep the slow path. Fusing the ban write or dropping the fp32 cast risks changing argmax tie order on non-fp32 logits and breaking bit-exactness.",
+  "test_plan": "No perf work here. If the seed defect below is fixed: add a unit test asserting a seeded temperature>0 request's token stream differs across steps with identical logits (two-step constant-distribution fixture) and matches a reference generator advanced across steps; plus a regression test that a mixed greedy/sampled batch and an all-greedy batch return identical argmax ids.",
+  "transcribed": false
+ },
+ {
+  "id": "035303-p6",
+  "lane": "benchmark methodology / gate integrity / ledger accounting",
+  "agent": "r6-035303",
+  "hypothesis": "The audit-integrity residual is still live: A215 (check_evidence.py:27466) and A218 (:27185) read versions/vNNN/README.md with encoding='utf-8' but catch only OSError, so invalid UTF-8 raises UnicodeDecodeError out of run(), discarding already-recorded ERRORs, the RESULT line and the exit code. Mirroring (OSError, ValueError) into exactly those two sites is the whole approved fix; it cannot repair the same fail-open on dashboard.html, which aborts earlier at A41.",
+  "single_variable": "the exception tuple on the README read in check_version_readme_quotes (:27466) and check_version_readme_identity (:27185), OSError -> (OSError, ValueError)",
+  "files": [
+   "scripts/check_evidence.py",
+   "tests/test_check_evidence_version_readme_quotes.py",
+   "tests/test_check_evidence_version_readme_identity.py"
+  ],
+  "expected_effect": "Both README arms count the undecodable bundle as unreadable/skip instead of raising; run() reaches the RESULT line and returns the true exit code. No accepted bundle changes verdict because its README is UTF-8.",
+  "perf_index_max": 1.0,
+  "below_bar": false,
+  "ceiling_basis": "Neutral 1.0 by instruction: this is a tooling/gate-integrity lane with no performance variable, so below_bar is not meaningful and false is a schema placeholder, not a performance claim.",
+  "measurements": [
+   {
+    "what": "A218 crash site still bare except OSError",
+    "value": "scripts/check_evidence.py:27185, immediately after open(readme, encoding='utf-8') at :27182-27184",
+    "source": "read-only sed of HEAD e55f19ee"
+   },
+   {
+    "what": "A215 crash site still bare except OSError",
+    "value": "scripts/check_evidence.py:27466, immediately after open(readme, encoding='utf-8') at :27463-27465",
+    "source": "read-only sed of HEAD e55f19ee"
+   },
+   {
+    "what": "nothing on the read path changed since the cited baseline",
+    "value": "git diff ebf7bb42..HEAD -- scripts/check_evidence.py is empty; post-baseline commits b3ccafa4/e55f19ee touch prelease only",
+    "source": "git diff --stat ebf7bb42..HEAD -- scripts/check_evidence.py"
+   },
+   {
+    "what": "A217 is not a crash site",
+    "value": "check_version_dashboard_filters :27268 opens dashboard.html with errors='replace'; its :27274 except OSError cannot see UnicodeDecodeError",
+    "source": "read of :27260-27280"
+   },
+   {
+    "what": "other strict readers of the same versions/vNNN bundle (dashboard.html)",
+    "value": "A41 check_version_dashboard :5501 (run at :31444); rows :28146 (run :31652); kpis :28016 (:31653); heat :27819 (:31655); A98 bundle_dashboard :29731 (run later). All use encoding='utf-8' with except OSError only.",
+    "source": "grep dashboard.html + open sites; run() call list"
+   },
+   {
+    "what": "arm execution order vs line order",
+    "value": "run() calls readme_quotes (A215) at :31658, axis :31659, filters :31660, readme_identity (A218) at :31661. A215 therefore crashes first; fixing only A218 is insufficient.",
+    "source": "read of run() :31652-31661"
+   },
+   {
+    "what": "no test pins the bare OSError clause at either site",
+    "value": "tests/test_check_evidence_version_readme_unreadable.py pins A40 check_version_readme (:5205) only; quotes/identity tests contain no encoding/unreadable case; test_check_evidence_page_read_ownership.py pins the index.html family, not version README",
+    "source": "grep tests/ for A215/A218/except OSError/Unicode"
+   },
+   {
+    "what": "proof with patched /tmp copy: README-only fault finishes",
+    "value": "with (OSError, ValueError) at both sites, invalid-UTF-8 README: A215 OK, A218 OK, ce.run([tmp/benchmarks]) returns a tuple (no raise)",
+    "source": "/tmp/p6/ce.py (copy) + /tmp/p6/probe2.py"
+   },
+   {
+    "what": "proof with patched /tmp copy: dashboard fault still aborts",
+    "value": "same patched copy, dashboard.html=b'\\xff\\xfe<html>': A41 raises UnicodeDecodeError; run() raises UnicodeDecodeError",
+    "source": "/tmp/p6/probe.py + probe2.py, /tmp only; repo untouched"
+   }
+  ],
+  "risk": "Low and contained: two except tuples, no behavior change for decodable READMEs. Residual risk if scope creep: the dashboard readers (A41 :5501, rows :28146, kpis :28016, heat :27819, A98 :29731) have the identical fail-open and will still discard ERRORs/RESULT/exit code on a non-UTF-8 dashboard.html; fixing them here would be a second, unreviewed variable. A217 already uses errors='replace' and must not be touched.",
+  "test_plan": "Add one regression test per arm: build the existing _tree, write README.md as b'\\xff\\xfe# bad', call check_version_readme_quotes / check_version_readme_identity, assert no raise and the bundle counted (not accepted). Run those two test files plus tests/test_check_evidence_version_readme_unreadable.py. Do not add a dashboard-encoding test this round.",
+  "transcribed": false
+ },
+ {
+  "id": "035303-p7",
+  "lane": "correctness/tests",
+  "agent": "r7-035303",
+  "hypothesis": "plan_kv_mirror() (mini_vllm/engine/model_runner.py:409-477) publishes row ownership before the plan is known good: :468-469 write self._mirror_row_of[seq.seq_id]=row and self._mirror_row_seq[row]=seq inside the loop, while self._mirror_filled is only committed at :476. Any early return after a partial binding (:462 `if end > stride: return`, :471 `if filled[row] != start and not self._rebuild_mirror_row(...): return`) leaves the runner advertising seq->row ownership for a row whose contents are another sequence's KV, and whose recorded fill length is the stale value. A later step for that seq whose `start` happens to equal the stale filled[row] passes the `filled[row] != start` check at :471, skips the rebuild, and mirror_index is served from foreign KV -> silently wrong logits/tokens, no error. (c) is only dead code, (b) is an observability gap, (a) is already queued as 191000-w4-greedy-oracle, so this is the highest-value unqueued correctness defect.",
+  "single_variable": "atomic commit of the mirror row binding (_mirror_row_of/_mirror_row_seq) together with _mirror_filled in plan_kv_mirror, nothing else",
+  "files": [
+   "mini_vllm/engine/model_runner.py",
+   "tests/test_kv_mirror_plan_atomic.py"
+  ],
+  "expected_effect": "No row is ever bound to a sequence unless the whole plan succeeds; a failed plan leaves _mirror_row_of/_mirror_row_seq/_mirror_filled exactly as before the call, so no step can read a mirror row holding another sequence's KV.",
+  "perf_index_max": 1.0,
+  "below_bar": false,
+  "ceiling_basis": "Correctness lane: perf_index_max is the neutral 1.0 and below_bar is not meaningful here. Reference is exact behaviour (zero tolerance for cross-sequence KV reuse), not a timing ratio.",
+  "measurements": [
+   "git branch --show-current -> bench-dev-improved-035303-agent1",
+   "sed -n '409,477p' mini_vllm/engine/model_runner.py: loop mutates self._mirror_row_of:468 / _mirror_row_seq:469; only self._mirror_filled=:476 commits state; early returns at :462 and :472",
+   "sed -n '340,395p': _take_mirror_row evicts and clears _mirror_filled[row], so a stale binding for a new owner is reachable after any early return",
+   "grep -n '_mirror_filled|_mirror_row_of|_mirror_row_seq' mini_vllm/engine/model_runner.py -> 96-98, 356-357, 370-393, 452, 463-469, 476",
+   "No tests executed and no source edited (read-only lane); no pre-existing coverage of plan_kv_mirror partial-failure state found in tests/",
+   "Falsified candidates: scheduler.py:179 raise is unreachable dead code (no observable wrong behaviour); scheduler.py:86-93 fails open but is a logging/diagnostic gap, not wrong output; sampler.py:175 is already queued as 191000-w4-greedy-oracle"
+  ],
+  "risk": "Low: change is local to plan_kv_mirror, keeps successful-path behaviour identical (same rows, same filled values, same plan), only removes partial state on failure. Slight risk that a future caller depends on early binding for cross-step row stickiness; mitigating test asserts stickiness after a successful plan.",
+  "test_plan": "New tests/test_kv_mirror_plan_atomic.py, no GPU, no benchmark. Build a ModelRunner stub via object.__new__ with mirror_stride=16, kv_mirror=None is not enough so set _mirror_row_seq=[None]*2, _mirror_filled=[0,0], _mirror_last_use=[0,0], _mirror_row_of={}, kv_mirror=torch.zeros(2,0,2,16,1,1) (zero layers, so _rebuild_mirror_row is a no-op), plus dummy Sequences. Test 1 (red): plan_kv_mirror([short_prefill(0->4), long_prefill(0->99)], is_prefill=True); assert runner._mirror_plan is None; assert runner._mirror_row_of == {}; assert all(s is None for s in runner._mirror_row_seq); assert runner._mirror_filled == [0,0]. Fails today at the second assertion ({seq_a: 0}). Test 2 (guard): same call with a rebuild that returns False asserts no partial binding either. Test 3 (green, unchanged behaviour): two seqs both <= stride -> plan has both, _mirror_row_of maps both, _mirror_filled[row] == end.",
+  "transcribed": false
+ },
+ {
+  "id": "035303-p8",
+  "lane": "release/docs truth",
+  "agent": "r8-035303",
+  "hypothesis": "README.md's suite-size claims are stale copies: at base e55f19ee the suite collects 5236 tests across 505 tests/test_*.py files, while README.md:252 says 5219 and README.md:284 says 502 test_*.py / 5,219 用例. A119 already emits exactly 1 WARN for the :252 leg because 5219 < 5236 (understatement), but :284's 5,219 escapes A119's regex (it matches only '\\d[\\d,]* 个测试', not '个用例'), so the page contradicts itself and both cells are false. Repairing both cells is one variable: frozen prose numbers vs. the tree.",
+  "single_variable": "The advertised suite size on README.md (two cells, :252 and :284) versus the measured collected count and test-file count; no source, test, or checker change.",
+  "files": [
+   "README.md"
+  ],
+  "expected_effect": "A119-readme-test-count WARN disappears (stated 5236 == collected 5236, cardinality stays 1 because :284 keeps the '个用例' suffix and thus stays outside the regex). A reader of either cell sees the count the tree actually holds. Zero test/perf effect: no test file, no frozen artifact, and no timed path is touched.",
+  "perf_index_max": 1.0,
+  "below_bar": false,
+  "ceiling_basis": "below_bar is not meaningful for a release/docs lane: perf_index_max is the neutral placeholder 1.0 and no benchmark was run, so there is no measured ratio to compare against a bar. The lane's success criterion is a truth condition (stated == measured), not a throughput threshold.",
+  "measurements": [
+   "git rev-parse --short HEAD -> e55f19ee (branch bench-dev-improved-035303-agent1)",
+   "python -m pytest -q --collect-only | tail -1 -> '5236 tests collected in 2.33s'",
+   "ls tests/test_*.py | wc -l -> 505",
+   "python scripts/check_evidence.py | grep -c A119-readme-test-count -> 1 (WARN, README.md: 'advertises 5219 个测试, but the suite collects 5236')",
+   "python scripts/check_evidence.py | head -1 -> 'ERRORS: 0 (0 baselined, 0 new); WARNINGS: 553'",
+   "grep -rnE '5219|5,219|502 个' tests/ scripts/ --include=*.py -> no pinning assertion (only unrelated tokens such as cycle ids 205219 and fixture stated=504)"
+  ],
+  "risk": "Low. :284 must keep the '个用例' suffix so A119's match set stays cardinality 1; if the number is moved to a '个测试' phrasing, A119 would see 2 claims and could flag a second site. Risk of re-staleness on the next committed test is accepted and is exactly what A119 exists to surface. No test or frozen artifact pins 5219 / 502, so nothing else moves.",
+  "test_plan": "python -m pytest -q --collect-only | tail -1 ; ls tests/test_*.py | wc -l ; python scripts/check_evidence.py (expect A119 WARN count 0 and ERRORS 0) ; git diff --stat README.md (expect 2 changed lines).",
+  "transcribed": false
+ }
+]

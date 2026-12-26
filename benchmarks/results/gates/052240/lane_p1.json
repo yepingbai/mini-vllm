@@ -1,0 +1,92 @@
+{
+ "lane": "l1padfine",
+ "task": "fine/per-matrix row-stride pad sweep at M=8 over the real 2.27 GiB stream",
+ "verdict": "ADMISSIBLE",
+ "proposal": {
+  "id": "052240-l1",
+  "single_variable": "replace the two-value pad (pad 4 projections / pad 8 lm_head) with one uniform pad=12 for all five matrix classes",
+  "file": "mini_vllm/layers/linear.py",
+  "expected_ms_saved_b8": 1.0,
+  "expected_perf_index": 1.033,
+  "bit_exact": "10/10 torch.equal vs torch.mm, max_abs_diff 0.0 (rows 8 and 1)",
+  "regression_b1": "0.998-0.9995 (floor 0.98)",
+  "extra_resident_mib": 22.7,
+  "confidence": "medium"
+ },
+ "measurements": {
+  "null_control_pad4_vs_pad4_two_allocations": [
+   0.9911,
+   0.973,
+   1.0098,
+   1.001
+  ],
+  "calibration_pad0_vs_pad4_DRAM_harness": 1.116,
+  "harness_reproduces_050019_in_situ": 1.116,
+  "per_class_ratio_vs_pad0_M8": {
+   "qkv": 1.182,
+   "o": 1.13,
+   "gate_up": 1.198,
+   "down": 1.138,
+   "lm_head_4panel": 1.269
+  },
+  "ratio_pad4_to_pad12_M8": {
+   "qkv": 1.017,
+   "o": 1.0,
+   "gate_up": 1.011,
+   "down": 1.014,
+   "lm_head_pad8_to_12": 1.028
+  },
+  "stack_pad4_vs_pad12_6reps": [
+   1.0193,
+   1.0307,
+   1.026,
+   1.0203,
+   1.0231,
+   1.0144,
+   1.0169,
+   1.0241
+  ],
+  "stack_mean": 1.021,
+  "stack_6of6_above_1": true,
+  "full_scheme_duel_M8_2p27GiB": [
+   1.0259,
+   1.0019,
+   1.0072,
+   1.0118,
+   1.0108,
+   1.0147
+  ],
+  "duel_median": 1.0113,
+  "full_scheme_duel_M1": [
+   1.0298,
+   1.0015,
+   1.0,
+   0.9948,
+   0.999,
+   0.9944
+  ],
+  "M1_median": 0.9995,
+  "stride_family": "gain lives in row strides that are an odd multiple of 16 B (stride mod 64 in {16,48}); pad 12 puts every class at 48 mod 64, pad 8 (4128 B) and pad 16 (4160 B) are multiples of 32/64 and show nothing",
+  "in_situ_projection": [
+   [
+    45.16,
+    44.27
+   ]
+  ],
+  "in_situ_head": [
+   [
+    13.43,
+    13.13
+   ]
+  ],
+  "predicted_b8_step": [
+   88.24,
+   87.0
+  ],
+  "warm_vs_dram": "single qkv layer warm = 1.41, full 448 MiB DRAM stream = 1.18, i.e. warm overstates ~3x"
+ },
+ "why": "050019's pad 4 is the weakest member of the winning stride family and pad 8 for the head leaves ~1.4%; uniform pad 12 is worth a further 1.1-2.8% per class over the rejected combination (6/6 at stack level, 6/6 on the whole working set, with an A/A null control bounding placement noise at +-2%), which is 0.75-1.2 ms on an 88.24 ms step, i.e. index 1.033 instead of 1.0292.",
+ "confidence": "medium",
+ "cycle": "052240",
+ "run_id": "052240"
+}

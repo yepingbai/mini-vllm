@@ -1,0 +1,89 @@
+{
+  "approved": [
+    "145812-docs-warmup-ratio-literal"
+  ],
+  "counts": {
+    "approved": 1,
+    "filed": 8,
+    "rejected": 7,
+    "viable_but_unapproved": 4
+  },
+  "created_at": "2026-12-16T15:02:54+08:00",
+  "filed": [
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-145812/proposals/k6-refresh.json",
+      "lane": "k6",
+      "proposal_id": "145812-corr-refresh-stats-preemptions-stale",
+      "title": "async _refresh_stats: copy the scheduler's preemption counter and settle the gauges on the abort/close path (one function, one gate window)",
+      "verdict": "REJECTED",
+      "viable": false,
+      "why": "Filed viable:false and the lane's own evidence is why: both halves of this unit are already written and already gate-measured, on unmerged branches. 49975e19 (branch bench-dev-improved-055510-agent1, ledger 055510) is 'settle the abort/close path's bookkeeping so /metrics cannot freeze' and 24c3955f (branch bench-dev-improved-060435-agent1, ledger 060435) is 'async stats must carry the scheduler's preemption counter'; `git merge-base --is-ancestor` is false for both on HEAD 5910cb31, and they already carry the very red-first tests this lane would write. Both paid windows landed inside the A/A null band: 055510 perf_index 0.9993126724475884 and 060435 1.016652347528514, the latter rejected with the exact diagnosis that its +5.19% was a decode_b1 channel on a patch unreachable from decode_b1. Re-measured on this base the defects are real and worse than a missing key: the facade dict has no 'preemptions' at all rather than 0 (so server/api_server.py:578's /metrics has no preemption line and every consumer silently defaults it), and after aborting one in-flight request the facade freezes at running 1 / kv_cache_usage 0.25 / 2 blocks held against engine truth 0 / 0.0 / 0, permanently, because _refresh_stats is only called from the step loop. But the fix is one function and _refresh_stats sits in a GATE_TIMED_ROOTS root (check_evidence.py:24675), so no_gate is refused here by design and a THIRD paid gate window would be spent on a change whose two prior measurements both say ~1.0. That makes it a release/merge decision (cherry-pick both commits, then decide) rather than a proposal, and it is queued as such rather than re-filed."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-145812/proposals/k8-xtick.json",
+      "lane": "k8",
+      "proposal_id": "145812-docs-trend-x-is-row-index",
+      "title": "make_trend.py's x axis is the ledger row index, not a cycle number: relabel it instead of re-plotting",
+      "verdict": "REJECTED",
+      "viable": true,
+      "why": "Verified and correctly scoped, but pre-empted as a re-plot and redundant as a caption this round. Measured over every ledger row: 1259 rows, 1068 distinct cycle ids, 191 retry rows and 144 cycles with more than one row; make_trend.py draws xs = range(1, len(entries)+1) (:109) and captions it 'cycle #' (:125, :145), so the last row plots at x=1259 while the archive holds 1068 cycles (17.9% overstatement) and the same cycle appears at several x (222002 at 103/520/664/993; 101004 at 37 and 920). Prior art is already recorded: ledger 205007 (row 839) documents exactly this as audit-only, and the re-plot route is pre-empted by commit 26fc430d / arm A260, which is already merged -- the plotted x is contractually the row's position in created_at order (check_evidence.py:18789-18792, arm A221 parses numeric labels). So the only honest move is renaming the caption to a row index, which leaves every polyline and numeric label byte-identical and keeps A221/A222 green -- correct, but a pure caption edit on figures that were regenerated one window ago, and it would have to carry PERF_TREND.md plus both SVGs in the same commit. Queued, and the measured counts (with the correction that the archive now has 1259 rows, not 1258) are recorded here so the next round does not re-derive them."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-145812/proposals/k5-warmup.json",
+      "lane": "k5",
+      "proposal_id": "145812-docs-warmup-ratio-literal",
+      "title": "make_report.py R4 cell prints 8.2x next to the 8.7x it just derived from the same S6 rows (fossil literal inside one sentence)",
+      "verdict": "APPROVED",
+      "viable": true,
+      "why": "Approved and built: a shipped page contradicted itself inside one table cell. benchmarks/results/RESULTS.md:154 reads 'TTFT 4,241 → 490 ms（8.7×）... 上面的 8.2× 是预热后的' -- the cell derives the ratio from its own rows (make_report.py:937 speedup, rendered at :940) and then refers back to it with a hard-coded literal from an older dataset, while the same page states 8.7× at :12 and :166. On today's archive summary.csv rows S6off 4241.09 / S6on 490.13 = 8.652990 (8.7×), so the fossil is not a historical caption but a wrong number that survived a dataset change -- exactly the class of error the figure-label unit of 144746 removed one window earlier. Fixed by deriving it: the literal becomes an f-string over the same `speedup`, so the two numbers in that cell cannot drift apart again. No literal is retyped to 8.7 anywhere, which matters because retyping would fossilise a third time on the next dataset. Red first: a new test in tests/test_make_report.py renders S6 rows 3000/500 (6.0×) and failed on '上面的 6.0× 是预热后的' while the cell printed '（6.0×）... 上面的 8.2×'; after the one-line change tests/test_make_report.py is 88 passed. Regenerated page: exactly 1 of its lines changes, '8.2×' count goes 1 -> 0, and the cell now reads 8.7× twice. The pre-existing test at tests/test_make_report.py:841 pins the OTHER derived line (:1016) with the old synthetic rows, so it stays green and is deliberately untouched -- a naive 'fix the pin to 8.7' would have pinned the fossil a third time. An unmerged twin exists (48a8199d, ledger 171545, decision rejected) and was rejected there only because a correctness-only diff cannot clear a 1.03 perf bar; that is why this lands as an audit-class unit under TL approval, precedented by the four declare-and-refuse units, with perf_index null rather than 1.0."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-145812/proposals/k1-kv.json",
+      "lane": "k1",
+      "proposal_id": "145812-kv-mirror-abandoned-plan-repro",
+      "title": "KV mirror: aborted plan_kv_mirror cannot advance _mirror_filled (measured: no red)",
+      "verdict": "REJECTED",
+      "viable": false,
+      "why": "Filed viable:false, and it is the round's most useful result: it REFUTES the previous round's most serious finding. plan_kv_mirror takes a local snapshot `filled = list(self._mirror_filled)` (model_runner.py:452) and commits `self._mirror_filled = filled` only at :476, after the loop, so both in-loop returns ('end > stride' at :470, 'row is None' at :466) discard the advance rather than publishing it; the only _mirror_filled writes that survive a plan are _take_mirror_row (:383) and _release_finished_mirror_rows (:393), and both LOWER it to 0, which forces the rebuild instead of skipping it. The lead's independent read of the same lines agrees. Measured, not argued: a fake-runner probe (object.__new__(ModelRunner), rows=2, stride=8, stubbed rebuild, oracle tracking the truly written prefix) shows a successful 2-seq prefill {1:(0,0,4), 2:(1,0,4)} with filled [4,4]; then a decode batch containing a 20-token sequence returns plan None and leaves filled at [4,4] (not [5,5]); the next decode sees start 5 != 4, rebuilds, and the invariant 'filled[row] == start implies the row holds [0,start) valid' held with 0 violations on every aborted-plan path walked. What remains is bookkeeping lag, not corruption: _mirror_row_of/_mirror_row_seq are mutated in place and persist across an aborted plan while _mirror_filled does not, so the next step pays one redundant rebuild (bandwidth only, self-healing). The unverified remainder is named honestly rather than claimed: prepare_prefill's 'if not seq.block_table: continue' (:510) could skip a mirror write for a sequence the plan admitted, and the lane could not reach that state with a non-warmup sequence in the box. Next round, if this is revisited, the atomic commit of plan+filled+row maps is a trap-defusal worth doing, not a token-changing fix."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-145812/proposals/k4-readme.json",
+      "lane": "k4",
+      "proposal_id": "145812-meth-readme-loc-count",
+      "title": "README.md:6 的「代码约 5.2k 行（含测试）」实测为 536 文件 / 81,612 行，改为引擎 6.5k + 测试 7.5 万行的一句话真话",
+      "verdict": "REJECTED",
+      "viable": true,
+      "why": "Re-measured exactly on this base and still a 15.7x understatement, but the honest number moved by 45 lines since the last filing (536 files / 81612 lines for engine+tests, engine alone 34 files / 6513, tests 502 files / 75099, repo-wide tracked .py 678 / 139574), which is itself the argument for the proposed wording: pin a rounded, scoped clause rather than an exact count that churns. README.md:6 says '代码约 5.2k 行（含测试）', which is ~20% low for the engine alone and off by 15.69x with tests. Its audit analysis is verified additive: A117 (check_evidence.py:29193) opens the root README but only warns about documented defaults; A118 (:29333) reads commands and cited paths; A119's claim regex is literally r'(\\d[\\d,]*)\\s*个测试' (:29396) so a line count never matches it; A116's roots (:11573) exclude the repo root entirely; A13/A40 read the frozen bundle copies under versions/vNNN/README.md, a different file. Nothing in the tree pins a line count today. Not approved because the round's one variable went to a number that is not merely stale but self-contradictory inside one cell, and a LOC clause is prose with no second witness."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-145812/proposals/k7-perf.json",
+      "lane": "k7",
+      "proposal_id": "145812-perf-prefill-composition",
+      "title": "prefill_512 step composition at real shapes: GEMM/weight-stream bound, no uncovered cost >= MDE",
+      "verdict": "REJECTED",
+      "viable": false,
+      "why": "Filed viable:false as a measurement-only lane, and it closes the prefill branch of the search rather than opening it. Decomposed at the real shapes (28 layers, hidden 1024, 16x128 q / 8 kv heads, inter 3072, vocab 151936, fp32) the forward is 85.6% GEMMs -- qkv 11.61, o_proj 4.65, gate_up 15.30, down_proj 6.89 ms per layer -- each already at 370-468 GFLOP/s on 8 threads (654-769 on 16), with no shape standing out once inputs are preallocated. All three buckets the lane was sent to hunt are empty: paged KV scatter/store 0.11 ms per layer = 0.24% (deleted entirely, index 1.0008), token embedding 0.04 ms = 0.003% (index 1.00001), and output projection at b1 is the closed M=1 lm_head read-wall ceiling (<=1.0057) plus the closed greedy sampler. The one real bucket is prefill attention at 5.31-5.47 ms/layer = 11.8-12.2%, and deleting all of it would be index 1.038 -- but it is 1.07 GFLOP/layer of unavoidable causal GQA work, and the two available forms are within 2% (enable_gqa 5.31 vs pre-expanded KV 5.22 ms), so no rewrite is even 1.5x, let alone the 1.09x the bar needs. Two measurement traps are recorded so the next round does not re-derive them: freshly allocated inputs inflate RowParallelLinear ~3x (o_proj 16.47 -> 4.65 ms, down_proj 18.48 -> 6.89 ms), and the prefill lm_head executes at M=1, not M=512, because embed_head.py:68 slices cu_seqlens_q[1:]-1 -- the M=512 form would cost 471 ms and read as a 1.077 index, but that shape never runs. Consistent with gate 231304's note; nothing for TL to approve."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-145812/proposals/k2-logprobs.json",
+      "lane": "k2",
+      "proposal_id": "145812-samp-logprobs-typed-400",
+      "title": "Refuse logprobs/top_logprobs with a typed 400 instead of a 200 whose body says null",
+      "verdict": "REJECTED",
+      "viable": true,
+      "why": "Buildable in one step but not this round's variable, and the lane's main finding is that the obvious route is closed. The sibling commit 623f98f5 (cycle 050157) is confirmed NOT an ancestor of HEAD, but its diff no longer matches: HEAD converged on four separate helpers (_refuse_unsupported_echo :138, _refuse_unsupported_suffix :162, _refuse_unsupported_tools :193, _refuse_unsupported_logit_bias :246) and has no _reject_unsupported_options at all, while echo/suffix/logit_bias have since landed -- so a verbatim cherry-pick would double-refuse echo and break HEAD's green test_echo_false_is_byte_identical_to_an_absent_key. The work that remains is precise and can be done in one step: logprobs is currently UNDECLARED in protocol.py and the null is hardcoded at api_server.py:718 (non-stream) and :784 (stream); declare `logprobs: Any = None` on both request models and `top_logprobs: Any = None` on chat (Any, following tool_choice: Any at protocol.py:99, so pydantic cannot coerce a junk-but-present value away before it is refused), then insert the helper at :644 and :823, first statement of each handler. The asymmetry is real and blocks a shared helper: legacy completions takes an int where 0 genuinely requests the chosen token's logprob, so the guard is `is not None`; chat takes a boolean where false/null/0 are no-ops, so the guard is truthiness. Message frames pinning 'logprobs': null in SSE for requests that never ask (tests/test_api_server_fatal_stream.py:45-51) stay green and must be left alone; only tests/test_api_server_echo_refused.py:94-99 flips. Not approved because the round's one variable went to a published contradiction that was already red on disk, and because this unit breaks a shipped green pin by design -- it deserves a window where the pin flip is the headline, not a side-effect. Note the precedent that 050157's own gate.json records decision rejected with 'perf_index 0.9936 < 1.03 was expected; the acceptance bar cannot be met by a correctness fix'."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-145812/proposals/k3-preempt.json",
+      "lane": "k3",
+      "proposal_id": "145812-sched-preemptions-delta",
+      "title": "bench_cpu._point reports engine-lifetime preemptions instead of the point's delta",
+      "verdict": "REJECTED",
+      "viable": true,
+      "why": "Confirmed on disk and worth landing, but it changes a published measurement table and so needs its own window. One engine per scenario block (bench_cpu.py:928-933, same reuse in S2 :895, S3 :912, S5 :977, S6 :997), _point reads stats.get('preemptions', 0) at :709 after drive() has run to is_finished(), and num_preemptions is initialised 0 at scheduler.py:37 and only ever incremented (:227) -- so the row is an engine-lifetime accumulator. Committed evidence: one sweep's two points report benchmarks/results/raw/S8_B8_L512_out32_T16_r0.jsonl preemptions=1 and S8_B32_L512_out32_T16_r0.jsonl preemptions=2, the second being the first plus its own. Readers: make_report.py:758 renders the 抢占 column and :979 prescribes 're-run S8 and see whether preemptions goes to zero' -- a check that cannot work on a reused engine. The minimal fix is a per-rep delta around drive() in _point (NOT a counter reset, which would break six tests, including tests/test_benchmarks.py:498 and tests/test_scheduler.py:387). It was not approved because it would rewrite summary.csv rows for S8 and therefore move the numbers in two published pages in the same commit as a docs unit, and because the test plan is a fake-engine harness rather than a one-line assertion. Also established as benign: num_prefill_only_streak is a bounded self-clearing scheduler gauge, not exported by stats() and never read by bench_cpu/make_report, so it does not leak into any row."
+    }
+  ],
+  "note": "Eight lanes were launched with the hard 3.5-minute write deadline that the 142900 timeout taught, and for the first time in several rounds all eight filed inside it -- the last two landed at the wire, roughly 30 s before the box closed, which is why the note distinguishes 'filed at the deadline' from 'filed comfortably'. The round produced three measured NEGATIVES, which is the point of the read-only phase: the KV-mirror 'abandoned plan advances _mirror_filled' finding from the previous round was refuted (the plan publishes a local snapshot only at the end, so the shipped code is not corrupting tokens), the _refresh_stats unit was found to be already written and twice gate-rejected on unmerged branches (0.99931 and 1.01665, both inside the A/A null band), and the prefill_512 composition was decomposed to show 85.6% GEMM at 370-468 GFLOP/s with all three requested buckets empty. The remaining five are genuinely buildable but were queued, not approved: each either flips a shipped green pin by design or rewrites a published measurement table, and the round's one variable went to the only defect that was already red on disk -- one shipped cell asserting two different ratios for one comparison.",
+  "run_id": "145812",
+  "schema_version": 1
+}

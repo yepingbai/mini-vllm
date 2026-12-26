@@ -1,0 +1,31 @@
+{
+ "cycle": "094311",
+ "tl_approval": "APPROVED:u2trend",
+ "approved": {
+  "id": "u2trend",
+  "title": "append `\uff08\u6700\u540e\u4e00\u6761 accepted\uff1a<run_id> \u00b7 <date>\uff09` to the PERF_TREND.md anchor, derived from the same accepted[-1] row, with a test that keeps the `\u6700\u65b0 B1` trigger literal contiguous",
+  "landed": {
+   "files": [
+    "benchmarks/make_trend.py",
+    "benchmarks/results/PERF_TREND.md",
+    "tests/test_trend_canonical_accepted.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "u1a198",
+   "why": "real defect, real fix, wrong round: it edits the checker whose PASS judges this cycle. Filed with the exact patch."
+  },
+  {
+   "id": "u5outdir",
+   "why": "third filing; the fix is safe as a stderr note but the wording choice belongs with a decision about scratch rows"
+  },
+  {
+   "id": "u3perf",
+   "why": "no b8 mechanism clears the 1.03 bar with a build that fits the timebox; the pad's 1.031942 is below the drift floor and needs a re-port"
+  }
+ ],
+ "note": "No gate spent; no timed-path file changed. The label changes no number on the page."
+}

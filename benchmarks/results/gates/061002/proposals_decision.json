@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "061002-gate-clock-order",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "c8cbf3d",
+ "branch": "bench-dev-improved-061002-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/061002/proposals_decision.json",
+  "benchmarks/results/gates/061002/pytest.json",
+  "benchmarks/results/gates/061002/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_clock_order.py",
+  "README.md",
+  ".orchestrator/proposals/061002/",
+  "benchmarks/ledger/061002.json"
+ ],
+ "cycle": "061002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A161 binds two clocks nothing had read: comparison.created_at and comparison.accuracy.started_at. All 67 gate artifacts that stamp both record the verdict before the pass (2-5 minutes before it), so the pipeline order the writer performs is also the order the archive states; 134 clock claims compared, 0 out of order. Next unowned surface seen while measuring: comparison.candidate.repo/branch against the gate dir's own branch naming, and provenance.cpu_count against the machine the env witnesses describe (two eras, 32 cores and 12 env snapshots).",
+ "one_variable": "one variable: a gate's verdict clock is now ordered before the accuracy pass it embeds. A161 requires accuracy.started_at to be at or after comparison.created_at and the pass to end no earlier than it starts, since run_gate writes the verdict first and certifies second. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "061002-gate-clock-order",
+  "filed": [
+   "061002-gate-clock-order"
+  ],
+  "record": "benchmarks/results/gates/061002/proposals_decision.json"
+ },
+ "reason": "one variable: a gate's verdict clock is now ordered before the accuracy pass it embeds. A161 requires accuracy.started_at to be at or after comparison.created_at and the pass to end no earlier than it starts, since run_gate writes the verdict first and certifies second. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/061002/pytest.json",
+  "baseline": 2514,
+  "delta": 9,
+  "failed": 0,
+  "note": "9 new tests for A161 (a gate writes its verdict before it certifies the run); the rest of the archive is unchanged.",
+  "passed": 2523,
+  "raw": "2523 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_gate_clock_order.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

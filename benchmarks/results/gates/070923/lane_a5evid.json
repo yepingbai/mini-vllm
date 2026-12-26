@@ -1,0 +1,104 @@
+{
+  "lane": "a5evid",
+  "cycle": "070923",
+  "kind": "evidence-tooling-audit",
+  "admissible": true,
+  "question": "Where can the evidence pipeline silently record something false?",
+  "findings": [
+    {
+      "id": "F1",
+      "title": "Only `accepted` rows are validated against the gate; rejected/timeout/inconclusive/skipped rows are written unbound, so a green gate can be filed as a failure with no reason",
+      "file": "scripts/record_ledger.py",
+      "line": "602-603, 632-642, 685-686",
+      "evidence": "record_ledger computes `accepted = args.decision == \"accepted\"` (:632) and validates only inside `if accepted:` (:633-642). Probe under /tmp/a5evid: a comparison.json with {passed: true, perf_index: 1.0, failure_reasons: []} accepted four rows at exit 0 -- decision rejected/timeout/inconclusive/skipped -- each with gates.G3_performance true and failure_reasons []. The same input with --decision accepted is refused. Live archive has 0 such rows today (accepted/True 4, rejected/False 1191, timeout/False 31, inconclusive/False 2, 63 with no `passed`), so the hole is latent across 1344 of 1355 rows. No arm cross-checks a non-accepted row against its artifact: A11/A12 bind only accepted rows (check_evidence.py:857).",
+      "risk": "silent degradation: a real win can be buried permanently",
+      "patch": "refuse a non-accepted write when comparison.passed is true; require a non-empty failure_reasons for timeout/inconclusive; add a non-accepted binding arm"
+    },
+    {
+      "id": "F2",
+      "title": "`decision` carries two incompatible vocabularies; a timeout round must write a false artifact decision, and comparison.json carries no decision at all",
+      "file": "scripts/check_evidence.py",
+      "line": "276-285 (B1), 291-305 (B3/B4); scripts/run_gate.py:794-796",
+      "evidence": "B1's VERDICT regex is passed|rejected only (:281) while the ledger vocabulary is accepted|rejected|inconclusive|timeout|skipped (record_ledger.py:602-603). RELEASE_STANDARD:357-368 therefore instructs a timebox-exhausted round to write artifact decision=rejected plus failure_reasons=[\"construction_timeout\"]. Probe: a no_gate.json with decision \"timeout\" is an ERROR B1-verdict today, so honesty is unrepresentable. run_gate never writes `decision`: comparison.json has only `passed` (:794), so A52's `stated` is absent for every comparison-citing row and A170 must normalise booleans.",
+      "risk": "the record cannot be read without a side-channel string match on failure_reasons",
+      "patch": "(A) widen B1 to timeout|inconclusive and have run_gate write `decision` from `passed` (B3 must then map timeout/inconclusive -> passed=false); or (B) add artifact field `outcome` and keep `decision` for the ledger only"
+    },
+    {
+      "id": "F3",
+      "title": "A52's by-design WARN has an unpoliced tail: its documented census no longer matches its own count and 61 comparison-citing rows are outside every binding",
+      "file": "scripts/check_evidence.py",
+      "line": "6032-6096 (compare at 6079-6082); docs/RELEASE_STANDARD.md:357-384",
+      "evidence": "HEAD run: 34 A52 WARNs (31 timeout + 3 inconclusive) against the doc's frozen 15+3=18, while RELEASE_STANDARD:376 asserts the two id lists must sum exactly to the WARN count. 61 of 64 comparison-citing rows carry no string `decision`, and A11/A12 bind only accepted rows, so nothing compares those rows to their artifact's `passed`. The doc's own citations (:5504/:5505) are stale -- the code is at :6079-6082.",
+      "risk": "a documented invariant is now false and 61 rows are unbound",
+      "patch": "A52 falls back to `accepted if art.passed else rejected` and compares through the existing _a170_verdict normaliser; add a doc-sync arm; re-anchor the citations. Measured impact on the archive: 0 new WARNs"
+    },
+    {
+      "id": "F4",
+      "title": "no_gate.json and gate.json are validated by one shared key tuple, and no document states the required-key set for either kind -- the only way to learn it is to fail A3-required",
+      "file": "scripts/check_evidence.py",
+      "line": "74-75, 227-243, 260, 6098-6166, 16153-16200; docs/RELEASE_STANDARD.md:491-527; docs/CYCLE_RUNBOOK.md:1451,1460,1621-1624",
+      "evidence": "One REQUIRED tuple consumed once, with no per-kind branch. Only the gate kind has a documented template. The no_gate key set is documented nowhere, and the A7 (pytest.json must exist), A53 (test_suite.artifact must appear in changed_files) and A173 (test_suite.artifact must resolve to pytest.json) requirements are in neither REQUIRED nor any doc. This is exactly the obligation this cycle's predecessor missed.",
+      "risk": "a new round learns the schema by being rejected",
+      "patch": "add a REQUIRED_EXTRA map per kind, land it as WARN first, and write one table per kind in RELEASE_STANDARD"
+    },
+    {
+      "id": "F5",
+      "title": "`decide()` promises every comparison is finite-safe but a non-finite threshold deletes its own failure reason and writes a bare NaN into the artifact",
+      "file": "scripts/run_gate.py",
+      "line": "421-422, 385-387, 660-663, 642-646, 360-362",
+      "evidence": "The guard covers the measured value, never the limit: `elif perf_index < args.min_perf_index` is False when the threshold is NaN, so the reason that threshold exists to produce is never appended. argparse never validates finiteness; the value is then json.dump'ed as a literal NaN, which strict JSON forbids but json.load reads back, so every in-repo parser accepts it. Demonstrated by replaying benchmarks/results/gates/022341/comparison.json with min_perf_index=nan: the 'perf_index=0.995<1.03' reason disappears. 0 A71-gate-condition-drift WARNs today, so the path is unexercised but reachable from the CLI.",
+      "risk": "a gate can pass with its own threshold disabled",
+      "patch": "_finite_float argparse type; an explicit threshold_not_finite reason in decide(); allow_nan=False on the write path only"
+    },
+    {
+      "id": "F6",
+      "title": "The consistency threshold is a module constant recorded in every artifact, but the comparison applies a hardcoded literal -- and the arm that guards the constant reads the constant, not the comparison",
+      "file": "scripts/run_gate.py",
+      "line": "45, 446, 652-657; scripts/check_evidence.py:7855, 6987-7100",
+      "evidence": "CONSISTENCY_THRESHOLD = 1.0 is declared at :45 and recorded at :652-657, but the decision at :446 is `elif median(values) <= 1.0:`. A71 re-derives the constant from source text only, so doc, constant and record can all agree while the deciding code disagrees with all three. Latent today (all recorded thresholds are 1.0 and 0 A71 WARNs).",
+      "risk": "an artifact's claim that the rule was enforced at that threshold is unfalsifiable",
+      "patch": "use the constant at :446; extend A71 with an `applied` condition; add a literal-scan arm on scripts/"
+    },
+    {
+      "id": "F7",
+      "title": "Docs that specify this checker cite line numbers that no longer exist",
+      "file": "docs/RELEASE_STANDARD.md, docs/SCHEDULED_CYCLE_PROMPT.md",
+      "line": "RELEASE_STANDARD:368 (:271 actual :276-285), :383 (:5504/:5505 actual :6079-6082); SCHEDULED_CYCLE_PROMPT:31 (:326 actual :602-603)",
+      "evidence": "grep -n 'VERDICT = re.compile' -> :281. No arm checks doc line citations, so check_evidence.py runs PASS while the citation a reviewer follows lands in unrelated code. This is not cosmetic: F2's whole difficulty is that the two vocabularies are reconciled only in prose.",
+      "risk": "reviewers cannot verify the vocabulary rule",
+      "patch": "re-anchor the three citations; add a doc-citation drift arm anchored on the quoted identifier"
+    }
+  ],
+  "counts": {
+    "ledger_rows": 1355,
+    "by_decision": {
+      "rejected": 1304,
+      "timeout": 31,
+      "accepted": 11,
+      "inconclusive": 9,
+      "skipped": 0
+    },
+    "rows_not_accepted": 1344,
+    "check_evidence_exit": 0,
+    "check_evidence_result": "PASS",
+    "a52_warns": 34,
+    "a52_warns_doc_claims": 18,
+    "rows_citing_comparison_json": 64,
+    "rows_citing_comparison_without_string_decision": 61,
+    "a71_warns": 0,
+    "probe_rows_written_under_tmp": 4
+  },
+  "ranking_by_silent_degradation_risk": [
+    "F1",
+    "F5",
+    "F2",
+    "F3",
+    "F6",
+    "F4",
+    "F7"
+  ],
+  "filed": false,
+  "filed_reason": "NOT FILED. Every item is a change to scripts/record_ledger.py, scripts/check_evidence.py or scripts/run_gate.py -- tooling, not the timed path -- and the only landing channel for tooling is the still-DRAFT docs/PROPOSAL_NON_PERF_LANDING.md, which amends RELEASE_STANDARD and is human-reserved. F1 and F5 are the two worth landing first, and neither is certifiable by the 1.03 perf bar.",
+  "confidence": "high",
+  "notes": "Read-only audit of /data/home/lucasbai/code/mini-vllm at HEAD c1b51059; no repo file edited, no suite and no benchmark run. Scratch under /tmp/a5evid/."
+}

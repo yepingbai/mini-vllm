@@ -1,0 +1,113 @@
+{
+ "cycle": "062055",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-062055-agent1",
+ "base_sha": "ba13c9b",
+ "approved_proposal": "release-engineering-062055",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "How scripts/cycle_guard.py releases a lock: release_checked() first moves the lock directory aside with rename, then reads owner.json from the detached copy and deletes it only if its run_id matches the caller's; a mismatch or missing owner restores the directory unchanged and reports released=false. The three cmd_start failure paths that used to call the unguarded delete now go through the same ownership-checked path (release_checked(None), which refuses if an owner.json appeared), and the historical no---run-id break-glass release keeps its unconditional behaviour via force=True. No TTL, no acquire, no heartbeat, no gate semantics, no timed path, no mini_vllm/ edit.",
+ "changed_files": [
+  "scripts/cycle_guard.py",
+  "tests/test_cycle_guard_release.py",
+  "benchmarks/results/gates/062055/no_gate.json",
+  "benchmarks/results/gates/062055/pytest.json",
+  "benchmarks/ledger/062055.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff ba13c9b -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines): the two touched files are the cycle lock CLI and one new test module",
+  "cycle_guard.py is not imported by anything under benchmarks/ and runs once at the start and once at the end of a cycle, outside the timed window",
+  "the gate was not invoked on this cycle, so no timing was burned; perf_index is recorded 1.0 because nothing was measured",
+  "relevance to timing: a concurrent cycle is not a file-integrity nuisance but a measurement hazard -- the GEMM lane measured the same probe at 569.4 GFLOPS under loadavg 11.5 versus 853.7 at loadavg 1.6 (1.50x) in the same protocol, so a lock that can be deleted lets two cycles divide every published MFU by different denominators"
+ ],
+ "reason": "scripts/cycle_guard.py released a lock with read-OWNER -> compare -> shutil.rmtree(LOCK) as three separate steps. Any owner that acquired between the comparison and the delete had its fresh lock destroyed while it was running, so two cycles could proceed concurrently with different run ids: both merge into prerelease, both record ledger rows, and both time the same box. Re-proved on ba13c9b with the delete deferred by an injected hook that performs the steal with the module's own acquire() (the hook fired 20/20 on both trees, so the race is real and not vacuous): unpatched, 20/20 rounds deleted a lock a live owner had just acquired; patched, 0/20, and the lock survived with the new owner still in place 20/20. The fix detaches first (rename), verifies ownership on the detached copy, deletes only on a match, and restores the directory otherwise, so the failure mode becomes 'release refused, lock still held' instead of 'someone else's lock deleted'. The same unguarded delete was reachable from the three cmd_start failure paths (dirty worktree, missing prerelease, bootstrap exception); they now refuse when an owner.json appeared mid-bootstrap instead of deleting it.",
+ "defect_provenance": [
+  "scripts/cycle_guard.py released by reading OWNER, comparing run_id and then shutil.rmtree(LOCK) as a separate step -- a check-then-delete with an unbounded window between them",
+  "055436 recorded it (20/20 double-ownership under a 50 ms widened window, 0/30 natural, natural window median 1.2 us) and 060611 re-verified it; both cycles deferred it as next-default",
+  "cmd_start's dirty-worktree, missing-prerelease and bootstrap-exception paths each called the unguarded delete, so a failure at bootstrap could destroy a lock stolen during the bootstrap",
+  "the consequence is not only a lost lock file: this cycle's GEMM lane measured a 1.50x swing in the MFU denominator between loadavg 1.6 and 11.5, so two overlapping cycles silently invalidate each other's perf_index"
+ ],
+ "correctness_evidence": {
+  "bite": "Injected steal at delete time in a fresh ba13c9b extract, performed with the module's own acquire() so it is the real path: unpatched 20/20 rounds deleted a lock a live owner had just acquired; patched 0/20, with the stolen owner still in owner.json. Non-vacuity is asserted in the test (the steal must succeed, or the test fails).",
+  "before_after": "before: release deletes whatever directory is at LOCK after comparing a copy of owner.json that may already be stale. after: rename detaches, owner.json is read from the detached directory, delete happens only on a match, and a mismatch restores the directory -- measured directly: mismatch -> {'released': False, 'reason': 'run_id_mismatch', 'restored': True} with the lock and its owner intact; correct owner -> released and the lock gone; no owner.json -> {'released': False, 'reason': 'owner_unverifiable', 'restored': True} with the lock intact; no lock -> {'released': True, 'note': 'no_lock'}; no leftover detach directories.",
+  "no_false_refusal": "The normal path still works end to end (this cycle's own lock, acquired by the base script, was released by the patched script at the end of the run), the no---run-id break-glass release keeps its unconditional behaviour, and the suite keeps every existing test: 752 -> 760 with 0 failures.",
+  "negative_control": "tests/test_cycle_guard_release.py against the base cycle_guard.py at ba13c9b (sha256 2e25ca3e...): 4 failed, 4 passed -- the four guards are stolen-before-delete, unverifiable owner, stolen-mid-bootstrap and the 20-round widened window; patched (sha256 89b397c6...): 8 passed, three consecutive runs.",
+  "suite": "python -m pytest tests/ -q -p no:cacheprovider -> 760 passed, 1 warning in 20.28s (baseline 752 at ba13c9b, delta +8)"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "760 passed, 1 warning in 20.28s",
+  "passed": 760,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 752,
+  "delta": 8
+ },
+ "proposals": [
+  {
+   "id": "release-engineering-062055",
+   "lane": "release-engineering",
+   "verdict": "approved",
+   "gist": "cycle_guard.release detaches by rename, verifies ownership on the detached copy, deletes only on a match and restores otherwise; 20/20 -> 0/20 double-owned under an injected steal, plus the three unguarded cmd_start paths fixed. 752 -> 760, negative control 4 failed / 4 passed."
+  },
+  {
+   "id": "verification-062055",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "The committed RESULTS.md still prints four hardcoded 'measured' recommendation sentences (lines ~840/849/856/866) regardless of the data: on a contradicting dataset it shows 67.5% MFU at line 60 and 'MFU is only a single-digit percentage' at line 68. An evidence gate (presence + asserted band, else 'unverified') keeps the intact data byte-identical, 752 -> 758, negative control 5 failed / 79 passed. Next cycle's default."
+  },
+  {
+   "id": "attn-kv-062055",
+   "lane": "attn-kv",
+   "verdict": "deferred",
+   "gist": "Derived-artifact writers proven non-atomic at OS level: RLIMIT_FSIZE=1024 truncates gate_registry.json from 38,781 B to 1,024 B under the final name (JSONDecodeError at char 1022) and truncates dashboard/index.html. scripts/atomic_io.publish_text (stage+fsync+os.replace) at 9 call sites keeps successful output byte-identical, leaves the previous file parseable on a crash, 752 -> 756, negative control 3 failed / 1 passed."
+  },
+  {
+   "id": "runtime-threads-062055",
+   "lane": "runtime-threads",
+   "verdict": "deferred",
+   "gist": "--check polices 8 committed derived paths; a 7-byte figs/perf_abs.svg and a garbage PERF_TREND.md both exit 0. Patch replays trend then dashboard in publish order (8 -> 11 paths), all four CLI cases reproduced (0 / 1 / 1 / 1 with two names), 752 -> 763, 11/11 red control. Also a clean negative on 'check every ledger row' (59/128 rows carry no gate_artifact, gates/172002/comparison.json has a timestamp-shaped run_id)."
+  },
+  {
+   "id": "prefill-sched-062055",
+   "lane": "prefill-sched",
+   "verdict": "deferred",
+   "gist": "heartbeat is fail-open (bare heartbeat refreshes a foreign lock to age 0.0; wrong --run-id exits 0), TTL is wall-clock mtime with started_at never read, a stale read turns the lock dir into a regular file and blocks the next acquire for the full TTL, and no documented step calls heartbeat. Fix requires --run-id + owner proof: +6 tests, 752 -> 758, negative control 4 failed / 2 passed. Same file as the approved variable, so it queues."
+  },
+  {
+   "id": "memory-capacity-062055",
+   "lane": "memory-capacity",
+   "verdict": "deferred",
+   "gist": "The harness accepts nonsense capacity: --num-kvcache-blocks -1 x 32 writes tokens_capacity -32 into env.json and make_report prints '-32 token'; 0 silently drops the bullet. One >=1 validator on both flags exits 2 in parse_args before any output dir exists. 752 -> 757, negative control 4 failed / 1 passed, intact data byte-identical."
+  },
+  {
+   "id": "decode-sampling-062055",
+   "lane": "decode-sampling",
+   "verdict": "deferred",
+   "gist": "Stop-freeze path leaks 3 chars of a longer declared stop ('w3 w4 ' vs reference 'w3 ') and the leak depends on token sharding (detokenizer.py:184-189); zero-token prompt returns 400 when stream=false but 200 + engine_error when stream=true. Landable half is an 11-test green contract module, 752 -> 763, negative control 5 failed / 6 passed plus a second control at 2/9; both production fixes stay a G0 package."
+  },
+  {
+   "id": "gemm-linear-062055",
+   "lane": "gemm-linear",
+   "verdict": "deferred",
+   "gist": "The MFU denominator is min() of up to 15 samples (best-of bias +2.0% within a run, 13.1% across repeats) on a 2048-squared shape that is 57-60x the batch-1 decode GEMM, and the 'strongest sample' caveat is gated on gemm_noise > 1.15 while all five quiet-window runs measured 1.05-1.15, so each would have published 828-936 GFLOPS with no caveat. Provenance-only fix (same definition, median from the same samples, one unconditional note), 752 -> 755, negative control 3/3."
+  }
+ ],
+ "deferred_findings": [
+  "verification-062055 (NEXT CYCLE DEFAULT): the four hardcoded 'measured' recommendation sentences in make_report (~840/849/856/866) and the roofline sentence must be gated on evidence, else print 'unverified'. Patch /tmp/qv-062055/verification-062055.patch.",
+  "attn-kv-062055: derived-artifact writers (gate_registry, make_trend, make_dashboard) still write non-atomically; RLIMIT_FSIZE truncation leaves a 1,024-byte gate_registry.json under the final name. Patch /tmp/qa-062055/attn-kv-062055.patch (scripts/atomic_io.py + 9 call sites).",
+  "runtime-threads-062055: --check must police PERF_TREND.md + figs/perf_trend.svg + figs/perf_abs.svg in publish order (8 -> 11 paths); still unpoliced afterwards: RESULTS.md + figs/s1-s3 and versions/vNNN bundles. Patch /tmp/qb-062055/out/062055-runtime-threads-trend-check.patch.",
+  "prefill-sched-062055: heartbeat fail-open, TTL from wall-clock mtime (started_at unread), stale-read lock-as-file, no documented heartbeat (queue behind the release fix). Patch /tmp/qs-062055/prefill-sched.patch.",
+  "memory-capacity-062055: negative/zero KV capacity accepted into env.json and rendered as '-32 token'. Patch /tmp/qm-062055/staged/memory-capacity-062055.patch.",
+  "decode-sampling-062055: zero-token prompt 200 + engine_error when streaming but 400 otherwise (G0); stop-freeze leaks up to len(longest_stop)-1 chars and depends on sharding, patch spec in hold_reason; green 11-test contract module at /tmp/qk-062055/staged/.",
+  "gemm-linear-062055: MFU denominator is a best-of-15 min() on a 2048-square GEMM (57-60x the decode shape) with no provenance recorded and an unreachable caveat threshold; provenance-only patch /tmp/qg-062055/gemm-linear-062055.patch.",
+  "G0/G5 batch (unchanged, highest severity in the queue): non-finite SamplingParams make the engine permanently fatal and leak a KV block per retry (/tmp/ys-053951/staged/prefill-sched.patch, 770 tests); loader byte validation REFUSE with check_finite=True at +0.176 s (/tmp/wg-055436/final/loader.patch, 779 passed); api_server._apply_chat_template drops enable_thinking or builds a fake transcript (9 vs 13 prompt ids); detokenizer stop-freeze; _cache_view short-table non-refusal.",
+  "residual: a SIGKILL can still leave an untracked .<run_id>.json.<pid>.<hex>.tmp; nothing verifies append-only history on a shallow clone; version_snapshot refusal does not repair a damaged bundle."
+ ],
+ "main_touched": false
+}

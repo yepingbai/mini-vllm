@@ -1,0 +1,61 @@
+{
+ "id": "121459-c3",
+ "lane": 3,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "linear.py:58 的 panel 路径在 fp32 位精确约束下已无 ≥1.0927 单 case / ≥1.03 综合口径的残余：b1 head 已 ~97-100% 读墙（换 8/16 panel 只值 1.35-5.4 ms），b8 的 33-35 GB/s 是 M=8 sgemm 内核效率而非布局问题，prefill rows>8 根本不进 panel 分支。",
+ "single_variable": "无（本轮不提交变量）。唯一被反复指向的两个变量 b1 head 的 _BMM_PANELS_LARGE 与 b8 panel 数，均已分别量到 1.0085-1.0147 与 ±3% 噪声内。",
+ "files": [
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/embed_head.py",
+  "tests/test_linear_layout.py"
+ ],
+ "expected_effect": "0%（NO-PROPOSAL）。若强行落 b1 head 4->8 panel：b1 步 125.14 ms 里省 1.35-1.51 ms（runbook 46224）/ 3.1-5.4 ms（brief 的 +2.5-4.3% b1），折 index 1.0085-1.0147；b8/prefill 不动。",
+ "risk": "低但无收益：改 _BMM_PANELS_LARGE 是纯视图改动、token 逐位不变，但会在 b8 上把 head 从 16.0 ms 推到 31.2 ms（无条件上 8 panel，runbook 46224）；且 tests/test_linear_layout.py 的 rows=1/8 torch.equal 会立刻钉住任何重排。",
+ "test_plan": "不需门禁。若要复核：pytest tests/test_linear_layout.py（rows=1/8 torch.equal、rows=5/6/7 的 1e-3 上界）+ 在 /data/home/lucasbai/dsh_output/l3-121459/ 下用 8 线程 bmm 微基准复读 linear.py:38-47 的 panel 常数；本轮按时间盒未跑（避免污染 CV）。",
+ "ceiling_estimate": "index <= 1.0263：把 b1 的 622 MB head 从 21.474 ms 一路压到同字节读墙 12.072 ms（省 9.40 ms = 步的 7.51%）是理论天花板，且该 9.40 ms 中的大部分要靠改变求和顺序（K 重结合），RELEASE_STANDARD.md:108 明确禁止；可实现部分（换 panel）只到 1.0085-1.0147。",
+ "measurements": {
+  "baselines_ms_per_step": {
+   "decode_b1": 125.14,
+   "decode_b8": 95.763,
+   "prefill_512": 3116.0
+  },
+  "single_case_line": "1.03^3 = 1.0927，即单 case 需 +9.27%；b8 上等于 8.88 ms/step，b1 上等于 11.60 ms/step，prefill 上等于 288.9 ms",
+  "b1_head_panels_ms": {
+   "p4": 21.474,
+   "p8": 14.393,
+   "p16": 14.348,
+   "read_wall_same_bytes": 12.072,
+   "margin_ms": 2.32,
+   "p16_minus_p8_ms": 0.045
+  },
+  "b1_available_saving_ms": "1.35-1.51（runbook 46224）/ 3.13-5.38（brief +2.5-4.3%）=> index 1.0085-1.0147；即使取 brief 上端 4.3% 也只到 1.0147，距 1.0927 差 6.5 倍",
+  "b1_read_wall_upper_bound": "9.402 ms => case ratio 1.0812 => index 1.0263（不可达，需 K 重结合）",
+  "b8_linear_gbs": {
+   "landed": "33-35",
+   "same_code_rows1": "0.82-0.89 x 流墙（约 55-60 GB/s）",
+   "p32": "93.137 ms",
+   "p2": "94.855 ms",
+   "landed_step": "95.763 ms",
+   "read_wall_head": "34.186 ms（差 2.8x）"
+  },
+  "b8_gap_is_kernel_not_layout": "同一 0.6223 GB head 在 M=1 跑 43.2 GB/s、M=8 跑 18.4-34 GB/s；8 线程 sgemm 平台约 139 GFLOP/s（#16），decode GEMM 已在该平台的 93-104%",
+  "b8_attainable_bound": "index <= 1.02-1.03（142609），需要 8.88 ms/step，而 panel/oneDNN/转置三种改法全部落在 ±3% 噪声（=±2.9 ms，折 index ±0.010）",
+  "prefill_share": "0：rows>8 在 linear.py:99 直接被挡在 panel 分支外（prefill_512 的 aten::bmm 只有 1 次，即 LM head），3116 ms 里无 panel 可观空间",
+  "reshape_copy_residual": "bmm 输出 [C,rows,panels] -> transpose(0,1).reshape 是必然拷贝：b8 每步约 15.87 MB 载荷（28 层 x 12288 x 8 行 x 4B + head 4.86 MB），读+写约 31.7 MB，约 0.79 ms（步的 0.83%）=> index <= 1.0028，且逐位相等无法消除（面板在输出列上交错）",
+  "aggregate": "b1 1.0147 x b8 1.03 x prefill 1.0 的几何平均 = 1.0148，仍 < 1.03"
+ },
+ "evidence": [
+  "mini_vllm/layers/linear.py:99 —— 0 < rows <= _BMM_PANELS 才进 panel 分支，prefill 大 M 走 F.linear",
+  "mini_vllm/layers/linear.py:38-47 —— _BMM_PANELS=8 / _LARGE_WEIGHT_ELEMS=64e6 / _BMM_PANELS_LARGE=4，注释里已记 M=1 34.8->18.9、M=8 40.4->29.0",
+  "mini_vllm/layers/linear.py:116-120 —— bmm + transpose(0,1).reshape 的输出交错拷贝点",
+  "docs/RELEASE_STANDARD.md:108 —— 默认 fp32 greedy 必须逐 token 相同，K 重结合/低精度一律出局",
+  "docs/CYCLE_RUNBOOK.md:46255 —— head b1 4 panel 21.474 / 8-16 panel 14.393-14.348 / 读墙 12.072 / 余量 2.32 ms / index <= 1.0125；b8 p32 93.137、p2 94.855 在 ±3% 内平",
+  "docs/CYCLE_RUNBOOK.md:46224 —— rows==1 head 换 8/16 panel 只值 1.35-1.51 ms（index 1.007-1.008），无条件上 8 panel 会把 b8 head 推到 31.2 ms",
+  "docs/ANALYSIS_STEP_PROFILE_2026.md:51-60 —— b8 的距离不在读墙而在 M=8 sgemm 内核效率，142609 把 b8 linear 可得收益界在 index <= 1.02-1.03",
+  "docs/CYCLE_RUNBOOK.md:46256 —— 步长基线 125.14 / 134.98 / 3116 ms，用于 ms/step 折算",
+  "brief 已知实测：rows==1 shipped 4 panel 52.4-53.5 GB/s，8/16 panel 63.5-65.0，读墙 67.5（97-100%）"
+ ],
+ "patch_sketch": "无 patch。被否掉的两个候选形状（供后续复用，不要重开）：(a) linear.py:47 把 _BMM_PANELS_LARGE 4->8/16 只在 rows==1 且 numel>=64e6 时生效（~3 行）——值 1.0085-1.0147；(b) 用 interleaved-row 面板让 reshape 变视图 —— 拷贝只值 0.83%/b8，且 bmm 输出列序不允许免拷贝。",
+ "red_first": "N/A（NO-PROPOSAL，无候选可 red）。若下一轮仍要碰 b8，先写一个在 HEAD 上红的测试：断言 b8 decode 的线性权重流 >= 45 GB/s（HEAD 实测 33-35 GB/s，必红），并在同一测试里固定 rows=1 的 52.4-53.5 GB/s 作为对照，防止用 rows=1 的数字冒充 b8 的余量。",
+ "transcribed": false
+}

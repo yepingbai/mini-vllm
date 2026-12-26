@@ -1,0 +1,71 @@
+{
+ "schema_version": 1,
+ "cycle": "120746",
+ "run_id": "120746",
+ "agent": "agent1",
+ "base_sha": "f73409f478a9ae906ebcc602baa1f88b87c8c475",
+ "branch": "bench-dev-improved-120746-agent1",
+ "filed": [
+  "120746-r1",
+  "120746-r2",
+  "120746-r3",
+  "120746-r4",
+  "120746-r5",
+  "120746-r6",
+  "120746-r7",
+  "120746-r8"
+ ],
+ "lane_count": 8,
+ "dispatched_in_one_message": true,
+ "tl_approval": "APPROVED:120746-r7",
+ "one_variable": "One reading of one stored claim: A328 compares a pytest artifact's recorded pass count with the suite scope the same artifact records, and fires one WARN when the artifact claims the whole suite (whole_suite: true, or a command naming tests/ as its subject) while passed is far below the collected count A119 reports for that commit. Nothing else moves -- A119's collected-count read, A145/A146/A194/A252/A253/A254/A255, the GATE_TIMED_ROOTS set, every archived row's perf_index and every timed code path are held fixed.",
+ "approved": {
+  "id": "120746-r7",
+  "approval": "APPROVED:120746-r7",
+  "landed": {
+   "files": [],
+   "status": "deferred",
+   "deferred_reason": "the round reached its construction box after the eight lanes and the TL's own re-measurement; a half-tested 300-line arm stranded mid-edit is worse than a documented deferral",
+   "next_round_action": "implement on the TL amendment (anchor on the structural whole_suite boolean, fall back to prose only when command names the suite files, WARN-only, gate no row), red-first against base, then the targeted audit suite and the archive scan"
+  },
+  "why": "The only filed proposal whose subject population exists on this base and whose surface is legal. r7 measured 341 pytest artifacts carrying whole-suite language, of which 319 contradict their own recorded passed count (benchmarks/results/gates/235754/pytest.json says 'whole suite' and records passed: 656 of the 5367 cases the archive held at that commit) and 22 are consistent; scripts/check_evidence.py is not a GATE_TIMED_ROOTS member and is imported only after decide() at scripts/run_gate.py:228, so no measured step can see it. r8 is rejected because its 4 findings (101334's scripts/check_evidence.py and README.md, the 083307 A326 pair) all describe present-but-different blobs created by compliant stranding under docs/RELEASE_STANDARD.md:117, so the only way to clear it is to merge code that standard forbids merging. r1/r2/r3/r4/r5/r6 are rejected as readers with 0 live findings (or, for r2, a 71-artifact demand flood on a field the writer never emitted): r1 bounds 1.0025 on an empty population, r2 1.0162 with num_kvcache_blocks recorded in 0/71 stored configs, r3 1.025 and no artifact defect, r4 confirms the compliant stranding of A327 and proposes nothing, r5 is prose-dependent over a 1172-directory grandfather gap, r6 recomputes 6 gates and 4 A/A runs with 0 findings. Implementation of r7 is deferred this round; nothing lands, nothing merges to prerelease, and the ledger records decision rejected with an empty failure_reasons list, as 153245 did."
+ },
+ "rejected": [
+  {
+   "id": "120746-r1",
+   "why": "empty population (0 divergent configs across 71 gates / 402 case pairs) and a 1.0025 bound inside the A/A envelope; the attestation it would file is already emitted by the writer"
+  },
+  {
+   "id": "120746-r2",
+   "why": "num_kvcache_blocks appears in 0/71 stored comparison configs, so the only arm is a 71-warning demand on immutable artifacts; bound 1.0162 is 4.5 ms short of the bar"
+  },
+  {
+   "id": "120746-r3",
+   "why": "negative finding (stored decode_tok_s 2144/2144 and out_tok_s 3216/3216 already agree with the writer's definitions) leaves no artifact defect, and the 1.025 ceiling is below the 1.0423 four-round MDE above the 1.03 bar"
+  },
+  {
+   "id": "120746-r4",
+   "why": "confirms A327 is absent from prerelease and that the absence is compliant stranding (RELEASE_STANDARD.md:117, disclosed in CYCLE_RUNBOOK.md 7.505.4); proposes no arm and argues against landing, which a round cannot do without contradicting the standard"
+  },
+  {
+   "id": "120746-r5",
+   "why": "the certificate arm needs prose ('12/12') and would grandfather 1172 directories with no accuracy.json; 129/129 certificates are already exact so there is no live finding either way"
+  },
+  {
+   "id": "120746-r6",
+   "why": "0 live findings: all 6 gated rows and all 4 A/A runs recompute exactly and 804/804 round-case ratios are clean; runbook 7.494 forbids spending the variable on a green guard"
+  },
+  {
+   "id": "120746-r8",
+   "why": "all 4 findings are present-but-different blobs created by the stranding the release standard requires; the guard can only be cleared by merging code that must stay on its branch, so it would be permanent noise on compliant states"
+  }
+ ],
+ "reject_notes": {
+  "carried_debt": [
+   "r7's relation as filed is prose-dependent and would fire 319 WARNs on the historical population; landing it needs the TL amendment recorded in approved.why.",
+   "the ledger's accuracy block is an all-null dict on every row (0 rows record passed: 12), so every '12/12' claim in this archive is prose -- the underlying gap r5 walked into and could not close without a schema round.",
+   "1245 of 1256 pytest artifacts do not record whole_suite at all, so the structural form of r7's relation is blue on 1245 artifacts and can only be enforced forward, on artifacts written after it lands."
+  ]
+ },
+ "dispatched_lanes_in_one_message": true
+}

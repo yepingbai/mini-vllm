@@ -1,0 +1,11 @@
+{
+ "cycle": "071007",
+ "branch": "bench-dev-improved-071007-agent1",
+ "base_sha": "0e6bc59",
+ "raw": "20 failed, 1275 passed, 1 warning in 43.32s",
+ "passed": 1275,
+ "failed": 20,
+ "baseline_passed": 1295,
+ "note": "dev 分支预期：新增 ledger/071007.json 尚未在 prerelease 上 prelease_publish，prelease/trend 契约测试必然红 20 项；1295 总量不变，发布后在同一树上复跑应为全绿。",
+ "source_edit": "none (docs + benchmarks/results only)"
+}

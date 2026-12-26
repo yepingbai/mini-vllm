@@ -1,0 +1,42 @@
+{
+ "run_id": "130001-r2",
+ "cycle": "130001-r2",
+ "branch": "bench-dev-improved-130001-r2-agent1",
+ "base_sha": "92f5229",
+ "lane_count": 0,
+ "filed": [],
+ "filed_note": "No lane filed: the timebox expired before a candidate passed the owned-and-defect-bearing test. This is a documented deviation from the eight-lane brief, and the performance lanes stay closed for the reason recorded in not_filed.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+ ],
+ "rejected": {},
+ "measured": [
+  {
+   "binding": "PERF_TREND.md table vs its ledger rows",
+   "result": "already owned by A23",
+   "counts": "450 rows / 264 numeric cells / 0 drift"
+  },
+  {
+   "binding": "comparison.json accuracy block vs gates/<id>/accuracy.json",
+   "result": "0 contradictions",
+   "counts": "67 artifacts"
+  },
+  {
+   "binding": "versions/vNNN/README.md vs manifest.json",
+   "result": "already owned by A13",
+   "counts": "11 bundles / 0 drift"
+  },
+  {
+   "binding": "ledger accuracy claim vs accuracy.json",
+   "result": "landed last cycle as A62",
+   "counts": "97 rows / 259 fields / 0 contradictions"
+  }
+ ],
+ "carried": {
+  "archive-saturation": "after ~62 arms most probes return 0; the next lane needs a subject no arm opens rather than another projection of the ledger.",
+  "commit-reachability": "A56 reads the spelling only; whether approved.landed.commit is reachable from prerelease is still unwitnessed.",
+  "contract-dtype": "manifest.contract.dtype has no witness in any gate artifact."
+ },
+ "tl_signoff": "agent1 (TL)",
+ "approved": null
+}

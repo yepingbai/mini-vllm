@@ -1,0 +1,28 @@
+{
+ "run_id": "213605",
+ "agent": "agent1",
+ "base_sha": "9fad2d8245671d9ad142762b846ea3b15d2c8d63",
+ "proposals": [
+  {
+   "id": "213605-reader-one-verdict",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a round directory holds one verdict",
+   "why": "gate.json and no_gate.json in one directory are two contradictory records each cited by a different reader",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_one_verdict_per_run.py"
+   ]
+  },
+  {
+   "id": "213605-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention varlen path",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

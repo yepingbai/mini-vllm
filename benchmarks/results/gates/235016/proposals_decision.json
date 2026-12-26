@@ -1,0 +1,16 @@
+{
+ "run_id": "235016",
+ "tl_approval": "APPROVED:decision-suite-quote",
+ "approved": {
+  "id": "decision-suite-quote",
+  "landed": {
+   "commit": "4b52b58b"
+  }
+ },
+ "rejected": [
+  "decision-suite-passed-quote",
+  "version-manifest-perf-vs-index",
+  "perf-gate"
+ ],
+ "tl_signoff": "SIGNED:235016"
+}

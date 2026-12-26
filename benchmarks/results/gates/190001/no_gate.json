@@ -1,0 +1,48 @@
+{
+  "approved_proposal": "A bundle's README is compared with the manifest beside it",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "7be5180",
+  "branch": "bench-dev-improved-190001-agent1",
+  "changed_files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_readme.py",
+    "benchmarks/results/gates/190001/proposals_decision.json",
+    "benchmarks/results/gates/190001/pytest.json",
+    "benchmarks/results/gates/190001/no_gate.json",
+    ".orchestrator/proposals/190001/",
+    "benchmarks/ledger/190001.json"
+  ],
+  "cycle": "190001",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: whether a bundle's prose matches the numbers it claims. README.md is the human-readable face of a frozen bundle -- it names the version and the cycle, restates perf_index, the gate bar and the cumulative chain, states the accuracy and the worst CV, and reprints the three case triples. The inventory arm added in 184006 proved only that the file was present, so a README prepared for another release could ship while every arm stayed green. A13 now compares every one of those at the resolution the prose prints (half a unit of the last digit it shows), and reports a dropped summary line rather than skipping it. Both copy arms (trend.json and README.md) now run only when the manifest still agrees with the row it was copied from: a drifted manifest makes every document beside it stale by construction and the bundle arm owns that defect, while a manifest whose own version is not its directory stays the layout arm's -- one defect, one id. Measured: all 11 frozen bundles agree with their own README, so the arm adds a verdict without reproving an existing one. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether a bundle's README is re-read against the manifest beside it, or only proven present by the inventory arm -- thirteen tests, no measurement.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "190001-readme",
+    "approved_round": "release-safety",
+    "filed": [
+      "190001-readme"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/190001/proposals_decision.json"
+  },
+  "reason": "README.md was the last document in a frozen bundle with no reader: the inventory arm proved it existed and nothing compared its version, run, perf_index, gate bar, cumulative chain, accuracy, CV or case triples with the manifest in the same directory, so a release could ship prose describing a different one. The prose is now re-read at its own printed resolution, with a distinct id for an unreadable file and for a disagreeing value, and both copy arms defer to the bundle arm while the manifest itself disagrees with its row. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/190001/pytest.json",
+    "baseline": 1415,
+    "delta": 13,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-190001-agent1 with the prose arm in place (1428 = 1415 baseline + 13 new tests).",
+    "passed": 1428,
+    "raw": "1428 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only scripts/check_evidence.py and tests/test_check_evidence_readme.py, committed at 26de937; git status --porcelain otherwise shows only benchmarks/results/gates/190001/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

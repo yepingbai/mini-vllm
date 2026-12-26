@@ -1,0 +1,13 @@
+{
+ "passed": 1814,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1806,
+ "raw": "1814 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_accuracy_provenance.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-150002-agent1: 1814 = 1806 baseline + 8 new tests for the accuracy-provenance arm."
+}

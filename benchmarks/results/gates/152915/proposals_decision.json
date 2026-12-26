@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "152915",
+  "id": "block-size-1-boundary",
+  "note": "文档记录：kvcache_block_size=1 的边界行为——块表长度 = num_tokens-1、每 token 一块、每步一条哈希；共享退化为整段前缀 19/20 块；关缓存块表形状相同、索引恒空；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

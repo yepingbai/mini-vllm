@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "063015",
+ "created_at": "2026-12-03T06:35:30+0800",
+ "branch": "bench-dev-improved-063015-agent1",
+ "proposal_id": "verification",
+ "agent": "agent1",
+ "tl_approval": "APPROVED_ONE",
+ "tl_signoff": "APPROVED_ONE",
+ "decision": "rejected",
+ "reason": "把 b1 的两条剩余路线同时用测量关闭。(1) 读取上界：同进程 8 线程 1.76 GB sum = 70.3 GB/s（25.0 ms），0.6223 GB head 的 panel8 bmm = 69.4 GB/s（8.97 ms，上界 99%）；b1 在位 linear_small 62 GB/s（88%）、head 58 GB/s（83%）。单层 25 MB 的 273 GB/s 是 L3 驻留，一步流 2.38 GB 用不上 ⇒ 39 ms 权重地板只剩 12% 余量。(2) 16.9 ms 小算子类 = dispatch 计数 × ≈6 µs：RMSNorm 36.7 µs/次（6 次 dispatch），单个 mul 在位 9.7 µs vs 孤立 2.6 µs，empty_like 4.0 µs；排除线程唤醒（bmm 后 tiny op 3.7 µs；tiny op 在 1/2/4/8 线程下均 2.4-2.6 µs，mv 均 5.4 ms）。换写法实测：F.rms_norm 省 0.5 ms（4.84→4.33/113 次），去 cat 的 RoPE 反而慢 0.4 ms，均在 0.65 ms 轮间噪声内。算术：perf_index 1.03 要求 b1 ≤51.16 ms（砍 4.74 ms = 小算子类的 28.1%），单变量最好 2.9 ms → 1.0179；再加 rope（4.4 ms、两变量）也只 1.0277。本轮无候选代码，不跑门禁、不合并、无新版本。",
+ "notes": "证据 benchmarks/results/gates/063015/b1_headroom.json 与五个探针；CLOSED_DOORS 新增第 15 行。kind=no_gate。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/063015/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

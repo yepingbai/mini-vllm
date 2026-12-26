@@ -1,0 +1,38 @@
+{
+ "schema_version": 1,
+ "cycle": "121851",
+ "passed": 4561,
+ "failed": 0,
+ "skipped": 0,
+ "raw": "4561 passed, 1 warning in 1081.02s (0:18:01)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /tmp/121851_pytest_run1.log 2>&1  （不传 --timeout；该 pytest 不支持，传了会 exit 4；也绝不接 `| tail`，§7.316.I 第 1 条）",
+ "head": "5ba25f87dd1023a133443e4307bf689d9bc4c2f8",
+ "run_head": "5ba25f87dd1023a133443e4307bf689d9bc4c2f8",
+ "note": "实测（本轮唯一一遍全量）：在**分支提交 B1** 上跑，输出完整落盘到 /tmp/121851_pytest_run1.log，末行 `EXIT=0`。**head 口径**（本轮改了发布方法，见 §7.316.K）：`run_head` = 跑测试时的那棵树 = B1 = `5ba25f87dd1023a133443e4307bf689d9bc4c2f8`，它是**之后的发布提交的祖先**，因此 `git rev-list` 永远找得到它（105523 的写法是跑完再 amend，导致被测 SHA `6c852764` 无 ref 可达，见 §7.316.F/E1）。B1 与本轮发布树之间的差异**只应是数据文件**：`git diff --name-only 5ba25f87dd1023a133443e4307bf689d9bc4c2f8 <发布提交>` 由 M2 数据提交逐条写入 `published` 字段，不在这里声称相等。相对上一轮 4556 条的变化全部来自本轮新增的 5 例（`tests/test_check_evidence_no_gate_proof_intersection.py`）。",
+ "published": {
+  "status": "recorded",
+  "run_head": "5ba25f87dd1023a133443e4307bf689d9bc4c2f8",
+  "data_commit": "ade285513fb7b0767475e6382d2332877122b2aa",
+  "published_commit": "51622662fd14beba95aea0b522777ce6e7938c0d",
+  "published_commit_is_a_child": true,
+  "how_verified": "`git diff --name-only ade285513fb7b0767475e6382d2332877122b2aa 51622662fd14beba95aea0b522777ce6e7938c0d` -> 空（tree(B2) == tree(M1)，合并没有引入内容差异）；`git diff --name-only 5ba25f87dd1023a133443e4307bf689d9bc4c2f8 51622662fd14beba95aea0b522777ce6e7938c0d` 只列出数据文件与 9 个 publish 重生成物，逐条写在下面。`run_head` 是 `published_commit` 的祖先（`git merge-base --is-ancestor 5ba25f87dd1023a133443e4307bf689d9bc4c2f8 51622662fd14beba95aea0b522777ce6e7938c0d` 为真），所以每一个被引用的 SHA 都能被 `git rev-list` 找到——这是对 105523 的 E1 的直接修正。",
+  "diff_run_head_to_published": [
+   "benchmarks/ledger/121851.json",
+   "benchmarks/results/gates/121851/no_gate.json",
+   "benchmarks/results/gates/121851/proposals.json",
+   "benchmarks/results/gates/121851/proposals_decision.json",
+   "benchmarks/results/gates/121851/pytest.json",
+   "benchmarks/results/gates/121851/timed_path_proof.json",
+   "docs/CYCLE_RUNBOOK.md"
+  ],
+  "diff_data_commit_to_published": [],
+  "no_source_change_after_the_run": "`diff_run_head_to_published` 里没有 scripts/、tests/、mini_vllm/ 下的路径：跑过测试的源码与本轮发布树的源码逐字节相同，差别只在数据文件与 publish 重生成物。",
+  "this_commit_M2": "本字段由 M2 数据提交写入；M2 相对 M1 只改 benchmarks/results/gates/121851/{pytest.json,no_gate.json}，不再改任何被计时的东西。"
+ },
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "green",
+  "why_one_run": "本轮只跑一遍，且不重跑掩盖：若它红了，`failed` 会如实是 (非 0) 并附完整日志路径。",
+  "known_flake": "`tests/test_engine_e2e.py::test_batched_requests_match_individual_runs` 在 105523 的第一遍里红过一次（1 failed / 4555 passed / 1081.04s），本轮**没有复现**。根因已由本轮 w7 查明：`torch.empty` 的 KV cache + 被 mask 的 `0*NaN` + 贪心先于有限性检查 → 静默 token 0（§7.316.G2），预热分配器后 6/70 = 8.6% 可复现。代码未修（修法在计时路径上）。"
+ }
+}

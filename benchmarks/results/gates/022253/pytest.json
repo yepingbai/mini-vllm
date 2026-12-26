@@ -1,0 +1,25 @@
+{
+ "run_id": "022253",
+ "scope_file": "/tmp/scope022253.txt",
+ "files": 164,
+ "command": "python -m pytest $(cat /tmp/scope022253.txt) -q",
+ "baseline": {
+  "passed": 2365
+ },
+ "predicted": {
+  "passed": 2381
+ },
+ "passed": 2381,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: 2381 passed / 0 failed in 320.48s; previous slice (163 files, 2365) plus the new module (+16). No red pre-publish. Slice landed 02:28:51, inside T+6 02:28:53 by 2s.",
+ "published": {
+  "final_head": "5c174b36c57e178e7c4e630c4b5b7267fb6c5165",
+  "final_tree": "81bce1e26144105eeaa20b8469f83d629a4ffc18",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-022253-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

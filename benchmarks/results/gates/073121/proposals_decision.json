@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "073121-p1",
+  "landed": {
+   "commit": "843fb689",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_standard_citations.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "发布标准点到的行必须还在树上"
+ },
+ "base_sha": "5d9481d63dc0d8e4c8c8eef82e394890b9bfafec",
+ "branch": "bench-dev-improved-073121-agent1",
+ "cycle": "073121",
+ "decided_at": "2026-12-24T07:33:24+08:00",
+ "filed": [
+  "073121-p1",
+  "073121-p2",
+  "073121-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "073121-p2",
+   "reason": "读法被自己的测量否掉：486 条历史清单里 470 条与今天的投影清单不同，而产物不可改，立臂等于背 470 个祖父项"
+  },
+  {
+   "id": "073121-p3",
+   "reason": "关系成立但只用得上一次：整页只 1 个 json 代码块，为它单开一条臂不划算；p1 把 16 处引用绑到树上，绑得更实"
+  }
+ ],
+ "run_id": "073121",
+ "tl_approval": "APPROVED:073121-p1",
+ "tl_signoff": "APPROVED"
+}

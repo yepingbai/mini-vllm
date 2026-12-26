@@ -1,0 +1,17 @@
+{
+ "id": "022954-p2",
+ "lane": "attention / KV cache",
+ "agent": "q2-kv-22954",
+ "hypothesis": "The read side of attention is closed. The head-major mirror zero-copy path is live on the gate shape, and the paged-gather family was already killed at the gate (benchmarks/results/gates/025020/no_gate.json:82). What remains is SDPA itself at 5.11 ms plus <=1.32 ms of glue around it; even deleting the entire residual (SDPA included) is 7.98 ms/step = 1.0280, under the 8.619 ms single-case requirement.",
+ "single_variable": "none proposed; the lane is priced closed on both read and write side.",
+ "perf_index_max": 1.028,
+ "below_bar": true,
+ "ceiling_basis": "h 1.0280 = cbrt(101.3/(101.3-7.98)) is a physically impossible bound (it deletes SDPA, the attention math itself); the reachable ceiling is <=1.0 because the mirror read is already the fast path. 8.619 ms is needed and only 7.98 ms of attention exists to delete.",
+ "measurements": [
+  "SDPA 5.11 ms/step of the 101.3 ms b8 step",
+  "attention glue <=1.32 ms/step",
+  "residual whole-attention 7.98 ms/step -> r_b8 1.0855 -> index 1.0280"
+ ],
+ "risk": "none; read-only pricing",
+ "transcribed": true
+}

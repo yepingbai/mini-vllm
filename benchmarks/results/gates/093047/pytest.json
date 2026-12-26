@@ -1,0 +1,26 @@
+{
+  "passed": 73,
+  "failed": 0,
+  "raw": "73 passed in 26.47s",
+  "summary": "73 passed in 26.47s",
+  "suite": [
+    "tests/test_prelease_stamp_regenerated_artifacts.py",
+    "tests/test_prelease_publish_run_tree.py",
+    "tests/test_prelease_check.py",
+    "tests/test_prelease_stamp_atomic_write.py"
+  ],
+  "red_first": {
+    "base": "97df37f92b50b52d1b79a7859040e1e72ea73fc4",
+    "run": "A `git worktree` at the base commit with the new test file copied in: `6 failed in 0.56s`, every one an AttributeError because `is_projection` and `stamp_regenerated_artifacts` did not exist. The shipped tree runs the seven cases plus three related prelease files: `73 passed in 26.47s`; the whole `tests/test_prelease*.py` set is `198 passed in 35.43s`.",
+    "why_it_mattered": "The exemption A317 grants was read from a field nothing wrote, so the honest operator had to hand-list nine derived paths and the honest record that did not was reported one immutable cycle later."
+  },
+  "note": "`PYTHONDONTWRITEBYTECODE=1`, `-p no:cacheprovider`. Collected count moved 5281 -> 5288, so README.md was bumped in the same commit (A119 exact equality).",
+  "published": {
+    "final_head": "169da3304029b2f981954399a4ba6427285de17f",
+    "final_tree": "5ff576b8884d01d441c74c0f6c9f7452f5b3939c",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-093047-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

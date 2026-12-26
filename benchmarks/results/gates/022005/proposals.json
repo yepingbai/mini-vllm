@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "bench_cpu 的 tier 只决定 4 个族的采样点：smoke 5 行 / core 20 行 / full 29 行，归档 20 行是两次调用的拼接（2 行 tier=custom），env.json 只记 S6 那次，reps 仅对 S1-S4 生效",
+  "id": "bench-cpu-tier-accounting",
+  "measured": true,
+  "variable": "docs/CYCLE_RUNBOOK.md §7.188（bench_cpu 的 tier/reps/追加记账）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "runbook 的 §7.184 已经数过 456 处文件:行，再普查一次引用只会重复（refuted: folded into the approved w1 lane）",
+  "id": "bench-cpu-tier-accounting-w2",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "gate_registry 的 json 与 GATE_REGISTRY.md 行数是否一致（refuted: folded into the approved w1 lane）",
+  "id": "bench-cpu-tier-accounting-w3",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "perf_trend.svg 的坐标轴与点集（refuted: folded into the approved w1 lane）",
+  "id": "bench-cpu-tier-accounting-w4",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "api_server 的 10 个路由装饰器（refuted: folded into the approved w1 lane）",
+  "id": "bench-cpu-tier-accounting-w5",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "loader.py 的形状/类型拒绝分支与重复 key 规则（refuted: folded into the approved w1 lane）",
+  "id": "bench-cpu-tier-accounting-w6",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "ledger_integrity 的 3 条规则与 15 种篡改（refuted: folded into the approved w1 lane）",
+  "id": "bench-cpu-tier-accounting-w7",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "activation.py 的 8/8 bit-exact 与未合入提交的缺页数（refuted: folded into the approved w1 lane）",
+  "id": "bench-cpu-tier-accounting-w8",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

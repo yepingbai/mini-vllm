@@ -1,0 +1,47 @@
+{
+ "run_id": "130537",
+ "cycle": "130537",
+ "branch": "bench-dev-improved-130537-agent1",
+ "filed_at": "2026-12-23T13:07:30+08:00",
+ "proposals": [
+  {
+   "id": "130537-p1",
+   "lane": "correctness",
+   "title": "results 表一行的身份列（tier/model/dtype/device/status）必须是它汇总的那次运行说的身份",
+   "relation": "summary.csv(identity columns) == raw/*.jsonl first-line summary(identity columns)",
+   "measured": {
+    "binds": 100,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T13:07:30+08:00"
+  },
+  {
+   "id": "130537-p2",
+   "lane": "tooling",
+   "title": "每个 gate 目录都必须带 pytest.json",
+   "relation": "gate dir has pytest.json",
+   "measured": {
+    "binds": 461,
+    "breaks": 79
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T13:07:30+08:00"
+  },
+  {
+   "id": "130537-p3",
+   "lane": "tooling",
+   "title": "账本行的 changed_files 必须按字典序排列",
+   "relation": "row.changed_files == sorted(row.changed_files)",
+   "measured": {
+    "binds": 364,
+    "breaks": 276
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T13:07:30+08:00"
+  }
+ ]
+}

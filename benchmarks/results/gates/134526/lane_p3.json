@@ -1,0 +1,82 @@
+{
+ "schema_version": 1,
+ "run_id": "134526",
+ "branch": "bench-dev-improved-134526-agent1",
+ "base_sha": "c2accc94704c84fc0bf3c861174fe5b95de5ae80",
+ "lane": 3,
+ "role": "linear-gemm",
+ "perf_index_upper_bound": 1.011,
+ "title": "There is no bias to fuse: Qwen3-0.6B ships with no bias tensors and every Linear already calls F.linear; the counterfactual fused-add is at most index 1.007-1.011 and addmm is not bit-exact at M=8",
+ "hypothesis": "mini-vllm computes x @ w.T then + bias, so fusing into torch.addmm/F.linear would remove a full output write plus weight read on all three cases. Refuted twice: the model has no bias at all, and the arithmetic of the counterfactual is one order of magnitude short.",
+ "evidence": {
+  "grep": "addmm|@ |matmul|.T matches only F.linear at linear.py:125/126/127 - there is no materialised add",
+  "bias_sources": "qwen3.py:45-51 QKVParallelLinear, :52 o_proj, :90 gate_up, :91 down all bias=False; embed_head.py:59-72 lm_head asserts not bias and tie_word_embeddings=true; checkpoint config attention_bias=false; linear.py:53 _panel_plan returns None when bias is not None, so the bias branch never triggers",
+  "counterfactual_bytes_per_step": {
+   "b8": 31740000.0,
+   "b1": 3970000.0
+  },
+  "counterfactual_ms": {
+   "b8": [
+    0.909,
+    0.977
+   ],
+   "b1": [
+    0.114,
+    0.122
+   ]
+  },
+  "counterfactual_case_ratio": {
+   "b8": [
+    1.0091,
+    1.0098
+   ],
+   "b1": [
+    1.0018,
+    1.0019
+   ]
+  },
+  "counterfactual_index": [
+   1.007,
+   1.011
+  ],
+  "bitexact_probe": {
+   "eq_M8_N4096": false,
+   "eq_M8_N6144": false,
+   "eq_M8_N151936": false,
+   "eq_M1_N4096": true,
+   "maxdiff": [
+    2.289e-05,
+    2.289e-05,
+    1.526e-05,
+    0.0
+   ]
+  },
+  "timing_ms": {
+   "addmm_M8_4096": 0.543,
+   "mmadd_M8_4096": 0.558,
+   "addmm_M8_6144": 1.1,
+   "mmadd_M8_6144": 1.099,
+   "addmm_head": 53.138,
+   "mmadd_head": 54.684,
+   "addmm_M1": 0.827,
+   "mmadd_M1": 0.827
+  },
+  "loadavg": "2.1-2.7 during the 60 s probe"
+ },
+ "why": "Three independent kills. (1) There is no bias tensor anywhere in the model, so the extra memory traffic is exactly zero and today's F.linear is already the fused form - the proposed edit is a no-op. (2) Even counterfactually adding a separate bias-add and then fusing it is worth 1.007-1.011, an order of magnitude below the 1.0927 a single case needs. (3) addmm is not bit-exact at M=8 (4096/6144/151936 all False, maxdiff 1.5-2.3e-05) while only M=1 is; and actually introducing a bias would flip linear.py:53 to disable the panel bmm fast path, which is a negative variable.",
+ "files": [
+  "mini_vllm/layers/linear.py:50-65",
+  "mini_vllm/layers/linear.py:68-127",
+  "mini_vllm/layers/embed_head.py:59-72",
+  "mini_vllm/models/qwen3.py:45-52",
+  "mini_vllm/models/qwen3.py:90-91",
+  "mini_vllm/models/qwen3.py:168-176"
+ ],
+ "change_scope": "none - no bias exists; edit would be a no-op",
+ "expected_effect": "0.0 (counterfactual ceiling index 1.007-1.011)",
+ "accuracy_risk": "addmm vs mm+add is NOT bit-exact at M=8, so b8 and prefill could not be shipped as a bit-exact single variable even if the bias existed",
+ "risk": "Low risk, negative direction: it would also turn off the 8/4-panel bmm path (CLOSED_DOORS #16 records M=8 head 40.4 vs panel 29.0 ms)",
+ "test_plan": "Done, no gate burn: 60 s probe at 8 threads comparing torch.equal(addmm(b,x,w.T), x@w.T+b) on M=8 4096/6144/151936 and M=1 4096, plus paired timings (all within 3%, direction inconsistent). A real bias would additionally need the 12/12 golden gate",
+ "rollback": "not applicable - no code change",
+ "tl_decision": "REJECTED - no bias tensor exists (no-op), counterfactual ceiling 1.011, and not bit-exact at M=8"
+}

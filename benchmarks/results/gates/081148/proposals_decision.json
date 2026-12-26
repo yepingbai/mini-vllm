@@ -1,0 +1,192 @@
+{
+  "run_id": "081148",
+  "cycle": "081148",
+  "agent": "agent1",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "lane_count": 8,
+  "base_sha": "a92f604510b6180775cf59fddacac0fd855edb3e",
+  "branch": "bench-dev-improved-081148-agent1",
+  "main_touched": false,
+  "b8_tok_s": 78.76,
+  "b8_basis": "carried：78.76 tok/s 仍是 015712 发布行的 b8 基线；本轮零计时门禁，不重测、不改写这个数。",
+  "b1_note": "本轮不跑门禁：批准物只改 docs/ANALYSIS_ROUNDS_VS_REPEATS.md，不在 TIMED 集合（mini_vllm/、benchmarks/bench_gate.py、scripts/run_gate.py）内，所以 B1 不存在；裁决先于一切施工。",
+  "code_existed_at_decision_time": false,
+  "decision_precedes_b1": true,
+  "decision_conditions_quote_implementation": true,
+  "filed_clocks": {
+    "laneA-081148-closure-reaudit": "08:16:09",
+    "laneB-081148-kvwrite-dispatch-ceiling": "08:20:22",
+    "laneC-081148-rowsaware-panel-closure": "08:19:03",
+    "laneD-081148-alloc-ceiling-closed": "08:17:48",
+    "laneE-081148-tail-closed": "08:15:50",
+    "laneF-081148-estimator-pooled-not-round-median": "08:18:10",
+    "laneG-081148-a198-span-owner-msg": "08:18:19",
+    "laneH-081148-audit-073056": "08:17:47"
+  },
+  "approved": {
+    "id": "laneF-081148-estimator-pooled-not-round-median",
+    "title": "laneF-081148-estimator-pooled-not-round-median",
+    "title_note": "A220 reads approved.title first as the proposal *name* it matches against filed, so this slot holds the proposal id; the hypothesis sentence the TL approved is under `hypothesis`.",
+    "lane": "laneF",
+    "hypothesis": "`docs/ANALYSIS_ROUNDS_VS_REPEATS.md:26` states the gate's estimator as `median of the per-round perf_index inside one draw`; the implemented estimator is a two-step POOLED one (per-case median over all rounds x 2 samples, then geometric mean of the three case ratios). The wrong sentence is not cosmetic: the same mislabel propagates into the doc's §3 model, its §4 SD table and its §5 cross-check, so a reader takes 1.65% as the gate's own dispersion and takes §1's 'rounds 4->8 buys 4.9%' as a statement about `perf_index`. On the 69 archived gates the two centres differ by up to 3.13pp and disagree about the 1.03 verdict on 3 of them.",
+    "why": "eight lanes ran; five perf lanes are closed with measured ceilings, one audit lane found 19/19 PASS, two docs/message lanes were candidates and the doc lane wins because it is the single variable that waits on nothing: the gate's estimator is the geometric mean of the three case ratios of the pooled 8-sample medians, not the median of the four per-round perf_index values, and the analysis doc states the opposite at line 26, which is a statement a reader can check in one grep and find false; the message-only A198 lane is real work but strictly smaller and is carried as queue head",
+    "gate_required": false,
+    "single_variable": {
+      "file": "docs/ANALYSIS_ROUNDS_VS_REPEATS.md",
+      "function": null,
+      "kind": "prose only; no .py, no threshold, no gate semantics, no timed path",
+      "scope_note": "ONE variable: the definition of the gate's decision statistic on this page, plus the label of every derived quantity that inherits it. All edits are inside this one file. Editing the runbook's historical §7.26/§7.53/§7.x entries is NOT part of the variable (append-only log); the fix round appends its own §7.<n> section instead.",
+      "line_numbering": "Instruction line numbers are as of HEAD a92f6045 (file is 135 lines). All replacements are 1:1 in physical line count except the one insertion after line 104, so lines <= 104 keep their numbers and the runbook's cross-references to this file's line 26 (CYCLE_RUNBOOK.md:37176 and :37198) keep pointing at the corrected sentence. A54 only checks that the cited line exists, not what it says.",
+      "edits": [
+        {
+          "line": 26,
+          "action": "replace",
+          "before": "门禁的实际估计器是**一次 draw 内 `rounds` 轮 `perf_index` 的中位数**。",
+          "after": "门禁的实际判据是**池化**的两步，不是逐轮汇总：每个 case 先把**全部** `rounds × 每轮每侧 2 发` 样本放在一起取中位吞吐（`scripts/run_gate.py:708-714` → `collect()`，`scripts/run_gate.py:298-320`），再对三个 case 的比值取几何均值（`scripts/run_gate.py:406-418`）；逐轮 `rounds[].perf_index` 的中位数**只用于一致性检查**（`CONSISTENCY_RULE=\"median\"`，`scripts/run_gate.py:434-448`）。",
+          "why": "This is the error itself. Keeps one physical line so line 27+ do not move."
+        },
+        {
+          "line": 13,
+          "action": "replace",
+          "before": "`4 → 16` 只压低 **8.4%**；而**多跑几次独立 draw** 能压低 **29%**（2 次）和 **42%**（3 次）。",
+          "after": "`4 → 16` 只压低 **8.4%**；而**多跑几次独立 draw** 能压低 **29%**（2 次）和 **42%**（3 次）。这里的 SD 是**逐轮中位**统计量的 SD，**不是**门禁 `perf_index` 的 SD——门禁走的是池化（§2），两者差多少见 §4.1。",
+          "why": "§1 is the sentence reviewers quote from this page; it inherits the mislabel."
+        },
+        {
+          "line": 36,
+          "action": "replace",
+          "before": "| draw | perf_index | 四轮值 |",
+          "after": "| draw | 行级 `perf_index`（池化） | 四轮 `rounds[].perf_index` |",
+          "why": "The left column is the ledger/artifact row value (pooled) and the right is per-round; the header currently makes them look like the same quantity. Data itself needs no change."
+        },
+        {
+          "line": 53,
+          "action": "replace",
+          "before": "（带上 `e_ij`），统计量 = `m` 次独立 draw 的中位数的平均。",
+          "after": "（带上 `e_ij`），统计量 = `m` 次独立 draw 的中位数的平均；这个统计量仍然是**逐轮中位**，与门禁的池化 `perf_index` 是两个量（§2、§4.1）。",
+          "why": "The resampling model legitimately models the per-round-median statistic; it must say that it is not the gate's estimator."
+        },
+        {
+          "line": 54,
+          "action": "replace",
+          "before": "这样保留了中位数这个非线性估计器，也不需要假设正态。",
+          "after": "这样保留了中位数这个非线性估计器，也不需要假设正态；代价是它描述的是那份统计量，不是门禁的池化估计。",
+          "why": "Second half of the same sentence; keeps 2 lines so nothing below moves."
+        },
+        {
+          "line": 70,
+          "action": "replace",
+          "before": "| 方案 | 中位数的 SD | 相对现行 | 零效应越 bar | 零效应过中位数一致性 | MDE90 |",
+          "after": "| 方案 | 逐轮中位统计量的 SD | 相对现行 | 零效应越 bar | 零效应过中位数一致性 | MDE90 |",
+          "why": "§4's headline column is the quantity most likely to be quoted as 'the gate's SD'. Relabel it; the numbers themselves stand."
+        },
+        {
+          "line": 72,
+          "action": "replace",
+          "before": "| **现行：1 draw × 4 轮** | **1.65%** | 1.000 | 3.00% | 72.8% | **5.11%** |",
+          "after": "| **现行协议（1 draw × 4 轮）的逐轮中位统计量** | **1.65%** | 1.000 | 3.00% | 72.8% | **5.11%** |",
+          "why": "The word 现行 is what makes a reader think this row is the gate. Only the row label changes."
+        },
+        {
+          "line": 86,
+          "action": "replace",
+          "before": "**读法**：",
+          "after": "**读法**（以下每个 SD / 百分比都是逐轮中位统计量的性质，不是门禁 `perf_index` 的）：",
+          "why": "One-line caveat in front of the four read-out bullets that get cited."
+        },
+        {
+          "line": 104,
+          "action": "insert_after",
+          "before": "",
+          "after": "### 4.1 §4 的 SD 不是门禁 `perf_index` 的 SD：两种中心的实测差\n\n上表的 SD 描述的是**逐轮 `rounds[].perf_index` 取中位**这个统计量；门禁的行级 `perf_index`\n走的是**池化**路线（§2）。两者不可互换，差多少可以直接量：把档案里 69 份\n`benchmarks/results/gates/*/comparison.json` 各重放一遍，比较「行级 `perf_index`」与\n「同一文件 `rounds[].perf_index` 的中位数」：\n\n| 量 | 实测值 |\n|---|---|\n| 池化减逐轮中位，取绝对差，最大 | **3.13pp** |\n| 同上，均值 | 0.87pp |\n| 同上，p90（序统计量 `index = ⌊0.90 × 69⌋ = 62`；线性插值口径为 1.86pp，两种不改结论） | 2.51pp |\n| 绝对差 > 1pp 的 gate | **21 / 69** |\n| 绝对差 > 2pp 的 gate | 7 / 69 |\n| 1.03 结论不一致的 gate | **3 / 69** |\n\n翻转的三行（都判 `rejected`，所以历史结论不变；但它们说明「过没过线」取决于读哪一列）：\n\n| `run_id` | 归档目录 | 池化 `perf_index` | 逐轮中位 | 过 1.03 的列 |\n|---|---|---|---|---|\n| `20261202-211047` | `benchmarks/results/gates/210135` | **1.0311** | 0.9999 | 只有池化 |\n| `20261203-111233` | `benchmarks/results/gates/111224` | **1.0316** | 1.0205 | 只有池化 |\n| `170725` | `benchmarks/results/gates/170725` | 1.0278 | **1.0312** | 只有逐轮中位 |\n\n所以 §1/§4 那些「加轮数只买 4.9%」的百分比是**逐轮中位统计量**的性质：用来说明「多轮共享同一个\n200 s 窗口、互相不能当独立证据」是成立的，但**不能**当作门禁 `perf_index` 的散布引用。\n门禁自己的口径以 `docs/RELEASE_STANDARD.md` §4.2 第 3 步、`docs/CYCLE_RUNBOOK.md` §7.26 与\n§7.53 为准（后者用四轮的均值与几何均值数出同一组三行翻转，说明这组结论不依赖挑哪个汇总）。\n\n复算：`benchmarks/results/gates/<本轮>/estimator_centers.py` 写 `estimator_centers.json`，\n只读 `comparison.json`，0.1 s 量级，不跑 benchmark、不写其它路径。\n\n",
+          "why": "The '一张表' the queued decision asked for: turns the mislabel into a measured, reproducible delta. Inserts after line 104 (the blank line before the `---` at 105), so lines <= 104 keep their numbers. Ends with a blank line so the inserted section and the following `---` stay separated."
+        },
+        {
+          "line": 109,
+          "action": "replace",
+          "before": "- 本轮的 `k=4, m=1` 重抽样 SD = 1.65%，与重标定文档实测的 **1.58%（4 轮池，含第 9 次）–1.63%（4 轮+干净树）**",
+          "after": "- 本轮的 `k=4, m=1` 重抽样 SD = 1.65%（同样是**逐轮中位**统计量，见 §4.1），与重标定文档实测的 **1.58%（4 轮池，含第 9 次）–1.63%（4 轮+干净树）**",
+          "why": "§5 cross-checks this number against the recalibration doc; the label must travel with it."
+        }
+      ]
+    },
+    "files": [
+      {
+        "path": "docs/ANALYSIS_ROUNDS_VS_REPEATS.md",
+        "change": "+27 / -9 (10 edits: 9 replacements, 1 insertion of 27 lines after line 104); no .py touched",
+        "role": "the variable"
+      },
+      {
+        "path": "benchmarks/results/gates/081148/estimator_centers.py",
+        "change": "new, ~30 lines",
+        "role": "evidence, not a code change: replays every archived comparison.json, prints/writes pooled vs per-round-median, the aggregates in §4.1 and the flip list. Nothing in the TIMED set (`mini_vllm/`, `benchmarks/bench_gate.py`, `scripts/run_gate.py`), so `changed_paths ∩ timed tuple = ∅`.",
+        "optional": true
+      },
+      {
+        "path": "benchmarks/results/gates/081148/estimator_centers.json",
+        "change": "new, generated by the script",
+        "role": "evidence the §4.1 table points at",
+        "optional": true
+      },
+      {
+        "path": "docs/CYCLE_RUNBOOK.md",
+        "change": "append one new §7.<n> section at EOF (append-only; no existing line edited)",
+        "role": "bookkeeping, NOT part of the variable: records the fix, cites the corrected line 26 and the new §4.1, and points back at §7.26 / §7.53 / the §7.x entry that filed this finding. Historical entries stay verbatim."
+      }
+    ]
+  },
+  "one_variable": "docs/ANALYSIS_ROUNDS_VS_REPEATS.md only: restate the gate's statistic as the geometric mean of the three case ratios computed from the pooled 8-sample medians (the estimator scripts/run_gate.py actually implements) instead of 'the median of the four per-round perf_index values', relabel the labels and caveats that inherit that claim, and add the measured pooled-vs-per-round table; no code, no benchmark, no threshold change",
+  "not_approved_ids": [
+    "laneA-081148-closure-reaudit",
+    "laneB-081148-kvwrite-dispatch-ceiling",
+    "laneC-081148-rowsaware-panel-closure",
+    "laneD-081148-alloc-ceiling-closed",
+    "laneE-081148-tail-closed",
+    "laneG-081148-a198-span-owner-msg",
+    "laneH-081148-audit-073056"
+  ],
+  "verdicts": {
+    "laneA-081148-closure-reaudit": "REJECTED_CLOSED",
+    "laneB-081148-kvwrite-dispatch-ceiling": "REJECTED_CLOSED",
+    "laneC-081148-rowsaware-panel-closure": "REJECTED_CLOSED",
+    "laneD-081148-alloc-ceiling-closed": "REJECTED_CLOSED",
+    "laneE-081148-tail-closed": "REJECTED_CLOSED",
+    "laneG-081148-a198-span-owner-msg": "REJECTED_QUEUED",
+    "laneH-081148-audit-073056": "AUDIT"
+  },
+  "failure_reasons": {
+    "laneA-081148-closure-reaudit": "measured ceiling 1.002262 on the all-zero scheduler+batching block, which is 0.325%/0.352% of the step; reopens only if that block becomes 12.8x bigger or the step drops to 6.89 ms",
+    "laneB-081148-kvwrite-dispatch-ceiling": "constructible max index <= 1.0023 even after deleting every KV write; nothing to build",
+    "laneC-081148-rowsaware-panel-closure": "8-panel b1 head is 99.6% of its 9.008 ms floor, family ceiling 1.0278 < 1.03 bar",
+    "laneD-081148-alloc-ceiling-closed": "all-zero decode allocations still cap at 1.0048; marginal alloc is 0.324-0.387 us",
+    "laneE-081148-tail-closed": "removable sampling tail is 0.13-0.28 ms/step -> <= 1.0024; reopens at 3.4 ms/step",
+    "laneG-081148-a198-span-owner-msg": "queue head for the next cycle: message-only A198 span-owner clarification, WARNINGS stay 491 and the 12 unknown rows are unchanged",
+    "laneH-081148-audit-073056": "audit only: 19/19 checks PASS, 0 FAIL, no artifact to change"
+  },
+  "queue_carried": [
+    "laneG-081148-a198-span-owner-msg (message-only; first in line next cycle)",
+    "laneC 8-panel b1 head as a kernel-list step (rows-aware scheduling already landed; only the kernel remains)",
+    "laneD allocator and laneE sampler cleanups, both ceiling-closed, only worth revisiting if the step drops"
+  ],
+  "notes": "no_gate by construction: the approved variable is one analysis document, and docs/ is outside scripts/run_gate.py's TIMED tuple (mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py), so the gate would measure nothing; perf_index stays at the carried 1.0 and the round is recorded rejected under docs/RELEASE_STANDARD.md 4.2; the estimator claim is checkable in the repo, since scripts/run_gate.py collects the three case ratios from pooled medians and then takes their geometric mean, and docs/CYCLE_RUNBOOK.md:902 already records 0/60 rows whose ledger perf_index equals its own four-round median",
+  "filed": [
+    "laneE-081148-tail-closed",
+    "laneA-081148-closure-reaudit",
+    "laneH-081148-audit-073056",
+    "laneD-081148-alloc-ceiling-closed",
+    "laneF-081148-estimator-pooled-not-round-median",
+    "laneG-081148-a198-span-owner-msg",
+    "laneC-081148-rowsaware-panel-closure",
+    "laneB-081148-kvwrite-dispatch-ceiling"
+  ],
+  "decided_clock": "08:21:40",
+  "decided_at": "2026-12-13T08:21:40+08:00",
+  "decided_at_note": "裁决只写一次；decided_clock 是写盘时的墙钟，写盘发生在任何文档编辑与任何套件运行之前。8 份提案的最后一份 08:20:22 落盘，裁决在其后。",
+  "filed_note": "8 份提案文件的 mtime（filed_clocks）全部早于 decided_at 08:21:40；每份的完整 JSON 在 dsh_output/081148/<lane>/proposal.json。",
+  "proposals_written_after_decision": [],
+  "proposals_written_after_decision_note": "8 份提案在裁决写入前全部落盘（见 filed_clocks）；裁决后没有再改任何提案。",
+  "verdict_field_note": "REJECTED_CLOSED = 本轮用同进程实测/算术把自己的假设关死（或如实报告无改动）；REJECTED_QUEUED = 提案成立但本轮已批别的变量（一轮一变量）；AUDIT = 只读审计 lane，不施工；APPROVED = 本轮唯一施工项。"
+}

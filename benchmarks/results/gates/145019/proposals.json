@@ -1,0 +1,32 @@
+{
+ "run_id": "145019",
+ "agent": "agent1",
+ "base_sha": "d20e7c257962a7e7ec91a73ce9709b734d104570",
+ "proposals": [
+  {
+   "id": "145019-reader-accuracy-sidecar",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate's archived accuracy run must name the tree the gate timed",
+   "why": "a gate keeps the accuracy run's own record beside comparison.json, and nothing compared that standalone file with the candidate block, so it can name another repo, branch or checkpoint while the gate's 12/12 stands unqualified",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_accuracy_sidecar_is_the_gates_candidate.py"
+   ]
+  },
+  {
+   "id": "145019-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "145019-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

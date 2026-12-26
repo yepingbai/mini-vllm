@@ -1,0 +1,103 @@
+{
+ "cycle": "010934",
+ "lane_count": 8,
+ "filed": [
+  "010934-p1",
+  "010934-p2",
+  "010934-p3",
+  "010934-p4",
+  "010934-p5",
+  "010934-p6",
+  "010934-p7",
+  "010934-p8"
+ ],
+ "approved": {
+  "id": "010934-p7",
+  "approval": "APPROVED:010934-p7",
+  "what": "A221's trend-figure cycle tolerance becomes a pixel budget: the absolute 0.3 cycles becomes `abs(drawn-want) * (x_hi-x_lo)/(c_hi-c_lo) <= _A221_PX` with `_A221_PX = 0.1`, plus two tests (one of which is red on the base) on the 200..600 fixture axis",
+  "why": "TL 逐条核对八条车道自报的 ceiling.perf_index_max：p1 1.0005、p2 1.0182（绝对上界，诚实预期 1.015-1.017）、p3 1.051 是 case ratio 不是 index（cbrt = 1.0167，且 prompt:155-156 自己记着换 panel 在 +-3% 噪声内）、p4 1.004、p5 1.00071（实测 argmax 0.243 ms，周围 glue <=20 us）、p6 1.0（簿记臂，改的是 record_ledger.py 的 G3 绑定）、p8 1.0（docs 臂）。七条 perf/方法学车道全部自报 <1.03，且本轮没有任何一条能到 8.619 ms —— 批准任何一条都等于明知低于门限仍烧 6 分钟门禁，违反 prompt 附录「有量测上限就放弃烧门禁」。唯一合格候选是 p7：它不是 perf 提案（perf_index 恒 1.0），而是把 A221 的横轴容差从绝对环数改成像素预算，这是本轮唯一「今天是绿的、但正确渲染迟早会误报」的缺陷，而且 red-first 已经实测（base 16 passed + 1 语义红，补丁后 18 passed）。p7 还把上一轮 §7.401.E 的判断纠正为可度量的事实：0.3 环在已发布轴上等于 0.1270 px，比一个打印步长（0.1 px）更粗，不是更细；真正的问题是单位随轴的密度变，行数涨到 ~3250 行时量化误差会跨过 0.3 环。选 p7 不选 p6/p8：p6 改的是台账写入器（append-only 历史的产生者），p8 是重编号 + 行号表，两者的爆炸半径都比「两行常量/一行比较 + 两条测试」大，且都必须单独一轮。"
+ },
+ "approval": "APPROVED:010934-p7",
+ "screened_out": [
+  {
+   "id": "010934-p1",
+   "role": "scheduling/batching",
+   "ceiling": 1.0005,
+   "why": "self-priced below bar; the removable content is a fraction of the 0.504 ms host tail"
+  },
+  {
+   "id": "010934-p2",
+   "role": "attention/kv",
+   "ceiling": 1.0182,
+   "why": "1.0182 is the delete-the-whole-scatter bound, honest expectation 1.015-1.017, and it collapses if the deferred write is repaid at prefix-cache handoff"
+  },
+  {
+   "id": "010934-p3",
+   "role": "linear/prefill",
+   "ceiling": 1.0167,
+   "why": "the lane's 1.051/1.032 are case ratios, not indices (cbrt 1.0167/1.0106), and the prompt itself records the panel count as a +-3% noise-level lever"
+  },
+  {
+   "id": "010934-p4",
+   "role": "memory/residency",
+   "ceiling": 1.004,
+   "why": "band declared empty by parameter accounting"
+  },
+  {
+   "id": "010934-p5",
+   "role": "tokenizer/sampling",
+   "ceiling": 1.00071,
+   "why": "band empty; measured argmax 0.243 ms leaves <=20 us of glue, i.e. <=1.00013"
+  },
+  {
+   "id": "010934-p6",
+   "role": "bench-methodology",
+   "ceiling": 1.0,
+   "why": "bookkeeping arm: G3_performance binding in record_ledger.py:577, no timing path; it also edits the writer of an append-only history, so it needs its own round"
+  },
+  {
+   "id": "010934-p8",
+   "role": "release-engineering",
+   "ceiling": 1.0,
+   "why": "admissible no-gate repair, but renumbering 449 sections can break every cross-reference; loses to p7 on blast radius"
+  }
+ ],
+ "carried": [
+  {
+   "id": "010934-p3",
+   "what": "linear panel plan: 4 body panels at rows==8",
+   "why_carried": "the lane's own ceiling is a case ratio that converts to 1.0167, and prompt:155-156 already records the lever as +-3% noise",
+   "blocker": "arithmetic, not scheduling"
+  },
+  {
+   "id": "010934-p6",
+   "what": "record_ledger.py:577 binds G3_performance to the run-wide passed flag; 17 archived rows are mis-charged (015313 carries perf_index 1.0935 with G3 false because its CV lines failed)",
+   "why_carried": "it edits the writer that produces the append-only history; needs a red-first test over the archived rows it claims are wrong",
+   "blocker": "single-variable rule"
+  },
+  {
+   "id": "010934-p8",
+   "what": "docs/CYCLE_RUNBOOK.md has 449 sections in two schemes (619 `### 7.NNN` vs 75 `## §7.NNN`), duplicate 7.399 and 7.400, and the tail is out of order after 7.450; p8 also verified that prelease_publish.py:89 RUN_DIR_RE fullmatches and that the committed registry digest equals the recomputed sha256:edaa96f6... over 1281 rows",
+   "why_carried": "renumbering is its own round because every existing `7.NNN` cross-reference moves with it",
+   "blocker": "single-variable rule + cross-reference risk"
+  },
+  {
+   "id": "010934-p7(carried)",
+   "what": "check_ledger_accuracy (:1958) emits `A17-accuracy-unadmitted`, colliding with check_ledger_approval's `A17-approval-unbound`; one id names two defects",
+   "why_carried": "second variable; a duplicate invariant id needs its own red-first test",
+   "blocker": "single-variable rule"
+  },
+  {
+   "id": "010934-p7(carried)",
+   "what": "docs/CYCLE_RUNBOOK.md 7.400's seven-arm `-unreadable` family is stale: an AST sweep finds zero arms that declare an `A##-*-unreadable` code they never add",
+   "why_carried": "docs correction that must ride with the p8 renumbering round so the page is touched once",
+   "blocker": "single-variable rule"
+  }
+ ],
+ "timed_path_untouched": true,
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trend_figure.py"
+ ],
+ "note": "proposals[n] 的 JSON 在 proposals.json 的 lanes 数组与 lane_p*.json 里各存一份。p7 是 filed 原文（无转写注记）；p1-p6 与 p8 由 TL 按车道投递内容转写并逐份标注 transcribed（本上下文未保留它们的完整 JSON），id、single_variable、ceiling 与处置均按原文，散文为压缩版。本轮批准的是审计臂标定修复，不是 perf 变更：门禁不烧、perf_index 记 1.0。"
+}

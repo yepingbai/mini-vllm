@@ -1,0 +1,25 @@
+{
+ "run_id": "042951",
+ "scope_file": "/tmp/scope042951.txt",
+ "files": 255,
+ "command": "python -m pytest $(cat /tmp/scope042951.txt) -q",
+ "baseline": {
+  "passed": 4006
+ },
+ "predicted": {
+  "passed": 4023
+ },
+ "passed": 4023,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: previous slice (254 files, 4006) plus the new module (+17).",
+ "published": {
+  "final_head": "04ceb28d6a4c97e7166290091b57318f646b5bca",
+  "final_tree": "14f4f8a538c7bec737b1860772cd01b95c426921",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-042951-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

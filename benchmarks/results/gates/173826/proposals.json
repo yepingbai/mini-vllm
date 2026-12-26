@@ -1,0 +1,84 @@
+{
+ "run_id": "173826",
+ "cycle": "173826",
+ "branch": "bench-dev-improved-173826-agent1",
+ "base_sha": "ab0bd0ef4cfdde68796fe17b81640d8ce077a56d",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON. Five perf lanes are closed by arithmetic rather than by restatement: the host tail is 0.62 ms of a 102.70 ms step (index 1.00202 single case, 1.00404 both), decode attention including KV is 7.56 ms of the step (1.02582, and the one-case bar 1.09273 is higher than the case's entire attainable 1.07946), the prefill GEMM deficit is 8.46% of TTFT against a bar of 8.48% (index 1.02989), the head-major KV mirror ceiling is 1.80 ms/step (1.01185, with the shipped mirror lever already measured at 1.0278) and the whole output path is 0.109 ms/step (1.00071) -- and the gate never even detokenizes. None of the five can reach 1.03 or the 1.0423 four-round MDE, so no gate is run and no microbenchmark is repeated for them. Five of the eight lanes converged on the fail-open family in scripts/check_evidence.py and, for the first time, counted every remaining member's silent surface on the real tree (A35 7368, A29 6141, A30/A31/A38 3684, A32 240, A24 60, A28 40); the round took A29 -- the previous round's recorded first pick -- and recorded A35 as next. The correctness lane settled the ownership ruling the previous round deferred (one table, one id: A29 for the cycles table, A28 for the heat table, cell arms count-only), the release lane extended the publish-guard gap to 192 non-matching directories, the methodology lane proved the old run_gate.py:446 'literal median' item is value-identical and dropped it, and the linear lane found a comment that states the reverse of the measured panel ordering at rows==1. TL approved 173826-correctness only.",
+ "lanes": [
+  {
+   "id": "173826-scheduler",
+   "role": "scheduler / host tail (decode step plan)",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "The decode step's host-side plan is still at its floor (0.62 ms of a 102.70 ms step, and the only deletable pieces are the duplicated `_needs_new_block` predicate and metadata packing, worth 3.13 us/step). The lane's correctness find was A29 (`check_index_table`, scripts/check_evidence.py:3478), which it independently ranked below A35: on the real tree A35 re-derives 7368 cells of the board's timeline strip against A29's 6141.",
+   "arithmetic": "0.62/102.70 = 0.00604 -> r=1.00607; one decode case 1.00607^(1/3)=1.00202, both decode cases 1.00607^(2/3)=1.00404, i.e. 33x short of the 1.03 bar.",
+   "recommendation": "defer: the perf side is closed by arithmetic; A29 is this round's approved variable, and A35 (7368 cells, the largest remaining silent surface) is recorded as next round's first entry."
+  },
+  {
+   "id": "173826-attention",
+   "role": "attention / KV cache (decode b8)",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "Decode attention is mask-free and single-pass; the whole attention+KV block is 7.56 ms of the 102.70 ms b8 step, entirely accounted for by the 262.4 MB/step KV read at the measured 34.7 GB/s, so the case's entire attainable gain is 1.07946 -- below the 1.09273 a single-case round needs. The lane measured the fail-open family on HEAD bytes and found A35 (`check_index_timeline`, scripts/check_evidence.py:4213) to be the largest member: timeline_counts = [1, 1228, 7368, 7368, 0] on base's tree = 7368 cell-by-cell comparisons, 20% above A29's 6141, and it had never been counted before (the previous round's queue put it sixth on no measurement). It also found two faces beyond silence: a non-UTF-8 index.html raises UnicodeDecodeError out of the un-try/except'd arm dispatch (:30400), aborting A36-A52+; and a broken ledger row is `continue`d, after which the shortened entries list is reported as A35-index-timeline-drift, i.e. somebody else's bad file is billed as a board drift.",
+   "arithmetic": "262.4 MB / 34.7 GB/s = 7.56 ms; 102.70/(102.70-7.56) = 1.07946 on b8 -> index 1.07946^(1/3) = 1.02582, while the one-case bar is 1.03^3 = 1.09273. A35's surface: 7368/6141 = 1.20x A29.",
+   "recommendation": "defer: A35 is the strongest candidate for the next round -- it must be taken after this round's A29 bytes are on prerelease, because both arms live in the same file and A35's function is adjacent, not overlapping."
+  },
+  {
+   "id": "173826-linear",
+   "role": "linear / GEMM (b1 GEMV, b8 M=8, prefill)",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "b1 is at 0.997x of a 55.08 GB/s bandwidth roof and the b8 body runs at 93.1% of the measured M=8 platform, so the linear lane has no lever; prefill's GEMM deficit is 8.46% of TTFT against the 8.48% the bar needs. The lane's find was instead a documentation artifact that lies about a measured quantity: mini_vllm/layers/linear.py:38-47 says large weights 'want fewer, wider panels' citing 8 panels ~34 GB/s vs 4 panels ~52 GB/s, but those are M=2/M=8 readings, while at rows==1 the same 622 MB object measures the opposite ordering (8 panel 64.6-65.0 GB/s vs 4 panel 52.4-53.5 GB/s, docs/CLOSED_DOORS.md row #5), and the stale sentence has already been copied into docs/CYCLE_RUNBOOK.md:19027 as the rationale for the 64M threshold.",
+   "arithmetic": "b1 2.3839 GB at 55.08 GB/s = the whole step, nothing left but the roof; b8 M=8 93.1% of 139.2 GFLOP/s; prefill 0.8808 * 0.096 = 8.46% -> r_pre 1.09237 -> index 1.02989, short by 0.00011.",
+   "recommendation": "defer: comment-only plus one coupling test, so it cannot move perf_index; it is a real doc-to-ledger contradiction that should land in a round whose variable is documentation truth."
+  },
+  {
+   "id": "173826-memory",
+   "role": "memory layout / KV mirror",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "The head-major KV mirror's ceiling is 1.80 ms/step (1.75% of the step) and the ship-mirror lever was already measured and closed at index 1.0278; the three probes disagree in sign, so there is no honest single variable here. The lane independently measured the fail-open family and put A35 first at 7368 cells, above A29's 6141 -- the same ranking the attention and release lanes reached from different directions.",
+   "arithmetic": "1.80/102.70 = 0.01753 -> r = 1.01784; one decode case 1.00591, both decode cases 1.01185.",
+   "recommendation": "defer: no lever above the bar; A35 recorded for next round."
+  },
+  {
+   "id": "173826-sampling",
+   "role": "sampling / accuracy harness",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "The gate never detokenizes, so the output path is invisible to the three cases (0.109 ms/step, index 1.00071). The lane's real find was A131: `check_token_agreement` in benchmarks/check_accuracy.py:164 divides by `min(len(a), len(b))` while the producer emits `max` -- a denominator mismatch in the accuracy harness. It is archive-inert: 0 of the 129 archived token files discriminate between the two denominators, so nothing recorded changes, and no test on real data can distinguish the fix from a no-op.",
+   "arithmetic": "0.109/102.70 = 0.00106 -> r = 1.00106; both decode cases 1.00071, one case 1.00035 -- 33x short.",
+   "recommendation": "defer: a genuine contract defect but in the accuracy harness, not in a timed path; it needs its own red-first fixture where min and max actually disagree."
+  },
+  {
+   "id": "173826-benchmark",
+   "role": "methodology / gate estimator",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "The board's cv_max is six cells (benchmarks/make_dashboard.py:184-214) while scripts/run_gate.py:372-387 enforces twelve: 51 of 90 rows disagree and 16 print <= 8% beside a decisive cv failure reason, and 9 of 11 frozen bundles understate. The lane also proved that the old 'literal median' reading of run_gate.py:446 is value-identical because CONSISTENCY_THRESHOLD = 1.0, so that item is a readability nit, not a defect -- and it is dropped from the carried list.",
+   "arithmetic": "51/90 = 56.7% of board rows disagree on the cv cell count; 0 recorded numbers move until a marker exists.",
+   "recommendation": "defer: needs a versioned cv_max_cells marker across three writers (renderer, version_snapshot, A13/A41 replay) so frozen v001-v011 still verify; its own round."
+  },
+  {
+   "id": "173826-correctness",
+   "role": "correctness / evidence integrity (A29)",
+   "verdict": "approved",
+   "viable": true,
+   "finding": "`check_index_table` (scripts/check_evidence.py:3478) declares A29-index-table-unreadable in its docstring and never emits it: every read-failure path bumps table_counts[4] and returns, so the count only ever reaches the footer's '... N unreadable' print and never the findings list or the exit code. On the real tree the arm re-derives 6141 cells of the board's 1228-row per-cycle table (5 keys per row), and those 6141 comparisons were certified clean by a function that could not fail. The lane also settled the ownership question the previous round deferred: A29 owns 'this table cannot be read at all' for `<table class=\"cycles\">` (it binds the row set), A28 owns it for `<table class=\"heat\">` (it binds the 40-column axis, while A32 binds cells indexed by that axis at :3913, not the cycles table at :3532), and per the runbook's 'one defect must not be billed to two ids' the cell arms A30/A31/A32 must stay count-only and retire the unreadable ids they can never emit.",
+   "arithmetic": "6141 values = 1 + 5 * 1228 rows; A35 on the same tree is 7368, i.e. 1.20x A29, which is why A35 is the next round's first entry rather than A29's siblings. No perf arithmetic: the round measures nothing.",
+   "recommendation": "approve: emit A29-index-table-unreadable on every path whose subject is this arm's own table -- the page cannot be opened (including bytes that are not UTF-8), it carries no `<table class=\"cycles\">`, that table has no `<tbody>`, and the body holds no `<tr id=\"cycle-...\">` row -- naming which shape failed and keeping the table_counts[4] bump; count a ledger-directory listdir failure once and never report it (that directory is not this arm's artifact); keep an absent page silent and uncounted. Two files (scripts/check_evidence.py, tests/test_check_evidence_index_table.py), red-first 5 failed / 7 passed on base -> 13 passed patched (6 -> 13 tests), six-site mutation matrix, zero change on the real tree."
+  },
+  {
+   "id": "173826-release",
+   "role": "release / publish guard + dashboard provenance",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "Re-confirmed the publish guard's RUN_DIR_RE gap (:87) and added a 192nd non-matching directory (`aa_calibration`), which the 191/1191 count did not include; it also owns only the timeline strip among the index.html arms and measured that strip at 7368 cells. It found no release-tooling defect that changes a recorded number: every `<id>-rN` re-gate directory already has a ledger row, so widening the regex raises 0 refusals.",
+   "arithmetic": "191/1191 = 16.03% of gate directories invisible to the guard, 0 live instances; 192 with aa_calibration.",
+   "recommendation": "defer: a real guard gap, but a different variable (the publish guard), red-first fixture required."
+  }
+ ]
+}

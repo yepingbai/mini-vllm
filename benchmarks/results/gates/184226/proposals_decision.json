@@ -1,0 +1,24 @@
+{
+ "run_id": "184226",
+ "tl": "agent1",
+ "approved": {
+  "id": "184226-reader-both-sides-same-population",
+  "landed": {
+   "commit": "f4c7016f",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_case_measures_both_sides_the_same_number_of_times.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "184226-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+  },
+  {
+   "id": "184226-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ]
+}

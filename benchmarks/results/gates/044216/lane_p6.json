@@ -1,0 +1,63 @@
+{
+  "id": "044216-p6",
+  "lane": "benchmark methodology / gate integrity / audit tooling (scripts/check_evidence.py)",
+  "agent": "q6-audit",
+  "hypothesis": "A183 check_doc_quoted_decimals and A184 check_doc_links both build the same page list (README.md plus docs/*.md) and both read each page with strict encoding=\"utf-8\" under a bare `except OSError` (A183 open 17066 / read 17067 / except 17068; A184 open 17138 / read 17139 / except 17140). UnicodeDecodeError is a ValueError, not an OSError, so one non-UTF-8 byte in any page escapes the arm; run() has no try around the arm list (calls at 31610 and 31612 are bare), so every arm registered after 31612 is dropped and the audit's RESULT line and exit code are lost -- the fail-open class already closed for A40 (035303), A41/A212/A211/A209 (040656) and A98 (29741), which are shipped and are not re-proposed here. Verified from source and reproduced this round in /tmp against the current tree: check_doc_links raises UnicodeDecodeError('utf-8' codec can't decode byte 0xff ... position 19) on a fixture whose docs/x.md holds one 0xff byte; check_doc_quoted_decimals raises identically once benchmarks/results/*.json supplies a long decimal (its `if not vals: return` at 17055 otherwise short-circuits before the page loop, which is why the report must seed a decimal to prove that arm's red).",
+  "single_variable": "the strict page-read guard itself, factored once: a module-level `_read_doc_page(page) -> (text, err)` that does `open(page, encoding=\"utf-8\")`/`f.read()` and catches `(OSError, UnicodeDecodeError)` (never errors=\"replace\"); A183 (17065-17068) and A184 (17137-17140) each replace their inline open/try/except with `text, err = _read_doc_page(page)` and keep every line after the read byte-identical. No shared page-reading helper exists today: `_doc_line_count` (6184-6189) is a line counter with errors=\"replace\" and the `unreadable()` closures (2799, 2975, 3277, 3457, 3579, 4014, 4397) are arm-local, so the helper is the one new abstraction and the convergence point for the residual sites -- two pasted handler tuples would be the honest minimal patch only if the class were two sites, and it is not.",
+  "files": [
+    "scripts/check_evidence.py:17066",
+    "scripts/check_evidence.py:17068",
+    "scripts/check_evidence.py:17138",
+    "scripts/check_evidence.py:17140",
+    "scripts/check_evidence.py:16996",
+    "scripts/check_evidence.py:17015",
+    "scripts/check_evidence.py:17103",
+    "scripts/check_evidence.py:17119",
+    "scripts/check_evidence.py:32857",
+    "scripts/check_evidence.py:32860",
+    "tests/test_check_evidence_doc_page_decode.py"
+  ],
+  "expected_effect": "A non-UTF-8 README.md or docs/*.md no longer aborts scripts/check_evidence.py. Both arms read through `_read_doc_page`; on failure the page is not silently skipped: A184 -- the arm that always walks the whole page set, whereas A183 returns early when the archive carries no long decimal -- emits exactly one ERROR `A184-doc-page-unreadable` naming the page and the decode exception, and A183 only counts it, so one unreadable page is one finding billed to one id (the 040656/A41-owns-the-page convention, not two ids for one defect). Counts vectors grow from three to four slots and their print lines (32857-32862) gain the fourth clause: docdec_counts = [page(s) read, decimal claim(s), claim(s) the archive does not carry, page(s) that could not be decoded], doclink_counts = [page(s) read, relative link(s), target(s) that do not resolve, page(s) that could not be decoded]. 'page(s) read' keeps its literal meaning (successfully decoded), so the vectors stay honest; the unreadable page is surfaced by the ERROR, never folded into a skip. Remaining arms (all ~130 after 31612) still execute, main() prints RESULT: and keeps its exit code, and on an all-UTF-8 tree both arms' findings and counts are byte-identical to before.",
+  "perf_index_max": 1.0,
+  "below_bar": false,
+  "ceiling_basis": "Audit-tooling correctness lane: no benchmark artefact, no engine timing and no throughput claim is made, so the gate index is capped at 1.0 by construction; the evidence is a crash-vs-complete-run probe plus a source inventory, not a performance measurement.",
+  "measurements": [
+    {
+      "what": "source-verified A183 read site",
+      "value": "17065 try: / 17066 with open(page, encoding=\"utf-8\") as f: / 17067 text = f.read() / 17068 except OSError: continue; page list at 17057-17061 is README.md + sorted docs/*.md, and 17055 `if not vals: return` gates the whole loop",
+      "source": "scripts/check_evidence.py HEAD 1fe4a3fe, read-only"
+    },
+    {
+      "what": "source-verified A184 read site",
+      "value": "17137 try: / 17138 with open(page, encoding=\"utf-8\") as f: / 17139 text = f.read() / 17140 except OSError: continue; same page list at 17129-17132; no `vals` gate, so A184 always reaches the read on any tree with README.md",
+      "source": "scripts/check_evidence.py HEAD 1fe4a3fe, read-only"
+    },
+    {
+      "what": "dispatch: is anything catching the escaping decode error?",
+      "value": "run() calls check_doc_quoted_decimals(rep, paths, docdec_counts) at 31610 and check_doc_links(rep, paths, doclink_counts) at 31612 with no enclosing try; the only wide handlers near the arms are inside arms (e.g. 29741 A98), so a UnicodeDecodeError from either read escapes run()",
+      "source": "sed of run() 31600-31620 and __main__ tail"
+    },
+    {
+      "what": "red reproduced this round (in-process, /tmp fixture only; repo never written)",
+      "value": "fixture repo: benchmarks/ledger/ dir, README.md b'# t\\n', docs/x.md b'# x\\nvalue 1.234567\\n\\xff\\n'; check_doc_links -> UnicodeDecodeError 'utf-8' codec can't decode byte 0xff in position 19; with benchmarks/results/r.json {'perf_index':1.234567} added, check_doc_quoted_decimals -> the same UnicodeDecodeError. With no such JSON A183 returns [0,0,0] because of its `if not vals: return`, so a red test must seed a decimal",
+      "source": "/tmp probe importing scripts/check_evidence.py from HEAD"
+    },
+    {
+      "what": "class enumeration (AST, not grep): strict UTF-8 opens whose guards cannot see UnicodeDecodeError",
+      "value": "391 `open(..., encoding=\"utf-8\")` calls with no errors= in the file; 70 of them sit in try blocks whose handlers are only OSError (or OSError,SyntaxError), spread over 51 functions. The docs-page subset is already three arms, not two: A183 17066, A184 17138, A269 check_doc_cli_flags 18408/18425 (its 18425 read is the same README+docs/*.md loop). Other reachable page/artifact readers in the same shape: A13 1684, A71/A82 gate source 12963, A179 17905, A197 18272/18284, A198 18408, A218 _measurement_only 25008, A221 26747/26880, A233 27938, A262 28270; _git_refs 6279 and A190 PERF_TREND 4532 (no handler at all) complete the list. So 'two today, three tomorrow' is already 70 today if patched site-by-site",
+      "source": "python ast walk of scripts/check_evidence.py (Try nodes x open calls), printed inventories"
+    },
+    {
+      "what": "is there a shared page reader both arms can use?",
+      "value": "No. `_doc_line_count` (6184-6189) is the only shared docs helper and it uses errors=\"replace\" and returns a line count; `unreadable()` is defined locally inside each arm (2799, 2975, 3277, 3457, 3579, 4014, 4397); A183/A184 each carry their own inline open/try/except. The helper must be introduced -- it is the single variable and the one place the 68 residual sites can migrate to",
+      "source": "grep -n 'def unreadable' / 'def _doc_line_count' and arm bodies"
+    },
+    {
+      "what": "counts vectors and their print sites today",
+      "value": "docdec_counts/doclink_counts are initialised [0,0,0] (17018-17019, 17122-17123), documented as three slots (17015, 17119), carried through run() (31037-31038, 32281-32282) and printed at 32857-32862; a fourth slot therefore needs the two print lines extended in the same commit",
+      "source": "grep of docdec_counts/doclink_counts and print block 32857-32862"
+    }
+  ],
+  "risk": "Low, but not zero. (a) The two counts vectors grow to four slots and the prints at 32857-32862 must change in the same diff, so any test asserting the exact list or the printed line is updated there -- that is a mechanical consequence of recording the finding, not a second variable. (b) errors=\"replace\" was rejected: it would feed U+FFFD into the link regex and the decimal scanner and let a corrupt page be read as a page with no links/no decimals, i.e. silently change semantics instead of reporting the loss. (c) One finding per page is billed only to A184; A183 counts silently, which mirrors the shipped 040656 convention (A41 reports, A209/A211/A212 count) and avoids two ids for one defect -- a reader who sees only 'A183 page(s) unreadable' in the counts and no A183 ERROR is not being misled, because the same page is named once under A184. (d) A197's label regex is r'(A\\d{2,3})-[A-Za-z0-9-]+', so the new slug must be arm-prefixed: `A184-doc-page-unreadable` is used (A184 already exists as an id, no new arm id), and the red test's opening docstring must name A184. (e) The residual 68 sites are catalogued above, not claimed fixed: this lane closes the two doc-page readers and leaves the single helper as their migration point, so the next round widens the helper's callers rather than adding a 71st pasted tuple.",
+  "test_plan": "Red-first file tests/test_check_evidence_doc_page_decode.py (pytest, no network, no benchmark, sub-second). Fixture helper `_repo(tmp_path)`: <tmp>/repo/benchmarks/ledger/ (directory only), <tmp>/repo/benchmarks/results/r.json = {\"perf_index\": 1.234567} (so A183's `if not vals` does not short-circuit), <tmp>/repo/README.md = b'# title\\n' (valid), <tmp>/repo/docs/x.md = b'# x\\nvalue 1.234567\\n\\xff\\n' (one invalid byte). (1) test_a184_does_not_raise_on_an_undecodable_page: `rep, counts = [], []; ce.check_doc_links(rep, [str(repo/'benchmarks'/'ledger')], counts)` -- on the current tree this raises UnicodeDecodeError (the red); after the fix it returns, `len([e for e in rep if e['check'] == 'A184-doc-page-unreadable']) == 1`, that entry has level 'ERROR', path endswith 'docs/x.md' and 'UTF-8'/'0xff' in msg, and `counts == [1, 0, 0, 1]` (README read, one unreadable page). (2) test_a183_does_not_raise_and_does_not_double_bill: same fixture, `ce.check_doc_quoted_decimals(rep, [...], dcounts)` returns, `dcounts == [1, 0, 0, 1]`, and the rep still holds exactly one unreadable finding in total (the A184 one) -- proving A183 shares the reader and counts without a second id for the same page. (3) test_a_readable_page_is_byte_identical: README valid + docs/x.md all-UTF-8 with one broken relative link yields no A184-doc-page-unreadable entry, exactly one A184-doc-link WARN and counts [2, 1, 1, 0]; an A183 companion with a page printing a decimal the results JSON does carry yields its usual counts with slot 3 == 0. Order for the round: `pytest -q tests/test_check_evidence_doc_page_decode.py` fails on HEAD (test 1 errors with UnicodeDecodeError at 17139, test 2 at 17067) and passes after the one-variable diff; then `python3 scripts/check_evidence.py --no-color` must stay green on the frozen archive with no new findings and no aborted arm."
+}

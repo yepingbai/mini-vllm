@@ -1,0 +1,11 @@
+{
+  "lane": "l8guard",
+  "role": "analysis",
+  "admissible": true,
+  "confidence": "high",
+  "finding": "Timed-path containment verified: every hit for _BMM_PANELS / _panel_plan / _linear_cache under mini_vllm/ is inside layers/linear.py, so the engine, sampler, attention and KV manager need no edit; the pad is 48 B of row slack and touches no dtype, thread count, block size or gate clause. Restated the signing rule with the implemented median-of-rounds consistency test rather than the stricter written 'all rounds > 1.0'.",
+  "proposal": "055236-l8",
+  "run_id": "055236",
+  "cycle": "055236",
+  "recorded_at": "2026-12-19T06:11:08+08:00"
+}

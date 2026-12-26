@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "run_id": "213111",
+  "created_at": "2026-12-19T21:37:57+0800",
+  "branch": "bench-dev-improved-213111-agent1",
+  "proposal_id": "accuracy-case-count",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:accuracy-case-count",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "reason": "tooling, zero tok/s. A declared accuracy pass is held to exact == total, so a round that measured three cases and got all three reads as a sweep; total says how many were measured and nothing compared it to the case set the gate fixes.",
+  "notes": "no gate: no perf claim. Suite 879 = 863 + 16 new cases; the stale 8-case accuracy fixture in tests/test_release_state.py was corrected to the twelve the standard fixes; timed roots untouched.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/213111/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "cycle": "213111",
+  "base_sha": "932ebbc0",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_accuracy_case_count.py",
+    "tests/test_release_state.py",
+    "benchmarks/ledger/213111.json",
+    "benchmarks/results/gates/213111/proposals.json",
+    "benchmarks/results/gates/213111/proposals_decision.json",
+    "benchmarks/results/gates/213111/no_gate.json",
+    "benchmarks/results/gates/213111/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/213111/pytest.json",
+    "command": "python -m pytest -q <65 files>",
+    "passed": 879,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 863
+  },
+  "one_variable": "an accuracy block's total must be the twelve cases the gate fixes: 71 artifacts and 129 rows state a total, all 12"
+}

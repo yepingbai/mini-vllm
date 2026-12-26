@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "results 子树 3204 份文件去重后 2677 份唯一内容：295 组重复涉及 822 份文件，重复字节 900763（百分之四），其中 562 份是 281 个目录里 proposals_decision.json 与 no_gate.json 逐字节相同",
+  "id": "decision-file-is-a-copy-of-no-gate",
+  "measured": "3204 文件 / 21630088 字节 / 2677 唯一内容 / 295 组 / 822 文件 / 900763 字节；281 个目录两份文件同字节（例 gates/111851 各 3096 字节，20 键 no_gate 记录，无 approved/filed/refuted）；与 docs/CYCLE_RUNBOOK.md:150“不是 no_gate.json 的副本”矛盾",
+  "variable": "无（文件记录轮，未构建性能变量）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "四个 server 日志文件名各在 54 个目录里内容相同",
+  "id": "decision-file-is-a-copy-of-no-gate-w2",
+  "measured": "baseline_server_p1/p2.log 与 candidate_server_p1/p2.log 各 54 份相同；251 个 .log 合计 63470 字节",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "重复的是小文件：no_gate 拷贝三千字节上下、日志几百字节，大件都在独一份",
+  "id": "decision-file-is-a-copy-of-no-gate-w3",
+  "measured": "重复字节仅占总量百分之四",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "562 加 216 等于 778，余下 44 份是零散的小存根",
+  "id": "decision-file-is-a-copy-of-no-gate-w4",
+  "measured": "822 个重复文件中 562 为裁决书拷贝、216 为日志拷贝、剩 44",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "281 个目录的裁决书写成副本，与手册 §1 的流程说明相反",
+  "id": "decision-file-is-a-copy-of-no-gate-w5",
+  "measured": "docs/CYCLE_RUNBOOK.md:150 明写不是副本；实测 281 份相同",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "唯一内容 2677 是下界而非独立信息量",
+  "id": "decision-file-is-a-copy-of-no-gate-w6",
+  "measured": "判等用 SHA-256，未做近似判重",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "日志的 54 个目录未读正文，不知是否复制错",
+  "id": "decision-file-is-a-copy-of-no-gate-w7",
+  "measured": "仅比对文件名与字节",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "重复字节比例随口径变化：只算 .json 会不同",
+  "id": "decision-file-is-a-copy-of-no-gate-w8",
+  "measured": "统计含 .pyc/.html/.svg 等派生物",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

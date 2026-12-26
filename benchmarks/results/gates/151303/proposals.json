@@ -1,0 +1,23 @@
+{
+ "run_id": "151303",
+ "round": "the accepted sibling: gate.json's receipt was read by nobody",
+ "proposals": [
+  {
+   "id": "acceptbind",
+   "kind": "construction",
+   "title": "bind gate.json's approval receipt, the accepted cycle's own record",
+   "claim": "15 accepted artifacts carry an APPROVED receipt in gate.json and 14 have no decision file beside them, so no arm could bind them; anchored on their own approved_proposal they all agree, and the no_gate prose anchor stays excluded.",
+   "scope": ["scripts/check_release_state.py", "tests/test_check_release_state_artifact_approval_binding.py"],
+   "owner": "agent1",
+   "status": "approved"
+  },
+  {
+   "id": "acceptcensus",
+   "kind": "read-only verification",
+   "title": "independently verify the accepted-side bindings and hunt prose false positives",
+   "owner": "agent1",
+   "status": "read_only"
+  }
+ ],
+ "note": "151303 continues the receipt series 143237 (tl_proposal_id) -> 144950 (tl_approval) -> this round (the accepted sibling file). Deferred and named: 195 artifacts whose decision names an approved id but carry no receipt field at all."
+}

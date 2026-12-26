@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-162508-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T16:25:08+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/162508/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "The budget table told the operator that when P7 runs out of time the move is `先释放锁，补记录` -- release the lock first, then catch up on the record. That inverts the runbook's own §7 order (:174-189: ledger -> publish -> commit -> push -> release) and is the one ordering that cannot work: `prelease_publish.py` refuses to run without this round's ledger row (`scripts/prelease_publish.py:742`, `:752`), so releasing first leaves the round's publish to be executed later against a `prerelease` another cycle has already moved, while two rounds rebuild the registry, trend and dashboard from different trees. The lock is exactly the credential that says this round is still writing `.orchestrator/proposals/<run_id>/`, `benchmarks/ledger/<run_id>.json` and the derived artifacts. The P7 cell now says record-then-building-then-release, and a paragraph under the table spells out why the old shortcut fails and what to do when the minute runs out. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "p7-release-ordering",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: The budget table told the operator that when P7 runs out of time the move is `先释放锁，补记录` -- release the lock first, then catch up on the record. That inverts the runbook's own §7 order (:174-189: ledger -> publish -> commit -> push -> release) and is the one ordering that cannot work: `prelease_publish.py` refuses to run without this round's ledger row (`scripts/prelease_publish.py:742`, `:752`), so releasing first leaves the round's publish to be executed later against a `prerelease` another cycle has already moved, while two rounds rebuild the registry, trend and dashboard from different trees. The lock is exactly the credential that says this round is still writing `.orchestrator/proposals/<run_id>/`, `benchmarks/ledger/<run_id>.json` and the derived artifacts. The P7 cell now says record-then-building-then-release, and a paragraph under the table spells out why the old shortcut fails and what to do when the minute runs out. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "162508",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:p7-release-ordering",
+ "tl_signoff": "SIGNED:p7-release-ordering"
+}

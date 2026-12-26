@@ -1,0 +1,27 @@
+{
+ "run_id": "080113",
+ "scope_file": "/tmp/scope080113.txt",
+ "files": 105,
+ "command": "python -m pytest -q $(cat /tmp/scope080113.txt)",
+ "baseline": {
+  "passed": 1466,
+  "failed": 0
+ },
+ "predicted": {
+  "passed": 1479,
+  "failed": 4
+ },
+ "passed": 1479,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish the four known registry tests red because the artifacts are stale until prelease_publish rewrites them; post-publish the same scope is fully green at 1479",
+ "published": {
+  "final_head": "c6c5faadbbcb83d93dd52ff8333b9557eb51f899",
+  "final_tree": "4add2d29167b7957a31fa7c00315511a215557d0",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-080113-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

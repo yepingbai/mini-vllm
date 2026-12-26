@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "run_id": "055202",
+  "created_at": "2026-12-20T05:52:54+0800",
+  "branch": "bench-dev-improved-055202-agent1",
+  "proposal_id": "board-cycles",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:board-cycles",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "reason": "tooling round: one reader arm over the dashboard cycle series; no timed path read or written, so no perf claim and no gate",
+  "notes": "Suite 1374 = 1359 + 15 new cases; timed roots untouched. The arm binds every plotted cycle to its ledger row: created_at, decision, perf_index, cumulative, and the b1/b8 readings from the run's comparison artifact.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/055202/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "perf route measured exhausted: best unmerged re-port 1.02917 against the 1.03 bar and the 1.0423 four-round MDE; a b8-only lever needs r_b8 >= 1.0927",
+    "this round is tooling: it adds one reader arm over benchmarks/results/dashboard/dashboard.json and makes no perf claim"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "cycle": "055202",
+  "base_sha": "99fe7f14",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_dashboard_cycles.py",
+    "benchmarks/results/gates/055202/proposals.json",
+    "benchmarks/results/gates/055202/proposals_decision.json",
+    "benchmarks/results/gates/055202/no_gate.json",
+    "benchmarks/results/gates/055202/pytest.json",
+    "benchmarks/ledger/055202.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/055202/pytest.json",
+    "command": "python -m pytest -q @/tmp/scope055202.txt",
+    "passed": 1374,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 1359
+  },
+  "one_variable": "a twenty-third reader arm: a cycle the board plots must be the ledger row it names. No timed file is read or written."
+}

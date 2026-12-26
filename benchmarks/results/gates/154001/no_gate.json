@@ -1,0 +1,57 @@
+{
+  "approved_proposal": "154001-rel",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "b5f449a",
+  "branch": "bench-dev-improved-154001-agent1",
+  "changed_files": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_unrecorded_gate_dir.py",
+    "benchmarks/results/gates/154001/proposals_decision.json",
+    "benchmarks/results/gates/154001/pytest.json",
+    "benchmarks/results/gates/154001/no_gate.json",
+    ".orchestrator/proposals/154001/",
+    "benchmarks/ledger/154001.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "154001",
+  "decision": "rejected",
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: the one construction slot went to the permanent fail-open carried out of 153003. prelease_publish.py:446-447 skipped any gate directory holding in_flight.json, with no age bound at all, and run_gate writes that marker before the gate starts and clears it only after comparison.json lands -- so a runner killed in between left a finished gate record that the ledger never heard of and that the guard could never refuse again. The guard now skips only while the marker declares a gate that is running now: the payload must parse, must carry created_at (run_gate always stamps it) and check_evidence.in_flight_state must say live. That helper already had the right semantics for the same file -- a dead same-host pid proves death and min(ttl_s, 7200) bounds the positive side -- so this cycle removed the last reader that was still asking whether a file exists. Blast radius measured on the live archive by 154001-compat: 348 dirs match the guard's name regex, 344 carry canonical evidence, all 344 are recorded, and there is not one in_flight.json under benchmarks/results/gates/ -- so the change is a no-op on everything published so far and cannot flip any recorded verdict. The second half of the hole (a dead gate that never wrote a record at all) is deliberately out of scope: refusing there would point the operator at record_ledger.py, which cannot run without that record, on a gate that contributed nothing to any artifact; check_evidence already reports it as A15/A0. run_gate never started; no engine, gate, threshold or golden case changed.",
+  "one_variable": "whether the publish guard's skip condition for a gate directory is the existence of in_flight.json or the liveness of the gate that marker declares -- decided by the marker's own bytes (parse, created_at, same-host dead pid, ttl bound) and by five new tests, with no measurement involved.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "154001-rel",
+    "approved_round": "release-safety",
+    "filed": [
+      "154001-compat",
+      "154001-rel",
+      "154001-test"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/154001/proposals_decision.json"
+  },
+  "reason": "The guard that 152040 landed asks 'is this gate directory's evidence missing from the ledger', and 153003 showed it could be answered 'no' forever by a file. run_gate writes in_flight.json before the gate starts (:173) and removes it in a finally that runs only after comparison.json is written (:777, :794-795), so the crash window lands exactly on the only state that matters: record present, marker present, ledger row absent. Skipping on .exists() made that state invisible permanently, and the fix is to ask the question check_evidence has asked since A15 -- parse the marker, believe a dead same-host pid, bound the rest by min(ttl_s, 7200). One addition beyond the carried spec: the payload must carry created_at, because in_flight_state deliberately degrades an unparseable payload to mtime-live and a crash-truncated marker would otherwise suppress the refusal for half an hour (and a marker carried in by git checkout looks fresh forever). The test audit from 154001-test caught the consequence before it bit: the one existing in-flight fixture wrote a bare {} which read as live purely from mtime, so it now writes a realistic payload and five new tests pin dead-pid, truncated, unstamped, aged-out and live-but-recorded. Compat measured the archive: no marker exists today, so publish --check still exits 0 and no recorded cycle changes verdict. main untouched; branch kept.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/154001/pytest.json",
+    "baseline": 1302,
+    "delta": 5,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-154001-agent1 with gate_in_flight() and the five new marker-liveness tests in place (1307 = 1302 baseline + 5 new).",
+    "passed": 1307,
+    "raw": "1307 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only scripts/prelease_publish.py and tests/test_prelease_unrecorded_gate_dir.py, committed at 6d7bf7e; git status --porcelain otherwise shows only .orchestrator/proposals/154001/, benchmarks/results/gates/154001/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

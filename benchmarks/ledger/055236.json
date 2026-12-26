@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "055236",
+  "created_at": "2026-12-19T06:11:20+0800",
+  "branch": "bench-dev-improved-055236-agent1",
+  "proposal_id": "055236-l1",
+  "agent": "agent1",
+  "tl_approval": "055236-l6 APPROVE (TL self-judged)",
+  "tl_signoff": "NONE (G1 red: suite 38% in 607s; gate not run)",
+  "decision": "rejected",
+  "reason": "pad-12 uniform: layer-level de-alias real but in-situ b8 +0.7% (A/A 1.094) and b1 0.975-0.996 vs the 0.98 floor; two correctness defects found in the padded-buffer cache; with them fixed the suite no longer finishes (38% in 607s vs 466 passed in 46.00s), so G1 was not earned and the one-shot gate was not spent",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/055236/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,167 @@
+{
+ "schema_version": 1,
+ "cycle": "130626",
+ "filed_lanes": [
+  {
+   "lane": "lane1",
+   "id": "130626-lane1-num-kvcache-blocks-geometry-ceiling",
+   "verdict": "REJECT",
+   "filed_clock": "13:25:58",
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane1/proposal.json"
+  },
+  {
+   "lane": "lane2",
+   "id": "130626-lane2-decode-block-table-clamp-alias",
+   "verdict": "DEFER",
+   "filed_clock": "13:21:23",
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane2/proposal.json"
+  },
+  {
+   "lane": "lane3",
+   "id": "130626-lane3-rotary-table-dtype",
+   "verdict": "DEFER",
+   "filed_clock": "13:18:40",
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane3/proposal.json"
+  },
+  {
+   "lane": "lane4",
+   "id": "130626-lane4-num-kvcache-blocks-memory-bound",
+   "verdict": "DEFER",
+   "filed_clock": "13:15:03",
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane4/proposal.json"
+  },
+  {
+   "lane": "lane5",
+   "id": "130626-lane5-sampler-vocab-hole",
+   "verdict": "DEFER",
+   "filed_clock": "13:21:50",
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane5/proposal.json"
+  },
+  {
+   "lane": "lane6",
+   "id": "130626-lane6-bench-gate-digest-provenance",
+   "verdict": "DEFER",
+   "filed_clock": "13:25:12",
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane6/proposal.json"
+  },
+  {
+   "lane": "lane7",
+   "id": "130626-lane7-dashboard-dead-assert",
+   "verdict": "DEFER",
+   "filed_clock": "13:14:46",
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane7/proposal.json"
+  },
+  {
+   "lane": "lane8",
+   "id": "130626-lane8-reattach-mtime-clock",
+   "verdict": "APPROVED",
+   "filed_clock": "13:13:27",
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane8/proposal.json"
+  }
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "approved": "130626-lane8-reattach-mtime-clock",
+ "record": "benchmarks/results/gates/130626/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 `/data/home/lucasbai/dsh_output/130626/lane*/proposal.json`，每条车道恰好一份文件，mtime 13:13:27–13:25:58；裁决文件写在 2026-12-12T13:28:26，B1 提交在 13:30:24。**提案 → 裁决 → 施工，顺序正确**，三个时钟都能从文件本身复核。worker 全程只读仓库（`git status --porcelain` 为空、HEAD 始终 b7f5f2b4）。裁决分布：1 APPROVED（lane8）/ 6 DEFER / 1 REJECT / 0 DROP。",
+ "proposals": [
+  {
+   "id": "130626-lane1-num-kvcache-blocks-geometry-ceiling",
+   "worker_id": "lane1",
+   "lane": "lane1",
+   "status": "rejected",
+   "verdict": "REJECT",
+   "one_variable": "One behaviour change: `Config` rejects an explicitly supplied `num_kvcache_blocks` that is larger than `min_blocks * max_num_seqs` (one new `ValueError` in `mini_vllm/config.py`, next to the existing floor check). No scheduler, block-manager, runner or engine edit; no change to the pool that is actually allocated for any accepted config; both auto sentinels (`-1` and `0`) keep their exact current behaviour. The same hunk also corrects a two-line comment that states the opposite of what the new condition relies on (`0` is not 'size the pool exactly from max_model_len', it is an alias of `-1`) -- comment-only, no behaviour.",
+   "claim": "`Config.__post_init__` bounds `num_kvcache_blocks` from below (floor = `ceil(max_model_len / kvcache_block_size)`) and not at all from above, so an explicit absurd value is accepted at construction and only dies much later inside the runner. Measured at HEAD: `Config('/data/home/lucasbai/models/Qwen3-0.6B', max_model_len=2048, kvcache_block_size=32, max_num_seqs=16, num_kvcache_blocks=10_000_000)` succeeds (dtype bfloat16, 3.5 MiB per block at that geometry) and would ask torch for 34,179.69 GiB = 821.9x the 41.59 GiB `available_memory_bytes()` reports here, in a `torch.empty` whose error does not name the field. The usable ceiling is exact, not conservative: the scheduler charges every admission against `max_num_seqs` (resident sequences up front, plus each admission, including chunked-prefill heads that keep their blocks while they stay queued in `waiting`), so at most `max_num_seqs` sequences hold blocks at once, and a sequence of at most `max_model_len` tokens needs at most `ceil(max_model_len / kvcache_block_size)` blocks. A block past `max_num_seqs * ceil(max_model_len / kvcache_block_size)` can therefore never be occupied, so an explicit pool above that product is pure waste at best and an unbounded allocation at worst. Measured support: 4000 randomized scheduler runs with a pool deliberately set to ceiling+8 never exceeded the ceiling (peak/ceiling = 1.000 exactly, never more), never had more than `max_num_seqs` sequences holding blocks, and no single sequence's block table ever exceeded `ceil(max_model_len/kvcache_block_size)`.",
+   "declared_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane1/proposal.json",
+   "filed_clock": "13:25:58"
+  },
+  {
+   "id": "130626-lane2-decode-block-table-clamp-alias",
+   "worker_id": "lane2",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "one_variable": "Ownership of the gathered index tensor, nothing else. Change the cast to always copy -- `.to(torch.long, copy=True)` -- so the defensive `clamp_` provably cannot reach storage owned by the caller. No arithmetic change, no dtype change, no branch change, no allocation-shape change, no change to which tensors are read; the values placed in `ids` are bit-identical for every input that works today.",
+   "claim": "_naive_decode's batched paged gather rewrites the caller's block table in place whenever that table is int64. Line 343 reads `ids = block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)`: for an int64 table the `.to(torch.long)` is a no-op that returns the same tensor, and the slice before it is a view, so the following in-place `clamp_(min=0)` -- whose only job is to turn the `-1` padding a SHORT row carries inside the used window into block 0 -- writes through to `context.block_tables`. The function is presented and tested as read-only over per-step metadata (tests/test_attention_ragged_decode.py asserts the caller's int32 table is untouched), and it runs once per decoder layer, so layer 0 destroys the `-1` sentinel that layers 1..N and every later consumer of the same Context read. Today no in-repo producer emits int64 (ModelRunner.prepare_block_tables and capture_cudagraph both build int32), so the read-only invariant holds only by dtype accident: nothing in the attention code checks or documents the dtype, and the existing non-mutation test is parametrised over layouts instead of dtypes, which is exactly why the hole is invisible.",
+   "declared_timed_path": true,
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane2/proposal.json",
+   "filed_clock": "13:21:23"
+  },
+  {
+   "id": "130626-lane3-rotary-table-dtype",
+   "worker_id": "lane3",
+   "lane": "lane3",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "one_variable": "RoPE now runs in the model's dtype instead of always in float32: cos_sin_cache is built in torch.get_default_dtype() (float64 under a float64 model, float32 for float32/bfloat16/float16), apply_rotary_emb stops widening float64 through float32, and get_rope() becomes a thin resolver over an lru_cache keyed on the resolved table dtype instead of on the four geometry arguments alone. Nothing else changes: the public get_rope(head_size, rotary_dim, max_position, base) signature, the module name, the buffer name and the float32/half paths are untouched.",
+   "claim": "dtype=float64 is an admitted runtime dtype whose entire purpose is precision (mini_vllm/config.py:24 _RUNTIME_DTYPES, pinned by tests/test_config_dtype_validation.py:117), but RoPE hardcodes its cos/sin table to float32 (mini_vllm/layers/rotary_embedding.py:32-33) and narrows every non-float32 activation through float32 (:19), so a float64 model's q/k are rotated with an absolute error that grows with position (1.6e-05 at position 127 up to 7.1e-03 at position 39999 on the real Qwen3-0.6B rope geometry). That is up to 4 orders of magnitude worse than the 2.94e-07 fp32 round-trip this project already treated as a defect and fixed in RMSNorm, and unlike RMSNorm it is not covered by any test: no test in the tree imports RotaryEmbedding or apply_rotary_emb.",
+   "declared_timed_path": true,
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane3/proposal.json",
+   "filed_clock": "13:18:40"
+  },
+  {
+   "id": "130626-lane4-num-kvcache-blocks-memory-bound",
+   "worker_id": "lane4",
+   "lane": "lane4",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "one_variable": "Config.__post_init__ gains exactly one upper-bound check: when num_kvcache_blocks > 0 and the device is not CUDA, compute the pool's byte size with the allocator's own block geometry (factored into a new module-level `config.kv_block_bytes`, which `ModelRunner._kv_block_bytes` now delegates to) and raise ValueError when that size exceeds `available_memory_bytes()`, naming the requested count, the GiB required, the GiB available now, and the largest affordable count; -1 and 0 (auto-size) stay exempt. The check is a feasibility ceiling (you cannot allocate more than the machine has free), deliberately not the auto-sizer's `min(0.5, gpu_memory_utilization)` policy budget, so a legitimate explicit pool that fits is never rejected. One comment-only correction rides along: mini_vllm/config.py:94-95 currently claims 0 means \"size the pool exactly from max_model_len\", which the code does not do.",
+   "claim": "`num_kvcache_blocks` is floored but never bounded, so a user-supplied positive count is multiplied into a single `torch.empty` that runs after the weights are loaded (mini_vllm/engine/model_runner.py:271-280); with the gate geometry 1e7 blocks is 34,179.7 GiB (bfloat16) / 68,359.4 GiB (float32) against 41.4 GiB of free memory, yet `Config` accepts it in 3-7 ms and the user only ever sees a CPU-allocator `RuntimeError` that names no config field.",
+   "declared_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane4/proposal.json",
+   "filed_clock": "13:15:03"
+  },
+  {
+   "id": "130626-lane5-sampler-vocab-hole",
+   "worker_id": "lane5",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "one_variable": "Give Sampler a construction-time vocabulary bound (the same token_id_upper_bound(config.vocab_size, tokenizer) the prompt door already uses) and, in forward, narrow the logits to that bound with a zero-copy last-dim slice (\"logits[:, :limit]\") placed after the repetition-penalty/ban blocks and before the greedy short-circuit and every width-dependent op. Nothing else changes: vocab_limit=None (the default, and the only thing every existing caller passes) is today's code path bit for bit.",
+   "claim": "The sampler draws over the full 151936-row LM head, including the 267 ids [151669, 151936) that Qwen3-0.6B's tokenizer cannot name (convert_ids_to_tokens -> None, decode -> ''), so the engine can emit an id that its own request door refuses to accept (mini_vllm/engine/llm_engine.py:99-104 bounds prompts by the same token_id_upper_bound) -- the completion then silently contains a zero-width token and any client streaming token ids receives an id that no tokenizer on earth can render.",
+   "declared_timed_path": true,
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane5/proposal.json",
+   "filed_clock": "13:21:50"
+  },
+  {
+   "id": "130626-lane6-bench-gate-digest-provenance",
+   "worker_id": "lane6",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "one_variable": "Add one provenance key, `bench_script_sha256`, to the block scripts/run_gate.py writes into comparison.json: the sha256 of benchmarks/bench_gate.py, computed through a small fail-soft helper `_script_sha256(path)`. Nothing else changes: no threshold, no `decide()` logic, no config field, no artifact under benchmarks/results/, no viewer, and the existing `gate_script_sha256` line is left byte-identical so its value and A73's contract are provably untouched.",
+   "claim": "A gate's numbers cannot be attributed to the file that measured them. `comparison.json` records the sha256 of the DRIVER (provenance.gate_script_sha256 = hash of scripts/run_gate.py, run_gate.py:727) and nothing names benchmarks/bench_gate.py - the instrument the driver launches out of its own tree for both sides (`BENCH = ROOT/'benchmarks'/'bench_gate.py'`, run_gate.py:38; `cmd = [sys.executable, str(BENCH), ...]`, run_gate.py:465), which owns the sampling windows, the SamplingParams, and the tok/s and TTFT arithmetic. A12's own comment states the consequence: 'nothing hashes the artifact (provenance.gate_script_sha256 covers run_gate.py only)' (check_evidence.py:104-105). Recording the instrument's digest - one key, computed from the same BENCH constant the subprocess receives - makes every future gate artifact self-identifying, changes no threshold, no decision and no measured byte, and moves no existing finding. Recording is the one half of provenance that cannot be done retroactively: a run made without this key stays anonymous forever, while reading it can be added in any later cycle (the precedent is gate_script_sha256, written from cycle 144001 and first read by A73 much later).",
+   "declared_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane6/proposal.json",
+   "filed_clock": "13:25:12"
+  },
+  {
+   "id": "130626-lane7-dashboard-dead-assert",
+   "worker_id": "lane7",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "one_variable": "One test function becomes able to fail. tests/test_live_dashboard.py:191 (the `or True` line) is replaced by five contract assertions on the already-built page: the CASES row for prefill_512 must declare better:'low', the compare panel must compute `av / bv` for it, the note containing 方向归一 and >1 一律更快 must survive, and neither lower_is_better nor higher_is_better may appear. No production code, no fixture, no other test, no new file.",
+   "claim": "tests/test_live_dashboard.py:191 is `assert \"lower_is_better\" not in html or True`, a BoolOp whose right operand is the literal True, so the assertion is unconditionally true and the only executable guard on live.html's ratio-direction contract can never fail: benchmarks/make_live_dashboard.py:533 ('ratio 已按方向归一（>1 一律更快，prefill 亦然）') is the sole place the page explains why a prefill TTFT ratio above 1 is an improvement, and nothing in the suite notices if it is deleted, if the ledger's raw direction vocabulary leaks in, if prefill_512 is re-declared high-is-better, or if the compare panel divides the other way round.",
+   "declared_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane7/proposal.json",
+   "filed_clock": "13:14:46"
+  },
+  {
+   "id": "130626-lane8-reattach-mtime-clock",
+   "worker_id": "lane8",
+   "lane": "lane8",
+   "status": "approved",
+   "verdict": "APPROVED",
+   "one_variable": "In scripts/cycle_guard.py::_reattach, capture aside.stat() before the rebuild and restore that exact mtime (os.utime(LOCK, ns=...)) after the children are moved back, so a reattach preserves the age instead of refreshing it. Nothing else changes: no accept/reject decision, no exit code, no payload key, and the paths that call _reattach are the same three refusal paths (run_id_mismatch / owner_unverifiable / start's failed-bootstrap release).",
+   "claim": "scripts/cycle_guard.py::_reattach rebuilds a refused lock with LOCK.mkdir() plus one rename per child, and both syscalls bump the lock directory's mtime -- the single staleness clock lock_age_s()/acquire() use -- so a refused release silently rewinds a lock that had already aged past the 30-minute TTL to age 0, turning a reclaimable stuck lock into an immortal one and adding up to a full TTL of dead cycles per wrong --run-id.",
+   "declared_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/130626/lane8/proposal.json",
+   "filed_clock": "13:13:27"
+  }
+ ]
+}

@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-140604-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-25T14:06:45+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gate_artifact": "benchmarks/results/gates/140604/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "B8 依据可解析性只读臂：记录引用的版本包必须真在 benchmarks/results/versions/ 里（1654 条里 1120 条点名版本，0 破；该键此前从未被读过），另测 transcribed 布尔形状 383 处 0 破（同族留待下轮）、提案 lane 闭集 1600/1660 越界、产物 run_id 52 处语义不同；只读工具轮，无 perf 主张；新增 12 用例",
+  "perf_index": null,
+  "proposal_id": "140604-p1",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "140604",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:140604-p1",
+  "tl_signoff": "REJECTED"
+}

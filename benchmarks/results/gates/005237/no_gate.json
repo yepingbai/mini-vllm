@@ -1,0 +1,115 @@
+{
+ "cycle": "005237",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-005237-agent1",
+ "base_sha": "65c5ed3",
+ "approved_proposal": "release-005237",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle: the accepted change is a read-only evidence validator plus eight assertions, and the gate was not invoked.",
+ "one_variable": "whether a changed_files citation of a benchmarks/results/gates/ or benchmarks/ledger/ artifact must still resolve on disk. scripts/check_evidence.py never read changed_files, and its pytest-count family E0-E3 is entered only `if os.path.exists(pytest.json)` with pytest.json absent from REQUIRED, so the record could cite the very file whose deletion silenced the check that would catch it. One loop, one path normalizer, no other behaviour.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence.py",
+  "benchmarks/results/gates/005237/no_gate.json",
+  "benchmarks/results/gates/005237/pytest.json",
+  "benchmarks/ledger/005237.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 65c5ed3 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py is empty (0 lines): the change is a read-only validator plus its unit tests",
+  "check_evidence.py writes nothing -- it walks gate dirs, reads json, prints and exits; verified by running it and confirming git status stays clean apart from the two patched files",
+  "the gate was not invoked, so the 1.03 bar, --rounds, --reps, --max-cv and the accuracy bar are untouched by construction; perf_index is recorded 1.0 because no timing was measured"
+ ],
+ "reason": "The validator that certifies the evidence never resolved the evidence citations it was reading. Measured on a throwaway copy of the real tree at 65c5ed3: deleting benchmarks/results/gates/003730/pytest.json leaves check_evidence.py at ERRORS 0 / RESULT: PASS / exit 0, and the same tree with test_suite.result='999 passed' also passes, while the identical lie with pytest.json present is caught at exit 1 by E3-test-count ('says 999 passed but pytest.json says 660'). The erasure is what disables E0-E3, and because nothing read changed_files, the record's own citation of the erased file was never checked. The patch adds A6-changed-file-missing: every changed_files entry under benchmarks/results/gates/ or benchmarks/ledger/ must still resolve, with artifact_root() normalising ./, .., absolute and foreign-checkout paths back to repo-relative form and returning None for ordinary code paths so mini_vllm/ history is not retro-validated. A6 is deliberately not gated on is_modern: is_modern compares strings, so the post-midnight ids (002252, 003730, 005237) sort below GEN2='180002' and a modern-gated A6 would exempt exactly the newest records. Zero false positives on the real tree: all 77 artifact citations across the 68 evidence-bearing gate dirs resolve, the scan still reports scanned 68 / ERRORS 0 / WARNINGS 4 / RESULT PASS at exit 0. Threshold-free, confined to scripts/ and tests/, fail-closed.",
+ "defect_provenance": [
+  "scripts/check_evidence.py (base) -- grep for changed_files finds only the isinstance(list) shape test in A5; no check ever resolved a citation",
+  "scripts/check_evidence.py:135 (base) -- E0-E3 are all entered inside `if os.path.exists(ptp)`, and pytest.json is not in REQUIRED, so deleting it turns the family off instead of failing it",
+  "scripts/check_evidence.py:43 (base) -- is_modern() is a string comparison against GEN2='180002', so '002252' and '003730' (and 005237) compare below it after the midnight wrap; the newest records are exempt from A3/A4/A5/B5",
+  "tests/test_check_evidence.py (base) -- 21 tests, none of which mentions changed_files, artifact paths or an erased pytest.json"
+ ],
+ "correctness_evidence": {
+  "bite": "Proven by the TL in /tmp/tl005237/{base,patched} (cp -a of the repo at 65c5ed3 with .git present, removed afterwards). Corruption: `rm benchmarks/results/gates/003730/pytest.json` plus test_suite.result '999 passed' in no_gate.json. BASE: exit 0, ERRORS 0, RESULT: PASS. PATCHED: exit 1, ERRORS 1, '003730 ERROR A6-changed-file-missing .../no_gate.json:17: changed_files cites benchmarks/results/gates/003730/pytest.json but it is not in the tree; a deleted artifact silently disables E0-E3'.",
+  "before_after": "before: an erased artifact plus a fabricated test count -> PASS, exit 0. after: -> FAIL, exit 1, naming the dangling citation. The control proves the erasure is the enabler: the same '999 passed' lie with pytest.json restored is caught at exit 1 by E3-test-count on the unpatched tree.",
+  "positive_control": "the real tree's verdict is unchanged: scanned 68 evidence dirs, ERRORS 0 (0 baselined, 0 new), WARNINGS 4 (the same four pre-existing E1-pytest-int warnings at 115006/125347/130009/131730), RESULT: PASS, exit 0.",
+  "regression_matrix": [
+   "cited gate artifact missing -> exit 1, A6 names the path",
+   "erased pytest.json cited by the record -> exit 1, A6 (the exact hole)",
+   "erased pytest.json plus a hidden '999 passed' -> exit 1, A6 only",
+   "cited ledger file missing -> exit 1, A6",
+   "cited artifact that exists (the real 003730 gate + ledger) -> no error, exit 0",
+   "non-artifact citation (mini_vllm/never_existed.py, benchmarks/../mini_vllm/x.py) -> ignored, no error",
+   "wrapped-cycle dir 003730 not exempt (is_modern('003730') is False)",
+   "whole-dir deletion WITH the citation dropped still passes -- recorded honest limit, unchanged"
+  ],
+  "negative_control": "tests/test_check_evidence.py copied into the unpatched tree: 6 failed / 23 passed (the two pure-negative tests pass by construction). Against the patched validator: 29 passed. The new assertions fail on the old behaviour and only on it."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "668 passed, 1 warning in 18.29s",
+  "baseline": 660,
+  "delta": 8
+ },
+ "proposals": [
+  {
+   "id": "release-005237",
+   "lane": "release",
+   "verdict": "approved",
+   "gist": "Head of the queue for three cycles and still live at 65c5ed3: 80 gate dirs, 68 with evidence, 77 changed_files artifact citations, 0 unresolved. E0-E3 stay inside `if os.path.exists(pytest.json)` and pytest.json is not in REQUIRED, so on an unpatched clone `rm gates/003730/pytest.json` -> ERRORS 0 / PASS / exit 0, and the same tree with test_suite.result='999 passed' -> exit 0, while that lie is caught (exit 1, E3) only while pytest.json lives. Patch adds ROOT + ARTIFACT_ROOTS + artifact_root() + A6-changed-file-missing: every citation under gates/ or ledger/ must exist. Erase-and-lie -> exit 1 naming the dangling path; clean tip -> 68/0/4/PASS exit 0, 0/77 false positives. 8 new tests: 29/29 patched, 6/8 fail on base; mutants wiring 5, ledger-only 2, no-exists 5. A6 unconditional because is_modern('003730') is False after the midnight wrap."
+  },
+  {
+   "id": "verification-005237",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "The verifier's proof chain still terminates in artifacts the publisher regenerates from the row: dashboard, cumulative chain and vNNN bundles are all derived from one scalar, and row.metrics is the block record_ledger.py copied out of the gate output. The gate's own comparison.json is the only artifact the measurement wrote and no validator reads it (grep gate_artifact / comparison.json in check_release_state.py = 0 hits); only 1 of 8 accepted rows kept one. Patch joins each accepted row to gate_artifact (or canonical gates/<run_id>/comparison.json) and requires agreement on passed, perf_index, accuracy exact/total, candidate sha and each case ratio. Fixture: row 172002 decode_b8 79.24->88.0, perf_index 1.0436->1.0807, chain 2.1118->2.1870 with dashboard/index/v008/ledger.jsonl/metrics.csv re-published: BASE exit 0 [] vs PATCHED exit 1, accepted stays 8. Real tree patched exit 0. +119/-0 script, +131 tests; collect 660->667, file 19->26, 5/7 new tests fail on base. Residual measured: deleting the pointer AND the gate dir still grandfathers to exit 0; requiring the field is policy (7 legacy rows). Fourth consecutive pass over the same file -- deferred for component diversity, not quality."
+  },
+  {
+   "id": "correctness-005237",
+   "lane": "correctness",
+   "verdict": "deferred",
+   "gist": "benchmarks/results/PERF_TREND.md body still unread at 65c5ed3 (115 ledger rows): row 1 B1 '5.45 -> 9.50' -> 660 passed; summary count '8 / 115' -> '9 / 115' -> 660 passed; NEW this cycle, deleting the tracked md outright -> 659 passed, 1 skipped, because test_chain_label.py:51 skips when absent. Pin = one new tests/test_perf_trend_cells.py with 3 threshold-free exact-equality checks: every row cell re-derived from benchmarks/ledger/*.json without make_trend, summary numbers re-derived, tracked bytes == fresh render into tmp_path, and the file asserted to EXIST. 660 -> 663 (+3, 0.19s, 4/4); row mutant 2 failed, count mutant 2 failed, deletion 3 failed, row swap 2 failed, reason-cell edit 2 failed. Byte check covers only the .md: a bare make_trend.py rewrites figs/perf_trend.svg 40580 -> 5868 B because make_dashboard.py:1081 writes the same paths with another renderer, so an svg pin would false-fail. prelease_publish.py --check exits 0 on the mutant, so tests/ is the only enforcement point."
+  },
+  {
+   "id": "gemm-linear-005237",
+   "lane": "gemm-linear",
+   "verdict": "deferred",
+   "gist": "benchmarks/make_report.py:42 float() accepts 'nan' while bool(nan)=True, so the `if r.get('out_tok_s')` guards keep the row and max() takes NaN when it is first. Re-verified at 65c5ed3: a nan summary cell -> exit 0, RESULTS.md written (9515 B, 4 nan table cells, 2 'nan' tokens in figs/s2_batch.svg) and the released conclusion inverts from '5.7% of peak, GEMM is not the bottleneck' to 'nan%, GEMM is nearly saturated'; '-inf' also publishes silently, only 'inf'/'n/a' already exit 1. Patch = +4 lines (math.isfinite -> ValueError) at the single coercion boundary + 2 tests: nan/-inf -> exit 1 with no artifact; real data -> RESULTS.md sha256 f4127be...a920d byte-identical to the committed blob; suite 660 -> 662 with exactly the 2 new ids. Off the timed path: run_gate.py has zero refs to make_report/summary.csv."
+  },
+  {
+   "id": "attn-kv-005237",
+   "lane": "attn-kv",
+   "verdict": "deferred",
+   "gist": "tests/test_attention_kv.py:24-30 _reference still calls A._gather_cached + A._sdpa, so both sides of the 0.82s module net move together; the six-mutant x three-scope matrix shows the net is blind to M2 sorted gather ids, M3 q*1.02, M4 GQA-only q*2 and M6 b>1 key mask <-> <= (all 5 passed), which only the ~20s e2e backstop catches (M2's whole backstop is ONE test). Re-authored pin tests/test_attention_kv_oracle_pin.py (262 lines, 4 tests + 1 strict xfail): the oracle materializes paged rows one at a time in listed order and attends with float64 einsum/softmax and manual GQA, sharing no code with attention.py; measured margin 2.98e-07 against atol 2e-5 (~67x). Module 5 -> 9 passed + 1 xfailed, suite 660 -> 664 + 1 xfailed in 19.38s; pin kills all six mutants in 0.80-1.00s. Gather ORDER is structurally invisible to any output-only oracle (max|d| 2.4e-07), so the pin asserts row content; the xfail pins a real spill: _cache_view([3,4,5,6],130) reads block 7, never listed."
+  },
+  {
+   "id": "memory-capacity-005237",
+   "lane": "memory-capacity",
+   "verdict": "deferred",
+   "gist": "CPU KV auto-size still unpinned at 65c5ed3: 'worst_case' greps only to model_runner.py:208/212 and no tests/ file references it, yet it decides config.num_kvcache_blocks. Measured this cycle, available_memory_bytes() moved 52.08 GB -> 50.99 GB between reads (3,547 -> 3,473 blocks vs worst_case 32,768), so the RAM cap is the live CPU path. New tests/test_kv_capacity_autosize.py (147 lines, 4 tests) on a 2,048 B/block tiny model pins all four silent decisions: the *max_num_seqs factor, the min() against the budget, the write-back into config, and both post-size refusals before torch.empty. 4 passed in 0.04s; suite 660 -> 664. Mutants M1 1 failed, M2 3, M3 3 (003730 recorded 4 -- with the write-back dropped the zero-block guard fires first so the 0-block test stays green), M4 2. BlockManager(0).kv_cache_usage divides by len(blocks) at block_manager.py:74, which is why a 0-block pool must be refused at sizing."
+  },
+  {
+   "id": "prefill-sched-005237",
+   "lane": "prefill-sched",
+   "verdict": "deferred",
+   "gist": "The max_model_len wall is enforced twice -- the clamp at scheduler.py:149 and `or seq.num_tokens >= self.max_model_len` at :150 -- and neither is pinned: deleting BOTH leaves the suite at 660 passed, and a 16-block drive (block 32, max_model_len=16, prompt 8, max_tokens 32) ends pristine at num_tokens=16 == wall versus 40 > 16 on the double mutant. New tests/test_scheduler_max_model_len_wall.py drives the real schedule/postprocess loop and asserts num_tokens <= max_model_len every step and == max_model_len at finish: pristine 660 -> 661, double mutant fails 'num_tokens=17 exceeds max_model_len=16' (1 failed/660 passed), 3/3 repeatable in 0.03s. Honest kill scope: either guard alone still passes, so the kill set is exactly the double mutant and the test pins the invariant, not a line. Also re-measured: the preempt-order pin has NOT landed (tests/test_scheduler_preempt_order.py absent, scheduler.py:144 appendleft->append still gives 660 passed), so M9 remains re-proposable."
+  },
+  {
+   "id": "decode-sampling-005237",
+   "lane": "decode-sampling",
+   "verdict": "deferred",
+   "gist": "The tests-only greedy-ceiling pin is still the strongest landable sampling item (no commit since 9c755dc has touched sampler.py, sampling_params.py or model_runner.py). Reconstructed the 4-test pin at 65c5ed3: 660 -> 664, pin alone 0.07s stable x5, and six mutants still die to the pin alone with the other 660 green: kernel <=0.0 2F, kernel <=1e-6 2F, `return samples` 1F, validator <=1e-4 1F, validator strict < 1F, drop the all-greedy fast path 1F. Deviation: each validator mutant kills 1 test, not the recorded 2, because the reconstruction splits the two ceiling sides one per test. Defect (A) reproduced AND a reachable trigger found: repetition_penalty is validated only gt=0 (protocol.py:20) and sampler.py:54 divides by it, so a greedy request with penalty=1e-33 lifts a logit of 25 to ~2.5e34 and raises RuntimeError in any batch holding one sampled row while alone it returns [0]. One-line fix (greedy rows get divisor 1.0) measured: 200/200 seeded mixed-batch trials bit-identical, 4.856 us/call, suite 667. NOT landed -- it edits mini_vllm/ and needs a human G0/G5 ruling under docs/RELEASE_STANDARD.md:24/:29."
+  }
+ ],
+ "deferred_findings": [
+  "verification-005237 (largest measured class): a coherent re-publish that rewrites a row's ratios, scalar, dashboard, index and vNNN bundle moves the cumulative headline from 2.1118 to 2.1870 with problems [] at exit 0; patched exits 1 naming the row, accepted stays 8. Residual: deleting both the declared pointer and the canonical gate dir still grandfathers, because requiring the field would retro-invalidate 7 of 8 accepted rows",
+  "correctness-005237: PERF_TREND.md body plus summary counts plus outright deletion are all unpinned (660 / 660 / 659 passed+1 skipped); 3-test cell-exact pin 660 -> 663 with five hostile mutants caught; figs stay unpinned because of the make_trend/make_dashboard two-writer collision",
+  "gemm-linear-005237: a nan summary cell publishes RESULTS.md at exit 0 and inverts the report's engineering conclusion (5.7% -> nan% of peak); math.isfinite at the coercion boundary fixes the class in one place, real RESULTS.md byte-identical",
+  "attn-kv-005237: the attention module net is self-referential and blind to four wrong-KV-path mutants, whose only backstop is a ~20s e2e run (M2's is a single test); a code-independent float64 oracle pin closes it in ~0.9s at a 67x measured margin, plus a strict xfail on a real unlisted-block spill in _cache_view",
+  "memory-capacity-005237: the CPU KV auto-size (including the RAM cap that is the live path on this host and moves with host load) is pinned by 4 tests, 660 -> 664; M3's count is 3, not the 4 recorded in 003730 -- corrected with the reason",
+  "prefill-sched-005237: the max_model_len wall double mutant reaches total=40 > 16 with the suite green; 1-test pin kills exactly that mutant and honestly reports that either single guard still passes; also confirms the preempt-order appendleft gap (M9) is still unpinned and re-proposable",
+  "decode-sampling-005237: pin re-verified (six mutants, 660 -> 664) and a reachable mixed-batch crash escalated with a one-line fix that leaves 200/200 seeded mixed-batch trials bit-identical; needs a human ruling because it edits mini_vllm/ (RELEASE_STANDARD.md:24/:29), not the :224 merge line"
+ ],
+ "main_touched": false
+}

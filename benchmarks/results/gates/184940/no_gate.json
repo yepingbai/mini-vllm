@@ -1,0 +1,47 @@
+{
+  "cycle": "184940",
+  "kind": "no_gate",
+  "reason": "single variable is the detokenizer's stop-string guard: min_tokens was enforced for token-id stops but not for string stops. The timed path (benchmarks/bench_gate.py) drives engine.add_request/step and never constructs a detokenizer, so perf_index is 1.0000 by construction; the change is byte-identical at min_tokens=0, which the 12/12 golden check re-confirms end to end",
+  "approved_proposal": "samp-184940",
+  "changed_files": [
+    "README.md",
+    "docs/TEAM_PROTOCOL.md",
+    "mini_vllm/engine/async_engine.py",
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/utils/detokenizer.py",
+    "tests/test_detokenizer_min_tokens_stop_string.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": {
+    "gate_harness_references": [
+      "benchmarks/bench_gate.py:143-168 run_case times raw engine.add_request/engine.step; the only generate() calls are the untimed warm() (:325) and serve (:273-296) paths, and both use min_tokens=0 with no stop strings",
+      "benchmarks/bench_gate.py:66,219 constructs LLMEngine only; no IncrementalDetokenizer is created in any timed region",
+      "benchmarks/check_accuracy.py:103 constructs LLMEngine; its generate() calls (:125-129) pass SamplingParams(temperature=0.0, max_tokens=..., ignore_eos=True) with no stop and min_tokens=0, so the new floor returns 0 before any decode",
+      "scripts/run_gate.py does not import mini_vllm"
+    ],
+    "other_mentions_in_tree": [
+      "mini_vllm/server/cli.py:87 (HTTP server) is the only other construction site of the async facade"
+    ],
+    "hot_path_files_changed": []
+  },
+  "bite_proof": {
+    "revert_only_the_floor_call": "index = self._first_stop(self._text, self._floor(...)) -> self._first_stop(self._text): 3 failed, 3 passed; the end-to-end test reports 'a stop string ended the request after 2 tokens despite min_tokens=6 (finish_reason=stop)'",
+    "filter_the_earliest_match_instead_of_searching_from_the_floor": "look up the earliest match and then compare it against the floor: 1 failed, 5 passed (test_skipped_early_match_does_not_shadow_a_later_match) -- the request never stops at all",
+    "with_fix": "465 passed in 14.21 s"
+  },
+  "test_suite": {
+    "result": "465 passed",
+    "duration_s": 14.21
+  },
+  "perf_index": 1.0,
+  "decision": "rejected",
+  "generated_at": "2026-11-30T19:02:00",
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0
+  },
+  "accuracy_note": "benchmarks/check_accuracy.py re-run on this tree (12/12 exact, token_agreement 1.0000) to prove the min_tokens=0 path is byte-identical; no gate run",
+  "passed": false
+}

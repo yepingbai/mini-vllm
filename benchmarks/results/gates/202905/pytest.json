@@ -1,0 +1,60 @@
+{
+ "passed": 5370,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "raw": "5370 passed, 1 xfailed, 1 warning in 1630.77s (0:27:10)",
+ "summary": "5370 passed, 1 xfailed, 1 warning in 1630.77s (0:27:10)",
+ "command": "PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider   (cwd = repo root, exit 0)",
+ "suite": [
+  "tests/"
+ ],
+ "whole_suite": true,
+ "green": true,
+ "baseline_run": {
+  "when": "the previous recorded whole-suite run, gate 183422, on base 7afc1408 -- not re-run on this base",
+  "raw": "5366 passed, 1 xfailed, 1 warning in 1598.62s (0:26:38)",
+  "passed": 5366,
+  "failed": 0
+ },
+ "delta_vs_baseline": {
+  "passed": 4,
+  "failed": 0,
+  "explanation": "exactly the 4 tests added by tests/test_api_server_single_encode.py and nothing else: collected 5371 vs 5367 at the base, no existing module added, removed, renamed or re-counted, so no existing assertion moved. README's two counts were updated to match (5371 用例 / 526 个 test_*.py) in the same commit, which is what the count arms compare against."
+ },
+ "runs": [
+  {
+   "what": "run #1, started 20:39:10 before this round's gate artifacts were complete on disk: gates/202905/ held lane_p1..p8.json, proposals.json and proposals_decision.json but no no_gate.json",
+   "raw": "8 failed, 5362 passed, 1 xfailed, 1 warning in 1308.74s (0:21:48)",
+   "cause": "all 8 are one finding, not the patch: `python scripts/check_evidence.py` reported exactly one new error, A0-no-evidence on benchmarks/results/gates/202905 ('gate dir has neither no_gate.json nor gate.json'), and every red is a test that scans the real archive and asserts bad == [] -- tests/test_check_evidence.py::test_repo_gate_dirs_exit_zero, the 5 real_archive tests in tests/test_check_evidence_ledger.py and tests/test_check_evidence_scan_scope.py::test_the_real_archive_still_passes_by_default_discovery. The half-built directory was visible to the archive readers and was not evidence yet.",
+   "disposition": "superseded: run #2 below ran with gates/202905 declared in flight (the repository's own A15 sentinel, benchmarks/results/gates/202905/in_flight.json), which check_evidence.py:32249-32286 honours exactly while no ledger row claims the cycle; the marker was deleted in the commit that recorded the row."
+  },
+  {
+   "what": "run #2, started 21:34:17 with the A15 marker live and refreshed at launch; this is the run recorded above",
+   "raw": "5370 passed, 1 xfailed, 1 warning in 1630.77s (0:27:10)",
+   "note": "with the marker live the unfinished directory is skipped as WARN A15-inflight-skip and the archive scan is clean (ERRORS: 0, 0 new), so the suite measures the code and not the accounting state. The suite saw the code commit 99f75001 with the fix and the new test, README's updated counts, and every round artifact except the two the run itself produces (pytest.json) and records (benchmarks/ledger/202905.json)."
+  }
+ ],
+ "marker_note": "A15's marker is a declaration, not a skip switch, and it is only honoured while no ledger row claims the cycle: check_evidence.py:32267-32276 turns the same file into A15-inflight-recorded ERROR once a row exists, which is why it is deleted in the recording commit rather than left behind. Two traps met on the way, both recorded so the next cycle does not pay for them: (a) a marker that stamps its own writer's pid reads as STALE, not live, because the writer exits immediately and pid_alive() is then False -- without a pid the created_at age bound alone governs (ttl_s may be raised to 7200); (b) `python -m pytest tests/test_check_evidence_ledger.py` alone is a 17-minute selection, because that module's real_archive tests each re-scan the whole archive.",
+ "red_first": {
+  "command": "python -m pytest -q tests/test_api_server_single_encode.py",
+  "raw_before": "3 failed, 1 passed on parent 7afc1408",
+  "raw_after": "4 passed in 0.74s on 99f75001",
+  "assertion": "the 3 reds are the 3 numbers of one variable: got 2 encodes for n=1, got 3 for n=2, and -- the sharp one -- 'guard accepted 5 tokens, engine billed 4' from an ExtraTokenTokenizer that appends one id per encode, i.e. on the base tree the max_model_len guard and the engine disagree about how long the prompt is. The 4th test is green on both sides by design: it pins that reusing the guard's ids does not change the completion."
+ },
+ "neighbourhood": {
+  "command": "python -m pytest -q tests/ -k 'api_server or prompt or token or chat'",
+  "raw": "440 passed, 4931 deselected",
+  "note": "436 pre-existing tests plus the 4 new; no existing api-server, prompt or tokenizer test moved"
+ },
+ "note": "Whole suite, not a subset: `PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider` from the repo root under the A15 marker (see `runs`), 5370 passed and 1 xfailed in 1630.77 s, exit 0. The 4-test delta over gate 183422 is the new module tests/test_api_server_single_encode.py. `failed: 0` here is the suite's own verdict; the gate's verdict is the no_gate record beside this file, whose `passed: false` says no performance gate ran.",
+ "published": {
+  "final_head": "99f75001f1af1cc45e915acc9810fc7f368c30a1",
+  "final_tree": "d60d615f6b54ea28e388af7c3cdbd1f6aaa4ec55",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-202905-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

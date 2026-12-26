@@ -1,0 +1,28 @@
+{
+ "run_id": "205053",
+ "tl": "lead",
+ "approved": {
+  "id": "published-stamp-ids-full-205053",
+  "landed": {
+   "commit": "9be27fee89ff8f8588ce33933c6e1824abfd5a6a",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_published_stamp_ids_full.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "branch-mentions-run-205053",
+   "why": "6 records carry a branch that does not name them (023003 has the empty form bench-dev-improved--agent1, 113627 says prerelease); the archive already grandfathers those branch spellings and a new arm would only restate the grandfather list"
+  },
+  {
+   "id": "no-gate-cases-empty-205053",
+   "why": "46 of 46 are already empty, so the arm adds nothing today, and only 46 records carry the field at all"
+  },
+  {
+   "id": "published-contract-value-205053",
+   "why": "315 of 316 already say run-tree-sha/1 and one carries no contract; hard-coding today's contract string turns a version bump into a red archive rather than a reader change"
+  }
+ ]
+}

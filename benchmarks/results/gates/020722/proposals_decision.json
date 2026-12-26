@@ -1,0 +1,37 @@
+{
+  "run_id": "020722",
+  "cycle": "020722",
+  "branch": "bench-dev-improved-020722-agent1",
+  "base_sha": "9611e2bea9f6517d380d3228853df0fd5f8829a8",
+  "filed": [
+    "020722-p1",
+    "020722-p2",
+    "020722-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "020722-p1",
+    "title": "决策的 branch 必须是它自己那份提案写的 branch",
+    "landed": {
+      "commit": "9611e2bea9f6517d380d3228853df0fd5f8829a8",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_decision_branch_is_the_filing.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "020722-p2",
+      "reason": "7 处早期轮次在批准时把标题改写成「结论式」，属措辞改写而非读数错误，样本仅 71 轮"
+    },
+    {
+      "id": "020722-p3",
+      "reason": "只有 53 轮写了 filed_at/decided_at 对，且 6 处 filed_at 落在 decided_at 之后两分钟，是手写顺序问题，样本太小"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:020722-p1",
+  "decided_at": "2026-12-23T02:08:19+08:00"
+}

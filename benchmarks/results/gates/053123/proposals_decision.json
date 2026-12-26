@@ -1,0 +1,65 @@
+{
+ "schema_version": 1,
+ "cycle": "053123",
+ "run_id": "053123",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-053123-agent1",
+ "base_sha": "58201f4cccdce5bd6a39351fac6d01ad1d470939",
+ "lane_count": 8,
+ "filed": [
+  "053123-y1",
+  "053123-y2",
+  "053123-y3",
+  "053123-y4",
+  "053123-y5",
+  "053123-y6",
+  "053123-y7",
+  "053123-y8"
+ ],
+ "approval": "APPROVED:053123-y7",
+ "approved": {
+  "id": "053123-y7",
+  "approval": "APPROVED:053123-y7",
+  "why": "可达崩溃 + 单文件 + 红先可模型无关复现 + 数字零扰动。TP>1 时 rank>0 的 seq 只从 shm pickle 得到，`__init__` 不跑，`seq_id`/`status` 不在线上，而 `plan_kv_mirror` 第一行就是 `{seq.seq_id: seq for seq in seqs}`；只补 `seq_id` 只会把崩溃推迟一步，因为 `_release_finished_mirror_rows` 问的是 `is_finished`，也就是 `status`。",
+  "landed": {
+   "commit": "166cf38abec3a7e4b7f4d593e5cd8598cb01b0ff",
+   "files": [
+    "mini_vllm/engine/sequence.py",
+    "tests/test_sequence_pickle_identity.py"
+   ]
+  },
+  "numeric_delta": "0：字段 1–8 的位置与取值不变，`__setstate__` 的尾部（157–162）一字未动，没有 float/tensor/dtype/sampler 行被编辑。"
+ },
+ "rejected": [
+  {
+   "id": "053123-y1",
+   "why": "perf_index ceiling 1.00047（0.047 pp），由三项实测主机开销除以各自 case 分母按立方根合成；b8 单 case 天花板 1.00070、b1 1.00069、prefill 1.0000154。门限要单 case 1.092727：按 index 口径差 2.9126/0.0471 = 62 倍；按每步 ms 口径 b8 要 8.46 ms/step，是 0.070 ms/step 的 121 倍。任何 <0.6% 的读数都在 A/A 空带（mean 1.0080, sd 1.75pp）之内，不可分辨。"
+  },
+  {
+   "id": "053123-y2",
+   "why": "index <= 1.0251 for deleting 100% of the live attention+KV block (SDPA 4.50 + mirror append 2.643 ms/step), which is not implementable; <= 1.0155 for a free SDPA (the brief's accepted 1.0137 is the same measurement, reproduced here to within 0.0018); <= 1.0021 for the best physically attainable SDPA (bandwidth-perfect); negative for the only remaining shape knob. Bar needs 1.0927 on b8 = 137.9 ms = 9.19 ms/step, so attention is 2.06x short of the bar at zero cost and 4.6x short at any legal cost."
+  },
+  {
+   "id": "053123-y3",
+   "why": "Decode b8: step 99.69 ms of which linear GEMMs 56.0 ms (body 39.3 + tied LM head 16.7). That is 2383.9 MB of fp32 weights read per step at 42.6 GB/s aggregate. Measured pure streaming-read ceiling at 8 threads is 56.4-56.9 GB/s (torch.sum over 622 MB and 1200 MB), so the absolute floor for any weight-streaming linear layer is 2383.9/56.9 = 41.9 ms, saving at most 14.1 ms (14.1% of the step). The bar needs 46.8 ms, i.e. 51.0 GB/s aggregate = 90% of that pure-read ceiling, while simultaneously executing 9.54 GFLOP of real arithmetic (204 GFLOP/s, 43% of the measured 473 GFLOP/s 8-thread fp32 peak). No stock path does both: per-shape best measured is 48-49 GB/s for body GEMMs (86% of ceiling) and 37.3 GB/s for the LM head at M=8, where the head must additionally execute 2.49 GFLOP and is already at 149 GFLOP/s. Prefill_512: body GEMMs are 636 ms of an 876.6 ms wall at 84-94% of the 802 GFLOP/s 24-thread peak, so the 81.3 ms the bar needs exceeds the machine's own measured peak throughput."
+  },
+  {
+   "id": "053123-y4",
+   "why": "decode_b8: bar needs 9.24 ms/step (9.2727% of 99.69 ms). Measured 95.64 ms/step self-CPU = bmm 67.27 + SDPA 6.50 + everything else 21.87; the copy+alloc family is 8.28 ms (8.66%), its non-KV-write subset 4.55 ms (4.76%), its largest single removable item (panel reshape copy, linear.py:119) 2.05 ms (2.1%). Ceiling for any realistic bit-exact subset: perf_index <= 1.0164; absolute arithmetic ceiling with the whole family deleted: 1.0306. decode_b1: bar needs 4.41 ms of 51.93 ms (8.49%); non-KV copy+alloc pool is 1.80 ms (3.47%) -> perf_index <= 1.0118, absolute 1.0364. prefill_512: bar needs 77 ms of 898.7 ms; non-KV pool is 16.5 ms (1.84%) -> perf_index <= 1.0062, absolute 1.0191. No case reaches 1.03 under any bit-exact member of this lane, so the lane is closed."
+  },
+  {
+   "id": "053123-y5",
+   "why": "perf_index <= 1.00069 (68.6 us / 99690 us) if every non-forward, non-sampler Python instruction on the b8 decode step were free; <= 1.00046 for the scheduler alone. Hypothetically adding the detokenizer even though it is off-path: 68.6 + 107-122 us = 176-191 us = 0.18-0.19% -> perf_index <= 1.0019. Required: 1.03. Single-case win ceiling 0.069% vs 9.2727% required."
+  },
+  {
+   "id": "053123-y6",
+   "why": "Measurement-only lane: 0 genuinely wrong numbers exist today, so the arm's immediate yield is 0 corrections and the ceiling is preventive - 272 grandfathered ERROR rows plus a 279-claim blind spot removed (35.7% of b8_basis provenance becomes readable). It cannot move perf_index, any ratio, the A/A band (mean 1.0080, sd 1.75pp) or any gate outcome, because it reads no timed number and edits no golden data."
+  },
+  {
+   "id": "053123-y8",
+   "why": "1 line, 1 token, ~2 minutes; no code, no test, no archive touched."
+  }
+ ],
+ "one_variable": "`mini_vllm/engine/sequence.py` 的线上格式：`__getstate__` 的 8 元组追加第 9、10 个字段`seq_id` 与 `status`；`__setstate__` 把 6/8 元组统一交给同一段前缀解析并按老负载合成本地身份（`next(Sequence.counter)` + `WAITING`），10 元组走完整解包。字段 1–8 的位置与取值、以及 `__setstate__` 尾部（`last_state` 的 list/int 分支）全部不变，因此没有任何浮点、dtype 或采样路径被改动。",
+ "note": "TL 裁决写在 proposals.json 的 `record` 里；施工只碰被批准的两个文件。"
+}

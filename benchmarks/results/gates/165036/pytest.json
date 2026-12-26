@@ -1,0 +1,24 @@
+{
+ "cycle": "165036",
+ "command": "python -m pytest -q $(cat /tmp/scope165036.txt)",
+ "passed": 562,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 549,
+ "raw": "562 passed",
+ "new_tests_count": 13,
+ "new_tests": [
+  "tests/test_check_release_state_errata.py"
+ ],
+ "scope_note": "164022's 40-file scope plus tests/test_check_release_state_errata.py (41 files). tests/test_check_evidence_ledger.py stays out (~741 s).",
+ "baseline_note": "562 - 13 new cases = 549, which is 164022's post-publish 549; no case was deleted or skipped.",
+ "published": {
+  "final_head": "a8bbf1285cfc0fe3dd6157931d05be7da0e78389",
+  "final_tree": "13a1d2c08ac0122773ca288f95c752354f190c41",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-165036-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

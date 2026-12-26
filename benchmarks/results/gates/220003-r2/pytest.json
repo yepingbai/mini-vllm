@@ -1,0 +1,9 @@
+{
+ "branch": "bench-dev-improved-220003-r2-agent1",
+ "command": "python -m pytest -q",
+ "elapsed_s": 61.1,
+ "failed": 0,
+ "note": "full suite with the dashboard-summary arm in place; 1562 baseline + 6 new A34 tests.",
+ "passed": 1568,
+ "summary": "1568 passed, 1 warning"
+}

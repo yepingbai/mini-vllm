@@ -1,0 +1,26 @@
+{
+  "run_id": "135001-r5",
+  "scope_file": "/tmp/scope135001-r5.txt",
+  "files": 285,
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope135001-r5.txt)",
+  "baseline": {
+    "files": 284,
+    "passed": 4484
+  },
+  "predicted": {
+    "passed": 4500
+  },
+  "passed": 4500,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "4484 + 16 = 4500; the new module is the 285th file",
+  "published": {
+    "final_head": "0dae263f935b988b64b09a2db1d71586cc5b7cd4",
+    "final_tree": "13daedca21bd2810161c1dd617e175861fe772b7",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-135001-r5-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

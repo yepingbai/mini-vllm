@@ -1,0 +1,91 @@
+{
+ "schema_version": 1,
+ "cycle": "083307",
+ "run_id": "083307",
+ "agent": "agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "branch": "bench-dev-improved-083307-agent1",
+ "filed": [
+  "083307-r1",
+  "083307-r2",
+  "083307-r3",
+  "083307-r4",
+  "083307-r5",
+  "083307-r6",
+  "083307-r7",
+  "083307-r8"
+ ],
+ "lane_count": 8,
+ "dispatched_in_one_message": true,
+ "tl_approval": "APPROVED:083307-r7",
+ "one_variable": "One reading of one pair of ledger fields: A326 fires on a row whose baseline.sha and candidate.sha are the same full 40-hex id and whose candidate is not declared dirty and which publishes a non-null perf_index. Nothing else moves -- A83's aa_calibration block, A13/A162/A163/A165's sha comparisons, A323's reachability question, the GATE_TIMED_ROOTS set, the produced perf_index of every archived row and every timed code path are held fixed.",
+ "approved": {
+  "id": "083307-r7",
+  "approval": "APPROVED:083307-r7",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_ledger_null_draw.py",
+    "README.md"
+   ]
+  },
+  "why": "The only filed proposal that is a live, measurable defect on this base with a legal surface. r1-r5 filed no admissible proposal: every gate-legal term they could name is under 1.2 ms/step, i.e. at or below 1.0052 in perf_index, against a 1.03 bar that needs 8.62 ms/step of b8 -- and four of the five named levers this project has already closed by measurement. r6's statistic is correct but it needs a sidecar, an arm and prose, and A325 already pins the printed power table cell-by-cell to its archive. r8's census is real (38 branch-only rows) but its remedy contradicts the shipped contract: the runbook records branch publishing as the cycle's normal path and a hard refusal would stop every rejected round from publishing at all. r7 by contrast is one function on a file the gate never executes (scripts/check_evidence.py is not a GATE_TIMED_ROOTS member), with a measured population of 26 equal-sha rows of which 12 publish a ratio, one of them above the 1.03 bar (111224 1.031644), and none accepted. Red first: the arm does not exist on base (6 failed), the landed tree is 6 passed, and five behavioural mutants are each killed by a different test. Calibrated free: 0 verdict changes across 1334 rows, ERRORS 0, warnings 593 -> 605."
+ },
+ "rejected": [
+  {
+   "id": "083307-r1",
+   "why": "Ceiling 1.000205 on the whole lane-legal mass (0.024 ms/step of _schedule); the illegal delete-the-whole-host-tail envelope is 1.004326. No scheduling decision executes under the gate geometry, so what is left is a constant 60x too small."
+  },
+  {
+   "id": "083307-r2",
+   "why": "Ceiling 1.0030 from 0.896 ms/step, and the mirror it would re-lay is the variable 172002 already spent (measured 1.0436). The 18.17 ms the closed-doors table still quotes is 13.08 ms post-landing."
+  },
+  {
+   "id": "083307-r3",
+   "why": "Ceiling 1.00374 from a 1.13 ms rows=8 panel reorder; 8/16 is the last bit-exact width, rows==1 is saturated, and the copy half is priced into 115006."
+  },
+  {
+   "id": "083307-r4",
+   "why": "The 2.2 ms premise does not reproduce: per-step Python is 0.1635/0.2465 ms. The rebuilt three-lever union (0.6075 ms) folds to 1.00522 and is inflated 4.3x by its own predecessor's arithmetic; the measured integral is 0.448 ms / 1.00343."
+  },
+  {
+   "id": "083307-r5",
+   "why": "1.000149: the detokeniser is unreachable from bench_gate.py, which measures tokens and never text; only the 0.0454 ms sampler residual is legal."
+  },
+  {
+   "id": "083307-r6",
+   "why": "Correct statistic, wrong round: the correction needs a sidecar, a new arm and doc prose, the 7/15 CV-kill rate is a 15-draw sample, and A325 already binds the printed power table to gates/065005/gate_resolution.json."
+  },
+  {
+   "id": "083307-r8",
+   "why": "Right defect, harmful remedy. Publish-on-the-branch is the contract this archive has run under (CYCLE_RUNBOOK.md:38718, 143245: ac3d3765 on branch and prerelease), so a hard refusal would block every rejected round -- this one included -- from publishing anything. The 38-row census belongs in an advisory arm."
+  }
+ ],
+ "reject_notes": {
+  "carried_debt": [
+   {
+    "id": "083307-r6",
+    "defect": "RELEASE_STANDARD.md's power model omits the CV hard-fail arm at scripts/run_gate.py:381, so the printed P(pass|1.03)=0.501 (:214) and MDE 1.0423 (:219) are conditional on a rule the gate does not use; 7 of 15 same-code draws died on CV alone, capping realized power at 0.533.",
+    "blocked_by": "needs a new sidecar artifact plus an arm plus prose edits; the round's one-variable budget went to r7.",
+    "status": "carried"
+   },
+   {
+    "id": "083307-r8",
+    "defect": "38 ledger rows exist only on dev branches (044537, 060531, 072429 from today) because publish writes on whatever branch it is run from.",
+    "blocked_by": "the writer guard was rejected as contract-breaking; the honest form is an advisory arm over branch-only rows.",
+    "status": "carried"
+   },
+   {
+    "id": "previous-r6",
+    "defect": "decide() at scripts/run_gate.py:381 screens primary_tok_s_cv + ttft_cv per case while case_ratio divides only the primary key, so 4 gates that cleared 1.03 died on CV alone (011837 1.1006, 030001 1.0795, 021313 1.0813, 111224 1.0316).",
+    "blocked_by": "scripts/run_gate.py is a GATE_TIMED_ROOT, so a round cannot carry timed_path_untouched while editing it.",
+    "status": "carried, unchanged from 072429"
+   }
+  ]
+ },
+ "checks": {
+  "timed_roots_touched": false,
+  "gate_run": false,
+  "verdict_changes": 0
+ }
+}

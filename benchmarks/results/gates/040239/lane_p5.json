@@ -1,0 +1,30 @@
+{
+ "schema_version": 1,
+ "id": "040239-l5",
+ "lane": "duplicate-kv-traffic",
+ "agent": "specialist-l5",
+ "read_only": true,
+ "verdict": "NO_ADMISSIBLE",
+ "filed": false,
+ "approved": false,
+ "single_variable": null,
+ "title": "the only duplicate traffic is the 1,835,008 B mirror append, and deleting either side of it costs more than it saves",
+ "hypothesis": "The mirror append duplicates the paged write, so removing one of the two writes deletes 1.8 MB per step from the b8 path.",
+ "measurements": {
+  "mirror_append_bytes": 1835008,
+  "paged_write_bytes": 1835008,
+  "delete_mirror_append_delta_ms": "+9.4",
+  "delete_mirror_append_reason": "forces the paged batched gather (:346-351) for every read",
+  "delete_paged_scatter_saves_ms": "2.3-2.9",
+  "perf_index_if_paged_scatter_deleted": "1.023-1.029",
+  "paged_scatter_authority": "prefix cache and _rebuild_mirror_row",
+  "b1_paged_write_bytes": 229376,
+  "b1_paged_write_ms": "0.86-1.68"
+ },
+ "why": "The mirror append is the only duplicated write: 1,835,008 B per step, identical to the paged write. Deleting it does not save 1.99 ms, it costs 9.4 ms, because _cache_view then has to fall back to the paged batched gather at :346-351 for every layer. Deleting the other side (the paged scatter at :75-77) does save 2.3-2.9 ms, index 1.023-1.029, but the paged tensor is the authority that prefix caching and _rebuild_mirror_row (:441-461) read from, so the saving is bought by breaking a correctness path the gate does not exercise. At b1 the paged write is 229,376 B and 0.86-1.68 ms, i.e. a b1-side duplicate that is already inside the b1 ceiling mapped in 031204. Neither direction is a single-variable, correctness-preserving win.",
+ "files": [],
+ "expected_effect": "1.023-1.029 only by breaking the paged authority; -9.4 ms if the mirror append goes",
+ "risk": "correctness: prefix cache and mirror rebuild both read the paged tensor",
+ "test_plan": "prefix-cache tests and _rebuild_mirror_row coverage are required before any such edit",
+ "edits": 0
+}

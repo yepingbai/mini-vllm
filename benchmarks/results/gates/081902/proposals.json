@@ -1,0 +1,32 @@
+{
+  "run_id": "081902",
+  "agent": "agent1",
+  "base_sha": "e2dfadf92adc7cef9ee6d82a8a23491cd37034dc",
+  "proposals": [
+    {
+      "id": "081902-reader-metrics-table",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a bundle's metrics table must hold a row for each case its manifest names",
+      "why": "versions/vNNN/metrics.csv is the table a reader opens for what the release measured, and no arm reads it, so a snapshot could drop a case its manifest still claims",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_bundle_metrics_table_names_its_cases.py"
+      ]
+    },
+    {
+      "id": "081902-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "081902-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

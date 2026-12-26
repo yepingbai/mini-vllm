@@ -1,0 +1,44 @@
+{
+ "approved": [
+  "164004-k1-accounting"
+ ],
+ "counts": {
+  "approved": 1,
+  "filed": 3,
+  "rejected": 2,
+  "viable_but_unapproved": 0
+ },
+ "created_at": "2026-12-16T16:44:47+08:00",
+ "filed": [
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-164004/proposals/164004-k1-accounting.json",
+   "lane": "k1-release-accounting",
+   "proposal_id": "164004-k1-accounting",
+   "title": "Revert the roofline denominator to the bytes a decode step really streams (aliased tied weights), and reprice RESULTS.md 22.4/166.3 back to 28.1/205.3",
+   "verdict": "APPROVED",
+   "viable": true,
+   "why": "BLOCKING: premise false. qwen3.py:169-170 aliases lm_head.weight.data to embed_tokens.weight.data; tests/test_loader_tied_alias.py:1-20: load_model copy_s both file tensors into one storage; CYCLE_RUNBOOK.md:11094-11096 records data_ptr() equality, a step reads it once. A step streams 596,049,920 elems = 2.384 GB, not 3.01; make_report.py:588 over-counts +26%: ceiling 28.1->22.4, B8 205.3->166.3, util 54->68% / 25->31%. RESULTS.md:9,10,41 publish those inflated percentages and '3.01 GB'. Other hits: BENCHMARK.md:51-55 states both readings (unaffected); BENCHMARK.md:124 'fp32 = 2.43 GB' stale, matches neither; ANALYSIS_STEP_PROFILE_2026.md:53,76 price a step at 2.3839 GB; CYCLE_RUNBOOK.md:11087-11224 use 2.384 GB, consistent. Tests: roofline_bounds at test_make_report.py:173-199 omit weight_elements, so the None default keeps 2_400_000_000; render_report's ENV path '/models/tiny' (t:68) is absent, so helper -> None and '6.25' (t:385) holds: valid, but nothing covers the helper. Robustness: missing path -> None (:44); no *.safetensors -> None; sharded -> sums all (:46); no 'shape' -> caught (:57-60) -> None; gaps: empty shape counts 1, duplicate shard double counts."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-164004/proposals/164004-k2-decode.json",
+   "lane": "k2-attention-kv",
+   "proposal_id": "164004-k2-decode",
+   "title": "Fuse the per-layer small-tensor host chain (4 RMSNorms + rope + KV scatter) on the B=1 decode path",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "{'kind': 'analytical (NOT measured; no benchmark was run in this cycle)', 'budget': 'step 55.9-63 ms, of which 52-57 ms is the 3.01 GB weight stream at 53-58 GB/s, leaving a 3-9 ms non-GEMM remainder', 'aggregate_host_glue': '~1000-1100 dispatches/step at ~1.3-2.2 us each = 1.4-2.4 ms (2.3-4.0% of the step) if ALL of it vanished', 'what_this_change_removes': '~3 of ~24 norm ops per layer x 28 layers = ~84 dispatches + ~84 4 KB temporaries = 0.15-0.35 ms/step', 'speed_ratio': '1.003-1.006 (0.15-0.35 ms off a 55.9-63 ms step)', 'ms_per_step': '0.15-0.35 ms'}"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-164004/proposals/164004-k3-methodology.json",
+   "lane": "k3-bench-methodology",
+   "proposal_id": "164004-k3-methodology",
+   "title": "Fix the section-10 step-breakdown table: its headers name step counts and shares, but the cells print shares and milliseconds (and only the total row prints counts)",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Doc-truth only, zero tok/s. It makes one published table readable: the 3/99,462/1 ms and 23/135,722/29 ms split and the 40/1146 step counts become unambiguously labelled, and it removes a sentence that any careful reader can disprove with a calculator (68.1/3.01 = 22.65, not 22.4). It also prevents a class of error rather than one instance, because the defect lives in the generator and every future regeneration reproduces it."
+  }
+ ],
+ "run_id": "164004",
+ "signoff": "agent1 (TL)",
+ "signoff_note": "One approval, and it is an approval to *undo this round's own first commit*. The round opened by taking the item cycle 163013 queued: RESULTS.md prices the roofline at 2.38 GB while the checkpoint stores 751,632,384 elements (3.01 GB in fp32), so commit 07c8073c taught benchmarks/make_report.py to read the safetensors header and use the stored element count, moving the single-stream ceiling 28.1 -> 22.4 tok/s (54% -> 68%) and B=8 205.3 -> 166.3 (25% -> 31%). Lane k1 then refuted the premise the queued item rested on: mini_vllm/models/qwen3.py:169-170 makes lm_head.weight.data alias embed_tokens.weight.data whenever tie_word_embeddings is true, and the loader copy_s the file's two distinct tensors into that one storage, so the elements are stored twice but read once. Measured on the real checkpoint this window: data_ptr equality holds both before and after load_model, and state_dict() holds 226 distinct storages / 596,049,920 elements = 2.384 GB fp32. A step therefore streams 2.38 GB, the original denominator was right, and 07c8073c would have published utilisation figures inflated by ~14 pp. It was reverted (ea8247a7) and the round shipped the correction the refutation actually demands: benchmarks/BENCHMARK.md's §2.3 claim that the engine streams 3.01 GB -- written by 163013 -- was false in exactly that direction, so it now separates file bytes (3.01 GB) from loaded-and-streamed bytes (2.384 GB) and names 2.384 as the roofline denominator. Coverage: three lanes filed fresh read-only proposals (k1 accounting/refutation, k2 decode hot path, k3 methodology); k1 was approved, k2 and k3 filed verified next-round findings (k2: no non-GEMM item in the B=1 path clears 3%, the KV mirror already short-circuits at batch 1 and the decode KV view is already zero-copy; k3: RESULTS §10 prints step counts under a 占比 header and milliseconds under 步数, and its prose cites a non-existent scenario S10 -- the registry is S0-S9)."
+}

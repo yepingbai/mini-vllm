@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "resolve_device 是三层优先级：显式非 auto、环境变量、cuda 可用性，前两层都不校验",
+  "id": "platform-env-resolution",
+  "measured": "传 cpu 且环境变量 cuda 时返回 cpu；传 auto 且环境变量 CUDA 时原样返回 CUDA；空串会落到环境变量 xpu",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.170（设备解析三层优先级）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "环境变量原样透传导致错误发生在很远的地方，cuda 与大写 CUDA 报不同的错",
+  "id": "platform-env-resolution-w2",
+  "measured": "MINI_VLLM_DEVICE=cuda 在构造期报 AssertionError: Torch not compiled with CUDA enabled；=CUDA 报 RuntimeError: Expected one of cpu, cuda, ...",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.170（原样透传的后果）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "is_cuda 是大小写敏感的 startswith，不是设备相等判断",
+  "id": "platform-env-resolution-w3",
+  "measured": "cudafoo 为 True、CUDA 为 False、cuda:0 为 True、空串为 False",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.170（is_cuda 的判据）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "attention 后端先小写再查白名单，白名单内不检查可用性，空串也抛错",
+  "id": "platform-env-resolution-w4",
+  "measured": "CPU 上设 FLASH 返回 flash；设 bogus、空串、带前导空格的 flash 三者都抛 ValueError；auto 在 cuda 且无 flash_attn 时给 naive",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.170（attention 白名单）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "强制 flash 在 CPU 上对输出无影响，但在构造期拦下块长必须是 256 倍数",
+  "id": "platform-env-resolution-w5",
+  "measured": "块长 256 时 ATTN=flash 与不设都出 [123, 1]；块长 4 时构造期 ValueError: requires kvcache_block_size % 256 == 0",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.170（flash 的构造期约束）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "compile 开关把字符串当词表查布尔，未设才回落到 GPU 探测",
+  "id": "platform-env-resolution-w6",
+  "measured": "1/true/TRUE/yes/on 为 True；0/false/no/off/空串/带空格 yes/2 全为 False；未设时本机为 False",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.170（compile 词表）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "关闭编译时 maybe_compile 返回原函数本体，开启时返回包装",
+  "id": "platform-env-resolution-w7",
+  "measured": "maybe_compile(f) is f 为 True；设 MINI_VLLM_COMPILE=1 后 is f 变 False 且类型仍是 function",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.170（maybe_compile 的同一性）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "显式参数赢环境变量只对显式非 auto 成立，传 auto 等于没传",
+  "id": "platform-env-resolution-w8",
+  "measured": "device=cpu 且环境变量 cuda 时 config.device 为 cpu；device=auto 且环境变量 cuda 时与默认设备同样构造失败",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.170（auto 等于没传）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

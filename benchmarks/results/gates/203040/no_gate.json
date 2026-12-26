@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "203040",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-203040-agent1",
+  "base_sha": "7dca71e2bffb5a5d00a22aa8ae71368c0d5acf1e",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:stop-id-trim-gated-on-reason",
+  "tl_signoff": "SIGNED:203040",
+  "tl_approved": true,
+  "tl_proposal_id": "stop-id-trim-gated-on-reason",
+  "approved_proposal": "stop-id-trim-gated-on-reason",
+  "one_variable": "文档记录：停止 token id 的裁剪受 finish reason 门控——length 收尾时配置的停止 id 文本照发，字符串形式无门且会翻 reason",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/203040/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/203040/no_gate.json",
+    "benchmarks/results/gates/203040/proposals.json",
+    "benchmarks/results/gates/203040/proposals_decision.json",
+    "benchmarks/results/gates/203040/timed_path_proof.json",
+    "benchmarks/results/gates/203040/pytest.json",
+    "benchmarks/ledger/203040.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/203040/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1052.02s (0:17:32)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.231",
+  "runbook_heading": "停止 token id 的裁剪被 reason 门控、停止字符串的裁剪没有：max_tokens 卡在停止 id 上时 reason=length，标记文本照发，字符串形式同一批 token 被裁且 reason 翻成 stop",
+  "probe_dir": "/data/home/lucasbai/dsh_output/203040/lengthstop",
+  "note": "release-safety record: no perf lane is open; runbook §7.231 added（停止 token id 裁剪的 reason 门控）。机制：Scheduler._finish_reason 长度优先（scheduler.py:176-182）且在 postprocess:200-201 的 append 之后调用，所以最后一个允许的 token 可以是配置的停止 id 而 reason=length；IncrementalDetokenizer.finalize 对 id 的裁剪要求 reason in (None,'stop')（detokenizer.py:237-263），字符串裁剪无门（:265-274）。词表级（Qwen3 单 token：###=14374、\\n\\n=271、 Paris=12095，base=decode(CONT_IDS[:10]) 41 字符）：id+stop → 41/41/41 裁掉、fbs=False；id+length → 44/43/47 标记照发、fbs=False；字符串+length → 41/41/0 被裁、fbs=True；字符串+stop → 同；无 stop+length → 44/43/47（对照）。' Paris' 字符串臂为 0 是因为标记出现在文本第 0 位（_first_stop 扫任意位置），说明 id 裁剪只看 token_ids[-1]、字符串裁剪扫全文。中点臂：### 在倒数第二 → 42 字符 'Rome.### .' 原样，\\n\\n 41、 Paris 45。eos 可见文本 '<|im_end|>'：id+length+skip_special_tokens=False → 51 字符结尾 <|im_end|>，id+stop → 41 字符，id+stop+skip_special_tokens=True → 41 字符。n=1..20 全前缀扫描 reason=stop 时与 decode(ids[:n]) 逐字符相等 20/20。端到端：贪心 Qwen3-0.6B、prompt 'The history of the printing press begins'、基线 max_tokens=24 得 24 token；取 k=7（token 3493，' press'，前缀 35 字符且全文唯一）：stop_token_ids=[3493]+max_tokens=7 → reason 'length'、41 字符、以 ' press' 结尾；max_tokens=11 → reason 'stop'、35 字符、被裁；stop=[' press']+max_tokens=7 → reason 翻成 'stop'、35 字符、被裁。三臂前 7 个 token 逐位一致（贪心确定性）。探针落 /data/home/lucasbai/dsh_output/203040/lengthstop/{lengthstop_probe.py,lengthstop_probe.json,engine_probe.py,engine_probe.json}；词表级只起 tokenizer+detokenizer，端到端每臂新引擎，本节不产生性能数字。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning, 1052.02 s (0:17:32), EXIT=0。"
+}

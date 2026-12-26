@@ -1,0 +1,165 @@
+{
+ "schema_version": 1,
+ "id": "050019-l7audit",
+ "lane": "l7audit",
+ "agent": "specialist-l7audit",
+ "read_only": true,
+ "source": "closing message of subagent session 2369fc19-964d-4c88-a40f-f696d44a0967 (extracted verbatim)",
+ "verdict": "NO_ADMISSIBLE",
+ "single_variable": null,
+ "proposal": null,
+ "measurements": {
+  "anchors": {
+   "decode_b8": {
+    "tok_s": 83.03764963858879,
+    "step_ms": 96.341841,
+    "step_check_ms": 96.34184053641957,
+    "reproduced": "exact (8/83.03764963858879*1000)",
+    "recorded": [
+     "benchmarks/ledger/031204.json:139,140",
+     "benchmarks/results/gates/031204/comparison.json:630,631",
+     "benchmarks/results/gates/042831/lane_p8.json:15,16",
+     "gates/042831/timed_path_proof.json:21",
+     "gates/031204/gate.json:23"
+    ]
+   },
+   "decode_b1": {
+    "tok_s": 17.118578673800883,
+    "step_ms": 58.416065,
+    "step_check_ms": 58.41606473617166,
+    "reproduced": "exact (1000/17.118578673800883)",
+    "recorded": [
+     "benchmarks/ledger/031204.json:200,201",
+     "benchmarks/results/gates/031204/comparison.json:691,692",
+     "benchmarks/results/gates/042831/lane_p8.json:17"
+    ]
+   },
+   "prefill_512": {
+    "ttft_p50_ms": 881.8586096167564,
+    "reproduced": "artifact-only (no in-process replay run; a fresh prefill would itself perturb the box)",
+    "recorded": [
+     "benchmarks/ledger/031204.json:274",
+     "benchmarks/results/gates/031204/comparison.json:765",
+     "benchmarks/results/gates/042831/lane_p8.json:18"
+    ]
+   },
+   "method": "verified from artifacts + closed-form cross-check of both step conversions; all three digits match to the last printed place"
+  },
+  "frozen_denominators": {
+   "b8_ms": 101.568782,
+   "b8_derivation": "120 decode tok / 15 steps / 78.7643590802359 tok/s = 101.568782 ms (v011 decode_b8 candidate)",
+   "b1_ms": 63.4455,
+   "b1_derivation": "1000 / 15.7616 tok/s",
+   "prefill_ms": 876.6541769728065,
+   "prefill_derivation": "v010/manifest.json prefill_512 candidate TTFT",
+   "are_they_the_divisor": "NO in the gate itself. scripts/run_gate.py:418 computes perf_index=(r_b1*r_b8*r_pre)**(1/3) from same-run ratio_tok_s / ratio_ttft_base_over_candidate (comparison.json), i.e. candidate is divided by the same-run baseline arm, never by these anchors. The three frozen numbers are archival normalization anchors for closed-door ceiling arithmetic; they are unchanged in the archive and still the ones every analytic index divides by.",
+   "floors": "decode_b1 0.98, decode_b8 0.98, prefill_512 0.95 (run_gate.py:42)"
+  },
+  "loadavg": [
+   1.08,
+   1.51,
+   2.25
+  ],
+  "loadavg_later": [
+   4.29,
+   2.88,
+   2.66
+  ],
+  "loadavg_note": "session start 1.08/1.51/2.25 on 32 cpus; rose to 4.29/2.88/2.66 during the audit from my own read-only commands plus sibling lanes, not from a gate",
+  "noise_procs": [
+   {
+    "pid": 4028195,
+    "what": "stale waiter shell: while pgrep pytest; do sleep 15; done",
+    "impact": "idle sleep loop, no CPU"
+   },
+   {
+    "pid": 15700,
+    "what": "python -m mini_vllm serve --port 8311",
+    "impact": "0.4% CPU, 17d03h elapsed, 0 established connections, cannot collide"
+   },
+   {
+    "pid": 15729,
+    "what": "python -m mini_vllm serve --port 8312",
+    "impact": "0.3% CPU, 17d03h elapsed, 0 established connections, cannot collide"
+   }
+  ],
+  "noise_absent": [
+   "pytest",
+   "run_gate.py",
+   "bench_gate",
+   "python -m benchmarks",
+   "find / sweep",
+   "make_report"
+  ],
+  "mem": {
+   "total_mb": 63781,
+   "used_mb": 17939,
+   "free_mb": 31648,
+   "available_mb": 45842,
+   "buff_cache_mb": 14933,
+   "swap_mb": 0,
+   "nproc": 32
+  },
+  "evidence": {
+   "errors": 0,
+   "warnings": 620,
+   "result": "PASS",
+   "scanned_dirs": 1273,
+   "ledger_rows_read": 1349,
+   "gate_artifacts_declared": 1257,
+   "gate_artifacts_in_archive": 1255,
+   "bind_disagreements": 0,
+   "identity_mismatches": 0,
+   "dashboard_values_rederived": 6748,
+   "top_arms": [
+    [
+     "A57-new-test-file-missing",
+     127
+    ],
+    [
+     "A56-landed-commit-unresolvable",
+     69
+    ],
+    [
+     "A50-changed-file-missing",
+     49
+    ],
+    [
+     "A317-changed-files-coverage",
+     38
+    ],
+    [
+     "A58-new-test-name-absent",
+     33
+    ],
+    [
+     "A52-ledger-artifact-decision",
+     32
+    ],
+    [
+     "A310-doc-cycle-id",
+     30
+    ],
+    [
+     "A61-perf-claim-unbacked",
+     21
+    ]
+   ],
+   "missing_cycle_ledger": "expected and confirmed absent: no benchmarks/ledger row and no benchmarks/results/gates dir exists for this cycle, so nothing this round was audited as evidence - the 620 WARNs are all pre-existing advisory arms over the 1349 committed rows"
+  },
+  "refs": {
+   "head": "e30fc44eb089f2ea2ce3b354fabc1daaf15eff43",
+   "head_short": "e30fc44e",
+   "branch": "bench-dev-improved-050019-agent1",
+   "base": "e30fc44eb089f2ea2ce3b354fabc1daaf15eff43",
+   "main": "882232ae84d92749c9360b637e74bab96829bd32",
+   "prerelease": "e30fc44eb089f2ea2ce3b354fabc1daaf15eff43",
+   "dirty": false,
+   "registry": "gate_registry.py --check: 1349 entries, 23 void green squares, up to date (exit 0)"
+  }
+ },
+ "why": "All three anchors are real and reproduced: 83.03764963858879 tok/s is exactly 96.341841 ms/step, 17.118578673800883 tok/s is exactly 58.416065 ms/step, and 881.8586096167564 ms is recorded verbatim in ledger/031204.json and gates/031204/comparison.json (prefill verified from artifacts only, since replaying a 512-token prefill would itself load the box). The frozen denominators are intact and non-circular: run_gate.py:418 builds perf_index as the cube root of same-run candidate/baseline ratios, so no candidate is ever divided by 101.568782/63.4455/876.6541769728065; those are archival normalization anchors, consistent to the last digit with v011 (b8 78.7643590802359 tok/s) and v010 (prefill 876.6542 ms). The box is quiet enough for a gate: loadavg 1.08 at session start on 32 cpus, 45.8 GB available, 0 swap, zero pytest/run_gate/bench_gate/find processes at any sample. The two 17-day-old mini_vllm serve processes on 8311/8312 are idle (0.3-0.4% CPU, 0 established TCP connections) and structurally harmless because bench_gate imports LLMEngine in-process and contains no bind/socket/listen. check_evidence.py is clean: 0 errors, 620 warnings (PASS, 1273 dirs, 1349 ledger rows, 1255 in-archive artifacts, 0 bind/identity/dashboard drift), all advisory legacy arms, unchanged in kind from prior rounds; this cycle's own ledger row is correctly absent because it has not been written yet. The tree is pristine: HEAD == base == prerelease == e30fc44e on bench-dev-improved-050019-agent1 with no porcelain output, main untouched at 882232ae, registry at 1349 rows matching the ledger. One comparability caveat for the record: three prefill figures coexist in the archive (876.654 v010 bundle, 881.859 this anchor, 901.627 v011 bundle) and two b8 figures (83.038 parity anchor vs 78.764 v011 registry denominator), so any prose that calls one of them 'the' step must name its run; this cannot move a verdict because the gate divides same-run only. Verdict NO_ADMISSIBLE is the lane's standing result: no proposal, single_variable null, and the measurement base is certified clean for this cycle.",
+ "confidence": "high",
+ "filed": false,
+ "approved": false
+}

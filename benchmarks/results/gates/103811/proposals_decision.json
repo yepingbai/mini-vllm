@@ -1,0 +1,24 @@
+{
+  "run_id": "103811",
+  "tl": "agent1",
+  "approved": {
+    "id": "103811-reader-metrics-values",
+    "landed": {
+      "commit": "64cac415",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_bundle_metrics_table_repeats_its_manifest_numbers.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "103811-lane2-perf",
+      "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+    },
+    {
+      "id": "103811-lane3-bench",
+      "why": "the harness change touches the measured path and is out of scope for a read-only round"
+    }
+  ]
+}

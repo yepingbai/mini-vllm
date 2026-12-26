@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "215600-p1",
+  "landed": {
+   "commit": "79ddb8094",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_landed_commit_base.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "裁决落地的提交必须建在它声称的 base 上"
+ },
+ "base_sha": "c5dc617aa283c12a5a96f55b01e0258fb69c4321",
+ "branch": "bench-dev-improved-215600-agent1",
+ "cycle": "215600",
+ "decided_at": "2026-12-24T21:56:46+08:00",
+ "filed": [
+  "215600-p1",
+  "215600-p2",
+  "215600-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "215600-p2",
+   "reason": "既有臂 13942 行已读 golden 摘要与档案字节"
+  },
+  {
+   "id": "215600-p3",
+   "reason": "门禁脚本改过 8 版，65 行里 37 行与当前文件不同，钉的是当时 blob"
+  }
+ ],
+ "run_id": "215600",
+ "tl_approval": "APPROVED:215600-p1",
+ "tl_signoff": "APPROVED"
+}

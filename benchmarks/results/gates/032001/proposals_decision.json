@@ -1,0 +1,42 @@
+{
+  "cycle": "032001",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "branch": "bench-dev-improved-032001-agent1",
+  "base_sha": "55ffa2f",
+  "main_touched": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "failure_reasons": [],
+  "b8_tok_s": 78.76,
+  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+  "approved_proposal": "032001-construction-timeout",
+  "proposals": {
+    "filed": [
+      "032001-construction-timeout"
+    ],
+    "approved": "032001-construction-timeout",
+    "record": "benchmarks/results/gates/032001/proposals_decision.json"
+  },
+  "one_variable": "construction timeout: no construction commit inside the T+6 window (acquired 19:20:01; the deadline passed at 19:26 while the candidate survey was still running). Measured and refused, in order: (1) a gate directory's companion-file completeness -- measured, the archive's 517 gate dirs hold 94 distinct file inventories (162 carry no_gate.json + proposals_decision.json + pytest.json, 142 carry only no_gate.json + pytest.json, 45 add accuracy.json), because older cycles legitimately stored subsets, so no single required set binds them; (2) a pytest.json new_tests node id must name a def its file still holds -- already owned by A58 (check_new_test_names strips the parametrize suffix and looks for 'def <name>'; 288 entries read, 33 misses already reported); (3) a ledger row's stored rounds must each carry every case the row declares -- already owned by A81 (check_round_case_coverage); (4) comparison.json's metrics keys and config.cases against the frozen three -- landed as A140 in 023003; (5) versions/vNNN metrics.csv and manifest.json case blocks -- landed as A143/A144 in 030003 and 031107. The one live lane left open is raw.json: 65 gate dirs store a baseline/candidate block whose per-case coverage no arm asserts (the round-trace arm traces single comparison fields into it, A81 reads the ledger row instead), deferred rather than refused.",
+  "reason": "construction timeout: no construction commit inside the T+6 window (acquired 19:20:01; the deadline passed at 19:26 while the candidate survey was still running). Measured and refused, in order: (1) a gate directory's companion-file completeness -- measured, the archive's 517 gate dirs hold 94 distinct file inventories (162 carry no_gate.json + proposals_decision.json + pytest.json, 142 carry only no_gate.json + pytest.json, 45 add accuracy.json), because older cycles legitimately stored subsets, so no single required set binds them; (2) a pytest.json new_tests node id must name a def its file still holds -- already owned by A58 (check_new_test_names strips the parametrize suffix and looks for 'def <name>'; 288 entries read, 33 misses already reported); (3) a ledger row's stored rounds must each carry every case the row declares -- already owned by A81 (check_round_case_coverage); (4) comparison.json's metrics keys and config.cases against the frozen three -- landed as A140 in 023003; (5) versions/vNNN metrics.csv and manifest.json case blocks -- landed as A143/A144 in 030003 and 031107. The one live lane left open is raw.json: 65 gate dirs store a baseline/candidate block whose per-case coverage no arm asserts (the round-trace arm traces single comparison fields into it, A81 reads the ledger row instead), deferred rather than refused.",
+  "changed_files": [
+    "benchmarks/results/gates/032001/proposals_decision.json",
+    "benchmarks/results/gates/032001/pytest.json",
+    "benchmarks/results/gates/032001/no_gate.json",
+    ".orchestrator/proposals/032001/",
+    "benchmarks/ledger/032001.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/032001/pytest.json",
+    "baseline": 2376,
+    "passed": 2376,
+    "failed": 0,
+    "delta": 0,
+    "raw": "2376 passed, 1 warning",
+    "note": "no construction this cycle; the suite on the branch is the archive's 2376 tests, unchanged."
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": "The cycle wrote only benchmarks/results/gates/032001/, .orchestrator/proposals/032001/ and benchmarks/ledger/032001.json; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+  "note": "construction timeout: five candidate subjects measured this cycle, four already owned and the fifth without a stable universe; the timebox ended before the one live lane (raw.json) could be shaped and built. Archive unchanged at 2376 tests and 355 warnings, 550 rows after this one. Recorded finding for the next lane: raw.json's baseline/candidate blocks (65 gate dirs) are the only unowned set-coverage store the survey found; A58 (new_tests node ids) and A81 (row rounds) already own the two surfaces they look like they leave open."
+}

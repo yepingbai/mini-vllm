@@ -1,0 +1,70 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "052240",
+ "run_id": "052240",
+ "branch": "bench-dev-improved-052240-agent1",
+ "base_sha": "1c7b0ef526e5f013fcdf63144fa50a45e5c2fae5",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "one_variable": "none constructed (timeout)",
+ "approved_proposal": "",
+ "b8_tok_s": 82.48118729204202,
+ "b8_basis": "not measured this cycle. 82.4812 tok/s is 050019's same-run BASELINE for exactly this tree: mini_vllm/layers/linear.py is byte-identical at e30fc44e (050019's baseline, prerelease) and 1c7b0ef5 (this cycle's base), so the number describes the code prerelease carries today. This cycle built nothing, so it has no candidate value of its own.",
+ "main_touched": false,
+ "proposals": {
+  "dispatched": 8,
+  "submitted": 8,
+  "filed": [
+   "052240-l1",
+   "052240-l3",
+   "052240-l6"
+  ],
+  "approved": null,
+  "record": "benchmarks/results/gates/052240/proposals_decision.json",
+  "details": "benchmarks/results/gates/052240/proposals.json"
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/052240/pytest.json",
+  "passed": 466,
+  "failed": 0,
+  "exit": 0,
+  "baseline": 466,
+  "delta": 0,
+  "note": "no construction; collection size unchanged"
+ },
+ "changed_files": [
+  "benchmarks/results/gates/052240/no_gate.json",
+  "benchmarks/results/gates/052240/proposals.json",
+  "benchmarks/results/gates/052240/proposals_decision.json",
+  "benchmarks/results/gates/052240/pytest.json",
+  "benchmarks/results/gates/052240/pytest.log",
+  "benchmarks/results/gates/052240/lane_p1.json",
+  "benchmarks/results/gates/052240/lane_p2.json",
+  "benchmarks/results/gates/052240/lane_p3.json",
+  "benchmarks/results/gates/052240/lane_p4.json",
+  "benchmarks/results/gates/052240/lane_p5.json",
+  "benchmarks/results/gates/052240/lane_p6.json",
+  "benchmarks/results/gates/052240/lane_p7.json",
+  "benchmarks/results/gates/052240/lane_p8.json",
+  "benchmarks/ledger/052240.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "reason": "cycle timeout: the eight-lane survey itself overran the T+6min construction timebox (eight concurrent measurement lanes on a 16-core box pushed loadavg to 13-18, so the read-only phase took ~14 min instead of ~4), so no candidate was built and no gate was run. Recording the round as timeout rather than starting a ~6.5 min gate at T+14 min against a 30 min lock whose remaining TTL could not also cover pytest, the ledger, the publish and the evidence check.",
+ "note": "Timebox: lock acquired 05:22:40 (TTL 05:52:40); lanes dispatched 05:24; last lane returned 05:43; pytest 466 passed at 05:46. No construction, no gate, no merge. What the round did produce is measured, and it is the important part: (1) l1padfine swept the pad family per matrix class over the full 2.27 GiB DRAM stream and found that the gain lives in row strides that are an odd multiple of 16 B (stride mod 64 in {16,48}); 050019's pad 4 (4112 B) is the weakest member of that family and its pad 8 for the head (4128 B, a multiple of 32) is outside it entirely. Uniform pad 12 puts every class at 48 mod 64 and beats the rejected combination by 1.013 median on the whole working set (6/6 reps > 1.0; 1.7% qkv, 1.1% gate_up, 1.4% down, 2.8% head), i.e. 0.75-1.2 ms on an 88.24 ms step -> index ~1.033. An A/A null control (pad4 vs pad4 in two allocations) bounds placement noise at +-2%, and the harness reproduces 050019's in-situ projection ratio 1.116 exactly. (2) l2b1pad proved the b1 side is a dead end for this mechanism: at M=1 the activation is L1-resident and each weight line is touched once, so padding has no reuse to protect (70/70 bit-exact, all M=1 ratios inside the +-2% floor, implied lane -1.7..+1.7 ms) -- the 0.0008 index gap cannot be closed by pad from the b1 side, which is precisely what 050019's 0.99827 was telling us. It also warns that a pad must be built into the panel buffer and never handed to _panel_plan as a strided weight, or is_contiguous() is false and both regimes fall off the panel path. (3) l6b1rest found the one live b1 lever: the profiler shows 84 aten::index calls per b1 step (56 of them the 28x2 block-list KV gathers, 4.55 ms) even though a KV mirror exists, because plan_kv_mirror early-returns for b1 on the premise that _cache_view is zero-copy while prefix caching makes block_tables fragmentary, so every layer falls back to the list gather; a flat-token index_select measures 2.88-2.95 ms paired over two independent 131-pair runs (106/25 and 87/44 sign consistency), bit-identical rows, zero memory, and b8 cannot regress because the mirror path never reaches this gather. End-to-end logits equality was cut by the timebox. (4) l5headonly bounded the head at 4.22 ms (index 1.0150) and showed 8.62 ms through the head alone needs 120.5 GiB/s, 2.3x the measured wall. (5) l4copycost closed the hoist door with code: warm() runs before the ready handshake and burn-in runs before round 1, so the one-time 690 MB build is worth exactly 0.0 ms. (6) l3aliasmap enumerated every byte stream in the step and showed the alias tax is confined to the 2273.5 MiB of panel weights -- the other 390 MiB (KV mirror, paged cache, logits, epilogue, embed) is contiguous -- and gave the occupancy rule 64/((pad*4) mod 64) which reproduces 050019's 0.896/0.910/0.926 and the head's 0.761/0.805/0.779. (7) l7qaudit certified the ground state (HEAD == prerelease == origin/prerelease == base 1c7b0ef5, main 882232ae untouched, clean tree, 050019 isolated on its rejected branch, check_evidence 0 errors) and reproduced every archived 050019 number except the prefill ratio's 5th digit (0.99363 vs 0.99369, no effect on the verdict). (8) l8qplan ruled the re-filing question: a retuned pad is lawful but capped at 8.82 ms against the 8.95 ms this run's own b1*pre implies, and a two-part change (pad + b1 lever) is inadmissible under SCHEDULED_CYCLE_PROMPT.md:8. The durable process lesson is the one to carry: eight concurrent measurement lanes are too many for this 16-core box -- the survey must be split into at most 4 measurement lanes plus 4 analysis lanes, or the round cannot reach a gate inside its own timebox.",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_note": "no construction: no file under mini_vllm/, benchmarks/ or scripts/ was edited this cycle, so the timed path is identical to base_sha 1c7b0ef5 by construction."
+}

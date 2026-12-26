@@ -1,0 +1,25 @@
+{
+ "run_id": "044807",
+ "scope_file": "/tmp/scope044807.txt",
+ "files": 256,
+ "command": "python -m pytest $(cat /tmp/scope044807.txt) -q",
+ "baseline": {
+  "passed": 4023
+ },
+ "predicted": {
+  "passed": 4036
+ },
+ "passed": 4036,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: previous slice (255 files, 4023) plus the new module (+13).",
+ "published": {
+  "final_head": "0f64feadce4e43141b3579580e1fe2ee6b4f954a",
+  "final_tree": "10cc35e3b55b7508f3beddba8d994fbed00dd8dd",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-044807-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

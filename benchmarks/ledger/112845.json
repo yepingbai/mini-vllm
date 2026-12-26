@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "112845",
+  "created_at": "2026-12-15T12:06:10+0800",
+  "branch": "bench-dev-improved-112845-agent1",
+  "proposal_id": "112845-lane7-llmengine-kwargs-typo",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:112845-lane7-llmengine-kwargs-typo",
+  "tl_signoff": "lead (TL) -- one of eight proposals approved, lane7",
+  "decision": "rejected",
+  "reason": "zero-tok/s release-safety round: unknown LLMEngine keywords were silently dropped by a fields(Config) allow-list; Config's generated __init__ now raises TypeError naming the keyword. No gate ran, perf_index 1.0 = NOT MEASURED, timed_path_untouched=false with a witness.",
+  "notes": "approved 112845-lane7-llmengine-kwargs-typo; full suite 5129 passed 1 xfailed with the gate dir absent; 7 viable/abstained units carried in the gate row's deferred_findings",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/112845/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

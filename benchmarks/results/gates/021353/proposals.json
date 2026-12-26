@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-021353-agent1",
+ "cycle": "021353",
+ "filed_at": "2026-12-25T02:14:25+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T02:14:25+08:00",
+   "id": "021353-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 124,
+    "breaks": 0,
+    "detail": "124 条带两个整数计数与布尔 flag 的 cycle 全部 flag == (exact==total)；live 臂只把三元组与台账行比，行里记同一个错三元组两次仍绿"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "live-cycles-data.js cycles[].accuracy.passed -> accuracy.exact == accuracy.total",
+   "title": "看板每轮 accuracy 的 passed 必须是它自己那个分数的结论"
+  },
+  {
+   "filed_at": "2026-12-25T02:14:25+08:00",
+   "id": "021353-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 129,
+    "breaks": 0,
+    "detail": "129/129 成立，但这是 passed 关系的必然推论，与批准臂同一变量族，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "cycles[].accuracy.exact <= total",
+   "title": "exact 必须 <= total"
+  },
+  {
+   "filed_at": "2026-12-25T02:14:25+08:00",
+   "id": "021353-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 1793,
+    "breaks": 0,
+    "detail": "1793/1793 成立但属文案约定，不是可判读的关系，否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "cycles[].reason -> 决策文案",
+   "title": "reason 必须含 perf_index 或 no_gate 关键字"
+  }
+ ]
+}

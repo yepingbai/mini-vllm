@@ -1,0 +1,50 @@
+{
+ "steps": 15,
+ "b1_step_ms": 55.86,
+ "forward_ms": 55.83,
+ "linear_total_ms": 28.17,
+ "non_linear_ms": 27.66,
+ "non_linear_pct": 49.5,
+ "by_shape": [
+  {
+   "shape": [
+    6144,
+    1024
+   ],
+   "ms_per_step": 10.85,
+   "calls_per_step": 28.0,
+   "mb": 25.2,
+   "gb_s": 0.1
+  },
+  {
+   "shape": [
+    4096,
+    1024
+   ],
+   "ms_per_step": 7.541,
+   "calls_per_step": 28.0,
+   "mb": 16.8,
+   "gb_s": 0.1
+  },
+  {
+   "shape": [
+    1024,
+    3072
+   ],
+   "ms_per_step": 5.612,
+   "calls_per_step": 28.0,
+   "mb": 12.6,
+   "gb_s": 0.1
+  },
+  {
+   "shape": [
+    1024,
+    2048
+   ],
+   "ms_per_step": 4.163,
+   "calls_per_step": 28.0,
+   "mb": 8.4,
+   "gb_s": 0.1
+  }
+ ]
+}

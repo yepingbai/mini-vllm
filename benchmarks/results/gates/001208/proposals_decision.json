@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "001208-p1",
+  "title": "门禁内嵌的 accuracy 用例必须是 golden 集自己的题",
+  "landed": {
+   "commit": "07233de86",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_embedded_golden_cases.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "base_sha": "436330430865fb706aa1b9867019bd554a35f81f",
+ "branch": "bench-dev-improved-001208-agent1",
+ "cycle": "001208",
+ "decided_at": "2026-12-25T00:12:40+08:00",
+ "filed": [
+  "001208-p1",
+  "001208-p2",
+  "001208-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "001208-p2",
+   "reason": "base_sha 同族关系已被 13219 行与 14217 行的臂读过"
+  },
+  {
+   "id": "001208-p3",
+   "reason": "approved_by 是常量关系，不具备判读价值"
+  }
+ ],
+ "run_id": "001208",
+ "tl_approval": "APPROVED:001208-p1",
+ "tl_signoff": "APPROVED"
+}

@@ -1,0 +1,72 @@
+{
+ "cycle": "083004",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-083004-agent1",
+ "base_sha": "6fa5cdb",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 83.31,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、未启动 run_gate。",
+ "one_variable": "none built。本轮跑 082007 留下的钉核实验：先纠拓扑（siblings 相邻，0-7 只有 4 物理核），再按『每物理核一逻辑』钉 8 个 CPU。",
+ "pinning": {
+  "topology": {
+   "siblings_list_sample": [
+    "0-1",
+    "2-3",
+    "8-9"
+   ],
+   "logical": 32,
+   "physical": 16,
+   "note": "taskset -c 0-7 只圈到 4 个物理核；082007 的 --pin 集本来就错"
+  },
+  "unpinned_12_windows": {
+   "path": "benchmarks/results/gates/083004/b1_step_placement_unpinned.json",
+   "sd_pct": 4.2,
+   "largest_inter_window_drop_pct": -8.69,
+   "net_change_after_drop_pct": -0.52,
+   "note": "无持久阶跃，再次支持 082007 的发作期读法"
+  },
+  "pinned_attempts": [
+   {
+    "cpus": "0-7",
+    "physical_cores": 4,
+    "result": "timeout >200 s（082007 轮）"
+   },
+   {
+    "cpus": "0,2,4,6,8,10,12,14",
+    "physical_cores": 8,
+    "result": "timeout >200 s（本轮，未产出 JSON）"
+   }
+  ],
+  "reading": "8 线程钉在恰好 8 个 CPU 上时引擎灾难性变慢（未钉核 12 窗口约 20 s），最像 OMP/MKL 自旋饿死驱动线程 => 朴素钉核不能当仪器改动"
+ },
+ "changed_files": [
+  "docs/CLOSED_DOORS.md",
+  "docs/PROPOSAL_GATE_CALIBRATION.md",
+  "benchmarks/results/gates/083004/b1_step_pinning.py",
+  "benchmarks/results/gates/083004/b1_step_placement_unpinned.json",
+  "benchmarks/results/gates/083004/no_gate.json",
+  "benchmarks/results/gates/083004/pytest.json",
+  "benchmarks/ledger/083004.json",
+  ".orchestrator/proposals/083004/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/083004/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat 6fa5cdb -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/083004/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema 未改"
+ ],
+ "reason": "082007 留下的问题是：钉核能否消掉 b1 的搬核与发作期。本轮先纠一个把上一轮带偏的拓扑事实——本机 thread_siblings_list 是相邻对（0-1、2-3、8-9…），16 物理/32 逻辑，所以 taskset -c 0-7 只圈到 4 个物理核，082007 那次 --pin 不只是没跑完、圈本身也错。改成每物理核取一个逻辑（0,2,4,6,8,10,12,14）后，12 个窗口仍然 >200 s 未完成；同一脚本未钉核 12 窗口约 20 s、sd 4.2%、最大窗口间跌幅 -8.69% 之后净变化只有 -0.52%（无持久阶跃，再次支持 082007 的发作期读法）。两次钉核都同一形态：8 个线程钉在恰好 8 个 CPU 上时引擎灾难性变慢，最像 OMP/MKL 自旋等待把驱动线程饿死。结论：朴素钉核不是可用的仪器改动（BC1-E6），要重试必须给余量（8 线程钉 10 个 CPU）或关自旋（OMP_WAIT_POLICY=PASSIVE / KMP_BLOCKTIME=0）。未改任何阈值/脚本/schema，不合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "上一轮我把钉核超时归因于『机器忙』就放下了；实际是拓扑都没查——0-7 在这台机器上只有 4 个物理核，那个『钉核』实验从一开始就是错的，而『每核一逻辑』的正确版本同样超时，说明原因根本不是圈错。",
+  "before_after": "before: '钉核到 8 个 CPU 应该能消掉搬核导致的 b1 发作期，上一轮只是超时。' after: '0-7 只有 4 个物理核（siblings 相邻）；按每核一逻辑钉 8 个 CPU 仍然 >200 s，8 线程钉恰好 8 个 CPU 会让引擎灾难性变慢（疑 OMP 自旋饿死驱动），朴素钉核路线作废。'"
+ },
+ "next_variable": "若还要测钉核：8 线程钉 10 个 CPU（留一个余量）并设 OMP_WAIT_POLICY=PASSIVE/KMP_BLOCKTIME=0，看是否既不变慢又能消掉搬核与发作期。其余：两份 DRAFT 提案（标定 E/H、kind=fix）仍等人类裁决；~172 个未合并分支的可清理清单（只读）仍未做。",
+ "extra": "仪器轮；超时记录：钉核支两次 >200 s 未完成，按量测上限处理、未重试；无 --no-ff 合并；无新版本。"
+}

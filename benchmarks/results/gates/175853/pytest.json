@@ -1,0 +1,40 @@
+{
+ "schema_version": 1,
+ "cycle": "175853",
+ "passed": 4770,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "raw": "4770 passed, 1 xfailed, 1 warning in 1133.79s (0:18:53)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /data/home/lucasbai/dsh_output/175853/full_suite.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一条命令的日志",
+ "head": "36af5dda540eb871fa90dde7707189a4ee1573a9",
+ "run_head": "36af5dda540eb871fa90dde7707189a4ee1573a9",
+ "note": "实测（本轮唯一一遍全量）：`4770 passed, 1 xfailed, 1 warning in 1133.79s (0:18:53)`，`FULL_SUITE_EXIT=0`。跑在干净提交树上——B1 `36af5dda` 在 18:28:28 提交，全量随后起跑，此时 `git status --porcelain` 为空；`docs/CYCLE_RUNBOOK.md` 的 §7.353 与 `gates/175853/` 是全量跑完之后才写的。不传 `--timeout`、不经管道（管道会把退出码变成 `tail` 的）、`env -u MINI_VLLM_PREFILL_THREADS` 让线程池走默认值。与上一轮（170621，4762 passed）相比 +1 条：本轮新增 1 个文件 `tests/test_check_evidence_a64_summary_row.py` 的 8 条用例，没有删除或 skip 任何节点。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "green",
+  "why_two_runs": "全量只跑一遍；单文件/回归/arm 元测试的多次运行不是重试。",
+  "known_flake": "`tests/test_engine_e2e.py::test_batched_requests_match_individual_run` 是仓库里的已知偶发项；本轮全量里它是绿的，没有重跑、也没有把它标成 skip。"
+ },
+ "doc_reading_tests": {
+  "files": [
+   "tests/test_check_evidence_doc_cli_flags.py",
+   "tests/test_check_evidence_docs_commands.py",
+   "tests/test_check_evidence_document_references.py",
+   "tests/test_check_evidence_runbook_commands.py",
+   "tests/test_check_evidence_runbook_gate_values.py",
+   "tests/test_check_evidence_specialist_roster.py"
+  ],
+  "result": "51 passed in 0.75s（DOC_EXIT=0）",
+  "note": "6 个文件一次调用；基线 51 passed。条数与退出码记在 dsh_output/175853/doc_tests.log，本字段记最后一遍。"
+ },
+ "created_at": "2026-12-12T18:55:36+08:00",
+ "published": {
+  "final_head": "620a0ac329c80eb4383ffb851aef4253a8dc0e23",
+  "final_tree": "31f39106b5a7baf9e0432524676c593587bb6eb4",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-175853-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

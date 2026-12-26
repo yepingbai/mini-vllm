@@ -1,0 +1,316 @@
+{
+ "cycle": "071007",
+ "M": 8,
+ "method": "isolated interleaved min-of-5x30, same process, same tensors",
+ "rows": [
+  {
+   "threads": 8,
+   "shape": "qkv_1024x3072",
+   "flop_per_call": 50331648.0,
+   "gb_per_call": 12582912,
+   "shipped_panel_bmm": {
+    "ms": 0.284,
+    "gflops": 177.2,
+    "gb_s": 44.3
+   },
+   "mkl_f_linear": {
+    "ms": 0.409,
+    "gflops": 123.1,
+    "gb_s": 30.8
+   },
+   "mkl_over_shipped": 0.6944
+  },
+  {
+   "threads": 8,
+   "shape": "mlp_gate_up_1024x6144",
+   "flop_per_call": 100663296.0,
+   "gb_per_call": 25165824,
+   "shipped_panel_bmm": {
+    "ms": 0.536,
+    "gflops": 187.7,
+    "gb_s": 46.9
+   },
+   "mkl_f_linear": {
+    "ms": 0.805,
+    "gflops": 125.1,
+    "gb_s": 31.3
+   },
+   "mkl_over_shipped": 0.6658
+  },
+  {
+   "threads": 8,
+   "shape": "o_proj_2048x1024",
+   "flop_per_call": 33554432.0,
+   "gb_per_call": 8388608,
+   "shipped_panel_bmm": {
+    "ms": 0.191,
+    "gflops": 175.2,
+    "gb_s": 43.8
+   },
+   "mkl_f_linear": {
+    "ms": 0.277,
+    "gflops": 121.1,
+    "gb_s": 30.3
+   },
+   "mkl_over_shipped": 0.6895
+  },
+  {
+   "threads": 8,
+   "shape": "down_6144x1024",
+   "flop_per_call": 100663296.0,
+   "gb_per_call": 25165824,
+   "shipped_panel_bmm": {
+    "ms": 0.508,
+    "gflops": 198.0,
+    "gb_s": 49.5
+   },
+   "mkl_f_linear": {
+    "ms": 0.789,
+    "gflops": 127.6,
+    "gb_s": 31.9
+   },
+   "mkl_over_shipped": 0.6439
+  },
+  {
+   "threads": 8,
+   "shape": "head_1024x151936",
+   "flop_per_call": 2489319424.0,
+   "gb_per_call": 622329856,
+   "shipped_panel_bmm": {
+    "ms": 16.873,
+    "gflops": 147.5,
+    "gb_s": 36.9
+   },
+   "mkl_f_linear": {
+    "ms": 39.937,
+    "gflops": 62.3,
+    "gb_s": 15.6
+   },
+   "mkl_over_shipped": 0.4225
+  },
+  {
+   "threads": 16,
+   "shape": "qkv_1024x3072",
+   "flop_per_call": 50331648.0,
+   "gb_per_call": 12582912,
+   "shipped_panel_bmm": {
+    "ms": 0.171,
+    "gflops": 293.5,
+    "gb_s": 73.4
+   },
+   "mkl_f_linear": {
+    "ms": 0.334,
+    "gflops": 150.6,
+    "gb_s": 37.6
+   },
+   "mkl_over_shipped": 0.512
+  },
+  {
+   "threads": 16,
+   "shape": "mlp_gate_up_1024x6144",
+   "flop_per_call": 100663296.0,
+   "gb_per_call": 25165824,
+   "shipped_panel_bmm": {
+    "ms": 0.312,
+    "gflops": 322.6,
+    "gb_s": 80.7
+   },
+   "mkl_f_linear": {
+    "ms": 0.958,
+    "gflops": 105.1,
+    "gb_s": 26.3
+   },
+   "mkl_over_shipped": 0.3257
+  },
+  {
+   "threads": 16,
+   "shape": "o_proj_2048x1024",
+   "flop_per_call": 33554432.0,
+   "gb_per_call": 8388608,
+   "shipped_panel_bmm": {
+    "ms": 0.121,
+    "gflops": 277.3,
+    "gb_s": 69.3
+   },
+   "mkl_f_linear": {
+    "ms": 0.217,
+    "gflops": 154.6,
+    "gb_s": 38.7
+   },
+   "mkl_over_shipped": 0.5576
+  },
+  {
+   "threads": 16,
+   "shape": "down_6144x1024",
+   "flop_per_call": 100663296.0,
+   "gb_per_call": 25165824,
+   "shipped_panel_bmm": {
+    "ms": 0.295,
+    "gflops": 341.7,
+    "gb_s": 85.4
+   },
+   "mkl_f_linear": {
+    "ms": 0.672,
+    "gflops": 149.8,
+    "gb_s": 37.5
+   },
+   "mkl_over_shipped": 0.439
+  },
+  {
+   "threads": 16,
+   "shape": "head_1024x151936",
+   "flop_per_call": 2489319424.0,
+   "gb_per_call": 622329856,
+   "shipped_panel_bmm": {
+    "ms": 13.137,
+    "gflops": 189.5,
+    "gb_s": 47.4
+   },
+   "mkl_f_linear": {
+    "ms": 50.149,
+    "gflops": 49.6,
+    "gb_s": 12.4
+   },
+   "mkl_over_shipped": 0.262
+  },
+  {
+   "threads": 32,
+   "shape": "qkv_1024x3072",
+   "flop_per_call": 50331648.0,
+   "gb_per_call": 12582912,
+   "shipped_panel_bmm": {
+    "ms": 0.226,
+    "gflops": 222.8,
+    "gb_s": 55.7
+   },
+   "mkl_f_linear": {
+    "ms": 0.514,
+    "gflops": 98.0,
+    "gb_s": 24.5
+   },
+   "mkl_over_shipped": 0.4397
+  },
+  {
+   "threads": 32,
+   "shape": "mlp_gate_up_1024x6144",
+   "flop_per_call": 100663296.0,
+   "gb_per_call": 25165824,
+   "shipped_panel_bmm": {
+    "ms": 0.397,
+    "gflops": 253.7,
+    "gb_s": 63.4
+   },
+   "mkl_f_linear": {
+    "ms": 1.051,
+    "gflops": 95.8,
+    "gb_s": 23.9
+   },
+   "mkl_over_shipped": 0.3777
+  },
+  {
+   "threads": 32,
+   "shape": "o_proj_2048x1024",
+   "flop_per_call": 33554432.0,
+   "gb_per_call": 8388608,
+   "shipped_panel_bmm": {
+    "ms": 0.153,
+    "gflops": 219.0,
+    "gb_s": 54.7
+   },
+   "mkl_f_linear": {
+    "ms": 0.341,
+    "gflops": 98.5,
+    "gb_s": 24.6
+   },
+   "mkl_over_shipped": 0.4487
+  },
+  {
+   "threads": 32,
+   "shape": "down_6144x1024",
+   "flop_per_call": 100663296.0,
+   "gb_per_call": 25165824,
+   "shipped_panel_bmm": {
+    "ms": 0.382,
+    "gflops": 263.9,
+    "gb_s": 66.0
+   },
+   "mkl_f_linear": {
+    "ms": 0.96,
+    "gflops": 104.9,
+    "gb_s": 26.2
+   },
+   "mkl_over_shipped": 0.3979
+  },
+  {
+   "threads": 32,
+   "shape": "head_1024x151936",
+   "flop_per_call": 2489319424.0,
+   "gb_per_call": 622329856,
+   "shipped_panel_bmm": {
+    "ms": 20.919,
+    "gflops": 119.0,
+    "gb_s": 29.7
+   },
+   "mkl_f_linear": {
+    "ms": 61.594,
+    "gflops": 40.4,
+    "gb_s": 10.1
+   },
+   "mkl_over_shipped": 0.3396
+  }
+ ],
+ "head_thread_scaling": {
+  "8t": {
+   "threads": 8,
+   "shape": "head_1024x151936",
+   "flop_per_call": 2489319424.0,
+   "gb_per_call": 622329856,
+   "shipped_panel_bmm": {
+    "ms": 16.873,
+    "gflops": 147.5,
+    "gb_s": 36.9
+   },
+   "mkl_f_linear": {
+    "ms": 39.937,
+    "gflops": 62.3,
+    "gb_s": 15.6
+   },
+   "mkl_over_shipped": 0.4225
+  },
+  "16t": {
+   "threads": 16,
+   "shape": "head_1024x151936",
+   "flop_per_call": 2489319424.0,
+   "gb_per_call": 622329856,
+   "shipped_panel_bmm": {
+    "ms": 13.137,
+    "gflops": 189.5,
+    "gb_s": 47.4
+   },
+   "mkl_f_linear": {
+    "ms": 50.149,
+    "gflops": 49.6,
+    "gb_s": 12.4
+   },
+   "mkl_over_shipped": 0.262
+  },
+  "32t": {
+   "threads": 32,
+   "shape": "head_1024x151936",
+   "flop_per_call": 2489319424.0,
+   "gb_per_call": 622329856,
+   "shipped_panel_bmm": {
+    "ms": 20.919,
+    "gflops": 119.0,
+    "gb_s": 29.7
+   },
+   "mkl_f_linear": {
+    "ms": 61.594,
+    "gflops": 40.4,
+    "gb_s": 10.1
+   },
+   "mkl_over_shipped": 0.3396
+  }
+ },
+ "verdict_placeholder": true
+}

@@ -1,0 +1,50 @@
+{
+  "run_id": "180532",
+  "round": "a round records a branch and nobody asks whose branch it is",
+  "proposals": [
+    {
+      "id": "artifact-branch-binding",
+      "kind": "construction",
+      "title": "bind an artifact's branch to its own run",
+      "claim": "no_gate.branch / gate.branch is the branch the round built on, and the artifact sits in that round's directory: both answer 'which round was this'. No arm read branch for identity -- the branch check on the ledger side validates the naming convention, not that the name belongs to this run. Measured: 1292 artifacts stamp one, 1289 name their own run, 2 name a different round, 1 puts its retry suffix last (same round).",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_artifact_branch.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "strict-branch-equality",
+      "kind": "construction",
+      "title": "require the branch string to equal bench-dev-improved-<run>-agent1",
+      "claim": "The convention is fixed, so any deviation is a defect.",
+      "status": "rejected",
+      "reason": "143001-r2 records bench-dev-improved-143001-agent1-r2 and 102101 records 100430; the first is the same round with the retry counter moved to the end, so strict equality reds a well-formed record over suffix placement. It also cannot say what 'deviation' means without becoming a spelling rule rather than an identity rule."
+    },
+    {
+      "id": "require-branch",
+      "kind": "construction",
+      "title": "require every artifact to stamp a branch",
+      "claim": "A round that does not name its branch cannot be audited.",
+      "status": "rejected",
+      "reason": "25 artifacts predate the field; demanding presence reds records older than the key and rewrites published evidence to fit a parser."
+    },
+    {
+      "id": "ungrandfathered",
+      "kind": "construction",
+      "title": "judge the two drifting artifacts instead of exempting them",
+      "claim": "If the rule is real, its two findings should red.",
+      "status": "rejected",
+      "reason": "both are published artifacts whose rounds are closed; a reader that reds them makes the archive permanently red without pointing at anything a future round can fix, so they are named grandfathers with the reason recorded in the runbook instead."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

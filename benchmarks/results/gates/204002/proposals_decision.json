@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "204002",
+  "id": "lm-head-prefill-row-and-panel-exactness",
+  "note": "release-safety 记录：LM head prefill 选行与列面板数值口径实测"
+ },
+ "filed": [
+  "lm-head-prefill-row-and-panel-exactness",
+  "lm-head-prefill-row-and-panel-exactness-w2",
+  "lm-head-prefill-row-and-panel-exactness-w3",
+  "lm-head-prefill-row-and-panel-exactness-w4",
+  "lm-head-prefill-row-and-panel-exactness-w5",
+  "lm-head-prefill-row-and-panel-exactness-w6",
+  "lm-head-prefill-row-and-panel-exactness-w7",
+  "lm-head-prefill-row-and-panel-exactness-w8"
+ ],
+ "record": "benchmarks/results/gates/204002/proposals.json",
+ "refuted": [
+  "lm-head-prefill-row-and-panel-exactness-w2",
+  "lm-head-prefill-row-and-panel-exactness-w3",
+  "lm-head-prefill-row-and-panel-exactness-w4",
+  "lm-head-prefill-row-and-panel-exactness-w5",
+  "lm-head-prefill-row-and-panel-exactness-w6",
+  "lm-head-prefill-row-and-panel-exactness-w7",
+  "lm-head-prefill-row-and-panel-exactness-w8"
+ ]
+}

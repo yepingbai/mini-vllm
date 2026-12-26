@@ -1,0 +1,105 @@
+{
+ "cycle": "141035",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-141035-agent1",
+ "base_sha": "d2a2a6b",
+ "approved_proposal": "corr141035-g4-bool-asymmetry-registry-113: the G4 status column must read the type of the recorded verdict, not its truthiness -- isinstance(recorded, bool) and recorded == structural and metrics == 'measured'",
+ "decision": "rejected",
+ "timeout": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+ "one_variable": "none performance-related. The single landing is one evidence-integrity variable at scripts/gate_registry.py:113: _status() decided the published G4 verdict with a value comparison (`recorded is not None and recorded == structural`), and Python's `1 == True` let an integer G4_reproducibility be published as measured_clean (or 0 as measured_unstable) while the same file's violation reader at :184 refuses that exact value via `is True`. +1/-1 in scripts/gate_registry.py plus one case in tests/test_gate_registry.py; off the timed path; no benchmark input, threshold, golden file or measurement convention touched.",
+ "changed_files": [
+  "scripts/gate_registry.py",
+  "tests/test_gate_registry.py",
+  "benchmarks/results/gates/141035/no_gate.json",
+  "benchmarks/results/gates/141035/pytest.json",
+  "benchmarks/ledger/141035.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "scripts/gate_registry.py is the derived-registration builder for benchmarks/results/gate_registry.json; the engine, the server, benchmarks/bench_gate.py and scripts/run_gate.py never import it: `grep -rn 'gate_registry' --include=*.py mini_vllm/ benchmarks/ scripts/run_gate.py` returns nothing on the timing path.",
+  "the change is one predicate in a pure function over already-read ledger fields (_status(recorded, structural, metrics) -> str); it does no I/O, allocates nothing and runs only when the registry is rebuilt after a ledger append.",
+  "the checked-in artifact is byte-identical after the change: `python3 scripts/gate_registry.py --check` -> 'gate_registry: 242 entries, 23 void green squares, up to date', so the real archive's published table and its ledger digest do not move.",
+  "no benchmark input, golden file, threshold or measurement convention was touched: `git diff --stat d2a2a6b 4a462a5` = 2 files, 19 insertions, 1 deletion, all in scripts/ and tests/."
+ ],
+ "reason": "A correctness landing in the derived gate registry, so the 1.03 bar is not in play and no gate was burned. TL approved exactly one of the eight proposals: corr141035-g4-bool-asymmetry-registry-113, proven red->green in-repo and the cheapest remaining member of the reader/writer asymmetry family that the previous cycles closed one shape at a time (A16 duplicate keys, G2 `is not True`, G3 truthiness, A17 admission). The defect was the last live value-vs-type reader in the tree: _status() compared the recorded G4 verdict by value, so a ledger entry carrying integer 1 published as measured_clean and counted as a citable G4 green, even though the same module's violation reader (:184) and moves table refuse that value with `is True` -- the row and the summary disagreed about the same entry. The fix reads the type, so a non-boolean verdict falls through to 'contradiction' (the honest reading) while every genuine boolean verdict is unchanged: True/True/measured -> measured_clean, True/False/measured -> contradiction, False/False/measured -> measured_unstable, None/None/null -> not_assessed. A full sweep of `== True` / `bool(` over scripts/ found no stronger remaining verdict reader (the rest are CLI flag coercions, numeric-validity guards or list-emptiness checks), so this exhausts the class for now. Proven in-repo: the new case fails against the unpatched module (1 failed, 17 passed) and passes after (18 passed), and the real registry artifact is byte-identical, so the change is strictly a hardening with zero movement in the published table.",
+ "correctness_evidence": {
+  "bite": "In-repo: tests/test_gate_registry.py::test_integer_one_is_not_a_true_verdict asserts that _status(1, True, 'measured') is not 'measured_clean' and is 'contradiction', that _status(0, False, 'measured') is 'contradiction', and that the genuine booleans are untouched (True/True -> measured_clean, False/False -> measured_unstable, None/None/null -> not_assessed).",
+  "red_first": "With the test written and the source unpatched: `python3 -m pytest -q tests/test_gate_registry.py` -> 1 failed, 17 passed in 0.51s, failing exactly on the integer case. After restoring the one-line predicate: 18 passed in 0.50s. The two runs were produced by reverting and re-applying that single line on this tree, not by a copy.",
+  "positive_control": "The same case pins the accepted shapes in both directions, and `python3 scripts/gate_registry.py --check` still reports 242 entries / 23 void green squares / up to date, so the shipped benchmarks/results/gate_registry.json and GATE_REGISTRY.md are byte-identical after the change.",
+  "adjacent_regression": "scripts/gate_registry.py --check, tests/test_gate_registry.py (18), tests/test_record_ledger_atomic.py and tests/test_check_evidence_scan_scope.py together: 44 passed in 2.07s."
+ },
+ "rule7_note": "T0 14:10:35. All eight lane proposals were in by 14:13:3x; TL approved gate_registry.py:113 and the construction commit 5c8fcee was made at 14:13:36 = T+3:01, inside the T+6 box, after a focused suite (44 passed). It was cherry-picked to prerelease as 4a462a5 before any record work. Full suite green at 14:26:0x (1054 passed, 39.56s) on the landed tree, plus an untouched-base control run at d2a2a6b (1053 passed, 41.58s) to attribute two earlier single-test /proc/meminfo failures. No gate existed to start, so the T+7 gate-launch clause is moot.",
+ "proposals": [
+  {
+   "id": "corr141035-g4-bool-asymmetry-registry-113",
+   "lane": "correctness/tests",
+   "verdict": "ACCEPTED and landed",
+   "gist": "scripts/gate_registry.py:113 decided the published G4 verdict with `recorded is not None and recorded == structural`; because 1 == True, a ledger entry whose gates.G4_reproducibility is the integer 1 is published as measured_clean and 0 with structural False as measured_unstable, while the same file's violation reader at :184 refuses that exact value via `is True`. One-line fix to `isinstance(recorded, bool) and recorded == structural and metrics == \"measured\"` plus one test; red 1 failed/17 passed -> green 18 passed; the checked-in registry artifact stays byte-identical (242 entries, 23 void greens, `--check` up to date)."
+  },
+  {
+   "id": "mem141035-platform-memory-high",
+   "lane": "memory/allocator",
+   "verdict": "proven red->green, deferred",
+   "gist": "cgroup_memory_headroom_bytes() reads only memory.max, so a scope bounded by MemoryHigh with no MemoryMax reports 'no limit' and the KV sizer budgets against host MemAvailable; ceiling = limit if limit is not None else high, skip only when both are absent, case-E carve-out for an already-exceeded memory.high (throttle, not kill). 11 lines -> 28 (net +17) at mini_vllm/platform.py:180-190, sole consumer model_runner.py:246; 6 new cases in tests/test_platform_cgroup.py, 6 failed/13 passed -> 19 passed; no perf claim (ceiling 1.0214, and /sys/fs/cgroup is read-only here so every number stays formula arithmetic over tmpdir fixtures)."
+  },
+  {
+   "id": "samp141035-ctxbudget-400",
+   "lane": "tokenizer/sampling",
+   "verdict": "proven silent clamp, deferred",
+   "gist": "Path correction: the file is mini_vllm/server/api_server.py, the clamp is at mini_vllm/engine/scheduler.py:149 inside _finish_reason, which must stay the internal backstop. An explicitly requested max_tokens larger than the remaining context is silently shrunk, so the client gets 200 + finish_reason length instead of a refusal; a _check_context_budget helper after _build_sampling_params at both endpoints returns 400 and must fire only when the client was explicit (default_max_tokens keeps clamping). 5 cases, 2 red / 3 green before, 5/5 after."
+  },
+  {
+   "id": "lin141035-dtype-provenance",
+   "lane": "gemm-linear",
+   "verdict": "real detection gap, deferred",
+   "gist": "benchmarks/check_accuracy.py:106 hardcodes dtype=\"float32\" and never asserts the golden's recorded generation.dtype, while benchmarks/make_golden.py:164 writes it and nobody reads it; a bf16 golden shares model_sha256 and could pass the fp32 token-identical gate unnoticed. 3-hunk diff (GENERATION_DTYPE constant, fail-closed golden dtype check, payload records dtype) plus tests/test_check_accuracy_dtype.py with a bf16 negative control; can only reject, never accept."
+  },
+  {
+   "id": "attn141035-block-table-short-gather",
+   "lane": "attention/kv-cache",
+   "verdict": "genuine silent-short-prefix hazard, deferred (needs soak)",
+   "gist": "mini_vllm/layers/attention.py:172 drops negative block-table entries instead of proving the table covers `length`, so a truncated table makes _gather_cached return fewer K/V rows and [:length] cannot restore them; _cache_view returns None for the same layout, so the caller believes it took a legitimate fallback. 6-line invariant check raising RuntimeError, 3 new cases. Deferred because its oracle test at tests/test_attention_kv.py:51 encodes the defect and the precondition slice can legitimately exceed a preempted table, so it needs the e2e/mirror suites."
+  },
+  {
+   "id": "meth141035-per-pass-loadavg",
+   "lane": "methodology/statistics",
+   "verdict": "legal and cheap, deferred",
+   "gist": "Run-gate records loadavg only gate-wide after the window (:679-682), so no per-pass environment exists and every 'at loadavg N' budget statement is unfalsifiable; stamping os.getloadavg() onto each round row at :659-660 (try/except OSError mirroring :679-682) makes it checkable, and record_ledger passes rounds through wholesale so it reaches the ledger with no ledger edit. Two new cases, 2 failed -> 2 passed. Chosen over the RELEASE_STANDARD 4.2.1 block only because it has an executable red->green."
+  },
+  {
+   "id": "sched141035-round-window-provenance",
+   "lane": "scheduler/batching",
+   "verdict": "real provenance hole, deferred",
+   "gist": "The per-round window is a fixed tail slice raw[tag][case][-2*args.reps:] while BenchServer.run_case returns line[\"reps\"] unvalidated, so a short reply pulls the previous round's samples into this round's ratio (or reproduces the previous ratio) and rounds_incomplete cannot fire while the pooled metrics stay correct. Fix derives the window from sample-list length captured before the round and makes run_case refuse a wrong rep count; happy path byte-identical, pathological path fails closed. 5 cases."
+  },
+  {
+   "id": "prelease141035-push-branch-guard",
+   "lane": "release-engineering",
+   "verdict": "real, deferred (this cycle's own publish used the prerelease branch)",
+   "gist": "scripts/prelease_publish.py --commit --push runs `git push origin prerelease` without checking HEAD's branch; on this checkout every cycle branch descends from the prerelease tip, so a publish from bench-dev-improved-141035-agent1 would fast-forward origin/prerelease to a bench-branch commit under a 'publish artifacts' message. The line-437 warning is prose only. Guard must make --push refuse when branch != prerelease (4 cases, 2 red)."
+  }
+ ],
+ "deferred_findings": [
+  "mem141035: land the memory.high widening (mini_vllm/platform.py:180-190, net +17, 6 failed/13 passed -> 19 passed); say plainly that no cgroup measurement exists here because /sys/fs/cgroup is read-only.",
+  "samp141035: the silent max_tokens clamp is at mini_vllm/engine/scheduler.py:149 (the file is mini_vllm/server/api_server.py, _build_sampling_params is at 148-170); land the _check_context_budget 400 at both endpoints, firing only when the client was explicit.",
+  "sched141035: derive the per-round window from sample-list length and make BenchServer.run_case refuse a wrong rep count, so a short reply can never recycle the previous round's samples.",
+  "lin141035: bind benchmarks/check_accuracy.py:106 to the golden's recorded generation.dtype (fail closed) and add the bf16 negative control.",
+  "meth141035: per-pass loadavg at scripts/run_gate.py:659-660; then the RELEASE_STANDARD 4.2.1 block (+20/-9 at :167, 10.33% at z = 1.2629983, CV sd/mean 2.0165%).",
+  "attn141035: the block-table coverage invariant at mini_vllm/layers/attention.py:172 -- run the e2e/mirror suites first, and note that tests/test_attention_kv.py:51's oracle is _gather_cached itself.",
+  "prelease141035: scripts/prelease_publish.py must refuse --push when HEAD is not prerelease; today a publish from a cycle branch is a clean fast-forward onto origin/prerelease (this cycle's publish was run from prerelease).",
+  "NEW this cycle, and the reason two full-suite attempts were not green: tests/test_platform_cgroup.py asserts platform_mod.available_memory_bytes() == _mem_available(), i.e. it reads /proc/meminfo twice and demands bit equality; under full-suite load MemAvailable drifts by ~1 MB and the assertion fails (two different cases on two attempts). It passes 11/11 in isolation on both trees and the untouched base commit passes 1053/1053, so it is a pre-existing load-sensitive flake, and the hardened double-read fixtures the memory lane wrote are the right fix. Also: the dangling-symlink labels at check_evidence.py :482/:839/:1319/:1415/:1727, the timeout regex at :255, the envelope max upper bound, run_gate.py 0755 without a shebang, and the dashboard head_sha one commit stale."
+ ],
+ "main_touched": false,
+ "test_suite": {
+  "passed": 1054,
+  "failed": 0,
+  "errors": 0,
+  "artifact": "benchmarks/results/gates/141035/pytest.json",
+  "result": "1054 passed, 1 warning in 39.56s",
+  "note": "full suite on the patched prerelease tree: `python3 -m pytest -q` -> 1054 passed, 0 failed. That is the base commit's 1053 plus the one new registry case, which was run red first in-repo against the unpatched module (1 failed, 17 passed). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+ }
+}

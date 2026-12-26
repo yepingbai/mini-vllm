@@ -1,0 +1,17 @@
+{
+ "id": "022954-p3",
+ "lane": "linear/prefill/fusion",
+ "agent": "q3-linear-22954",
+ "hypothesis": "The best constructible linear arm is the M=512 panel epilogue already scoped in .orchestrator/tl/114011.json:25: 64.9 ms of the 74.4 ms needed, so at best 1.026 projected, and its measured cousin (gates/111014 r_prefill 1.0536) is only index 1.0176 once the cbrt is taken. The dual-storage variant (112001) pays r_pre 1.0454 but drags b1 to 0.9534.",
+ "single_variable": "none proposed this round; the best legal arm is already priced.",
+ "perf_index_max": 1.026,
+ "below_bar": true,
+ "ceiling_basis": "1.026 projected = cbrt(1.081) from 64.9 ms of prefill saved; measured cousin is 1.0536 case ratio = 1.0176 index, the exact cbrt trap this round keeps re-learning. The 1.092727 single-case requirement is 74.4 ms off prefill's 876.6 ms and no legal arm reaches it.",
+ "measurements": [
+  "M=512 panel epilogue 64.9 ms of 74.4 ms needed (.orchestrator/tl/114011.json:25)",
+  "measured cousin r_prefill 1.0536 -> index 1.0176",
+  "112001 dual-storage r_pre 1.0454, b1 0.9534"
+ ],
+ "risk": "b1 regression is structural for every prefill-side arm measured so far",
+ "transcribed": true
+}

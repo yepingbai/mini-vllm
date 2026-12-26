@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "031002-r2",
+  "id": "rmsnorm-bf16-dtype-promotion",
+  "note": "文档记录：RMSNorm dtype 与算子等价性，无 perf 变量"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

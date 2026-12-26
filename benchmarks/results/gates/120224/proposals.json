@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "中断（abort）是抢占之外的另一条 deallocate 路（scheduler.py:38-48、llm_engine.py:109-114），三条入口都精确回收：等待中从未准入的序列块表 0→0、空闲 24→24（scheduler.py:45 的 if seq.block_table 直接跳过）；解码中持 5 块的序列 cached=129/tokens=130，空闲 4→9 正好 +5、块表 5→0；分块预填一半的队首 cached=64/4 块，空闲 20→24 正好 +4，且中断它把堵在后面的那条放了出来（waiting 2→1，幸存者照常产出 8 token）。不扰动是可证的：等待中臂批量组成不变，4/4 条输出与对照臂逐 token 相同；解码中臂批量 4→3，幸存 3/3 仍逐 token 相同。abort_request 的作用域是 waiting/running 两个活队列，所以未知 id 是静默 no-op（六个统计字段一字不动）、对已完成序列调用不进入 scheduler.abort（空闲 24→24 且 finish_reason 保持 length，不被改写成 abort）、连调两次空闲仍 19 无二次释放。会计事实：abort 丢 KV 不丢 token——cached 130→0 但 num_tokens 仍 131，preemptions 全程 0（scheduler.py:50-58 无字段记录中断），只能靠 finish_reason==\"abort\" 或空闲块在序列未跑完时回升来发现。",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "approved",
+  "id": "abort-reclaim-accounting"
+ },
+ {
+  "agent": "w2",
+  "claim": "引擎严格两相、从不混批（scheduler.py:105-106 一旦接纳 prefill 就立即返回）：把一条满 2048 token 的 prefill 插进稳态 B=8 会让 8 条 decode 整整停一步，实测 31754-51329 ms，而收敛后的 decode 步是 196-296 ms，即 162-174 倍 ITL 尾部；预算 512 时是 4 个无 decode 的 tick 共 85909 ms。只能靠调度策略动，属关闭档",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane",
+  "id": "prefill-insertion-itl-k1"
+ },
+ {
+  "agent": "w3",
+  "claim": "Linear 在 8 线程 fp32 下已到带宽顶：每步唯一权重 2383937536 B，70.5 GB/s 流式上限下地板 33.81 ms；§7.204 的 55.71 ms = 42.79 GB/s = 上限 60.7%，lm_head 10.63 ms、28 层 43.68 ms；panel 策略已最优（合并单 GEMM 差 3.7 倍）。现实可得 ≤3 ms（≤5%），不建议再开 Linear 周期",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane",
+  "id": "linear-bandwidth-ceiling-k3"
+ },
+ {
+  "agent": "w4",
+  "claim": "同形状同契约只改 exec 时的 MALLOC_TRIM_THRESHOLD_：默认臂第 3 轮起稳在 4729.4/4729.5 MB，任何显式设置该变量的臂都稳在 4658.5 MB，平行位移 -71.0 MB = 71 倍 D_min；两次默认 A/A 只差 0.3-0.6 MB。有效变量是 init 时那次 mallopt 本身，环境不固定时 24 h 界从 0.08 松到 5.92 MB/h",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane",
+  "id": "allocator-trim-rss-channel-k4"
+ },
+ {
+  "agent": "w5",
+  "claim": "top_k/top_p 不设（temperature=1.0 核采样）时 sampler 每步 16.5 ms = 解码步 16.3%，top_p<1.0 的截断开销小一个量级；isfinite 守卫 0.688 ms。门禁口径是 temperature=0.0 贪心，这条路径不在被测路径上，优化它要改采样语义，属关闭档",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane",
+  "id": "sampler-topktopp-temp1-nucleus-k5"
+ },
+ {
+  "agent": "w6",
+  "claim": "perf_index 三案例几何均值在 74 次历史比较上做翻转普查：只有 3/72 次越过 1.03 阈值边界，其中恰好 1 次改变裁决（170725）。门禁结论对估计器已足够鲁棒，不需要动 run_gate.py 的三案例口径",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane",
+  "id": "estimator-flip-census-k6"
+ },
+ {
+  "agent": "w7",
+  "claim": "mini_vllm/utils/context.py 的模块级 _CONTEXT 单例跨引擎泄漏已被证死：同一进程先后两个引擎，lens=[7] slot=[6] 变成 lens=[10] slot=[9]，token 从 [63,38,100,39] 变成 [63,60,34,120]，12 次并发里 6 次在 attention.py:76/:296 分歧；但它解释不了 test_batched_requests_match_individual_runs，且修复要改 mini_vllm/，只写文档的轮次不允许",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane",
+  "id": "context-singleton-cross-engine-k7"
+ },
+ {
+  "agent": "w8",
+  "claim": "v011 快照的 286/286 项跨文件一致性全绿，且 candidate.b8_tok_s 字段在快照里不存在——把 B8 写成『本轮测得的候选值』在 v011 形状上没有落点。版本发布面无可改",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane",
+  "id": "release-version-snapshot-k8"
+ }
+]

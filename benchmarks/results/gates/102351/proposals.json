@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "逐层数值与形状契约的十条记录（只读探针，真实模块，CPU/fp32，不做模型前向）：（1）RMSNorm 对 fp64 的 max abs err 4.96e-7、rel 6.78e-8，公式是 x*rsqrt(mean(x²)+eps)*w（不减均值）；（2）eps 是绝对下限：c=0.001 的等变性差 2.28，rms=1e-8 的行被放大到 3.05e-5；（3）x=1e19/1e20 时 x² 溢出成 inf、rsqrt(inf)=0，整行输出 0 且全 finite（静默而非 NaN）；（4）add_rms_forward 的残差与 x+residual 逐位相等，归一化结果与 norm(和) 逐位相等，残差未被归一化；（5）norm 权重由 torch.ones 固定 fp32、copy_ 不改 dtype，所以 half/bf16 输入输出 fp32（残差仍是 half）；（6）SiluAndMul 是 silu(前半)*后半（反向差 6.92），奇数宽 [2,3] 静默广播成 [2,2] 不报错；（7）面板 bmm 在 rows=1/2/3/8 上与 F.linear 逐位相同（0.0）、列序是 8 个 128 列块拼接，不整除 8/非连续/带 bias/rows>8 都回退；（8）面板数由元素数 64M 决定：LM head 155.6M→4 面板 [4,1024,37984]，其余 8 面板，64M×1 细高权重也切 4；缓存按 data_ptr，同指针 1 项、重绑后 2 项；（9）词表头 prefill 只取 cu_seqlens[1:]-1 的行（[0,3,7]→行 2、6），空序列时 -1 静默借用 packed 最后一行；（10）embedding 加载 101/99 行都抛 ValueError 带实际行数，但 ColumnParallelLinear(64,127) 在 tp=1 下不报错。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "RMSNorm/SiluAndMul/decode 面板 GEMM/词表头的数值、dtype 与形状契约（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "layer-numerics-shape-contract-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

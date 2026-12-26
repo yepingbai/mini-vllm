@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "run_id": "145929",
+  "created_at": "2026-12-20T15:05:16+0800",
+  "branch": "bench-dev-improved-145929-agent1",
+  "proposal_id": "gate-warmup-unit-145929",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:gate-warmup-unit-145929",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+  "notes": "fiftieth reader arm binds the warm-up triple in each archived gate config: 74 configs, 65 declare all three, 9 (the same nine that predate min_perf_index) declare none, and 0 declare a proper subset; a burn-in without min_samples does not say what the median was taken over. Suite 1769 tests (+15; pre-publish 1768 green with the receiptless census case red until this row lands). Three sibling relations were measured and refused: a passing gate clearing its accuracy block (judged on four gates), the gate token_agreement equalling exact over total (all 72 blocks record 12 of 12, so the ratio is 1.0 everywhere), and a gate running no sentinel cases (clean, but sentinel cases make a gate stricter rather than broken).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/145929/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_unread_variable"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "2b3950e2dc33acdd7d186daae8053e242525e957",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_warmup_fields.py",
+    "benchmarks/results/gates/145929/proposals.json",
+    "benchmarks/results/gates/145929/proposals_decision.json",
+    "benchmarks/results/gates/145929/no_gate.json",
+    "benchmarks/results/gates/145929/pytest.json",
+    "benchmarks/ledger/145929.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/145929/pytest.json",
+    "command": "python -m pytest -q $(cat /tmp/scope145929.txt)",
+    "passed": 1769,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": {
+      "passed": 1754,
+      "failed": 0
+    }
+  },
+  "one_variable": "a fiftieth reader arm: a gate must declare burn_in, cooldown and min_samples as one warm-up contract. No timed file is read or written."
+}

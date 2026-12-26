@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "cycle": "205219",
+  "passed": 4778,
+  "failed": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "raw": "4778 passed, 1 xfailed, 1 warning in 1147.79s (0:19:07)",
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /data/home/lucasbai/dsh_output/205219/full_suite.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+  "head": "7f02af38adb6d2caaafeba6523b7d4dcb0fcaa6c",
+  "run_head": "7f02af38adb6d2caaafeba6523b7d4dcb0fcaa6c",
+  "note": "实测：`4778 passed, 1 xfailed, 1 warning in 1147.79s (0:19:07)`，`FULL_SUITE_EXIT=0`，只跑了一遍、没有红遍、没有重跑、没删或 skip 任何节点。跑在干净提交树上：B1 `7f02af38` 在 21:11:59 提交，起跑前 `git status --porcelain` 为空；`gates/205219/` 与 runbook 的 §7.356 都是这一遍跑完之后才写的，所以这一遍不会踩到「gates 目录已存在、账本行还没有」的真实档案不一致。不传 `--timeout`、不经管道（管道会把退出码变成 `tail` 的）、`env -u MINI_VLLM_PREFILL_THREADS` 让线程池走默认值。与上一轮（200748，4774 passed + 1 xfailed）相比 +4 条 = 本轮新增的 `tests/test_cycle_guard_recorded_lease.py` 的 4 个用例。",
+  "flake": {
+    "runs_this_cycle": 1,
+    "result": "green on the single run; no flaky node observed, no rerun needed"
+  },
+  "doc_reading_tests": null,
+  "doc_reading_tests_note": "这一栏沿用上一轮的写法留 null：没有 arm 读它、`scripts/` 里也没有写它的地方（上一轮 lane8 已把它记成 deferred debt）。本轮没有改 `docs/` 之外的文档契约，也没有动那 6 个文档读取测试文件，所以没有需要记录的专项计数。",
+  "created_at": "2026-12-12T21:32:00+08:00",
+  "published": {
+    "final_head": "7f02af38adb6d2caaafeba6523b7d4dcb0fcaa6c",
+    "final_tree": "df9a1c10c5b5f89de0bd1ca3b15e3c3d67c499a5",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-205219-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

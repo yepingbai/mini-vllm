@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "003007",
+  "id": "config-block-is-the-threshold-witness",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/003007/no_gate.json",
+ "base_sha": "4f40f441",
+ "branch": "bench-dev-improved-003007-agent1",
+ "cycle": "003007",
+ "decision": "rejected",
+ "filed": [
+  "config-block-is-the-threshold-witness",
+  "config-block-is-the-threshold-witness-w2",
+  "config-block-is-the-threshold-witness-w3",
+  "config-block-is-the-threshold-witness-w4",
+  "config-block-is-the-threshold-witness-w5",
+  "config-block-is-the-threshold-witness-w6",
+  "config-block-is-the-threshold-witness-w7",
+  "config-block-is-the-threshold-witness-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/003007/proposals.json",
+ "run_id": "003007"
+}

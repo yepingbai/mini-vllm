@@ -1,0 +1,18 @@
+{
+ "note": "The edited files are mini_vllm/engine/llm_engine.py, tests/test_generate_owns_only_its_own_batch.py and README.md. The guard is one `scheduler.is_finished()` read per `generate()` call -- two `len()` calls on deques plus the boolean fold, measured at 0.071 us with timeit (200000 iterations, including the lambda call overhead), i.e. below a bare `len()` at 0.062 us plus attribute lookup, and nothing per step and nothing per token. `run_gate`/`bench_gate` time `add_request`/`step` (bench_gate.py:150); their two `generate()` calls are the untimed warm/serve paths. No gated measurement was taken this round; B8 reuses the frozen v011 value.",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "mini_vllm/engine/llm_engine.py",
+  "tests/test_generate_owns_only_its_own_batch.py",
+  "README.md"
+ ],
+ "admission_cost_us": {
+  "idle_guard_timeit": 0.071,
+  "bare_deque_len": 0.062,
+  "probe": "inline timeit over `not (not waiting and not running)` with an empty waiting deque and 8 running entries (200000 iterations)"
+ },
+ "numeric_delta": "One idle precondition in `generate`, 3 new cases, README 5301 -> 5304, 9 projections still declared by publish rather than by hand."
+}

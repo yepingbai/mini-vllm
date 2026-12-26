@@ -1,0 +1,58 @@
+{
+  "run_id": "023325",
+  "branch": "bench-dev-improved-023325-agent1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:proposal-gate-value",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "approved": {
+    "id": "proposal-gate-value",
+    "landed": {
+      "commit": "f80dca92",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_gate_value.py",
+        "benchmarks/results/gates/023325/proposals.json",
+        "benchmarks/results/gates/023325/proposals_decision.json",
+        "benchmarks/results/gates/023325/no_gate.json",
+        "benchmarks/results/gates/023325/pytest.json",
+        "benchmarks/ledger/023325.json",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "v1",
+      "measured": {
+        "decisions": 138,
+        "both_lists": 3,
+        "why": "three rounds list the same lane id as approved and chose-later; the id was reused for a later variant, so the two lists are about different proposals"
+      }
+    },
+    {
+      "id": "v2",
+      "measured": {
+        "artifacts_flagging_untouched": 1267,
+        "with_proof_block": 10,
+        "why": "the proof block is a recent invention; the flag predates it, and demanding one now would red 1257 rounds whose flag was true when written"
+      }
+    },
+    {
+      "id": "v3",
+      "measured": {
+        "headings": 78,
+        "duplicates": 0,
+        "out_of_order": 0,
+        "why": "that is an ordering convention for future authors; it cannot catch a false statement in the page"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ],
+  "one_variable": "an eleventh reader arm: every value in a row's gates mapping must be a boolean or None, so no reader can be misled by a truthy string. No timed file is read or written."
+}

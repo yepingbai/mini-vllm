@@ -1,0 +1,38 @@
+{
+  "approved": {
+    "id": "182004-reason",
+    "kind": "release-safety",
+    "landed": {
+      "archive": "all 11 frozen reasons are row prefixes; v010 is the only cut bundle (600/634); 11 bundles skipped for the new keys; check_evidence RESULT: PASS",
+      "commit": "PENDING",
+      "files": [
+        "scripts/version_snapshot.py",
+        "scripts/check_evidence.py",
+        "tests/test_version_snapshot_reason.py"
+      ],
+      "predicate": "the frozen reason must be a prefix of the row's; where recorded, reason_chars and reason_truncated must agree with the row",
+      "tests_added": 11
+    },
+    "single_variable": "whether the frozen bundle records that it cut the reason it states (and how long the reason really was), or freezes a silent partial sentence",
+    "tl_approval": "approved as the cycle's single construction; the lane showed a live instance (v010 600/634) rather than a hypothetical, that the row keeps the whole string, and that the cap can be kept for display while the cut becomes a recorded fact.",
+    "why": "The bundle states why the release was cut. Every other copied field now names its source and is re-read by a checker; reason was the one that silently lost data at freeze time, and there is a concrete archived bundle that lost it. The fix is additive: no cap moves, no archived manifest is rewritten."
+  },
+  "base_sha": "ccaf86c",
+  "branch": "bench-dev-improved-182004-agent1",
+  "carried": {
+    "binding-belongs-in-check_evidence": "the approval sweep still reports through publish; its durable home is a check_evidence id with a legacy/modern split and a count contract over 404 rows.",
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+    "record-ledger-blank-proposal": "the writer still defaults --proposal-id to \"\"; the freeze refuses an accepted row with one.",
+    "unchecked-contract-halves": "manifest.contract dtype/device are recorded nowhere in the archive and remain writer constants (stated, not verified)."
+  },
+  "cycle": "182004",
+  "filed": [
+    "182004-reason"
+  ],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "182004",
+  "tl_signoff": "agent1 (TL)"
+}

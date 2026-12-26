@@ -1,0 +1,27 @@
+{
+  "run_id": "112445",
+  "scope_file": "/tmp/scope110539.txt",
+  "files": 115,
+  "command": "not run: no code or test file changed this cycle",
+  "baseline": {
+    "passed": 1621,
+    "failed": 0
+  },
+  "predicted": {
+    "passed": 1621,
+    "failed": 0
+  },
+  "passed": 1621,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "no code or test file changed this cycle, so no scope run was made; 1621 is the fully green post-publish count round 110539 left on base 97cf9655",
+  "published": {
+    "final_head": "b8485f6d4bdd9a12aabd84e4c569a90bada41941",
+    "final_tree": "c698bc73021b03ce31886642e70ddcc32e2fad05",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-112445-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

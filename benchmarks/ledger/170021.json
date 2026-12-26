@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "run_id": "170021",
+ "created_at": "2026-12-19T17:01:05+0800",
+ "branch": "bench-dev-improved-170021-agent1",
+ "proposal_id": "ledger-kind-binding",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:ledger-kind-binding",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling, zero tok/s. The row field that sorts the archive (kind: 1244 no_gate, 65 gate_comparison) has no reader binding it to the run's own artifact directory, so a label and a file could disagree silently; the round reads the two spellings and reds contradictions only.",
+ "notes": "Asked what kind is for: the answer is grouping, and grouping happens in the dashboard, where a mismatch cannot surface because the dashboard counts accepted rows and a kind-mismatch would sit on a rejected one. The evidence walk keys off gate_artifact plus whichever file exists, so the label and the directory were never compared by anyone. Read as a contradiction check rather than presence: the archive agrees 1244/1244 for no_gate (no gate.json) and 65/65 for gate_comparison (no no_gate.json), while 31 comparison runs kept no directory at all and 79 rows predate the field -- presence rules would red both. Explicit null kind (4 rows) is read as the second spelling of absence. Same close shape as the last six rounds: artifact complete before the full-suite run (7.553.1), no gate, construction af992206 at 17:00:58 inside the box.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/170021/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "170021",
+ "base_sha": "83c9c332",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_ledger_kind.py",
+  "benchmarks/ledger/170021.json",
+  "benchmarks/results/gates/170021/proposals.json",
+  "benchmarks/results/gates/170021/proposals_decision.json",
+  "benchmarks/results/gates/170021/no_gate.json",
+  "benchmarks/results/gates/170021/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/170021/pytest.json",
+  "command": "python -m pytest -q <42 files>",
+  "passed": 573,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 562
+ },
+ "one_variable": "a row's kind is bound to its own run's directory instead of unread: 1244 no_gate + 65 gate_comparison checked for contradictions only, 79 kindless rows and 31 directory-less comparison runs left alone"
+}

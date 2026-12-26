@@ -1,0 +1,52 @@
+{
+  "schema_version": 2,
+  "kind": "no_gate",
+  "run_id": "114011",
+  "created_at": "2026-11-30T11:45:55+0800",
+  "base_sha": "d3bcea2",
+  "note": "No gate run: no perf variable was approved (6/8 abstain, 2 non-gate deliverables). The one approved deliverable is the docs paragraph recording the third structural reason for the rejection streak (G2 exactness / admissibility wall), which changes no executable path and therefore cannot be measured by the gate.",
+  "lane_summary": {
+    "attention_kv": {
+      "verdict": "abstain",
+      "measured": "hoistable per-layer decode metadata = 16.04 us/layer on b1 (x28 = 0.449 ms = 0.705% of the 63.7 ms step) and 14.36 us/layer on b8 (x28 = 0.402 ms = 0.363%)",
+      "ceiling": "perf_index 1.0037; a 1.0457 b1 win would need 104 us/layer removed versus 16 available",
+      "falsified_prior": "the 'dead key_mask 16.57 us' item costs exactly 0 in the gate: all 8 decode_b8 prompts are 128 tokens, so all(length == max_len) is always True at attention.py:230 and lines 233-234 never execute; also the five quoted per-layer items are not co-resident (batch==1 vs batch>=2 branches)"
+    },
+    "sampling_engine_budget": {
+      "verdict": "abstain",
+      "closed_budget_b1_ms": {"linear_stream": 41.32, "attention": 3.09, "norms_rope_silu": 1.10, "sampling_detok_engine": 0.531, "eager_dispatch_residual": 17.66, "total": 63.70},
+      "closed_budget_b8_ms": {"linear": 72.11, "attention_sdpa": 4.19, "kv_gather_store": 8.0, "norms_rope": 2.5, "engine": 0.60, "eager_dispatch_residual": 23.5, "total": 110.9},
+      "reading": "the eager-dispatch residual is 27.7% of b1 and 21.2% of b8 and is the only remaining >=2.8 ms surface; 1.0457 on b1 needs 2.78 ms of it (15.8%) and on b8 4.85 ms (20.6%); every route in (op fusion, torch.compile) is either not bit-exact or off-contract on CPU (platform.py:62-83)",
+      "ceiling_if_lane_deleted_entirely": 1.0046
+    },
+    "gate_accuracy_semantics": {
+      "verdict": "propose (instrumentation only, not adopted)",
+      "finding": "the accuracy gate compares candidate tokens to a FROZEN golden set of 12 prompts x 16 greedy tokens generated at commit 882232a, exact-only: check_accuracy.py:156-161 requires exact == total and agreement == 1.0; run_gate.py:378-390 never forwards --allow-approx, so the 98%/10-of-12 band is unreachable by construction",
+      "consequence": "fp32 kernel/layout changes are admissible but at unquantified argmax-flip risk (the panel path itself postdates the golden freeze and still scores 12/12, so layout/kernel-selection perturbation is empirically tolerated); dtype reduction is inadmissible in both positions (switch off => gated numbers unchanged; switch on => accuracy_failed)",
+      "side_finding": "RELEASE_STANDARD.md:105 lists nan_or_inf as a gate metric but no code implements it"
+    },
+    "memory_allocator": {
+      "verdict": "abstain",
+      "measured": "decode streams the whole 2.3842 GB weight set exactly once per STEP (body 1.7616 GB + tied vocab 0.6223 GB), so no full-size repack/copy of weights can exist: a second full pass at b1 would need 2x2.384 GB in 68.5 ms = 69.6 GB/s against the 62.7 GB/s wall, and at the b8 head shape 3x0.6223 GB in 18.82 ms = 99 GB/s",
+      "correction": "this refutes the 110009 note that 'torch.bmm repacks the B operand on every call' as a full extra pass: the measured 33-35.6 GB/s at b8 is kernel inefficiency plus partial packing, not a whole extra read of the weight",
+      "budget_inside_timer": "prepare_decode/prepare_sample host tensors 0.06-0.15 ms; b8 advanced-indexing temporary 293 MB/step already at the 63.3 GB/s copy wall so allocation itself ~0; KV first-touch page faults on the block allocated at len%32==1 and on slots 8-15 never touched by warmup; b1 gather fallback 33-37 MB/step because prefix-cache block reuse makes the table non-contiguous",
+      "ceiling": "allocator-only ~1.006 (b1 <=0.8 ms, b8 <=0.15 ms, prefill <=8 ms); stacking on the already-measured THP result (074008, 1.0240) gives ~1.026, still under 1.03, and THP itself is already burned",
+      "risk_note": "page/layout changes have a demonstrated downside larger than the upside: 112001 added 1.762 GB resident and read b1 0.953 with a code-identical b1 path"
+    },
+    "docs": {
+      "verdict": "propose (approved)",
+      "change": "docs/SCHEDULED_CYCLE_PROMPT.md +16 lines: 'why the remaining levers are barred by the admissibility line', citing RELEASE_STANDARD 108/110-117, the fixed gate argv at line 19, run_gate.py:378-390 and check_accuracy.py:156-161"
+    }
+  },
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "passed": false,
+  "accuracy": {},
+  "failure_reasons": [
+    "no approved perf variable: 6/8 abstain plus 2 doc/instrumentation proposals; the admissible bit-exact ceiling measured on every lane is ~1.02 and the best single-case win translates to an index of at most 1.017",
+    "inadmissible by G2 exactness: bf16/low-precision levers cannot move the gated numbers (RELEASE_STANDARD 3.3 requires an explicit switch, the fixed gate command enables none, and run_gate.py never forwards --allow-approx)"
+  ],
+  "aa_calibration_reference": "benchmarks/results/gates/aa_calibration/summary.json (null envelope 0.9695-1.0290 from 4 identical-code runs)"
+}

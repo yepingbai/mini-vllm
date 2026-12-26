@@ -1,0 +1,109 @@
+{
+  "cycle": "152001",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-152001-agent1",
+  "base_sha": "af5d14f",
+  "approved_proposal": "r152001 (release lane): a refused `cycle_guard.py release` must exit non-zero instead of falling through to 0",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable in the cycle guard's CLI exit status: `release` was the only refusal in the tool that a $?-checking wrapper could not see. release_checked() correctly refuses both unprovable cases -- a run_id that is not the lock's owner (cycle_guard.py:151-163) and a lock dir with no owner.json (:146-149) -- and re-attaches the lock ('restored': true), but cmd_release only `emit`ed the payload and returned, so main() fell through to exit 0. cmd_start exits 1 for exactly this reason ('a shell that only checks $? must not see 0', :276-278) and cmd_heartbeat exits 1 on the same two refusals (:417, :425, :428). The refusal is not hypothetical: resolve_run_id mints `<id>-rN` whenever the base id is already archived (:343-364), so a re-used clock id makes 'the id you tried is not the id you own' the designed happy path while the prompt tells the PM to release with the id it was handed. The fix makes cmd_release return 1 for a non-released payload and main() exit with its handler's return code (`sys.exit(args.func(args) or 0)`); the refusal payload, the lock state, the ownership proof and the success / no-lock / break-glass paths are byte-identical. No engine, server, benchmark, gate, golden or measurement-convention source changed.",
+  "changed_files": [
+    "scripts/cycle_guard.py",
+    "tests/test_cycle_guard_release_exit.py",
+    "benchmarks/results/gates/152001/no_gate.json",
+    "benchmarks/results/gates/152001/pytest.json",
+    "benchmarks/ledger/152001.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commit 81fa430 (cherry-picked to prerelease as 667b14a) touches exactly two files: scripts/cycle_guard.py and the new tests/test_cycle_guard_release_exit.py.",
+    "cycle_guard.py is the orchestrator's lock tool; it is not imported by mini_vllm at all (`grep -rn cycle_guard mini_vllm/` is empty), and nothing in the decode loop, the engine, the sampler or the gate calls it. run_gate.py never invokes it.",
+    "`git diff af5d14f HEAD -- mini_vllm/ benchmarks/golden/` is empty: no engine source, no golden input, no threshold and no measurement convention was touched.",
+    "the only runtime cost is one integer return value in a CLI process that exits immediately; the benchmark server is a different process and never runs this code."
+  ],
+  "reason": "A release-tooling correctness landing, so the 1.03 bar is not in play and no gate was burned. The defect: `cycle_guard.py release` printed a refusal payload and exited 0, so a still-held lock looked like a successful release to any wrapper that checks $?. That is the only refusal in the CLI that does not fail closed -- start exits 1 on its base-ref refusal and heartbeat exits 1 on both ownership refusals -- and its cost is concrete: the lock survives for the full 30-minute TTL, every following `start` answers lock_busy, and the runbook's 'lock busy -> exit immediately, do not queue' rule turns one false success into three dead 10-minute cycles. Proven red first in-repo: tests/test_cycle_guard_release_exit.py gives 3 failed with the base script swapped in (main() returns normally, so pytest.raises(SystemExit) never fires) and 3 passed after it, including a positive control that the success, break-glass and no-lock paths still exit 0, plus the pre-existing tests/test_cycle_guard_release.py (which call cmd_release directly and ignore the return) staying green on both sides. perf_index is exactly 1.0 because nothing on the timed path changed.",
+  "correctness_evidence": {
+    "bite": "In-repo: tests/test_cycle_guard_release_exit.py drives the real main() through sys.argv against a real lock directory materialised in tmp_path, for both refusals (a lock owned by '152001-r2' while we pass '152001'; a lock dir with no owner.json). Pre-patch both are served as exit 0 with the lock still on disk; post-patch both exit 1, the payload still names run_id_mismatch / owner_unverifiable with restored=true, and the real owner's owner.json is asserted byte-identical after the refusal.",
+    "red_first": "`python3 -m pytest tests/test_cycle_guard_release_exit.py -q` with the base script swapped in (`git checkout af5d14f -- scripts/cycle_guard.py`): 3 failed in 0.10s (all three cases, because main() no longer raises SystemExit at all on the release path). Restoring the patched file: 3 passed in 0.04s. The orchestrator lock for this cycle was verified still held after the swap-back.",
+    "positive_control": "test_release_paths_that_really_release_still_exit_0 asserts the three paths that genuinely release -- own run_id, break-glass with no --run-id, and nothing held at all -- still exit 0 and remove the lock, so the fix cannot be satisfied by making release always fail.",
+    "adjacent_regression": "the pre-existing release suite tests/test_cycle_guard_release.py (8 cases, which call cmd_release directly and inspect the payload, never the exit status) is green both before and after, because the exit lives in main() rather than in the handler. Full suite: 1087 passed, 1 warning in 40.09s."
+  },
+  "rule7_note": "T0 15:20:01. The construction commit 81fa430 was made at 15:25:55 = T+5:54, inside the T+6 box, after the new file went 3 red then 3 green; it was cherry-picked to prerelease as 667b14a at 15:25:58, before any record work. Full suite green on the landed tree (1087 passed, 40.09s). No gate existed to start, so the T+7 gate-start target does not apply.",
+  "proposals": [
+    {
+      "id": "r152001",
+      "lane": "release",
+      "verdict": "ACCEPTED and landed",
+      "gist": "cmd_release emitted a refusal payload and fell through to exit 0, so a still-held lock looked released to any $?-checking wrapper; start and heartbeat already exit 1 on the same class of refusal. Fixed by returning 1 from the handler and exiting with main()'s return code.",
+      "red_count": 2
+    },
+    {
+      "id": "meth-152001-trend-canonical",
+      "lane": "methodology",
+      "verdict": "rejected (deferred; strong runner-up)",
+      "gist": "benchmarks/make_trend.py derives 'accepted' from the ledger row's claimed decision instead of the canonical accepted_cycle predicate, so PERF_TREND.md can publish a refused row as the latest accepted cycle and multiply it into its own chain (measured on synthetic rows: trend says 2/2 accepted and 1.066x while load_cycles says 1 accepted and 1.0324x). Byte-neutral on today's archive.",
+      "red_count": 2
+    },
+    {
+      "id": "l152001-loader-float8-quantised-weights",
+      "lane": "linear/loader",
+      "verdict": "rejected (deferred)",
+      "gist": "The non-float guard landed as 6746312 refuses an int8 code but passes every float, and a float8 tensor is a float, so a prequantised fp8 checkpoint loads at exit 0 with its scale tensors warn-skipped and the raw 8-bit codes cast straight into the fp32 parameter (measured: param == src.float()). One step in from last cycle's hole.",
+      "red_count": 2
+    },
+    {
+      "id": "c152001",
+      "lane": "correctness",
+      "verdict": "rejected (deferred)",
+      "gist": "LLMEngine.__init__ filters kwargs down to the Config field names, so a misspelled engine knob is silently discarded and the engine runs the default (measured: max_num_batched_token=999 / max_num_sqs=7 construct with defaults); the async path serves a default engine instead of failing.",
+      "red_count": 3
+    },
+    {
+      "id": "samp-152001-chat-template-error-is-not-a-transcript",
+      "lane": "sampling/server",
+      "verdict": "rejected (deferred)",
+      "gist": "_apply_chat_template wraps the whole render in a bare except and silently downgrades a template failure (e.g. roles that do not alternate) to the plain transcript, answering 200 with a prompt the model was never trained on and wrong prompt_tokens billing.",
+      "red_count": 1
+    },
+    {
+      "id": "k151114-chat-tools-silent-drop",
+      "lane": "sampling/server (late arrival from the previous cycle)",
+      "verdict": "rejected (deferred)",
+      "gist": "The chat schema accepts OpenAI function calling through extra='allow' and _apply_chat_template never passes tools, so a body that registered tools is answered 200 with the <tools> block provably absent from the prompt; role='tool' messages are still rendered as <tool_response>, so the two-phase loop yields tool responses with no tools defined.",
+      "red_count": 1
+    }
+  ],
+  "deferred_findings": [
+    "meth-152001: make benchmarks/make_trend.py consume the canonical load_cycles/accepted_cycle record instead of the raw decision string, so PERF_TREND.md cannot publish a refused row as accepted or multiply it into its own chain.",
+    "l152001: extend loader._require_float_kind to refuse sub-16-bit floats (float8_e4m3fn / e5m2), which are quantisation formats whose scale tensors are warn-skipped, so the raw codes are cast into the parameter.",
+    "c152001: replace LLMEngine's silent kwargs filter with a TypeError naming unknown config keys.",
+    "samp-152001: fail closed (400) when a tokenizer HAS a chat template but the render raises, keeping the transcript fallback only for template-less tokenizers.",
+    "k151114: refuse chat requests carrying a non-empty tools list instead of serving them with the definitions dropped.",
+    "t151114: make accepted_cycle() compare perf_index against the gate threshold instead of trusting G3_performance, so a sub-bar row cannot be accepted or multiply the cumulative chain.",
+    "r151114: hoist the append-only ledger_history refusal above the version_snapshot freeze, so a refused publish cannot leave a minted vNNN behind.",
+    "s151114: config.py:64-66 silently raises max_num_batched_tokens up to kvcache_block_size; NaN disables the cap and 5.5 reaches range().",
+    "c151114: sequence.py:92-119 drops seq_id/status/is_prefill across pickling.",
+    "a151114: model_runner.py:426-453 books a mirror-plan row for an empty block_table.",
+    "l151114: the loader sweep's split('.')[-2] raises IndexError on a dotless parameter name (unreachable in-repo).",
+    "samp: _check_context_budget accepts a 400 budget; per-choice role frame.",
+    "sched: _round_window and the exact repetition check.",
+    "lin: GENERATION_DTYPE should fail closed rather than default open.",
+    "attn: covered-window handling at attention.py:172.",
+    "mem: cpu_kv_budget_bytes does not charge the mirror copy; mirror env parsing.",
+    "corr: script shebangs; ChatMessage.text() returns a non-str for non-str parts.",
+    "meth: --sentinel-cases ordering (run_gate.py:695-697 validates after the burn-in and every sample); RELEASE_STANDARD.md:175 median wording."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1087,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/152001/pytest.json",
+    "result": "1087 passed, 1 warning in 40.09s",
+    "note": "full suite on the patched prerelease tree: `python3 -m pytest -q` -> 1087 passed, 0 failed. That is the base commit's 1084 plus the three new cases in tests/test_cycle_guard_release_exit.py."
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "run_id": "011737",
+  "cycle": "011737",
+  "branch": "bench-dev-improved-011737-agent1",
+  "base_sha": "04b220f09e67e4d7b43f637db3821a8c7a3aa1a1",
+  "filed": [
+    "011737-p1",
+    "011737-p2",
+    "011737-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "011737-p1",
+    "title": "判定的 branch 必须就是账本行的 branch",
+    "landed": {
+      "commit": "04b220f09e67e4d7b43f637db3821a8c7a3aa1a1",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_verdict_branch_is_the_rows.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "011737-p2",
+      "reason": "228 处破例是早期轮次把 tl_approval 写成人写的自由文本，属命名差异而非读数错误"
+    },
+    {
+      "id": "011737-p3",
+      "reason": "639 个早期判定根本没写 failure_reasons 字段，是历史形状缺口，须再造一个大集合"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:011737-p1",
+  "decided_at": "2026-12-23T01:18:23+08:00"
+}

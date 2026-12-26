@@ -1,0 +1,54 @@
+{
+ "cycle": "082432",
+ "dispatched": 8,
+ "submitted": 8,
+ "lanes": [
+  {
+   "lane": "d1samp",
+   "question": "verify reported greedy-sampler vocab-mask leak; reachability for Qwen3-0.6B",
+   "filed": true
+  },
+  {
+   "lane": "d2api",
+   "question": "verify reported ChatMessage.text() totality 500 and default_max_tokens=0 boot defect",
+   "filed": true
+  },
+  {
+   "lane": "d3perf",
+   "question": "last perf lever check from committed anchors",
+   "filed": false
+  },
+  {
+   "lane": "d4evid",
+   "question": "implementation-ready spec for the MEASURED_UNSTABLE pin-trap fix (design A)",
+   "filed": true
+  },
+  {
+   "lane": "d5gate",
+   "question": "analytical: which legal gate setting best raises P(pass|1.03); count CV-only rejections",
+   "filed": false
+  },
+  {
+   "lane": "d6kv",
+   "question": "engine-core invariants not covered by prior fuzzing (memo keys, gather after swap, mirror toggle)",
+   "filed": false
+  },
+  {
+   "lane": "d7docs",
+   "question": "draft runbook 7.529 defect register (docs-only deliverable)",
+   "filed": true
+  },
+  {
+   "lane": "d8red",
+   "question": "red-team the docs-only no-gate landing plan",
+   "filed": false
+  }
+ ],
+ "filed": [
+  "d1samp",
+  "d2api",
+  "d4evid",
+  "d7docs"
+ ],
+ "note": "8 dispatched, 8 submitted (all lanes returned a JSON proposal file under /tmp/<lane>/). Four filed: d1samp and d2api (reproduced source defects, carried as debt), d4evid (tooling supplement), d7docs (docs main). TL approved d7docs + d4evid."
+}

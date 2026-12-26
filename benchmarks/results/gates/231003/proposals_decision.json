@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "231003",
+  "id": "scheduler-stats-counters",
+  "note": "release-safety 记录：调度器统计的队列口径、四位舍入与抢占记账实测"
+ },
+ "filed": [
+  "scheduler-stats-counters",
+  "scheduler-stats-counters-w2",
+  "scheduler-stats-counters-w3",
+  "scheduler-stats-counters-w4",
+  "scheduler-stats-counters-w5",
+  "scheduler-stats-counters-w6",
+  "scheduler-stats-counters-w7",
+  "scheduler-stats-counters-w8"
+ ],
+ "record": "benchmarks/results/gates/231003/proposals.json",
+ "refuted": [
+  "scheduler-stats-counters-w2",
+  "scheduler-stats-counters-w3",
+  "scheduler-stats-counters-w4",
+  "scheduler-stats-counters-w5",
+  "scheduler-stats-counters-w6",
+  "scheduler-stats-counters-w7",
+  "scheduler-stats-counters-w8"
+ ]
+}

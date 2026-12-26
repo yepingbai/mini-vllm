@@ -1,0 +1,24 @@
+{
+  "run_id": "093438",
+  "tl": "agent1",
+  "approved": {
+    "id": "093438-reader-trend-cumulative",
+    "landed": {
+      "commit": "1df530c2",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_trend_cumulative_is_the_product_of_its_accepted_points.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "093438-lane2-perf",
+      "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+    },
+    {
+      "id": "093438-lane3-bench",
+      "why": "the harness change touches the measured path and is out of scope for a read-only round"
+    }
+  ]
+}

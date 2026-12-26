@@ -1,0 +1,110 @@
+{
+  "run_id": "232842",
+  "cycle": "232842",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-232842-agent1",
+  "base_sha": "aef7e5ace1d5d546eacd830c07f4473c4cd17fc3",
+  "decided_at": "2026-12-12T23:42:19+08:00",
+  "decided_clock": "23:42:19",
+  "decided_at_note": "`tl/decision.json` 里手写的 `decided_at` 与文件 mtime 同源（都是 23:42:19），本轮没有时钟转录误差：写入前取时、立刻写盘，两者相差不到 1 秒。",
+  "decision_precedes_b1": true,
+  "proposals_written_after_b1": false,
+  "proposals_written_after_b1_note": "proposal.json 的 mtime 最晚是 23:40:46，B1 `2d249f3d` 在 23:46:59 提交：8 份提案全部早于施工（最晚一份也早 6 分钟以上），所以这一项写 false。",
+  "decision_precedes_b1_note": "裁决文件落盘 2026-12-12T23:42:19+08:00（mtime），B1 提交 23:46:59，`tl/decision.json` 之后再没被改写过（本轮全程只写一次）。",
+  "proposals_written_after_decision": [],
+  "proposals_written_after_decision_note": "最新提案 23:40:46 < 裁决 23:42:19，所以这一项是空列表。",
+  "decision_conditions_quote_implementation": true,
+  "code_existed_at_decision_time": false,
+  "approved": {
+    "id": "lane2-232842-contract-write-presence",
+    "lane": "lane2",
+    "why": [
+      "The bundle's contract is the only manifest field the writer types in and nobody refuses: _contract() (scripts/version_snapshot.py:336-364) builds a 4-key dict, build_bundle drops it into the manifest literal at :633, and a partial contract can be frozen into an immutable vNNN that only A20 accuses afterwards -- on evidence that can never be repaired.",
+      "Putting the check in _freeze_preconditions (scripts/version_snapshot.py:534-586) makes it write-free by construction, because that rules object is called by snapshot()'s pre-pass at :759-764 (skipped on --dry-run) before the refresh loop at :766-776 and before build_bundle at :786, and by build_bundle itself at :596.",
+      "It is the write-side half of an arm the archive already enforces on the read side: A20 (scripts/check_evidence.py:2324-2430) reports 'contract does not state dtype' only after the fact.",
+      "Measured non-breaking: 11/11 frozen benchmarks/results/versions/v*/manifest.json and 11/11 accepted rows already state all four keys; _contract is total at HEAD (literals plus two guarded overrides), so the new clause refuses nothing historical, and this cycle's own publish exercises it for real."
+    ],
+    "single_variable": "One refusal clause in scripts/version_snapshot.py:_freeze_preconditions (plus the CONTRACT_KEYS tuple it reads), placed after the proposal_id refusal and before `return source`. _contract(), the manifest layout, the staging/rename write, the A20 read arm, prelease_publish.py and dry_run semantics are untouched.",
+    "expected_effect": "A hypothetical cycle whose contract would miss model/dtype/device/threads is refused before the first write of the run, with the existing BundleError surface: version_snapshot.main() prints 'version_snapshot: refusing to freeze vNNN: ...' + 'version_snapshot: refusing to write; nothing was changed' and exits 1, and prelease_publish step 1 aborts. The archive is never left half-frozen (no vNNN, no .tmp-*, frozen dashboards untouched).",
+    "assertion_sites_expected_to_flip": [
+      "tests/test_version_snapshot_contract_presence.py (new): partial-dict refusal, explicit-None refusal, non-dict refusal, proposal_id-before-contract ordering, archive-wide 4-key manifest sweep -- 5 tests, RED 5 failed at HEAD in a /tmp copy, GREEN 5 passed after the clause."
+    ]
+  },
+  "filed_clocks": {
+    "lane1": "23:32:38",
+    "lane2": "23:36:01",
+    "lane3": "23:36:34",
+    "lane4": "23:40:46",
+    "lane5": "23:37:35",
+    "lane6": "23:38:03",
+    "lane7": "23:36:14",
+    "lane8": "23:36:50"
+  },
+  "not_filed": [],
+  "late_filed": [],
+  "b1": "2d249f3d93f715af49cd059b1a70802f0e765545",
+  "b1_clock": "23:46:59",
+  "verdicts": [
+    {
+      "lane": "lane1",
+      "id": "lane1-232842-lock-busy-lease",
+      "verdict": "defer",
+      "reason": "Correct and cheap (RED 4 failed / 1 passed measured; the only existing lock_busy assertion is key-by-key at tests/test_cycle_guard_start_exit.py:125-129), but it is an operator-convenience field on a refusal message: nothing false is frozen and no invariant becomes enforceable. It also adds a third payload key-set to a refusal path whose semantics (holder-decided lease) are still undocumented at docs/CYCLE_RUNBOOK.md:59-65 -- landing the payload before the bullet that explains it would leave the same documentation debt it is meant to serve. Queue #1 again next round, paired with lane3."
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-232842-contract-write-presence",
+      "verdict": "approve",
+      "reason": "Earliest enforceable point for an invariant the archive states but nobody checks at write time: the bundle's contract is typed in by _contract and dropped unvalidated into an immutable manifest, so a partial contract can only be accused afterwards (A20) on evidence that can never be repaired. The refusal lands in _freeze_preconditions, the single rules object both write callers already use, so it is write-free (snapshot()'s pre-pass raises before the refresh loop and before any vNNN/.tmp-* exists -- the RED shows the refresh path otherwise overwriting an immutable v001/dashboard.html). Measured non-breaking: 11/11 frozen bundles and 11/11 accepted rows already state all four keys, and _contract is total at HEAD, so the clause refuses nothing historical. This cycle's own publish is the integration test."
+    },
+    {
+      "lane": "lane3",
+      "id": "lane3-232842-lock-ttl-bullet-anchors-and-recorded-lease",
+      "verdict": "defer",
+      "reason": "Good append (measured: 5 of 6 numeric anchors in the :59-65 bullet now point at unrelated code, and the bullet's 'only touch the lock dir' claim is itself wrong since heartbeat touches LOCK and OWNER). Deferred only because lane1's payload change is the natural predecessor: the corrected bullet should document the lease payload and the holder-decided TTL in one append rather than two. Also needs the §7.356.F.4 self-correction recorded (that mapping was wrong in 3 of 4 pairs while cycle_guard.py was unchanged)."
+    },
+    {
+      "lane": "lane4",
+      "id": "lane4-232842-kv-blocks-zero-sentinel-supersedes-registry",
+      "verdict": "defer",
+      "reason": "The executable registry is the right shape (RED 3 fail / 2 pass naming exactly 7 stale loci, GREEN 5 pass, and both mutation receipts land), and it honestly reports that the queued '724 citations' reproduces under no counting method. Deferred because 4 of the 5 code arms are pass-to-pass at HEAD by the author's own admission, so the landing's enforceable half is a text scan plus an append-only registry -- better done after the runbook has had this cycle's section appended, so the registry cites a stable tail."
+    },
+    {
+      "lane": "lane5",
+      "id": "lane5-232842-linear-anchor-symbol-binding",
+      "verdict": "defer",
+      "reason": "Strongest test design of the eight (symbol binding, not bounds: measured 7 failed at HEAD, 0 failed after the six-line fix, and mutation A proves a pure bounds assertion stays byte-identical while the anchors rot). Deferred because half its diff is prose edits in tests/ and docs/ that restate numbers the anchors already make computable -- and because the queued '9 sites / 1 sealed by ARTIFACT_ROOTS' did not reproduce (55 sites / 6 files, ARTIFACT_ROOTS covers neither linear.py nor docs/), so its census needs one more round of agreement before it becomes a permanent test."
+    },
+    {
+      "lane": "lane6",
+      "id": "lane6-232842-per-row-temperature-top-k-column-plumbing",
+      "verdict": "defer",
+      "reason": "Honest coverage-only proposal that corrects two of its own premises (mixed-row top_k columns do exist and an [-1,1] swap is already RED in two tests; the real gap is the column builder). Deferred because it is structurally unable to be this cycle's variable: measured 3/3 PASS at HEAD, so there is no defect to prove, and the gate path is temperature=0.0 (greedy short-circuit returns before the columns are read) -- a gate round would be bit-identical."
+    },
+    {
+      "lane": "lane7",
+      "id": "lane7-232842-record-stated-provenance",
+      "verdict": "defer",
+      "reason": "Closes the write side of the arm this series minted last cycle (A315), and the refusal-vs-record analysis is decisive (refusing would block the entire no_gate chain that produced the 3 accused rows, including the last cycle's own). Deferred by one round so it can land on top of lane2 rather than beside it: both are 'the writer must state what the reader will demand', and two write-side edits in one cycle would be two variables. Runner-up."
+    },
+    {
+      "lane": "lane8",
+      "id": "lane8-232842-fused-kv-scatter-attribution",
+      "verdict": "defer",
+      "reason": "The most valuable measurement of the round: the 28-layer KV scatter is 2.098 ms (store+mirror) not 5.33 ms -- that figure was a profiler window mixing a 512-row prefill store with 15 decode stores -- so the paged-store deletion that was going to buy r_b8=1.0581 actually yields perf_index 1.00698 against a 1.03 bar, and the carried free-store ceiling 1.0297 back-solves to 8.54 ms, 4.1x the measurement. Deferred because it proposes no edit (files: []) and its correct home is a measurement appendix after the arithmetic in this cycle's section, not a code change."
+    }
+  ],
+  "verdict_field_note": "`approved` 是**对象**（含 `id`），不是字符串：`scripts/prelease_publish.py:442` 的 `proposal_approval_mismatch()` 要求审批记录的 `approved` 能被当成决策记录读出 `id`，写成裸字符串会让发布检查报 `is not a decision record`（200748 踩过这个坑，205219 起固定写成对象）。",
+  "queue_carried": "收的是上一轮 §7.358.F 与 `/data/home/lucasbai/dsh_output/224001-r3/tl/decision.json` 的 `next_round_queue` 写下的顺序（lane1 / lane8 / lane3 / lane4 / lane3 / lane5 / lane6 / 写侧修复）。本轮把队列里的「写侧修复」提前（lane2 与 lane7 都是写侧，选了更早能拒绝的那一个），理由是写前拒绝比写后注解更难被绕过；被跳过的 lane1/lane7 仍在下一轮队列的最前面。",
+  "note_process": "8 份提案都是只读 worker 写的（禁改仓库、禁 git 变更、禁 pytest/bench），本轮 TL 在裁决前没有写过任何源码；裁决是单次写入，之后再没改。",
+  "census": {
+    "proposals_received": 8,
+    "valid_ids": 8,
+    "gate_required_true": 0,
+    "variables_proposed": 8,
+    "read_only_workers": 8,
+    "timed_path_intersections": 0,
+    "note": "8/8 proposals written before this decision and before any B1 edit; none touches benchmarks/bench_gate.py, mini_vllm/engine/llm_engine.py, mini_vllm/engine/async_engine.py, mini_vllm/layers/ or mini_vllm/models/, so this is a no_gate round by the runbook's own definition."
+  },
+  "notes": "本轮只批准 1 个变量：lane2-232842-contract-write-presence。8 份提案里 7 份 deferred，全部写明了理由与下一轮队列位置。"
+}

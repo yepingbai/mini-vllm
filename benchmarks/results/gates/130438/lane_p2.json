@@ -1,0 +1,90 @@
+{
+ "schema_version": 1,
+ "run_id": "130438",
+ "branch": "bench-dev-improved-130438-agent1",
+ "base_sha": "ef9ecf588870eaaf30c113c34abfb00eea146955",
+ "lane": 2,
+ "role": "attention-kv",
+ "perf_index_upper_bound": 1.05,
+ "title": "b8 decode attention is kernel/launch-bound, not DRAM-bound: 75% of the 8.9 ms survives with the whole KV in L3, and no admissible single variable reaches 8.62 ms/step",
+ "hypothesis": "The 8.9 ms decode attention is claimed KV-bandwidth-bound at ~33 GB/s over ~294 MB with ceiling ~1.02. Falsify by counting the bytes the code actually reads (mirror vs paged gather), A/B mirror-on/off/no-copy, and running the identical kernel from a fully L3-resident buffer.",
+ "evidence": {
+  "geometry": "28 layers, 16 q heads, 8 kv heads (G=2), head_dim 128, 229376 B/token across all layers K+V",
+  "bytes_per_b8_step_mirror_path": "8*L*224 KiB = 226-252 MiB (median 238 MiB at L=136), one pass, zero padding, zero copy; the 294 MB figure belongs to the block-padded paged view that does NOT execute on HEAD",
+  "engine_ab_low_load_3_medians_ms": {
+   "base_mirror_live": {
+    "step": 105.6,
+    "sdpa": 8.95,
+    "store": 2.73,
+    "attention_total": 11.68
+   },
+   "mirror_off_paged_gather": {
+    "sdpa": 18.12,
+    "attention_total": 20.11,
+    "delta_sdpa": 9.5
+   },
+   "noop_gather_static_slice": {
+    "sdpa": [
+     19.26,
+     27.67,
+     29.93
+    ]
+   },
+   "read_only_same_slices": {
+    "attention": [
+     8.86,
+     8.88,
+     8.99
+    ]
+   }
+  },
+  "kernel_floor_median_of_10_ms": {
+   "hot_L3_resident_sdpa": 6.64,
+   "cold_per_layer_sdpa": 11.15,
+   "mirror_stride_sdpa": 11.33,
+   "sliced_cold_read": 7.46,
+   "28_call_launch_floor": 1.79
+  },
+  "achieved_vs_achievable": {
+   ":shipped_effective": "233 MiB / 8.58 ms = 26.5 GB/s",
+   "same_pattern_sliced_read": "33-38 GB/s (69-87%)",
+   "best_contiguous_read": "52.2 GB/s (58%)",
+   "same_process_copy_rw": "42.0 GB/s"
+  },
+  "measured_fix_attempts_median_of_8_ms": {
+   "contiguous_kv_precopied": {
+    "arm": 7.82,
+    "base": 8.55,
+    "note": "net negative after its own 3.5 ms staged copy"
+   },
+   "head_major_layout": {
+    "arm": 10.38,
+    "base": 7.83
+   },
+   "two_pass_head_major_matmul": 26.56,
+   "two_pass_token_major": 70.36,
+   "folded_bmm_gqa": 74.02,
+   "per_head_python_loop": 115.97
+  },
+  "headroom": {
+   "attention_surface_ms": "11.4-11.8 of a 104 ms step",
+   "hard_floor_ms": "5.0-6.6",
+   "max_conceivable_saving_ms": "4.8-6.4 = 1.05x step",
+   "required": "8.62 ms would need 83 GB/s from 28 sequential layer calls, above the 52 GB/s measured read ceiling"
+  },
+  "token_identity": "identical 8x16 token matrix across 4 modes x 8 reps (hash 4670976732036266879)"
+ },
+ "why": "With the 300 MiB dense mirror live for the whole b8 case there is no gather at all; the step reads 226-252 MiB once. Effective 26.5 GB/s against 33-38 GB/s for a same-pattern pure read is only borderline bandwidth-bound, and the decisive control is the cache-resident one: the same 28-layer SDPA work with all KV in L3 still costs 6.64 ms, so 75% of the shipped 8.9 ms is the torch CPU flash-attention kernel at M=1 plus 28 sequential parallel regions, and only ~2.3 ms is DRAM. Every Python-side reformulation is worse (contiguous KV 7.82 vs 8.55 before paying its copy, head-major 10.38, two-pass 26.6-70.4, folded bmm 74.0, per-head loop 116.0). The largest win on this surface, the mirror itself (9.5 ms/step), is already shipped. Nothing reaches 8.62 ms; the surface should be closed.",
+ "files": [
+  "mini_vllm/layers/attention.py",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/utils/context.py"
+ ],
+ "change_scope": "none (read-only); the only surface worth touching in future is _naive_decode's mirror slice path and store_kvcache's ~112 tiny index_copy_ calls, both sub-threshold",
+ "expected_effect": "0 ms/step; structural ceiling of the whole attention surface 4.8-6.4 ms/step (1.05x)",
+ "accuracy_risk": "none, no change; mirror read is bit-identical to the paged gather, but any GQA-folding rewrite changes summation order and must be token-checked",
+ "risk": "none - probe only, no repo file modified, no gate executed",
+ "test_plan": "Reopen only with an idle host, 8 reps, the exact 8x16 token matrix and >= 8.62 ms/step median-of-8 versus the 103.7-110.8 ms baseline",
+ "rollback": "nothing to roll back",
+ "tl_decision": "REJECTED (no admissible proposal)"
+}

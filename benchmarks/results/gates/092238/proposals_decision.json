@@ -1,0 +1,22 @@
+{
+ "cycle": "092238",
+ "tl_approval": "APPROVED:q4parse",
+ "approved": {
+  "id": "q4parse",
+  "title": "pin_hint computes the position instead of always saying END: token-parser for the 32-member literal, insert-before wording with both neighbours named, append-at-END kept byte-identical for the unproved case, two tests",
+  "landed": {
+   "files": [
+    "scripts/record_ledger.py",
+    "tests/test_record_ledger_pin_hint.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "q3outdir",
+   "why": "reproduced and real, but not approved this round: one supplement per round, and the fix (warn on an --out-dir outside benchmarks/ledger, or refuse it) is a policy choice rather than a supplement"
+  }
+ ],
+ "note": "No gate spent; no timed-path file changed. 187 passed across the 17 affected test files."
+}

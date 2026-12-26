@@ -1,0 +1,28 @@
+{
+ "run_id": "183819",
+ "tl": "lead",
+ "approved": {
+  "id": "pytest-scope-files-183819",
+  "landed": {
+   "commit": "c28ad19992a44f7cd60403201ce63aa8ce30d38c",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_scope_files.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "pytest-json-requires-files-183819",
+   "why": "the field is new: 1382 of 1404 records predate it, so demanding one would red history for a convention it never had"
+  },
+  {
+   "id": "pytest-files-sortedness-183819",
+   "why": "17 of 22 lists are unsorted -- the writer writes the scope file's order, which counts nothing wrongly, and a sortedness arm would red the archive for a spelling"
+  },
+  {
+   "id": "pytest-scope-only-under-tests-183819",
+   "why": "all 2761 entries are under tests/, so the claim holds by uniformity; the directory is a convention, not a correctness property, and the approved arm already refuses a path the tree does not have"
+  }
+ ]
+}

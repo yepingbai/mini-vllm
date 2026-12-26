@@ -1,0 +1,27 @@
+{
+ "filed": [
+  "sched-181715-laneA-reopen-condition-refuted-forced-bind-priced-no-candidate",
+  "181715-laneB-kv-store-contiguous-source",
+  "c181715-body-panel-saturation-no-build",
+  "d181715-head-panel-major-consume-no-build",
+  "181715-laneE-greedy-static-shortcircuit",
+  "181715-lane-f-01-timed-window-harness-overhead-ceiling",
+  "g181715-none-eos-ban-window-kills-engine",
+  "evidence-181715-changed-files-diff-coverage"
+ ],
+ "required": 8,
+ "approved": "evidence-181715-changed-files-diff-coverage",
+ "approved_build": "evidence-181715-changed-files-diff-coverage",
+ "lane_verdicts": {
+  "sched-181715-laneA-reopen-condition-refuted-forced-bind-priced-no-candidate": "REJECTED_QUEUED",
+  "181715-laneB-kv-store-contiguous-source": "REJECTED_QUEUED",
+  "c181715-body-panel-saturation-no-build": "REJECTED_QUEUED",
+  "d181715-head-panel-major-consume-no-build": "REJECTED_QUEUED",
+  "181715-laneE-greedy-static-shortcircuit": "REJECTED_QUEUED",
+  "181715-lane-f-01-timed-window-harness-overhead-ceiling": "REJECTED_QUEUED",
+  "g181715-none-eos-ban-window-kills-engine": "REJECTED_QUEUED",
+  "evidence-181715-changed-files-diff-coverage": "APPROVED"
+ },
+ "proposal_dir": "/data/home/lucasbai/dsh_output/181715",
+ "note": "八份提案原文各自保留在 `dsh_output/181715/lane{A..H}/proposal.json`（八份全到，无缺号；lane C 18:24:11 最早、lane H 18:37:11 最后落盘），filed 列的是顶层 id；verdicts 按 id 记。七条被否的 lane 全部记了具体理由（见 `proposals_decision.json` 的 `rejection_reasons` 与各 lane 的 proposal.json）。"
+}

@@ -1,0 +1,15 @@
+{
+ "passed": 1294,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "1294 passed, 1 warning in 45.91s",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_detokenizer_stop_string_straddle_floor.py::test_stop_string_straddling_the_min_tokens_floor_is_honoured",
+  "tests/test_detokenizer_stop_string_straddle_floor.py::test_stop_string_entirely_inside_the_floor_stays_suppressed",
+  "tests/test_detokenizer_stop_string_straddle_floor.py::test_single_character_stop_keeps_the_pinned_floor_semantics"
+ ],
+ "note": "1291 on the published prerelease at v010; the candidate adds the 3 tests above, so the total is 1294. Run after this cycle's artifact and ledger row were in place."
+}

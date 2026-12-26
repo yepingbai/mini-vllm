@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "模块级 Context（utils/context.py）生命周期契约的八条记录（只读探针：只调 set/get/reset_context、构造张量、起两个线程，不开引擎、不跑模型、不碰 CUDA）：（1）set_context 是 global 重绑定（换对象不是改对象），reset_context 同样；保存旧引用的读者拿到旧快照，attention.py:387 与 embed_head.py:65 每次 forward 取一次，所以 forward 期间不会被中途发布打断；（2）张量字段只存引用：slot.fill_(99) 穿透到 context、is 比较为真；今日安全只因 prepare_prefill/prepare_decode 每步 _to_device 新建张量；CUDA graph 路径下 context 与 graph_vars 共享内存（本机不可达）；（3）零校验：is_prefill='yes' 存成字符串、max_seqlen_q=-7/max_seqlen_k=10**6 原样、slot_mapping 传 float64 接受、cu_seqlens_q='not a tensor' 接受，报错点离写入点很远；（4）位置参数第 7 位是 context_lens 不是 block_tables：set_context(False,None,None,0,0,slot,block_tables) 把 block_tables 静默存进 context_lens，不报错；prefill 调用处正是位置传参（第 7 位显式 None），decode 用关键字；（5）reset_context() 不在 finally 里（model_runner.py:767 是顺序语句）：set_context 后抛异常，全局仍是失败那一步的布局（slot=[7]/lens=[3]）；（6）decode_memo 的 step-scoped 只在 set_context 真被调用时成立：模块级单例上的 memo 会一直留着，set_context/reset 才清成 None；set_context 不接受 decode_memo 参数；（7）进程内只有一个 Context，两个引擎最后一写者赢（A 发布 [10]、B 发布 [20] 后全局是 [20]），引擎 docstring 明确单线程，但 context.py 模块 docstring 没写每进程一个引擎；（8）两线程各发自己 slot_mapping 再 barrier 互读 400 轮：800 次读取里 400 次读到对方的值，没有锁也没有版本号（barrier 强制交错，证明无同步而非真实频率）。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "模块级 Context 的发布/重置/别名/跨线程契约（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "context-singleton-lifecycle-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

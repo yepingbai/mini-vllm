@@ -1,0 +1,42 @@
+{
+  "run_id": "221625",
+  "round": "a failed accuracy verdict could report a full sweep",
+  "proposals": [
+    {
+      "id": "accuracy-failure-not-a-sweep",
+      "kind": "construction",
+      "title": "a failed accuracy verdict may not report a full sweep",
+      "claim": "the pass-side arm holds a declared pass to exact == total; the other direction was never read, so passed:false beside exact:12, total:12 reports a sweep and a failure at once. Measured: 56 artifacts and 130 ledger rows state a boolean verdict beside both counts, and every one agrees.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_accuracy_verdict.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "branch-names-its-round",
+      "kind": "construction",
+      "title": "require every stated branch to name the round it ran in",
+      "claim": "A record should say which run's branch it came from.",
+      "status": "rejected",
+      "reason": "measured 2152 artifacts state a branch and 8 do not name their own run (023003, 102101, 143001-r2, 113627 'prerelease'); grandfathering eight real exceptions would be a lie."
+    },
+    {
+      "id": "scope-files-match-command",
+      "kind": "construction",
+      "title": "hold pytest.json scope_files to the count in its command",
+      "claim": "The stated scope and the recorded command should name the same size.",
+      "status": "rejected",
+      "reason": "measured only 16 artifacts state both scope_files and a '<N files>' command, and all agree; too small a population to spend a round on while the suite grows by one file a cycle."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

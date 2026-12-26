@@ -1,0 +1,52 @@
+{
+ "id": "102835-y7",
+ "lane": "lane7-correctness-tests",
+ "verdict": "PROPOSED",
+ "hypothesis": "`Scheduler.add` (mini_vllm/engine/scheduler.py:47-48) is the last insertion point into `waiting` that does not check whether the scheduler already owns the sequence, while every other re-queue path detaches first: `_requeue_unaccounted` (mini_vllm/engine/scheduler.py:201-207), `preempt` (mini_vllm/engine/scheduler.py:223-226, whose comment at :216-222 names the exact double-scheduling harm) and `abort` (mini_vllm/engine/scheduler.py:52-56). Re-adding a RUNNING Sequence therefore puts the same object in both queues and makes it schedulable twice: the next schedule() re-admits it from `waiting` and appends it to `running` again (running.count(seq)==2, num_scheduled_tokens=1), and the next decode pass pops the same object twice, so one step appends two tokens while `postprocess` zeroes `num_scheduled_tokens` on the first zip entry (mini_vllm/engine/scheduler.py:252-253) and `num_cached_tokens` falls permanently behind `num_tokens`. This is unpinned: no test in tests/ adds the same Sequence twice.",
+ "single_variable": "Add an ownership check to `Scheduler.add` only (mini_vllm/engine/scheduler.py:47-48): if `seq in self.waiting or seq in self.running`, raise RuntimeError before `waiting.append(seq)`. Nothing else changes: schedule(), _schedule_decode(), postprocess(), abort(), preempt(), _requeue_unaccounted(), BlockManager and LLMEngine are untouched. The new test file pins the invariant (a sequence is owned by at most one queue, once) whether the duplicate is refused or silently ignored.",
+ "files": [
+  "mini_vllm/engine/scheduler.py:47-48 (the single unguarded insertion point)",
+  "mini_vllm/engine/scheduler.py:201-207 (_requeue_unaccounted detaches before re-queueing)",
+  "mini_vllm/engine/scheduler.py:223-226 + :216-222 (preempt detaches; comment documents the double-scheduling harm)",
+  "mini_vllm/engine/scheduler.py:52-56 (abort removes from both queues)",
+  "mini_vllm/engine/scheduler.py:152-164 (decode pops the same object twice once it is duplicated)",
+  "mini_vllm/engine/scheduler.py:252-253 (postprocess zeroes num_scheduled_tokens on the first zip entry, so the second copy adds 0 to num_cached_tokens)",
+  "mini_vllm/engine/llm_engine.py:126-127 (only production caller: a freshly constructed Sequence)",
+  "tests/test_scheduler_add_admission.py (new file, 1 test; candidate run in place from /data/home/lucasbai/dsh_output/l7-102835/test_scheduler_add_admission.py)"
+ ],
+ "expected_effect": "Correctness only, zero timed-path change. The guard is two O(max_num_seqs) deque membership scans on an admission path that runs once per request; the only production caller (mini_vllm/engine/llm_engine.py:127) always passes a Sequence created two lines earlier at :126, so the guard is false on every real request. postprocess/decode/prefill code is untouched, so engine throughput, TTFT and accuracy cannot move.",
+ "risk": "Low. (1) No production path re-adds a Sequence: grep over mini_vllm/ finds exactly one `.add(` call on the scheduler, mini_vllm/engine/llm_engine.py:127, on a fresh Sequence. (2) `Sequence` defines no `__eq__`, so deque membership is identity and two requests with the same prompt are unaffected. (3) Cost is two O(n) scans with n <= max_num_seqs per admitted request; the timed decode loop never calls add. (4) A re-add of a FINISHED Sequence is a sibling defect left out of scope on purpose (it needs a status check, a second variable); the guard proposed here does not change it. (5) A caller that reuses a Sequence object now gets a RuntimeError instead of silent corruption; that is the intended refusal.",
+ "test_plan": "RED on HEAD 833919d1, run from /data/home/lucasbai/code/mini-vllm: `python -m pytest /data/home/lucasbai/dsh_output/l7-102835/test_scheduler_add_admission.py -q` -> `1 failed in 5.06s`, failure at `/data/home/lucasbai/dsh_output/l7-102835/test_scheduler_add_admission.py:71: AssertionError` with `assert [<mini_vllm.engine.sequence.Sequence object at 0x...>] == []` (the re-added RUNNING sequence is sitting in scheduler.waiting; Left contains one more item). GREEN under the proposed guard, verified without touching the repo by monkeypatching Scheduler.add in /data/home/lucasbai/dsh_output/l7-102835/verify_green.py: `GREEN: candidate test passes with the proposed add() guard`. Guard is a no-op for the existing suite (plugin /data/home/lucasbai/dsh_output/l7-102835/guard_plugin.py): 39 passed in 1.28s for tests/test_scheduler.py + test_scheduler_preempt_detach.py + test_scheduler_unaccounted_step.py + test_scheduler_tail_preempt.py + test_llm_engine_admission.py, and 40 passed in 3.31s for tests/test_engine_e2e.py + test_async_engine.py (baseline without the plugin: 40 passed in 2.87s). After landing, add only tests/test_scheduler_add_admission.py and the scheduler.py guard.",
+ "ceiling_estimate": {
+  "perf_index": 1.0,
+  "reasoning": "The change is two deque membership scans on the admission path (once per request, before any timed step) and no change to schedule/decode/prefill/postprocess. The gate measures engine decode B=1/B=8 and prefill_512 TTFT, where add() is not on the per-step path, so the honest ceiling is 1.00 with zero measurable throughput/TTFT effect; this lane buys correctness, not speed."
+ },
+ "measurements": {
+  "head": "833919d1",
+  "repro_config": "SimpleNamespace(max_num_seqs=4, max_num_batched_tokens=16, max_model_len=128, eos=1, kvcache_block_size=4, num_kvcache_blocks=32, enable_prefix_caching=False), 5-token prompt, SamplingParams(ignore_eos=True, max_tokens=8), CPU float32, no model loaded",
+  "head_baseline_after_prefill": "running=1 waiting=0 num_tokens=6 num_cached_tokens=5 completion=[7]",
+  "head_after_re_add": "waiting head is the same object (True), running.count(seq)=1",
+  "head_after_schedule": "is_prefill=True num_scheduled_tokens=1 running.count(seq)=2",
+  "head_after_next_decode_schedule": "len(scheduled)=2, scheduled[0] is scheduled[1] (True), is_prefill=False",
+  "head_one_decode_step": "completion [7, 8] -> [7, 8, 9, 9] (2 tokens appended by one step); num_tokens 7 -> 9; num_cached_tokens 6 -> 7, i.e. num_cached_tokens is 2 behind num_tokens instead of the normal 1 (the first zip entry zeroes num_scheduled_tokens so the second copy adds 0)",
+  "red_run": "python -m pytest /data/home/lucasbai/dsh_output/l7-102835/test_scheduler_add_admission.py -q -> 1 failed in 5.06s, AssertionError at test file line 71",
+  "green_with_proposed_guard": "same test passes when Scheduler.add is monkeypatched with the 3-line guard (verify_green.py): GREEN message printed",
+  "regression_risk_run": "39 passed in 1.28s (scheduler suite + admission), guard plugin; 40 passed in 3.31s (engine_e2e + async_engine), guard plugin vs 40 passed in 2.87s baseline",
+  "prior_adjacent_pin": "tests/test_scheduler_preempt_detach.py:69 pins running.count(seq)==0 after preempt; that fix landed in 49a6abe7, add() is the same class of hole and remains unpinned (no test adds a Sequence twice: grep -rn 'scheduler.add' tests/ shows only fresh-sequence setup calls)"
+ },
+ "evidence": [
+  "mini_vllm/engine/scheduler.py:47-48: `def add(self, seq): self.waiting.append(seq)` -- no membership or status check.",
+  "mini_vllm/engine/scheduler.py:201-207: `_requeue_unaccounted` removes from running, sets WAITING/is_prefill, zeroes num_scheduled_tokens and deallocates before appendleft.",
+  "mini_vllm/engine/scheduler.py:216-222: preempt's comment states a sequence left in running/waiting 'would otherwise be schedulable twice ... one decode step would then run the same sequence twice, writing a token and a KV row that postprocess never accounts'; the guard is at :223-226.",
+  "mini_vllm/engine/scheduler.py:52-56: abort loops over (waiting, running) and removes the sequence before finishing it.",
+  "mini_vllm/engine/llm_engine.py:126-127: `seq = Sequence(prompt, params); self.scheduler.add(seq)` -- the only scheduler.add caller in mini_vllm/, always a fresh Sequence.",
+  "Measured probe on HEAD 833919d1 (python - <<'PY' ... Scheduler with block_size=4/32 blocks): after re-add the waiting head is the same object, after one schedule running.count(seq)=2 and is_prefill=True with num_scheduled_tokens=1, the next decode schedules the object twice and one postprocess appends 2 tokens ([7,8] -> [7,8,9,9]) while num_cached_tokens gains 1.",
+  "Red command from the repo root: `python -m pytest /data/home/lucasbai/dsh_output/l7-102835/test_scheduler_add_admission.py -q` -> `1 failed in 5.06s`; failure body: `assert [<mini_vllm.engine.sequence.Sequence object at 0x7f0f871424d0>] == []` at test_scheduler_add_admission.py:71.",
+  "Green check with the exact proposed guard installed by monkeypatch (/data/home/lucasbai/dsh_output/l7-102835/verify_green.py): `GREEN: candidate test passes with the proposed add() guard`.",
+  "Guard risk run with /data/home/lucasbai/dsh_output/l7-102835/guard_plugin.py: 39 passed in 1.28s (tests/test_scheduler.py, test_scheduler_preempt_detach.py, test_scheduler_unaccounted_step.py, test_scheduler_tail_preempt.py, test_llm_engine_admission.py); 40 passed in 3.31s (tests/test_engine_e2e.py, test_async_engine.py) vs 40 passed in 2.87s without it.",
+  "grep -rn '\\.add(' mini_vllm/ tests/ shows no test that adds the same Sequence twice to a Scheduler; the behaviour is unpinned on HEAD."
+ ],
+ "patch_sketch": "--- a/mini_vllm/engine/scheduler.py\n+++ b/mini_vllm/engine/scheduler.py\n@@\n     def add(self, seq: Sequence) -> None:\n+        if seq in self.waiting or seq in self.running:\n+            raise RuntimeError(\n+                f\"sequence {seq.seq_id} is already scheduled\"\n+            )\n         self.waiting.append(seq)\n\n--- /dev/null\n+++ b/tests/test_scheduler_add_admission.py\n+(the 1 test from /data/home/lucasbai/dsh_output/l7-102835/test_scheduler_add_admission.py)",
+ "red_first": true,
+ "transcribed": false
+}

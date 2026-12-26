@@ -1,0 +1,141 @@
+{
+ "cycle": "072010",
+ "question": "which instrument change lets a 1.01-1.02 effect be certified without buying false passes?",
+ "noise_models": {
+  "shipped_median_pp_per_round": 2.59,
+  "paired_geomean_pp_per_round": 1.9,
+  "sources": [
+   "benchmarks/results/gates/065005/gate_resolution.json",
+   "115006 estimator_comparison (pooled-median 2.6pp vs paired 1.9pp)"
+  ]
+ },
+ "measured_levers_pp": {
+  "b1_best": 1.0277,
+  "b8_best": 1.0278,
+  "prefill_best": 1.028,
+  "typical_single_variable": 1.003
+ },
+ "options": [
+  {
+   "option": "A_status_quo",
+   "estimator": "shipped_median",
+   "bar": 1.03,
+   "rounds": 4,
+   "p_false_pass_null": 0.0184,
+   "p_pass_true1028": 0.4453,
+   "p_pass_true1020": 0.2445,
+   "p_pass_true1014": 0.1342,
+   "mde_80pct_power": 1.0422,
+   "gate_minutes_est": 6.1
+  },
+  {
+   "option": "B_paired_4",
+   "estimator": "paired_geomean",
+   "bar": 1.03,
+   "rounds": 4,
+   "p_false_pass_null": 0.0007,
+   "p_pass_true1028": 0.4179,
+   "p_pass_true1020": 0.1529,
+   "p_pass_true1014": 0.0497,
+   "mde_80pct_power": 1.0382,
+   "gate_minutes_est": 6.1
+  },
+  {
+   "option": "C_paired_8",
+   "estimator": "paired_geomean",
+   "bar": 1.03,
+   "rounds": 8,
+   "p_false_pass_null": 0.0,
+   "p_pass_true1028": 0.3864,
+   "p_pass_true1020": 0.0721,
+   "p_pass_true1014": 0.0098,
+   "mde_80pct_power": 1.0358,
+   "gate_minutes_est": 10.7
+  },
+  {
+   "option": "D_bar102_median_4",
+   "estimator": "shipped_median",
+   "bar": 1.02,
+   "rounds": 4,
+   "p_false_pass_null": 0.0808,
+   "p_pass_true1028": 0.7118,
+   "p_pass_true1020": 0.5011,
+   "p_pass_true1014": 0.3389,
+   "mde_80pct_power": 1.0322,
+   "gate_minutes_est": 6.1
+  },
+  {
+   "option": "E_bar102_median_8",
+   "estimator": "shipped_median",
+   "bar": 1.02,
+   "rounds": 8,
+   "p_false_pass_null": 0.0317,
+   "p_pass_true1028": 0.7685,
+   "p_pass_true1020": 0.4982,
+   "p_pass_true1014": 0.289,
+   "mde_80pct_power": 1.0292,
+   "gate_minutes_est": 10.7
+  },
+  {
+   "option": "F_median_12",
+   "estimator": "shipped_median",
+   "bar": 1.03,
+   "rounds": 12,
+   "p_false_pass_null": 0.0004,
+   "p_pass_true1028": 0.4159,
+   "p_pass_true1020": 0.1348,
+   "p_pass_true1014": 0.0394,
+   "mde_80pct_power": 1.0377,
+   "gate_minutes_est": 15.3
+  },
+  {
+   "option": "G_bar105_median_4",
+   "estimator": "shipped_median",
+   "bar": 1.05,
+   "rounds": 4,
+   "p_false_pass_null": 0.0004,
+   "p_pass_true1028": 0.0679,
+   "p_pass_true1020": 0.0207,
+   "p_pass_true1014": 0.0066,
+   "mde_80pct_power": 1.0625,
+   "gate_minutes_est": 6.1
+  },
+  {
+   "option": "H_bar102_median_16",
+   "estimator": "shipped_median",
+   "bar": 1.02,
+   "rounds": 16,
+   "p_false_pass_null": 0.0054,
+   "p_pass_true1028": 0.8424,
+   "p_pass_true1020": 0.5014,
+   "p_pass_true1014": 0.2252,
+   "mde_80pct_power": 1.0267,
+   "gate_minutes_est": 19.9
+  },
+  {
+   "option": "I_bar102_median_32",
+   "estimator": "shipped_median",
+   "bar": 1.02,
+   "rounds": 32,
+   "p_false_pass_null": 0.0002,
+   "p_pass_true1028": 0.9176,
+   "p_pass_true1020": 0.503,
+   "p_pass_true1014": 0.1472,
+   "mde_80pct_power": 1.0248,
+   "gate_minutes_est": 38.3
+  },
+  {
+   "option": "J_paired_16",
+   "estimator": "paired_geomean",
+   "bar": 1.03,
+   "rounds": 16,
+   "p_false_pass_null": 0.0,
+   "p_pass_true1028": 0.3398,
+   "p_pass_true1020": 0.0201,
+   "p_pass_true1014": 0.0006,
+   "mde_80pct_power": 1.0341,
+   "gate_minutes_est": 19.9
+  }
+ ],
+ "reading": "MDE ~= bar + 0.84 * sd_of_estimator, so lowering the bar alone does not certify a smaller effect: at 4 rounds every bar-1.02 option still needs ~1.03. Certifying what this box actually produces (1.003-1.028) is a *sampling* purchase (rounds) plus, if affordable, the lower-variance estimator; the bar only sets where the line is drawn, not how sharp it is."
+}

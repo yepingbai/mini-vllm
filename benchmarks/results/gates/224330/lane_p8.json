@@ -1,0 +1,38 @@
+{
+ "id": "224330-c8",
+ "lane": "Ledger / tooling",
+ "verdict": "defect",
+ "hypothesis": "scripts/record_ledger.py trusts whatever file --comparison names. load_comparison() refuses an unreadable file and a non-object top level, but benchmarks/results/gates/<cycle>/proposals_decision.json is a perfectly well-formed JSON object -- it is simply the wrong artifact: no kind, no perf_index, no timed_path_untouched, no test_suite, and no changed_files. Passing it therefore writes a row that certifies a decision transcript, and changed_files_gaps() (scripts/record_ledger.py:476-517, called at :619) then declines to judge it because the declared list is absent. Ten archived rows already have exactly that shape (153245, 160143, 172712, 183422, 224009, 225006, 230007, 231008-r2, 232007, 233007), every one of them with changed_files absent, and 183422 is the row whose null perf_index had to be explained a cycle later.",
+ "single_variable": "Whether record_ledger.py may cite a decision transcript as its gate artifact: the fix refuses proposals_decision.json by basename, in load_comparison, before anything is read or written -- one variable (the kind of file a row may cite), one file, no change to which rows are accepted, to the ledger's schema, or to any other reader.",
+ "files": [
+  "scripts/record_ledger.py",
+  "tests/test_record_ledger_comparison_guard.py"
+ ],
+ "expected_effect": "Zero gate impact: no product bytecode, no timed path, no kernel. The effect is on the write path -- a cycle can no longer file a row whose gate artifact is the TL's own transcript, which is the one shape RELEASE_STANDARD.md 10.1 could not cover from the writer's side because changed_files_gaps() returns None when the cited file has no changed_files list. Every archived witness has a real no_gate.json beside its transcript, so no cycle loses a citation it was entitled to make, and no immutable row is touched.",
+ "risk": "Low. (1) The refusal keys on the basename only, so a gate record that happens to live under any other name still loads unchanged -- the companion test pins that with a real no_gate.json. (2) A cycle that genuinely wants to cite the transcript's content still can: the refusal message names both legal alternatives (the sibling no_gate.json for a sentinel round, or the gate's comparison.json). (3) Nothing about the ledger's shape, its gates G0-G6 or its readers changes; the row count is unchanged. (4) A future cycle cannot be silently blocked because the check is pre-write: it exits before any row or artifact is created, with a one-line stderr message and empty stdout.",
+ "test_plan": "Red first on the base tree, then the fix, then the whole suite. 1) With base record_ledger.py and the new tests in place: `python -m pytest -q tests/test_record_ledger_comparison_guard.py` -> 2 failed, 1 passed. 2) Apply the guard. 3) Same command -> 15 passed. 4) Whole suite: `PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider` -> green, counts in benchmarks/results/gates/224330/pytest.json.",
+ "ceiling_estimate": "n/a -- a ledger/tooling change has no timed-path effect by construction (perf_index 1.0000 for this round, and the round is recorded as a no_gate sentinel). The lane's value is that the ten cited rows stop being reachable from the writer.",
+ "measurements": {
+  "archived_rows_citing_a_decision_transcript": 10,
+  "archived_row_ids": ["153245", "160143", "172712", "183422", "224009", "225006", "230007", "231008-r2", "232007", "233007"],
+  "archived_rows_with_changed_files_absent": 10,
+  "guard_test_file_tests": 15,
+  "red_first_base": "2 failed, 1 passed (test_a_decision_transcript_is_not_a_gate_record, test_cli_refuses_a_decision_transcript_before_writing_a_row)",
+  "green_with_fix": "15 passed in 0.28s",
+  "cli_refusal": "exit 1, one-line stderr naming RELEASE_STANDARD.md 10.1 and both alternatives, empty stdout, out-dir left empty",
+  "changed_files_gaps_call_site": "scripts/record_ledger.py:619",
+  "changed_files_gaps_body": "scripts/record_ledger.py:476-517",
+  "repo_state_before_patch": "git status --porcelain empty at HEAD 19407225"
+ },
+ "evidence": [
+  "scripts/record_ledger.py:520-552 - load_comparison refused only unreadable/unparseable input and non-object top levels; its docstring already said field-level rules belong to the G0-G6 gates, which is why the guard had to be a shape refusal, not a field check",
+  "scripts/record_ledger.py:476-517 and :619 - changed_files_gaps() returns None when the cited artifact declares no changed_files list, so 10.1 has no live enforcement point on those ten rows",
+  "benchmarks/results/gates/224009/proposals_decision.json - a witness: well-formed transcript with no changed_files, cited by its row",
+  "benchmarks/ledger/183422.json - the row whose perf_index came out null because the transcript carries none",
+  "tests/test_record_ledger_comparison_guard.py - 3 new tests appended to the existing 12 (15 total): the refusal, a companion proving another name still loads, and an end-to-end CLI case showing nothing is written",
+  "docs/RELEASE_STANDARD.md 10.1 - the declaration rule the guard makes reachable"
+ ],
+ "patch_sketch": "scripts/record_ledger.py::load_comparison: before the read, `if comparison_path.name == \"proposals_decision.json\": raise SystemExit(...)` naming the path, what the file is (a decision transcript, filed/approved), and both legal alternatives; docstring rewritten from 'Two shapes that make the comparison unusable are refused here' to 'Three shapes ...'. tests/test_record_ledger_comparison_guard.py: module docstring extended and 3 tests appended.",
+ "red_first": "tests/test_record_ledger_comparison_guard.py on base 19407225 with the new tests in place: `python -m pytest -q tests/test_record_ledger_comparison_guard.py` -> 2 failed, 1 passed. test_a_decision_transcript_is_not_a_gate_record fails because the transcript loads; test_cli_refuses_a_decision_transcript_before_writing_a_row fails later, on the proposal binding (the blank id is compared against the archive's own decision file), which is itself the proof that the row was about to be built from a transcript. test_the_refusal_is_by_name_not_by_content passes on both sides by design. With the guard: 15 passed in 0.28 s.",
+ "transcribed": false
+}

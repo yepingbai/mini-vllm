@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "034350",
+  "created_at": "2026-12-01T03:57:35+0800",
+  "branch": "bench-dev-improved-034350-agent1",
+  "proposal_id": "verification-034350",
+  "agent": "agent1",
+  "tl_approval": "approved",
+  "tl_signoff": "one variable: era = modern or schema_era for A3/A4/A5/B1/B5; zero retro-fail proven byte-identical; 694 -> 701",
+  "decision": "rejected",
+  "reason": "No timing gate was run: the approved variable is a read-only evidence-validator predicate with no runtime path. Suite 694 -> 701 (+7), six silent pass->fail evidence holes now refused, real-tree checker output byte-identical (md5 6a991aab...), negative control 6 failed / 37 passed.",
+  "notes": "no_gate cycle per established pattern; perf_index recorded 1.0 because nothing was measured; B8 carried at the accepted v008 level 79.2357 tok/s. G0/G5 queue: one item closed (BlockManager(0,...) unreachable), one added (mid-stream SSE error delivered as HTTP 200 + [DONE]).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/034350/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

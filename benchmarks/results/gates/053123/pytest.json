@@ -1,0 +1,37 @@
+{
+ "passed": 116,
+ "failed": 0,
+ "raw": "116 passed in 4.24s",
+ "summary": "116 passed in 4.24s",
+ "suite": [
+  "tests/test_sequence_pickle_identity.py",
+  "tests/test_sequence_pickle_geometry.py",
+  "tests/test_sequence_token_ids.py",
+  "tests/test_seq_block_size.py",
+  "tests/test_sequence_block_size_ownership.py",
+  "tests/test_kv_mirror_plan_atomic.py",
+  "tests/test_kv_mirror.py",
+  "tests/test_kv_mirror_mixed_length.py",
+  "tests/test_engine_e2e.py",
+  "tests/test_scheduler.py",
+  "tests/test_async_engine.py",
+  "tests/test_kv_mirror_alloc.py",
+  "tests/test_kv_mirror_budget.py",
+  "tests/test_kv_budget_charges_mirror.py",
+  "tests/test_generate_step_failure_rollback.py"
+ ],
+ "red_first": {
+  "base": "58201f4c",
+  "run": "红先是模型无关的：`pickle.loads(pickle.dumps(Sequence([1,2,3,4])))` 在 pre-patch 树上`hasattr(seq_id)=False`、`hasattr(status)=False`，取 `far.seq_id` 抛 `AttributeError: 'Sequence' object has no attribute 'seq_id'`，取 `far.is_finished` 抛 同名 status 的 AttributeError；真实崩溃点是 `model_runner.py:495` 与 `:395`。post-patch 两者都为 True，`tests/test_sequence_pickle_identity.py` 的 5 例全绿。",
+  "collected": "tests/test_sequence_pickle_identity.py（5 例，其中 2 例直接钉住上面两个表达式）"
+ },
+ "note": "PYTHONDONTWRITEBYTECODE=1，`-p no:cacheprovider`，单次调用跑完 15 个文件。",
+ "published": {
+  "final_head": "166cf38abec3a7e4b7f4d593e5cd8598cb01b0ff",
+  "final_tree": "8c90f5b63c3fc587c6afb7952812c506c4e488f3",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-053123-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

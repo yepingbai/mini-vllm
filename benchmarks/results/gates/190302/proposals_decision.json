@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "190302",
+    "id": "block-manager-chained-hash-handoff-retract-ledger",
+    "note": "文档记录：链式前缀哈希与整块登记区间、can_allocate 的 range(num_blocks-1) 与活所有者减免、_handoff_hash 的双生移交、_retract_hash 的回收期撤销、block_size==1 的块表判据"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

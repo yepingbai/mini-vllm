@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "185206-p1",
+  "landed": {
+   "commit": "f4e0ecf58",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposed_lane_scope.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "交了提案的 lane 必须写明它要动哪些文件"
+ },
+ "base_sha": "41956c330decfdffeb0c711b1bb2b843b0951541",
+ "branch": "bench-dev-improved-185206-agent1",
+ "cycle": "185206",
+ "decided_at": "2026-12-24T18:55:39+08:00",
+ "filed": [
+  "185206-p1",
+  "185206-p2",
+  "185206-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "185206-p2",
+   "reason": "18 处历史分支写法各异，grandfather 集合不成形"
+  },
+  {
+   "id": "185206-p3",
+   "reason": "既有 lane-id 臂已隐含该约束，属同一变量族的重复"
+  }
+ ],
+ "run_id": "185206",
+ "tl_approval": "APPROVED:185206-p1",
+ "tl_signoff": "APPROVED"
+}

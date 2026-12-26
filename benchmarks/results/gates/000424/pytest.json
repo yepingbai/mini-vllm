@@ -1,0 +1,22 @@
+{
+ "cycle": "000424",
+ "run_id": "000424",
+ "branch": "bench-dev-improved-000424-agent1",
+ "command": "python -m pytest -q <76 files>",
+ "passed": 1044,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1029,
+ "duration_s": 745.0,
+ "scope_artifact": "/tmp/scope000424.txt",
+ "agent": "agent1",
+ "published": {
+  "final_head": "91e4ffea31a739972990e54553ad76dfc4c57e2e",
+  "final_tree": "17cd39cdc18277d38674c2e56b523e515314e138",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-000424-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

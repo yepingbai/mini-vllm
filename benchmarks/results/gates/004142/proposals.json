@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/engine/outputs.py（45 行）契约十八条（只读探针：四个 dataclass 的构造/拷贝/pickle/注解 + 静态核对三个构造现场，45 个观测点，不载权重、不进引擎）：（1）四个类都是默认配置 @dataclass：不冻结、无 slots、eq=True、不可哈希（__hash__ 为 None）；实例有 __dict__，可以自由挂新属性；（2）StepOutput 四字段（seq/token_id/finished/finish_reason）全必填；RequestOutput 前五个必填、usage 默认 None；CompletionOutput 与 UsageInfo 全有默认；（3）缺参报 TypeError：StepOutput() 缺 4 个、RequestOutput() 缺 5 个，消息逐项列出参数名；（4）CompletionOutput 默认 (0, '', [], None, '')，UsageInfo 默认 (0, 0, 0)；（5）CompletionOutput.token_ids 用 default_factory：两个实例的 list 不共享（a.append(9) 不影响 b）；（6）但调用方递进来的 list 被直接持有（object.token_ids is ids 为 True），之后改原 list 会回流；（7）RequestOutput.outputs 同样被直接持有（req.outputs is outputs 为 True），不是复制；（8）运行时零校验：StepOutput(None,…)、token_id='7'、finish_reason='boom'、RequestOutput(3,4,'x','y','z') 全部构造成功；（9）finish_reason 的三值 stop/length/abort 只写在注释里，构造期与运行期都不校验；（10）Sequence 只在 TYPE_CHECKING 下导入：模块里 hasattr(module,'Sequence') 为 False，get_type_hints(StepOutput) 得 NameError: name 'Sequence' is not defined；（11）CompletionOutput 与 RequestOutput 的注解能在运行期解析（45 条观测里记录了完整 hint 字典）；四个类都带 __match_args__；（12）UsageInfo.total_tokens 不自动求和：UsageInfo(prompt_tokens=5, completion_tokens=2) 的 total 仍是 0；负值也照收；（13）StepOutput 相等按字段走，seq 因 Sequence 无 __eq__ 而退化为身份比较：同一个 seq 的两个 StepOutput 相等，不同 seq 的即使其余字段相同也不等；（14）copy.copy 共享 token_ids、copy.deepcopy 不共享；pickle 往返相等，astuple 完整还原（含 delta）；（15）三个 StepOutput 构造点都在 scheduler.postprocess：token_id=None + finished=False 专表分块 prefill 未吐 token；（16）async_engine 在 detokenizer 先撞 stop string 时原地改 output.finished=True、output.finish_reason='stop'，故 StepOutput 不能冻结；（17）api_server 流式只经 completion.delta 判断「这一步有没有新文本」；中间态 RequestOutput 也带当步 usage；（18）无任何不变式：空 outputs、index=-1、负 usage、finished=True 配 usage=None 都合法构造；outputs 是 list 但仓库里只有 outputs[0] 被读。本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "四个输出数据类的形状（必填/默认/default_factory）、运行时零校验、TYPE_CHECKING 造成的注解不可反射、UsageInfo 不自动求和、相等与拷贝语义，以及「纪律其实在调用方」的三个构造现场（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "outputs-dataclass-shape-and-caller-discipline"
+  },
+  {
+    "agent": "w2",
+    "claim": "StepOutput 应在调度器出口冻结，避免下游改写",
+    "measured": false,
+    "variable": "可变性",
+    "verdict": "refuted",
+    "id": "outputs-freeze-step-output-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "dataclass 应在 __init__ 里复制 token_ids/prompt_token_ids",
+    "measured": false,
+    "variable": "别名语义",
+    "verdict": "refuted",
+    "id": "outputs-copy-ids-in-init-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "finish_reason 应做成枚举并在构造期校验",
+    "measured": false,
+    "variable": "零校验",
+    "verdict": "refuted",
+    "id": "outputs-validate-finish-reason-b3"
+  },
+  {
+    "agent": "k5",
+    "claim": "UsageInfo 应由 prompt+completion 自动算 total",
+    "measured": false,
+    "variable": "不自动求和",
+    "verdict": "refuted",
+    "id": "outputs-total-auto-sum-b4"
+  },
+  {
+    "agent": "k6",
+    "claim": "为让 get_type_hints 可用，应把 Sequence 改到运行期导入",
+    "measured": false,
+    "variable": "TYPE_CHECKING",
+    "verdict": "refuted",
+    "id": "outputs-import-sequence-runtime-k6"
+  },
+  {
+    "agent": "k7",
+    "claim": "四个类应加 slots=True 降低每条输出的内存",
+    "measured": false,
+    "variable": "形状",
+    "verdict": "refuted",
+    "id": "outputs-slots-for-memory-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "outputs 既已是 list，应尽快支持多候选（n>1）",
+    "measured": false,
+    "variable": "形状预留",
+    "verdict": "refuted",
+    "id": "outputs-multi-candidate-consumer-k8"
+  }
+]

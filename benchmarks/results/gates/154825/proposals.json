@@ -1,0 +1,63 @@
+{
+  "branch": "bench-dev-improved-154825-agent1",
+  "cycle": "154825",
+  "filed_at": "2026-12-25T15:49:00+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T15:49:00+08:00",
+      "id": "154825-p1",
+      "lane": "verification",
+      "measured": {
+        "binds": 446,
+        "breaks": 0,
+        "detail": "446 处 transcribed 全是布尔值，0 破；这个键在 scripts/check_release_state.py 里从未被读过（既有臂只读记录里的 id、计数与文件），于是记录可以写 \"yes\"、1 或 null，而任何按这个标志分支的读者都会站错边（非空字符串为真、null 为假）"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<id>/*.json 的 transcribed -> 是否为 JSON bool",
+      "title": "记录里的 transcribed 必须是布尔值"
+    },
+    {
+      "filed_at": "2026-12-25T15:49:00+08:00",
+      "id": "154825-p2",
+      "lane": "verification",
+      "measured": {
+        "binds": 1,
+        "breaks": 0,
+        "detail": "档案里只有 1 份 branch_triage.json（093001），n_clusters=54 与 54 个 cluster 相符，0 破，但只有 1 条记录可判，撑不起一条臂"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "branch_triage.json 的 n_clusters -> len(clusters)",
+      "title": "分诊摘要里的 n_clusters 必须数它自己的 clusters"
+    },
+    {
+      "filed_at": "2026-12-25T15:49:00+08:00",
+      "id": "154825-p3",
+      "lane": "verification",
+      "measured": {
+        "binds": 1,
+        "breaks": 1,
+        "detail": "唯一那份分诊摘要里 kind_counts 合计 82、n_branches 356（前者只数带未落地代码的分支），口径不同，等式不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "branch_triage.json 的 kind_counts / decision_counts / gate_counts 之和 -> n_branches",
+      "title": "分诊摘要的各类计数必须合计成 n_branches"
+    },
+    {
+      "filed_at": "2026-12-25T15:49:00+08:00",
+      "id": "154825-p4",
+      "lane": "verification",
+      "measured": {
+        "binds": 520,
+        "breaks": 0,
+        "detail": "520 处 branches[].unlanded_commits 是计数而非提交清单，要核对就得对每条分支跑 git rev-list，量测成本超出本轮时间盒，故只记为未判"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "branch_triage.json 的 branches[].unlanded_commits -> git 上该分支相对 prerelease 未落地的提交数",
+      "title": "branches[].unlanded_commits 必须与分支上真正未落地的提交数相符"
+    }
+  ]
+}

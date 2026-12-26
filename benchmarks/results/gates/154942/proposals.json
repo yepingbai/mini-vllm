@@ -1,0 +1,39 @@
+{
+  "run_id": "154942",
+  "cycle": "154942",
+  "branch": "bench-dev-improved-154942-agent1",
+  "filed_at": "2026-12-22T15:50:20+08:00",
+  "proposals": [
+    {
+      "id": "154942-p1",
+      "lane": "correctness",
+      "title": "A gate receipt's scope list must live outside the tree",
+      "why": "the scope list is written a second time in the receipt and nothing read where it lives; a list written into the tree is a file the round touched that changed_files never names",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_pytest_scope_file_is_outside_the_tree.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "154942-p2",
+      "lane": "performance",
+      "title": "Preallocate the decode attention output buffer across layers",
+      "why": "allocation churn in the hot loop",
+      "files": [
+        "mini_vllm/layers/attention.py"
+      ],
+      "timed_path_touched": true
+    },
+    {
+      "id": "154942-p3",
+      "lane": "correctness",
+      "title": "Sort the ledger rows by created_at in the dashboard",
+      "why": "dict iteration order is incidental",
+      "files": [
+        "scripts/prelease_publish.py"
+      ],
+      "timed_path_touched": false
+    }
+  ]
+}

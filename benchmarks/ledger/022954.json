@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "022954",
+  "created_at": "2026-12-17T02:38:40+0800",
+  "branch": "bench-dev-improved-022954-agent1",
+  "proposal_id": "022954-p8",
+  "agent": "agent1",
+  "tl_approval": "benchmarks/results/gates/022954/proposals_decision.json",
+  "tl_signoff": "REJECTED",
+  "decision": "timeout",
+  "reason": "docs-pointer repair, not a performance change: every lane self-priced below the 1.092727 single-case bar (p1 1.0048, p2 1.0280 as a physically impossible bound that deletes SDPA, p3 1.026, p4 1.0088, p5 1.000247, p6/p7/p8 1.0), so no gate was burned. TL approved 022954-p8: seven stale 函数入口 cells at docs/CYCLE_RUNBOOK.md:41467-41474 now resolve to the def line of the function each row names. Recorded as timeout because the approved edit landed at T+9min, past the T+6min construction box.",
+  "notes": "No engine file, no gate file, no golden case and no timing harness changed; b8 is v011's frozen 78.7643590802359 quoted for the column, not measured. Branch kept, not merged, main untouched. Eight lanes were read-only and wrote nothing to disk: lane_p1..p8.json are transcriptions of their closing messages with \"transcribed\": true. Deferred: 022954-p6 (record_ledger G3/G4 double-charge, 9 rows genuinely mis-charged) is first in queue for its own round with red-first, then 022954-p7 (A43 whole-bundle skip).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/022954/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "construction_timeout: the lock was taken at 02:29:54 and the T+6min construction box (02:35:54) expired while the eight-lane fan-out was still closing; the approved edit landed at 02:38:5x, i.e. T+9min, so the round is recorded as a timeout rather than as a construction inside its budget. Nothing was gate-burned, nothing was merged."
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "test_suite": null
+}

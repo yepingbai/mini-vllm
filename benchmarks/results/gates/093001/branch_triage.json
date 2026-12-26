@@ -1,0 +1,4296 @@
+{
+ "base": "prerelease",
+ "n_branches": 356,
+ "n_with_unlanded_code": 82,
+ "n_clusters": 54,
+ "n_registered_clusters": 52,
+ "n_unregistered_clusters": 2,
+ "n_in_unregistered_branches": 2,
+ "kind_counts": {
+  "perf": 40,
+  "fix": 19,
+  "api": 13,
+  "evidence": 10
+ },
+ "gate_counts": {
+  "gate_comparison": 32,
+  "no_gate": 31,
+  "null": 19
+ },
+ "decision_counts": {
+  "rejected": 78,
+  "inconclusive": 3,
+  "null": 1
+ },
+ "clusters": [
+  {
+   "files": [
+    "mini_vllm/engine/async_engine.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/async_engine.py:AsyncLLMEngine"
+   ],
+   "n_branches": 7,
+   "branches": [
+    "bench-dev-improved-055510-agent1",
+    "bench-dev-improved-060435-agent1",
+    "bench-dev-improved-064432-agent1",
+    "bench-dev-improved-065907-agent1",
+    "bench-dev-improved-072201-agent1",
+    "bench-dev-improved-075357-agent1",
+    "bench-dev-improved-153137-agent1"
+   ],
+   "run_ids": [
+    "055510",
+    "060435",
+    "064432",
+    "065907",
+    "072201",
+    "075357",
+    "153137"
+   ],
+   "subjects": [
+    "cycle 055510: evidence + ledger (rejected: perf_index=0.9993, no timed-path change)",
+    "cycle 060435: async stats must carry the scheduler's preemption counter",
+    "cycle 060435: evidence + ledger (rejected: perf_index=1.017, b1-channel bias finding)",
+    "cycle 064432: bound detokenizer construction to one request in _submit",
+    "cycle 064432: evidence (gate.json, ledger, derived artifacts) for rejected corr detokenizer-construction containment",
+    "cycle 065907: evidence - rejected gate, ledger row, derived artifacts"
+   ],
+   "doors": {
+    "cd#16": 1,
+    "cd#1": 1,
+    "cd#11": 5,
+    "cd#14": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:create_app"
+   ],
+   "n_branches": 6,
+   "branches": [
+    "bench-dev-improved-034015-agent1",
+    "bench-dev-improved-041759-agent1",
+    "bench-dev-improved-045005-agent1",
+    "bench-dev-improved-114408-agent1",
+    "bench-dev-improved-142146-agent1",
+    "bench-dev-improved-232002-agent1"
+   ],
+   "run_ids": [
+    "034015",
+    "041759",
+    "045005",
+    "114408",
+    "142146",
+    "232002"
+   ],
+   "subjects": [
+    "bench: publish artifacts for 232002 (v010)",
+    "cycle 034015: api-034015 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "cycle 034015: api-034015 measure prompt length off the event loop",
+    "cycle 041759: api-041759 refuse a model name the server does not serve",
+    "cycle 041759: gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "cycle 045005: api-045005 refuse an unserved model name on every door"
+   ],
+   "doors": {
+    "cd#16": 6,
+    "cd#14": 4
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/utils/detokenizer.py"
+   ],
+   "signature": [
+    "mini_vllm/utils/detokenizer.py:IncrementalDetokenizer"
+   ],
+   "n_branches": 5,
+   "branches": [
+    "bench-dev-improved-010139-agent1",
+    "bench-dev-improved-044045-agent1",
+    "bench-dev-improved-160003-agent1",
+    "bench-dev-improved-220932-agent1",
+    "bench-dev-improved-224237-agent1"
+   ],
+   "run_ids": [
+    "010139",
+    "044045",
+    "160003",
+    "220932",
+    "224237"
+   ],
+   "subjects": [
+    "bench: publish artifacts for 220932 (rejected, detokenizer stop straddle; no_gate evidence)",
+    "bench: record cycle 224237 (rejected, no_gate evidence; detok stop-straddle fix promoted)",
+    "cycle 010139: smp-010139 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "cycle 044045: gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "detokenizer: make min_tokens a delay, not a veto, on stop strings",
+    "fix(160003): stop the detokenizer freezing when a tokenizer rewrites emitted text"
+   ],
+   "doors": {
+    "cd#16": 5
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/engine/model_runner.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner"
+   ],
+   "n_branches": 4,
+   "branches": [
+    "bench-dev-improved-001511-agent1",
+    "bench-dev-improved-032309-agent1",
+    "bench-dev-improved-161533-agent1",
+    "bench-dev-improved-180643-agent1"
+   ],
+   "run_ids": [
+    "001511",
+    "032309",
+    "161533",
+    "180643"
+   ],
+   "subjects": [
+    "cycle 001511: mem-001511 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "cycle 032309: mem-032309 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "cycle 032309: mem-032309 stop recommending a remedy that OOM-kills",
+    "fix(161533): publish kv block size to Sequence before warmup; pin real preemption",
+    "fix(kv): charge the paged pool before sizing the dense mirror",
+    "mem-001511: charge the dense KV mirror to the CPU auto-size budget"
+   ],
+   "doors": {
+    "cd#1": 2,
+    "cd#2": 2,
+    "cd#11": 2
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/platform.py:prefill_threads"
+   ],
+   "n_branches": 4,
+   "branches": [
+    "bench-dev-improved-001005-agent1",
+    "bench-dev-improved-002004-agent1",
+    "bench-dev-improved-003246-agent1",
+    "bench-dev-improved-215701-agent1"
+   ],
+   "run_ids": [
+    "001005",
+    "002004",
+    "003246",
+    "215701"
+   ],
+   "subjects": [
+    "bench: publish artifacts for 215701 (rejected, prefill 24 threads)",
+    "fix(registry): pin 001005 in MEASURED_UNSTABLE (append-only)",
+    "fix(registry): pin 002004 in MEASURED_UNSTABLE (append-only)",
+    "wip(threads): widen prefill threads to 1.5x physical cores",
+    "wip(threads): widen prefill to 1.5x physical cores (24 on 16c/32t)",
+    "wip(threads): widen prefill to physical + a quarter SMT siblings (20 on 16c/32t)"
+   ],
+   "doors": {
+    "cd#16": 4
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/engine/model_runner.py:from mini_vllm.utils.parallel import ini",
+    "mini_vllm/platform.py:attention_backend",
+    "mini_vllm/platform.py:prefill_threads"
+   ],
+   "n_branches": 3,
+   "branches": [
+    "bench-dev-improved-004224-agent1",
+    "bench-dev-improved-010202-agent1",
+    "bench-dev-improved-011837-agent1"
+   ],
+   "run_ids": [
+    "004224",
+    "010202",
+    "011837"
+   ],
+   "subjects": [
+    "fix(threads): hand non-wide prefills the shipped 16, not the decode count",
+    "wip(threads): widen prefill only for a long single-sequence prefill"
+   ],
+   "doors": {
+    "cd#16": 3
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/engine/block_manager.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/block_manager.py:BlockManager"
+   ],
+   "n_branches": 2,
+   "branches": [
+    "bench-dev-improved-154326-agent1",
+    "bench-dev-improved-175339-agent1"
+   ],
+   "run_ids": [
+    "154326",
+    "175339"
+   ],
+   "subjects": [
+    "fix(block): allocate a decode block for every token when block_size is 1",
+    "fix(block-manager): guard double allocation with a RuntimeError, not an assert"
+   ],
+   "doors": {
+    "cd#16": 1,
+    "cd#11": 2
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/embed_head.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/embed_head.py:ParallelLMHead",
+    "mini_vllm/layers/embed_head.py:VocabParallelEmbedding"
+   ],
+   "n_branches": 2,
+   "branches": [
+    "bench-dev-improved-015004-agent1",
+    "bench-dev-improved-023005-agent1"
+   ],
+   "run_ids": [
+    "015004",
+    "023005"
+   ],
+   "subjects": [
+    "perf(head): store tied embed/LM-head as [hidden,vocab] so logits GEMM uses contiguous B",
+    "wip(head): N-tile the LM-head vocab GEMM to keep MKL B-pack in L3"
+   ],
+   "doors": {
+    "cd#3": 2,
+    "cd#16": 1,
+    "cd#4": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_BMM_PANELS = 8",
+    "mini_vllm/layers/linear.py:_linear"
+   ],
+   "n_branches": 2,
+   "branches": [
+    "bench-dev-improved-033007-agent1",
+    "bench-dev-improved-051009-agent1"
+   ],
+   "run_ids": [
+    "033007",
+    "051009"
+   ],
+   "subjects": [
+    "wip(gemm): 4 column panels for the 622MB LM head (34->52 GB/s)",
+    "wip(linear): 8 column panels for the large LM head at M=1, 4 at M>=2"
+   ],
+   "doors": {
+    "cd#3": 2,
+    "cd#16": 2,
+    "cd#5": 1,
+    "cd#14": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_BMM_PANELS_LARGE = 4",
+    "mini_vllm/layers/linear.py:_linear"
+   ],
+   "n_branches": 2,
+   "branches": [
+    "bench-dev-improved-054005-agent1",
+    "bench-dev-improved-124848-agent1"
+   ],
+   "run_ids": [
+    "054005",
+    "124848"
+   ],
+   "subjects": [
+    "perf(linear): shape-tabled prefill panels above the decode guard",
+    "wip(linear): rows>=4 decode panel GEMM with weight as A operand"
+   ],
+   "doors": {
+    "cd#3": 2,
+    "cd#16": 2
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_BMM_PANELS_LARGE = 4",
+    "mini_vllm/layers/linear.py:_linear",
+    "mini_vllm/layers/linear.py:_panel_plan"
+   ],
+   "n_branches": 2,
+   "branches": [
+    "bench-dev-improved-041002-agent1",
+    "bench-dev-improved-061001-agent1"
+   ],
+   "run_ids": [
+    "041002",
+    "061001"
+   ],
+   "subjects": [
+    "perf(linear): pick head panels by row count (8 at M=1, 4 at M=8)",
+    "wip(linear): key the large-weight panel count on rows — 16 panels for one row, 4 wider (E2)",
+    "wip(linear): update the two head tests that pinned the single-row panel count"
+   ],
+   "doors": {
+    "cd#3": 2,
+    "cd#5": 2,
+    "cd#6": 1,
+    "cd#16": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/config.py",
+    "mini_vllm/engine/llm_engine.py"
+   ],
+   "signature": [
+    "mini_vllm/config.py:-",
+    "mini_vllm/config.py:_STR_DTYPE_TO_TORCH = {",
+    "mini_vllm/engine/llm_engine.py:LLMEngine",
+    "mini_vllm/engine/llm_engine.py:from tqdm.auto import tqdm"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-182416-agent1"
+   ],
+   "run_ids": [
+    "182416"
+   ],
+   "subjects": [
+    "fix(eos): normalise the tokenizer's eos declaration at its single write point"
+   ],
+   "doors": {
+    "cd#16": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/config.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/config.py:Config",
+    "mini_vllm/config.py:_STR_DTYPE_TO_TORCH = {",
+    "mini_vllm/config.py:from transformers import AutoConfig",
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/engine/model_runner.py:from multiprocessing.shared_memory impor",
+    "mini_vllm/platform.py:available_memory_bytes",
+    "mini_vllm/platform.py:cgroup_memory_headroom_bytes"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-053641-agent1"
+   ],
+   "run_ids": [
+    "053641"
+   ],
+   "subjects": [
+    "bound an explicit num_kvcache_blocks and make the CUDA memory probe reachable",
+    "cycle 053641: ledger + regenerated derived artifacts (evidence only)"
+   ],
+   "doors": {
+    "cd#2": 1,
+    "cd#3": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/config.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/config.py:Config",
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/platform.py:_cgroup_int",
+    "mini_vllm/platform.py:available_memory_bytes",
+    "mini_vllm/platform.py:cgroup_memory_headroom_bytes"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-233337-agent1"
+   ],
+   "run_ids": [
+    "233337"
+   ],
+   "subjects": [
+    "cycle 233337: mem-233337 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "cycle 233337: platform/mem cgroup v1 + zero-blocks KV sizing guard (mem-233337)"
+   ],
+   "doors": {
+    "cd#16": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/engine/async_engine.py",
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/async_engine.py:AsyncLLMEngine",
+    "mini_vllm/engine/async_engine.py:import threading",
+    "mini_vllm/server/api_server.py:START_TIME = time.time()",
+    "mini_vllm/server/api_server.py:create_app",
+    "mini_vllm/server/api_server.py:import logging"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-235932-agent1"
+   ],
+   "run_ids": [
+    "235932"
+   ],
+   "subjects": [
+    "api-235932: /health must probe engine progress, not just a live thread",
+    "cycle 235932: api-235932 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)"
+   ],
+   "doors": {
+    "cd#16": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/engine/block_manager.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/block_manager.py:-",
+    "mini_vllm/engine/block_manager.py:BlockManager"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-053002-agent1"
+   ],
+   "run_ids": [
+    "053002"
+   ],
+   "subjects": [
+    "wip(block_manager): hand out the lowest free block id so prefix-cached tables stay one ascending run"
+   ],
+   "doors": {
+    "cd#2": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/sampling_params.py",
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/llm_engine.py:LLMEngine",
+    "mini_vllm/engine/llm_engine.py:from mini_vllm.platform import is_cuda, ",
+    "mini_vllm/sampling_params.py:SamplingParams",
+    "mini_vllm/sampling_params.py:check_seed_overflow",
+    "mini_vllm/server/api_server.py:_first_invalid_token_id",
+    "mini_vllm/server/api_server.py:create_app",
+    "mini_vllm/server/api_server.py:from mini_vllm.engine.async_engine impor"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-080448-agent1"
+   ],
+   "run_ids": [
+    "080448"
+   ],
+   "subjects": [
+    "cycle 080448: publish ledger + derived artifacts on the evidence branch",
+    "cycle 080448: refuse stop_token_ids the model can never draw"
+   ],
+   "doors": {
+    "cd#14": 1,
+    "cd#16": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/engine/llm_engine.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/llm_engine.py:LLMEngine",
+    "mini_vllm/engine/llm_engine.py:import atexit"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-172746-agent1"
+   ],
+   "run_ids": [
+    "172746"
+   ],
+   "subjects": [
+    "wip(engine): judge token-id integrality, not only ordering, at admission"
+   ],
+   "doors": {
+    "cd#14": 1,
+    "cd#16": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/engine/model_runner.py:from mini_vllm.models import get_model_c",
+    "mini_vllm/platform.py:-",
+    "mini_vllm/platform.py:_TRITON = None",
+    "mini_vllm/platform.py:cuda_device_count"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-074008-agent1"
+   ],
+   "run_ids": [
+    "074008"
+   ],
+   "subjects": [
+    "wip(runtime): madvise huge pages for weight and KV storages before first touch"
+   ],
+   "doors": {
+    "cd#2": 1,
+    "cd#3": 1,
+    "cd#9": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/utils/loader.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/engine/model_runner.py:from mini_vllm.utils.context import get_",
+    "mini_vllm/utils/loader.py:load_model"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-231304-agent1"
+   ],
+   "run_ids": [
+    "231304"
+   ],
+   "subjects": [
+    "cycle 231304: gem-231304 weight-arena gate artifacts (rejected, perf_index 1.0177)",
+    "perf(loader): hoist the fp32 weight payload into one huge-page arena (gem-231304)"
+   ],
+   "doors": {
+    "cd#3": 1,
+    "cd#9": 1,
+    "cd#16": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/engine/model_runner.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/engine/model_runner.py:mix_seed_with_step"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-085813-agent1"
+   ],
+   "run_ids": [
+    "085813"
+   ],
+   "subjects": [
+    "cycle 085813: pre-fault the KV pool at allocation so its first touches are not scored",
+    "cycle 085813: record rejected gate (prefault, perf_index 1.0007, acc 12/12)"
+   ],
+   "doors": {
+    "cd#2": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/utils/context.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/layers/attention.py:_naive_decode",
+    "mini_vllm/utils/context.py:Context",
+    "mini_vllm/utils/context.py:set_context"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-175001-agent1"
+   ],
+   "run_ids": [
+    "175001"
+   ],
+   "subjects": [
+    "chore(175001): gate evidence (no_gate, pytest, gate_shape)",
+    "fix(kv-mirror): read the rows the decode plan assigned, not the first B"
+   ],
+   "doors": {
+    "cd#1": 1,
+    "cd#2": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/layers/embed_head.py",
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/layers/embed_head.py:ParallelLMHead",
+    "mini_vllm/layers/embed_head.py:VocabParallelEmbedding",
+    "mini_vllm/layers/embed_head.py:from torch import nn",
+    "mini_vllm/layers/linear.py:ColumnParallelLinear",
+    "mini_vllm/layers/linear.py:LinearBase",
+    "mini_vllm/layers/linear.py:ReplicatedLinear",
+    "mini_vllm/layers/linear.py:RowParallelLinear",
+    "mini_vllm/layers/linear.py:_BMM_PANELS_LARGE = 4",
+    "mini_vllm/layers/linear.py:_linear"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-200739-agent1"
+   ],
+   "run_ids": [
+    "200739"
+   ],
+   "subjects": [
+    "evidence(200739): measured sub-threshold gate, ledger + snapshot + dashboard",
+    "linear: contiguous panel copies built once at load (200739)"
+   ],
+   "doors": {
+    "cd#3": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/layers/sampler.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/layers/sampler.py:Sampler"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-152002-agent1"
+   ],
+   "run_ids": [
+    "152002"
+   ],
+   "subjects": [
+    "fix(sampling): keep eos/stop out of the completion while min_tokens is unmet"
+   ],
+   "doors": {
+    "cd#16": 1,
+    "cd#10": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/layers/sampler.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/layers/sampler.py:_apply_repetition_penalty"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-140001-agent1"
+   ],
+   "run_ids": [
+    "140001"
+   ],
+   "subjects": [
+    "fix: honour repetition_penalty < 1 as a boost (D2) + docs errata",
+    "release: record 140001 ledger, no_gate artifacts, dashboard + trend (rejected cycle)"
+   ],
+   "doors": {
+    "cd#2": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/engine/scheduler.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/scheduler.py:Scheduler"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-052121-agent1"
+   ],
+   "run_ids": [
+    "052121"
+   ],
+   "subjects": [
+    "cycle 052121: ledger + regenerated derived artifacts (evidence only)",
+    "cycle 052121: report \"stop\" when a stop token lands on the length cap"
+   ],
+   "doors": {
+    "cd#16": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/activation.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/activation.py:SiluAndMul"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-210135-agent1"
+   ],
+   "run_ids": [
+    "210135"
+   ],
+   "subjects": [
+    "bench: record 210135 gate artifacts (rejected, unstable draw)",
+    "perf(activation): activate the SwiGLU gate in place in the fused gate_up buffer"
+   ],
+   "doors": {
+    "cd#3": 1,
+    "cd#14": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/attention.py:_gather_cached",
+    "mini_vllm/layers/attention.py:_naive_decode",
+    "mini_vllm/layers/attention.py:_sdpa"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-021011-agent1"
+   ],
+   "run_ids": [
+    "021011"
+   ],
+   "subjects": [
+    "wip(attn): reuse scratch buffers for decode KV gather (approved attn-kv-021011)"
+   ],
+   "doors": {
+    "cd#2": 1,
+    "cd#11": 1,
+    "cd#12/#13": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/attention.py:_get_store_kvcache_kernel",
+    "mini_vllm/layers/attention.py:_store_kvcache_torch"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-063006-agent1-r2"
+   ],
+   "run_ids": [
+    "agent1"
+   ],
+   "subjects": [
+    "wip(attn): fuse per-layer K/V store into one index_copy_"
+   ],
+   "doors": {
+    "cd#14": 1,
+    "cd#11": 1,
+    "cd#12/#13": 1,
+    "cd#8": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/attention.py:_naive_decode",
+    "mini_vllm/layers/attention.py:_naive_prefill"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-045003-agent1"
+   ],
+   "run_ids": [
+    "045003"
+   ],
+   "subjects": [
+    "perf(attn): gather decode KV into a reused scratch buffer via index_select(out=)"
+   ],
+   "doors": {
+    "cd#2": 1,
+    "cd#11": 1,
+    "cd#12/#13": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/attention.py:_naive_decode",
+    "mini_vllm/layers/attention.py:_naive_prefill",
+    "mini_vllm/layers/attention.py:_store_kvcache_torch"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-034009-agent1"
+   ],
+   "run_ids": [
+    "034009"
+   ],
+   "subjects": [
+    "perf(attn): drop redundant KV-store mask and per-layer metadata rework in decode"
+   ],
+   "doors": {
+    "cd#2": 1,
+    "cd#14": 1,
+    "cd#16": 1,
+    "cd#11": 1,
+    "cd#12/#13": 1,
+    "cd#8": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/embed_head.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/embed_head.py:ParallelLMHead"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-025005-agent1"
+   ],
+   "run_ids": [
+    "025005"
+   ],
+   "subjects": [
+    "wip(embed_head): pad batch-1 LM head to 2-row GEMM (skip serial GEMV)"
+   ],
+   "doors": {},
+   "registered": false,
+   "unregistered_reason": "no CLOSED_DOORS keyword matches this signature or its commit subjects"
+  },
+  {
+   "files": [
+    "mini_vllm/layers/layernorm.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/layernorm.py:RMSNorm"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-212458-agent1"
+   ],
+   "run_ids": [
+    "212458"
+   ],
+   "subjects": [
+    "bench: record 212458 gate artifacts (rejected, targeted case flat)",
+    "perf(layernorm): fold the residual add and the weight scale into their buffers"
+   ],
+   "doors": {
+    "cd#15": 1,
+    "cd#10": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/layernorm.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/layernorm.py:RMSNorm",
+    "mini_vllm/layers/layernorm.py:import torch"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-132037-agent1"
+   ],
+   "run_ids": [
+    "132037"
+   ],
+   "subjects": [
+    "RMSNorm: use fused F.rms_norm instead of the decomposed chain"
+   ],
+   "doors": {
+    "cd#3": 1,
+    "cd#15": 1,
+    "cd#14": 1,
+    "cd#16": 1,
+    "prec": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/linear.py",
+    "mini_vllm/utils/loader.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:ColumnParallelLinear",
+    "mini_vllm/layers/linear.py:LinearBase",
+    "mini_vllm/layers/linear.py:ReplicatedLinear",
+    "mini_vllm/layers/linear.py:RowParallelLinear",
+    "mini_vllm/layers/linear.py:_BMM_PANELS_LARGE = 4",
+    "mini_vllm/layers/linear.py:_linear",
+    "mini_vllm/utils/loader.py:load_model"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-112001-agent1"
+   ],
+   "run_ids": [
+    "112001"
+   ],
+   "subjects": [
+    "bench(112001): ledger + gate evidence - dense-weight batch-1 + packed M>=2 keeps prefill +4.5% (8/8 rounds across two gates) but b1 still 0.953, index 0.9996 rejected",
+    "wip(112001): keep batch-1 on the dense weight (strided operand 0.72-0.77x faster at M=1), packed operand only for M>=2"
+   ],
+   "doors": {
+    "cd#2": 1,
+    "cd#3": 1,
+    "cd#4": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_BMM_PANELS = 8",
+    "mini_vllm/layers/linear.py:_BMM_PANELS_LARGE = 4",
+    "mini_vllm/layers/linear.py:_linear"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-170725-agent1"
+   ],
+   "run_ids": [
+    "170725"
+   ],
+   "subjects": [
+    "linear: choose decode bmm panel count from rows as well as weight size (gemm-linear-170725)"
+   ],
+   "doors": {
+    "cd#3": 1,
+    "cd#6": 1,
+    "cd#16": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_BMM_PANELS = 8",
+    "mini_vllm/layers/linear.py:_LARGE_WEIGHT_ELEMS = 64_000_000",
+    "mini_vllm/layers/linear.py:_linear"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-080007-agent1"
+   ],
+   "run_ids": [
+    "080007"
+   ],
+   "subjects": [
+    "perf(linear): head bmm weight-as-A operand orientation"
+   ],
+   "doors": {
+    "cd#3": 1,
+    "cd#16": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/linear.py",
+    "mini_vllm/utils/loader.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_BMM_PANELS_LARGE = 4",
+    "mini_vllm/layers/linear.py:_linear",
+    "mini_vllm/utils/loader.py:load_model"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-111014-agent1"
+   ],
+   "run_ids": [
+    "111014"
+   ],
+   "subjects": [
+    "bench(111014): gate evidence - packed [C,K,N/C] layout b8 +4.8%/prefill +3.1% but b1 -7.2%, index 1.005 rejected (b1 below 0.98 floor)",
+    "wip(111014): bmm-native packed projection weights (pack after load, LinearBase only) + docs/calibration bookkeeping"
+   ],
+   "doors": {
+    "cd#2": 1,
+    "cd#3": 1,
+    "cd#4": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_linear"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-204426-agent1"
+   ],
+   "run_ids": [
+    "204426"
+   ],
+   "subjects": [
+    "cycle 204426: evidence (gate, perf_index 1.0100, rejected)",
+    "perf(204426): take 8 narrow bmm panels at rows==1, keep 4 wide panels for rows>1"
+   ],
+   "doors": {
+    "cd#3": 1,
+    "cd#5": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/rotary_embedding.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/rotary_embedding.py:RotaryEmbedding",
+    "mini_vllm/layers/rotary_embedding.py:apply_rotary_emb"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-053005-agent1"
+   ],
+   "run_ids": [
+    "053005"
+   ],
+   "subjects": [
+    "wip(rope): fuse q|k rotary embedding into one call, drop fp32 no-op casts"
+   ],
+   "doors": {
+    "cd#3": 1,
+    "cd#15": 1,
+    "cd#14": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/layers/sampler.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/sampler.py:_apply_top_k"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-135205-agent1"
+   ],
+   "run_ids": [
+    "135205"
+   ],
+   "subjects": [
+    "fix(sampler): per-row top_k guard so a disabled row is not clamped to k=1",
+    "ledger 135205 + dashboard/PERF_TREND snapshot (55 cycles, 7 accepted, 28 measured)"
+   ],
+   "doors": {
+    "cd#2": 1,
+    "cd#11": 1,
+    "cd#12/#13": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/platform.py:_cgroup_int",
+    "mini_vllm/platform.py:cgroup_memory_headroom_bytes"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-183626-agent1"
+   ],
+   "run_ids": [
+    "183626"
+   ],
+   "subjects": [
+    "fix(platform): credit reclaimable clean page cache in the cgroup KV headroom"
+   ],
+   "doors": {
+    "cd#14": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/sampling_params.py"
+   ],
+   "signature": [
+    "mini_vllm/sampling_params.py:SamplingParams"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-063119-agent1"
+   ],
+   "run_ids": [
+    "063119"
+   ],
+   "subjects": [
+    "cycle 063119: gate evidence + ledger row (rejected, perf_index=1.0115)",
+    "cycle 063119: validate stop/stop_token_ids element types at construction"
+   ],
+   "doors": {
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:START_TIME = time.time()",
+    "mini_vllm/server/api_server.py:create_app",
+    "mini_vllm/server/api_server.py:import asyncio",
+    "mini_vllm/server/api_server.py:import logging"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-234419-agent1"
+   ],
+   "run_ids": [
+    "234419"
+   ],
+   "subjects": [
+    "cycle 234419: api-234419 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "cycle 234419: publish the served build identity on /version and /metrics (api-234419)"
+   ],
+   "doors": {},
+   "registered": false,
+   "unregistered_reason": "no CLOSED_DOORS keyword matches this signature or its commit subjects"
+  },
+  {
+   "files": [
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:START_TIME = time.time()",
+    "mini_vllm/server/api_server.py:create_app",
+    "mini_vllm/server/api_server.py:import asyncio",
+    "mini_vllm/server/api_server.py:import uuid"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-035026-agent1"
+   ],
+   "run_ids": [
+    "035026"
+   ],
+   "subjects": [
+    "cycle 035026: api-035026 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "cycle 035026: api-035026 run request-path prompt tokenization off the loop"
+   ],
+   "doors": {
+    "cd#16": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:_build_sampling_params",
+    "mini_vllm/server/api_server.py:create_app"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-222029-agent1"
+   ],
+   "run_ids": [
+    "222029"
+   ],
+   "subjects": [
+    "bench: publish artifacts for 222029 (rejected, over-budget max_tokens refusal; no_gate evidence)",
+    "wip(server): refuse a client max_tokens the prompt budget cannot honour"
+   ],
+   "doors": {
+    "cd#14": 1,
+    "cd#16": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:_collect",
+    "mini_vllm/server/api_server.py:create_app"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-022616-agent1"
+   ],
+   "run_ids": [
+    "022616"
+   ],
+   "subjects": [
+    "api_server: cancel a non-streaming completion when its client hangs up",
+    "cycle 022616: api-022616 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)"
+   ],
+   "doors": {
+    "cd#16": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "mini_vllm/server/api_server.py",
+    "mini_vllm/server/protocol.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:_refuse_fatal_stream",
+    "mini_vllm/server/api_server.py:create_app",
+    "mini_vllm/server/protocol.py:ChatCompletionRequest",
+    "mini_vllm/server/protocol.py:CompletionRequest"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-050157-agent1"
+   ],
+   "run_ids": [
+    "050157"
+   ],
+   "subjects": [
+    "cycle 050157: ledger + regenerated derived artifacts (evidence only)",
+    "cycle 050157: refuse logprobs/top_logprobs/echo instead of swallowing them"
+   ],
+   "doors": {
+    "cd#14": 1,
+    "cd#16": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "signature": [
+    "scripts/run_gate.py:CASES = (\"decode_b8\", \"decode_b1\", \"pref",
+    "scripts/run_gate.py:case_ratio",
+    "scripts/run_gate.py:decide",
+    "scripts/run_gate.py:main"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-223004-agent1"
+   ],
+   "run_ids": [
+    "223004"
+   ],
+   "subjects": [
+    "bench: record cycle 223004 (rejected, no_gate evidence; single-sourced gate judged field)",
+    "wip(gate): single-source the judged-field map and record metrics[case].judged"
+   ],
+   "doors": {
+    "cd#16": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "signature": [
+    "scripts/run_gate.py:MIN_ROUNDS_FOR_CONSISTENCY = 2",
+    "scripts/run_gate.py:git",
+    "scripts/run_gate.py:main"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-112453-agent1"
+   ],
+   "run_ids": [
+    "112453"
+   ],
+   "subjects": [
+    "tooling(a15): compare run_id before clearing the marker (verify A3)",
+    "tooling(a15): derive marker start from created_at; pid proves only death",
+    "tooling(a15): stage in_flight.json from gate-dir creation to record"
+   ],
+   "doors": {
+    "cd#16": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "signature": [
+    "scripts/run_gate.py:SAMPLE_FIELDS = (\"out_tok_s\", \"decode_to",
+    "scripts/run_gate.py:collect",
+    "scripts/run_gate.py:decide",
+    "scripts/run_gate.py:main",
+    "scripts/run_gate.py:ratio",
+    "scripts/run_gate.py:sample_failure_reasons"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-214206-agent1"
+   ],
+   "run_ids": [
+    "214206"
+   ],
+   "subjects": [
+    "bench: publish artifacts for 214206 (no_gate, g214206)",
+    "wip(gate): judge every case on its own field, not the longest vector"
+   ],
+   "doors": {
+    "cd#16": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "signature": [
+    "scripts/run_gate.py:case_ratio",
+    "scripts/run_gate.py:decide"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-225002-agent1"
+   ],
+   "run_ids": [
+    "225002"
+   ],
+   "subjects": [
+    "bench: publish artifacts for 225002 (v010)",
+    "wip(gate): fail a round whose two sides contribute different sample counts to the judged field"
+   ],
+   "doors": {
+    "cd#16": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "signature": [
+    "scripts/run_gate.py:collect",
+    "scripts/run_gate.py:cv",
+    "scripts/run_gate.py:git",
+    "scripts/run_gate.py:import json",
+    "scripts/run_gate.py:main",
+    "scripts/run_gate.py:median"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-120804-agent1"
+   ],
+   "run_ids": [
+    "120804"
+   ],
+   "subjects": [
+    "bench(120804): gate-finite-guard delivered; two clean A/A draws archived",
+    "docs(120804): the non-finite defect is fixed; A/A envelope now n=6 (1.0076/1.0146)",
+    "fix(gate): non-finite/zero samples are a hard failure, not a silent pass (120804)"
+   ],
+   "doors": {
+    "cd#16": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  },
+  {
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "signature": [
+    "scripts/run_gate.py:decide",
+    "scripts/run_gate.py:verdict"
+   ],
+   "n_branches": 1,
+   "branches": [
+    "bench-dev-improved-230001-agent1"
+   ],
+   "run_ids": [
+    "230001"
+   ],
+   "subjects": [
+    "bench: publish artifacts for 230001 (v010)",
+    "wip(gate): floor the judged field's usable sample count, not only the throughput count"
+   ],
+   "doors": {
+    "cd#16": 1,
+    "cd#11": 1
+   },
+   "registered": true,
+   "unregistered_reason": null
+  }
+ ],
+ "branches": [
+  {
+   "branch": "bench-dev-improved-001005-agent1",
+   "kind": "perf",
+   "lever": "wip(threads): widen prefill to 1.5x physical cores (24 on 16c/32t)",
+   "run_id": "001005",
+   "tip": "31b1b4e",
+   "unlanded_commits": 1,
+   "subjects": [
+    "wip(threads): widen prefill to 1.5x physical cores (24 on 16c/32t)"
+   ],
+   "files": [
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/platform.py:prefill_threads"
+   ],
+   "added_lines": 21,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0594105828245086,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-001511-agent1",
+   "kind": "perf",
+   "lever": "mem-001511: charge the dense KV mirror to the CPU auto-size budget",
+   "run_id": "001511",
+   "tip": "625b4ad",
+   "unlanded_commits": 1,
+   "subjects": [
+    "cycle 001511: mem-001511 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "mem-001511: charge the dense KV mirror to the CPU auto-size budget"
+   ],
+   "files": [
+    "mini_vllm/engine/model_runner.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner"
+   ],
+   "added_lines": 31,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#1",
+     "why": "dense KV mirror: 1.0278 in-situ"
+    },
+    {
+     "door": "cd#2",
+     "why": "paged gather: 0.78-0.83x"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-002004-agent1",
+   "kind": "fix",
+   "lever": "fix(registry): pin 001005 in MEASURED_UNSTABLE (append-only)",
+   "run_id": "002004",
+   "tip": "8a11f80",
+   "unlanded_commits": 2,
+   "subjects": [
+    "fix(registry): pin 002004 in MEASURED_UNSTABLE (append-only)",
+    "wip(threads): widen prefill threads to 1.5x physical cores",
+    "fix(registry): pin 001005 in MEASURED_UNSTABLE (append-only)"
+   ],
+   "files": [
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/platform.py:prefill_threads"
+   ],
+   "added_lines": 21,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0629370875813806,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-003246-agent1",
+   "kind": "perf",
+   "lever": "wip(threads): widen prefill to physical + a quarter SMT siblings (20 on 16c/32t)",
+   "run_id": "003246",
+   "tip": "db95a62",
+   "unlanded_commits": 1,
+   "subjects": [
+    "wip(threads): widen prefill to physical + a quarter SMT siblings (20 on 16c/32t)"
+   ],
+   "files": [
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/platform.py:prefill_threads"
+   ],
+   "added_lines": 16,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.050712366139944,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-004224-agent1",
+   "kind": "perf",
+   "lever": "wip(threads): widen prefill only for a long single-sequence prefill",
+   "run_id": "004224",
+   "tip": "5e8f766",
+   "unlanded_commits": 2,
+   "subjects": [
+    "fix(threads): hand non-wide prefills the shipped 16, not the decode count",
+    "wip(threads): widen prefill only for a long single-sequence prefill"
+   ],
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/engine/model_runner.py:from mini_vllm.utils.parallel import ini",
+    "mini_vllm/platform.py:attention_backend",
+    "mini_vllm/platform.py:prefill_threads"
+   ],
+   "added_lines": 71,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.067224848940142,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-010139-agent1",
+   "kind": "perf",
+   "lever": "detokenizer: make min_tokens a delay, not a veto, on stop strings",
+   "run_id": "010139",
+   "tip": "6322421",
+   "unlanded_commits": 1,
+   "subjects": [
+    "cycle 010139: smp-010139 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "detokenizer: make min_tokens a delay, not a veto, on stop strings"
+   ],
+   "files": [
+    "mini_vllm/utils/detokenizer.py"
+   ],
+   "signature": [
+    "mini_vllm/utils/detokenizer.py:IncrementalDetokenizer"
+   ],
+   "added_lines": 27,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-010202-agent1",
+   "kind": "perf",
+   "lever": "wip(threads): widen prefill only for a long single-sequence prefill",
+   "run_id": "010202",
+   "tip": "56058ae",
+   "unlanded_commits": 2,
+   "subjects": [
+    "fix(threads): hand non-wide prefills the shipped 16, not the decode count",
+    "wip(threads): widen prefill only for a long single-sequence prefill"
+   ],
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/engine/model_runner.py:from mini_vllm.utils.parallel import ini",
+    "mini_vllm/platform.py:attention_backend",
+    "mini_vllm/platform.py:prefill_threads"
+   ],
+   "added_lines": 71,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.052857442754835,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-011837-agent1",
+   "kind": "perf",
+   "lever": "wip(threads): widen prefill only for a long single-sequence prefill",
+   "run_id": "011837",
+   "tip": "80d7a17",
+   "unlanded_commits": 2,
+   "subjects": [
+    "fix(threads): hand non-wide prefills the shipped 16, not the decode count",
+    "wip(threads): widen prefill only for a long single-sequence prefill"
+   ],
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/engine/model_runner.py:from mini_vllm.utils.parallel import ini",
+    "mini_vllm/platform.py:attention_backend",
+    "mini_vllm/platform.py:prefill_threads"
+   ],
+   "added_lines": 71,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.1006016331462727,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-015004-agent1",
+   "kind": "perf",
+   "lever": "perf(head): store tied embed/LM-head as [hidden,vocab] so logits GEMM uses contiguous B",
+   "run_id": "015004",
+   "tip": "33aca63",
+   "unlanded_commits": 1,
+   "subjects": [
+    "perf(head): store tied embed/LM-head as [hidden,vocab] so logits GEMM uses contiguous B"
+   ],
+   "files": [
+    "mini_vllm/layers/embed_head.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/embed_head.py:ParallelLMHead",
+    "mini_vllm/layers/embed_head.py:VocabParallelEmbedding"
+   ],
+   "added_lines": 14,
+   "ledger_decision": "inconclusive",
+   "ledger_pi": 0.994096866610854,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-021011-agent1",
+   "kind": "perf",
+   "lever": "wip(attn): reuse scratch buffers for decode KV gather (approved attn-kv-021011)",
+   "run_id": "021011",
+   "tip": "200b3fd",
+   "unlanded_commits": 1,
+   "subjects": [
+    "wip(attn): reuse scratch buffers for decode KV gather (approved attn-kv-021011)"
+   ],
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/attention.py:_gather_cached",
+    "mini_vllm/layers/attention.py:_naive_decode",
+    "mini_vllm/layers/attention.py:_sdpa"
+   ],
+   "added_lines": 65,
+   "ledger_decision": "rejected",
+   "ledger_pi": 0.9313425944988253,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#2",
+     "why": "paged gather: 0.78-0.83x"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    },
+    {
+     "door": "cd#12/#13",
+     "why": "prefill non-GEMM / key_mask: 1.0280* / 0 ms"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-022616-agent1",
+   "kind": "api",
+   "lever": "api_server: cancel a non-streaming completion when its client hangs up",
+   "run_id": "022616",
+   "tip": "da65ae1",
+   "unlanded_commits": 1,
+   "subjects": [
+    "cycle 022616: api-022616 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "api_server: cancel a non-streaming completion when its client hangs up"
+   ],
+   "files": [
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:_collect",
+    "mini_vllm/server/api_server.py:create_app"
+   ],
+   "added_lines": 101,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-023005-agent1",
+   "kind": "perf",
+   "lever": "wip(head): N-tile the LM-head vocab GEMM to keep MKL B-pack in L3",
+   "run_id": "023005",
+   "tip": "a37275e",
+   "unlanded_commits": 1,
+   "subjects": [
+    "wip(head): N-tile the LM-head vocab GEMM to keep MKL B-pack in L3"
+   ],
+   "files": [
+    "mini_vllm/layers/embed_head.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/embed_head.py:ParallelLMHead",
+    "mini_vllm/layers/embed_head.py:VocabParallelEmbedding"
+   ],
+   "added_lines": 22,
+   "ledger_decision": "inconclusive",
+   "ledger_pi": 1.0353399860802122,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#4",
+     "why": "resident packed weights: 1.025*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-025005-agent1",
+   "kind": "perf",
+   "lever": "wip(embed_head): pad batch-1 LM head to 2-row GEMM (skip serial GEMV)",
+   "run_id": "025005",
+   "tip": "cd92eba",
+   "unlanded_commits": 1,
+   "subjects": [
+    "wip(embed_head): pad batch-1 LM head to 2-row GEMM (skip serial GEMV)"
+   ],
+   "files": [
+    "mini_vllm/layers/embed_head.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/embed_head.py:ParallelLMHead"
+   ],
+   "added_lines": 7,
+   "ledger_decision": "inconclusive",
+   "ledger_pi": 0.9440986723431917,
+   "ledger_kind": null,
+   "doors": []
+  },
+  {
+   "branch": "bench-dev-improved-032309-agent1",
+   "kind": "evidence",
+   "lever": "-",
+   "run_id": "032309",
+   "tip": "de5c5a8",
+   "unlanded_commits": 1,
+   "subjects": [
+    "cycle 032309: mem-032309 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "cycle 032309: mem-032309 stop recommending a remedy that OOM-kills"
+   ],
+   "files": [
+    "mini_vllm/engine/model_runner.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner"
+   ],
+   "added_lines": 5,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": []
+  },
+  {
+   "branch": "bench-dev-improved-033007-agent1",
+   "kind": "perf",
+   "lever": "wip(gemm): 4 column panels for the 622MB LM head (34->52 GB/s)",
+   "run_id": "033007",
+   "tip": "b6afc60",
+   "unlanded_commits": 1,
+   "subjects": [
+    "wip(gemm): 4 column panels for the 622MB LM head (34->52 GB/s)"
+   ],
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_BMM_PANELS = 8",
+    "mini_vllm/layers/linear.py:_linear"
+   ],
+   "added_lines": 11,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.002216624558711,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-034009-agent1",
+   "kind": "perf",
+   "lever": "perf(attn): drop redundant KV-store mask and per-layer metadata rework in decode",
+   "run_id": "034009",
+   "tip": "048b7da",
+   "unlanded_commits": 1,
+   "subjects": [
+    "perf(attn): drop redundant KV-store mask and per-layer metadata rework in decode"
+   ],
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/attention.py:_naive_decode",
+    "mini_vllm/layers/attention.py:_naive_prefill",
+    "mini_vllm/layers/attention.py:_store_kvcache_torch"
+   ],
+   "added_lines": 63,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0065205524734797,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#2",
+     "why": "paged gather: 0.78-0.83x"
+    },
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    },
+    {
+     "door": "cd#12/#13",
+     "why": "prefill non-GEMM / key_mask: 1.0280* / 0 ms"
+    },
+    {
+     "door": "cd#8",
+     "why": "b1 attention/KV copy: <=2.6%"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-034015-agent1",
+   "kind": "api",
+   "lever": "cycle 034015: api-034015 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+   "run_id": "034015",
+   "tip": "d5c55a7",
+   "unlanded_commits": 1,
+   "subjects": [
+    "cycle 034015: api-034015 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "cycle 034015: api-034015 measure prompt length off the event loop"
+   ],
+   "files": [
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:create_app"
+   ],
+   "added_lines": 13,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-035026-agent1",
+   "kind": "api",
+   "lever": "cycle 035026: api-035026 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+   "run_id": "035026",
+   "tip": "6d3a3b7",
+   "unlanded_commits": 1,
+   "subjects": [
+    "cycle 035026: api-035026 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "cycle 035026: api-035026 run request-path prompt tokenization off the loop"
+   ],
+   "files": [
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:START_TIME = time.time()",
+    "mini_vllm/server/api_server.py:create_app",
+    "mini_vllm/server/api_server.py:import asyncio",
+    "mini_vllm/server/api_server.py:import uuid"
+   ],
+   "added_lines": 52,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-041002-agent1",
+   "kind": "perf",
+   "lever": "wip(linear): key the large-weight panel count on rows — 16 panels for one row, 4 wider (E2)",
+   "run_id": "041002",
+   "tip": "67d637e",
+   "unlanded_commits": 2,
+   "subjects": [
+    "wip(linear): update the two head tests that pinned the single-row panel count",
+    "wip(linear): key the large-weight panel count on rows — 16 panels for one row, 4 wider (E2)"
+   ],
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_BMM_PANELS_LARGE = 4",
+    "mini_vllm/layers/linear.py:_linear",
+    "mini_vllm/layers/linear.py:_panel_plan"
+   ],
+   "added_lines": 31,
+   "ledger_decision": "rejected",
+   "ledger_pi": 0.9965074430283454,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#5",
+     "why": "b1 head panel: 1.0085-1.0147"
+    },
+    {
+     "door": "cd#6",
+     "why": "b1 body panel: saturated at 8"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-041759-agent1",
+   "kind": "api",
+   "lever": "cycle 041759: gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+   "run_id": "041759",
+   "tip": "d874a13",
+   "unlanded_commits": 1,
+   "subjects": [
+    "cycle 041759: gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "cycle 041759: api-041759 refuse a model name the server does not serve"
+   ],
+   "files": [
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:create_app"
+   ],
+   "added_lines": 14,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-044045-agent1",
+   "kind": "perf",
+   "lever": "detokenizer: make min_tokens a delay, not a veto, on stop strings",
+   "run_id": "044045",
+   "tip": "f4c335f",
+   "unlanded_commits": 2,
+   "subjects": [
+    "cycle 044045: gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "detokenizer: make min_tokens a delay, not a veto, on stop strings"
+   ],
+   "files": [
+    "mini_vllm/utils/detokenizer.py"
+   ],
+   "signature": [
+    "mini_vllm/utils/detokenizer.py:IncrementalDetokenizer"
+   ],
+   "added_lines": 27,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-045003-agent1",
+   "kind": "perf",
+   "lever": "perf(attn): gather decode KV into a reused scratch buffer via index_select(out=)",
+   "run_id": "045003",
+   "tip": "c3ea391",
+   "unlanded_commits": 1,
+   "subjects": [
+    "perf(attn): gather decode KV into a reused scratch buffer via index_select(out=)"
+   ],
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/attention.py:_naive_decode",
+    "mini_vllm/layers/attention.py:_naive_prefill"
+   ],
+   "added_lines": 36,
+   "ledger_decision": "rejected",
+   "ledger_pi": 0.9186420640111447,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#2",
+     "why": "paged gather: 0.78-0.83x"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    },
+    {
+     "door": "cd#12/#13",
+     "why": "prefill non-GEMM / key_mask: 1.0280* / 0 ms"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-045005-agent1",
+   "kind": "api",
+   "lever": "cycle 045005: gate + ledger + regenerated derived artifacts (rejected: perf_index 0.9947)",
+   "run_id": "045005",
+   "tip": "5b11652",
+   "unlanded_commits": 2,
+   "subjects": [
+    "cycle 045005: gate + ledger + regenerated derived artifacts (rejected: perf_index 0.9947)",
+    "cycle 045005: api-045005 refuse an unserved model name on every door"
+   ],
+   "files": [
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:create_app"
+   ],
+   "added_lines": 18,
+   "ledger_decision": "rejected",
+   "ledger_pi": 0.9947289307976362,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-050157-agent1",
+   "kind": "api",
+   "lever": "cycle 050157: ledger + regenerated derived artifacts (evidence only)",
+   "run_id": "050157",
+   "tip": "f6136d2",
+   "unlanded_commits": 2,
+   "subjects": [
+    "cycle 050157: ledger + regenerated derived artifacts (evidence only)",
+    "cycle 050157: refuse logprobs/top_logprobs/echo instead of swallowing them"
+   ],
+   "files": [
+    "mini_vllm/server/api_server.py",
+    "mini_vllm/server/protocol.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:_refuse_fatal_stream",
+    "mini_vllm/server/api_server.py:create_app",
+    "mini_vllm/server/protocol.py:ChatCompletionRequest",
+    "mini_vllm/server/protocol.py:CompletionRequest"
+   ],
+   "added_lines": 58,
+   "ledger_decision": "rejected",
+   "ledger_pi": 0.9936034184588282,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-051009-agent1",
+   "kind": "perf",
+   "lever": "wip(linear): 8 column panels for the large LM head at M=1, 4 at M>=2",
+   "run_id": "051009",
+   "tip": "2a3f4f0",
+   "unlanded_commits": 1,
+   "subjects": [
+    "wip(linear): 8 column panels for the large LM head at M=1, 4 at M>=2"
+   ],
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_BMM_PANELS = 8",
+    "mini_vllm/layers/linear.py:_linear"
+   ],
+   "added_lines": 18,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0130831987301916,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#5",
+     "why": "b1 head panel: 1.0085-1.0147"
+    },
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-052121-agent1",
+   "kind": "evidence",
+   "lever": "-",
+   "run_id": "052121",
+   "tip": "2f125de",
+   "unlanded_commits": 2,
+   "subjects": [
+    "cycle 052121: ledger + regenerated derived artifacts (evidence only)",
+    "cycle 052121: report \"stop\" when a stop token lands on the length cap"
+   ],
+   "files": [
+    "mini_vllm/engine/scheduler.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/scheduler.py:Scheduler"
+   ],
+   "added_lines": 16,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0032172898475764,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-053002-agent1",
+   "kind": "perf",
+   "lever": "wip(block_manager): hand out the lowest free block id so prefix-cached tables stay one ascending run",
+   "run_id": "053002",
+   "tip": "a4bd2fd",
+   "unlanded_commits": 1,
+   "subjects": [
+    "wip(block_manager): hand out the lowest free block id so prefix-cached tables stay one ascending run"
+   ],
+   "files": [
+    "mini_vllm/engine/block_manager.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/block_manager.py:-",
+    "mini_vllm/engine/block_manager.py:BlockManager"
+   ],
+   "added_lines": 11,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0105251270036624,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#2",
+     "why": "paged gather: 0.78-0.83x"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-053005-agent1",
+   "kind": "perf",
+   "lever": "wip(rope): fuse q|k rotary embedding into one call, drop fp32 no-op casts",
+   "run_id": "053005",
+   "tip": "8787785",
+   "unlanded_commits": 1,
+   "subjects": [
+    "wip(rope): fuse q|k rotary embedding into one call, drop fp32 no-op casts"
+   ],
+   "files": [
+    "mini_vllm/layers/rotary_embedding.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/rotary_embedding.py:RotaryEmbedding",
+    "mini_vllm/layers/rotary_embedding.py:apply_rotary_emb"
+   ],
+   "added_lines": 17,
+   "ledger_decision": "rejected",
+   "ledger_pi": 0.991623950993782,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#15",
+     "why": "b1 small-op rewrites: 1.003-1.0277*"
+    },
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-053641-agent1",
+   "kind": "fix",
+   "lever": "bound an explicit num_kvcache_blocks and make the CUDA memory probe reachable",
+   "run_id": "053641",
+   "tip": "afa346a",
+   "unlanded_commits": 2,
+   "subjects": [
+    "cycle 053641: ledger + regenerated derived artifacts (evidence only)",
+    "bound an explicit num_kvcache_blocks and make the CUDA memory probe reachable"
+   ],
+   "files": [
+    "mini_vllm/config.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/config.py:Config",
+    "mini_vllm/config.py:_STR_DTYPE_TO_TORCH = {",
+    "mini_vllm/config.py:from transformers import AutoConfig",
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/engine/model_runner.py:from multiprocessing.shared_memory impor",
+    "mini_vllm/platform.py:available_memory_bytes",
+    "mini_vllm/platform.py:cgroup_memory_headroom_bytes"
+   ],
+   "added_lines": 94,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0236994404798927,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#2",
+     "why": "paged gather: 0.78-0.83x"
+    },
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-054005-agent1",
+   "kind": "perf",
+   "lever": "wip(linear): rows>=4 decode panel GEMM with weight as A operand",
+   "run_id": "054005",
+   "tip": "1d5acdb",
+   "unlanded_commits": 1,
+   "subjects": [
+    "wip(linear): rows>=4 decode panel GEMM with weight as A operand"
+   ],
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_BMM_PANELS_LARGE = 4",
+    "mini_vllm/layers/linear.py:_linear"
+   ],
+   "added_lines": 27,
+   "ledger_decision": "rejected",
+   "ledger_pi": 0.8996326148071762,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-055510-agent1",
+   "kind": "perf",
+   "lever": "settle the abort/close path's bookkeeping so /metrics cannot freeze",
+   "run_id": "055510",
+   "tip": "d1b4bfc",
+   "unlanded_commits": 2,
+   "subjects": [
+    "cycle 055510: evidence + ledger (rejected: perf_index=0.9993, no timed-path change)",
+    "settle the abort/close path's bookkeeping so /metrics cannot freeze"
+   ],
+   "files": [
+    "mini_vllm/engine/async_engine.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/async_engine.py:AsyncLLMEngine"
+   ],
+   "added_lines": 7,
+   "ledger_decision": "rejected",
+   "ledger_pi": 0.9993126724475884,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-060435-agent1",
+   "kind": "evidence",
+   "lever": "-",
+   "run_id": "060435",
+   "tip": "a5f5f6c",
+   "unlanded_commits": 2,
+   "subjects": [
+    "cycle 060435: evidence + ledger (rejected: perf_index=1.017, b1-channel bias finding)",
+    "cycle 060435: async stats must carry the scheduler's preemption counter"
+   ],
+   "files": [
+    "mini_vllm/engine/async_engine.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/async_engine.py:AsyncLLMEngine"
+   ],
+   "added_lines": 15,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.016652347528514,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#1",
+     "why": "dense KV mirror: 1.0278 in-situ"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-061001-agent1",
+   "kind": "perf",
+   "lever": "perf(linear): pick head panels by row count (8 at M=1, 4 at M=8)",
+   "run_id": "061001",
+   "tip": "17b6ea1",
+   "unlanded_commits": 1,
+   "subjects": [
+    "perf(linear): pick head panels by row count (8 at M=1, 4 at M=8)"
+   ],
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_BMM_PANELS_LARGE = 4",
+    "mini_vllm/layers/linear.py:_linear",
+    "mini_vllm/layers/linear.py:_panel_plan"
+   ],
+   "added_lines": 15,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0015505976362118,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#5",
+     "why": "b1 head panel: 1.0085-1.0147"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-063006-agent1-r2",
+   "kind": "perf",
+   "lever": "wip(attn): fuse per-layer K/V store into one index_copy_",
+   "run_id": "agent1",
+   "tip": "e24d229",
+   "unlanded_commits": 1,
+   "subjects": [
+    "wip(attn): fuse per-layer K/V store into one index_copy_"
+   ],
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/attention.py:_get_store_kvcache_kernel",
+    "mini_vllm/layers/attention.py:_store_kvcache_torch"
+   ],
+   "added_lines": 62,
+   "ledger_decision": null,
+   "ledger_pi": null,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    },
+    {
+     "door": "cd#12/#13",
+     "why": "prefill non-GEMM / key_mask: 1.0280* / 0 ms"
+    },
+    {
+     "door": "cd#8",
+     "why": "b1 attention/KV copy: <=2.6%"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-063119-agent1",
+   "kind": "evidence",
+   "lever": "-",
+   "run_id": "063119",
+   "tip": "9339688",
+   "unlanded_commits": 2,
+   "subjects": [
+    "cycle 063119: gate evidence + ledger row (rejected, perf_index=1.0115)",
+    "cycle 063119: validate stop/stop_token_ids element types at construction"
+   ],
+   "files": [
+    "mini_vllm/sampling_params.py"
+   ],
+   "signature": [
+    "mini_vllm/sampling_params.py:SamplingParams"
+   ],
+   "added_lines": 19,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0115245564685014,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-064432-agent1",
+   "kind": "evidence",
+   "lever": "-",
+   "run_id": "064432",
+   "tip": "7567f17",
+   "unlanded_commits": 2,
+   "subjects": [
+    "cycle 064432: evidence (gate.json, ledger, derived artifacts) for rejected corr detokenizer-construction containment",
+    "cycle 064432: bound detokenizer construction to one request in _submit"
+   ],
+   "files": [
+    "mini_vllm/engine/async_engine.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/async_engine.py:AsyncLLMEngine"
+   ],
+   "added_lines": 25,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0149857837160443,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-065907-agent1",
+   "kind": "evidence",
+   "lever": "-",
+   "run_id": "065907",
+   "tip": "828186f",
+   "unlanded_commits": 2,
+   "subjects": [
+    "cycle 065907: evidence - rejected gate, ledger row, derived artifacts",
+    "cycle 065907: release the sequence when the facade retires a request"
+   ],
+   "files": [
+    "mini_vllm/engine/async_engine.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/async_engine.py:AsyncLLMEngine"
+   ],
+   "added_lines": 14,
+   "ledger_decision": "rejected",
+   "ledger_pi": 0.9955435994382039,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-072201-agent1",
+   "kind": "evidence",
+   "lever": "-",
+   "run_id": "072201",
+   "tip": "58654c1",
+   "unlanded_commits": 2,
+   "subjects": [
+    "cycle 072201: record the rejected gate and republish derived artifacts",
+    "cycle 072201: release the request_id before publishing the terminal output"
+   ],
+   "files": [
+    "mini_vllm/engine/async_engine.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/async_engine.py:AsyncLLMEngine"
+   ],
+   "added_lines": 15,
+   "ledger_decision": "rejected",
+   "ledger_pi": 0.9945981523510091,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-074008-agent1",
+   "kind": "perf",
+   "lever": "wip(runtime): madvise huge pages for weight and KV storages before first touch",
+   "run_id": "074008",
+   "tip": "6fb3682",
+   "unlanded_commits": 1,
+   "subjects": [
+    "wip(runtime): madvise huge pages for weight and KV storages before first touch"
+   ],
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/engine/model_runner.py:from mini_vllm.models import get_model_c",
+    "mini_vllm/platform.py:-",
+    "mini_vllm/platform.py:_TRITON = None",
+    "mini_vllm/platform.py:cuda_device_count"
+   ],
+   "added_lines": 108,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0239867280933326,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#2",
+     "why": "paged gather: 0.78-0.83x"
+    },
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#9",
+     "why": "THP: 1.0177 raw / 1.0103 de-biased"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-075357-agent1",
+   "kind": "evidence",
+   "lever": "-",
+   "run_id": "075357",
+   "tip": "557381f",
+   "unlanded_commits": 2,
+   "subjects": [
+    "cycle 075357: publish ledger + derived artifacts on the evidence branch",
+    "cycle 075357: publish idle stats at every retirement boundary"
+   ],
+   "files": [
+    "mini_vllm/engine/async_engine.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/async_engine.py:AsyncLLMEngine"
+   ],
+   "added_lines": 25,
+   "ledger_decision": "rejected",
+   "ledger_pi": 0.9961462044311886,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-080007-agent1",
+   "kind": "perf",
+   "lever": "perf(linear): head bmm weight-as-A operand orientation",
+   "run_id": "080007",
+   "tip": "ff7f4e2",
+   "unlanded_commits": 1,
+   "subjects": [
+    "perf(linear): head bmm weight-as-A operand orientation"
+   ],
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_BMM_PANELS = 8",
+    "mini_vllm/layers/linear.py:_LARGE_WEIGHT_ELEMS = 64_000_000",
+    "mini_vllm/layers/linear.py:_linear"
+   ],
+   "added_lines": 32,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0244433945830114,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-080448-agent1",
+   "kind": "api",
+   "lever": "cycle 080448: publish ledger + derived artifacts on the evidence branch",
+   "run_id": "080448",
+   "tip": "e3ba631",
+   "unlanded_commits": 2,
+   "subjects": [
+    "cycle 080448: publish ledger + derived artifacts on the evidence branch",
+    "cycle 080448: refuse stop_token_ids the model can never draw"
+   ],
+   "files": [
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/sampling_params.py",
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/llm_engine.py:LLMEngine",
+    "mini_vllm/engine/llm_engine.py:from mini_vllm.platform import is_cuda, ",
+    "mini_vllm/sampling_params.py:SamplingParams",
+    "mini_vllm/sampling_params.py:check_seed_overflow",
+    "mini_vllm/server/api_server.py:_first_invalid_token_id",
+    "mini_vllm/server/api_server.py:create_app",
+    "mini_vllm/server/api_server.py:from mini_vllm.engine.async_engine impor"
+   ],
+   "added_lines": 89,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0079545745420084,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-085813-agent1",
+   "kind": "evidence",
+   "lever": "-",
+   "run_id": "085813",
+   "tip": "e973d64",
+   "unlanded_commits": 1,
+   "subjects": [
+    "cycle 085813: record rejected gate (prefault, perf_index 1.0007, acc 12/12)",
+    "cycle 085813: pre-fault the KV pool at allocation so its first touches are not scored"
+   ],
+   "files": [
+    "mini_vllm/engine/model_runner.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/engine/model_runner.py:mix_seed_with_step"
+   ],
+   "added_lines": 31,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.000682358623734,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#2",
+     "why": "paged gather: 0.78-0.83x"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-111014-agent1",
+   "kind": "perf",
+   "lever": "wip(111014): bmm-native packed projection weights (pack after load, LinearBase only) + docs/calibration bookkeeping",
+   "run_id": "111014",
+   "tip": "714140d",
+   "unlanded_commits": 2,
+   "subjects": [
+    "bench(111014): gate evidence - packed [C,K,N/C] layout b8 +4.8%/prefill +3.1% but b1 -7.2%, index 1.005 rejected (b1 below 0.98 floor)",
+    "wip(111014): bmm-native packed projection weights (pack after load, LinearBase only) + docs/calibration bookkeeping"
+   ],
+   "files": [
+    "mini_vllm/layers/linear.py",
+    "mini_vllm/utils/loader.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_BMM_PANELS_LARGE = 4",
+    "mini_vllm/layers/linear.py:_linear",
+    "mini_vllm/utils/loader.py:load_model"
+   ],
+   "added_lines": 81,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0051162737807882,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#2",
+     "why": "paged gather: 0.78-0.83x"
+    },
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#4",
+     "why": "resident packed weights: 1.025*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-112001-agent1",
+   "kind": "perf",
+   "lever": "wip(112001): keep batch-1 on the dense weight (strided operand 0.72-0.77x faster at M=1), packed operand only for M>=2",
+   "run_id": "112001",
+   "tip": "6997203",
+   "unlanded_commits": 1,
+   "subjects": [
+    "bench(112001): ledger + gate evidence - dense-weight batch-1 + packed M>=2 keeps prefill +4.5% (8/8 rounds across two gates) but b1 still 0.953, index 0.9996 rejected",
+    "wip(112001): keep batch-1 on the dense weight (strided operand 0.72-0.77x faster at M=1), packed operand only for M>=2"
+   ],
+   "files": [
+    "mini_vllm/layers/linear.py",
+    "mini_vllm/utils/loader.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:ColumnParallelLinear",
+    "mini_vllm/layers/linear.py:LinearBase",
+    "mini_vllm/layers/linear.py:ReplicatedLinear",
+    "mini_vllm/layers/linear.py:RowParallelLinear",
+    "mini_vllm/layers/linear.py:_BMM_PANELS_LARGE = 4",
+    "mini_vllm/layers/linear.py:_linear",
+    "mini_vllm/utils/loader.py:load_model"
+   ],
+   "added_lines": 101,
+   "ledger_decision": "rejected",
+   "ledger_pi": 0.9996056178318475,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#2",
+     "why": "paged gather: 0.78-0.83x"
+    },
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#4",
+     "why": "resident packed weights: 1.025*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-112453-agent1",
+   "kind": "perf",
+   "lever": "tooling(a15): stage in_flight.json from gate-dir creation to record",
+   "run_id": "112453",
+   "tip": "7e85cd5",
+   "unlanded_commits": 3,
+   "subjects": [
+    "tooling(a15): compare run_id before clearing the marker (verify A3)",
+    "tooling(a15): derive marker start from created_at; pid proves only death",
+    "tooling(a15): stage in_flight.json from gate-dir creation to record"
+   ],
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "signature": [
+    "scripts/run_gate.py:MIN_ROUNDS_FOR_CONSISTENCY = 2",
+    "scripts/run_gate.py:git",
+    "scripts/run_gate.py:main"
+   ],
+   "added_lines": 90,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-114408-agent1",
+   "kind": "api",
+   "lever": "wip(api-server): bound /v1/detokenize token ids to the model vocabulary",
+   "run_id": "114408",
+   "tip": "e8a8e55",
+   "unlanded_commits": 1,
+   "subjects": [
+    "wip(api-server): bound /v1/detokenize token ids to the model vocabulary"
+   ],
+   "files": [
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:create_app"
+   ],
+   "added_lines": 25,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0072415836022457,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-120804-agent1",
+   "kind": "fix",
+   "lever": "fix(gate): non-finite/zero samples are a hard failure, not a silent pass (120804)",
+   "run_id": "120804",
+   "tip": "9700d8b",
+   "unlanded_commits": 3,
+   "subjects": [
+    "docs(120804): the non-finite defect is fixed; A/A envelope now n=6 (1.0076/1.0146)",
+    "bench(120804): gate-finite-guard delivered; two clean A/A draws archived",
+    "fix(gate): non-finite/zero samples are a hard failure, not a silent pass (120804)"
+   ],
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "signature": [
+    "scripts/run_gate.py:collect",
+    "scripts/run_gate.py:cv",
+    "scripts/run_gate.py:git",
+    "scripts/run_gate.py:import json",
+    "scripts/run_gate.py:main",
+    "scripts/run_gate.py:median"
+   ],
+   "added_lines": 113,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0075922083176303,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-124848-agent1",
+   "kind": "fix",
+   "lever": "perf(linear): shape-tabled prefill panels above the decode guard",
+   "run_id": "124848",
+   "tip": "861a079",
+   "unlanded_commits": 1,
+   "subjects": [
+    "perf(linear): shape-tabled prefill panels above the decode guard"
+   ],
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_BMM_PANELS_LARGE = 4",
+    "mini_vllm/layers/linear.py:_linear"
+   ],
+   "added_lines": 50,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0138238779977857,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-132037-agent1",
+   "kind": "perf",
+   "lever": "RMSNorm: use fused F.rms_norm instead of the decomposed chain",
+   "run_id": "132037",
+   "tip": "fa844b4",
+   "unlanded_commits": 1,
+   "subjects": [
+    "RMSNorm: use fused F.rms_norm instead of the decomposed chain"
+   ],
+   "files": [
+    "mini_vllm/layers/layernorm.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/layernorm.py:RMSNorm",
+    "mini_vllm/layers/layernorm.py:import torch"
+   ],
+   "added_lines": 24,
+   "ledger_decision": "rejected",
+   "ledger_pi": 0.992630839088761,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#15",
+     "why": "b1 small-op rewrites: 1.003-1.0277*"
+    },
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    },
+    {
+     "door": "prec",
+     "why": "rejected by RELEASE_STANDARD 3.3"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-135205-agent1",
+   "kind": "fix",
+   "lever": "fix(sampler): per-row top_k guard so a disabled row is not clamped to k=1",
+   "run_id": "135205",
+   "tip": "bd12730",
+   "unlanded_commits": 2,
+   "subjects": [
+    "ledger 135205 + dashboard/PERF_TREND snapshot (55 cycles, 7 accepted, 28 measured)",
+    "fix(sampler): per-row top_k guard so a disabled row is not clamped to k=1"
+   ],
+   "files": [
+    "mini_vllm/layers/sampler.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/sampler.py:_apply_top_k"
+   ],
+   "added_lines": 8,
+   "ledger_decision": "rejected",
+   "ledger_pi": null,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#2",
+     "why": "paged gather: 0.78-0.83x"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    },
+    {
+     "door": "cd#12/#13",
+     "why": "prefill non-GEMM / key_mask: 1.0280* / 0 ms"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-140001-agent1",
+   "kind": "fix",
+   "lever": "fix: honour repetition_penalty < 1 as a boost (D2) + docs errata",
+   "run_id": "140001",
+   "tip": "8b2f9c1",
+   "unlanded_commits": 2,
+   "subjects": [
+    "release: record 140001 ledger, no_gate artifacts, dashboard + trend (rejected cycle)",
+    "fix: honour repetition_penalty < 1 as a boost (D2) + docs errata"
+   ],
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/layers/sampler.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/layers/sampler.py:_apply_repetition_penalty"
+   ],
+   "added_lines": 12,
+   "ledger_decision": "rejected",
+   "ledger_pi": null,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#2",
+     "why": "paged gather: 0.78-0.83x"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-142146-agent1",
+   "kind": "api",
+   "lever": "fix(server): stream include_usage as one whole-request chunk on both SSE surfaces",
+   "run_id": "142146",
+   "tip": "8ba81e6",
+   "unlanded_commits": 1,
+   "subjects": [
+    "fix(server): stream include_usage as one whole-request chunk on both SSE surfaces"
+   ],
+   "files": [
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:create_app"
+   ],
+   "added_lines": 52,
+   "ledger_decision": "rejected",
+   "ledger_pi": null,
+   "ledger_kind": null,
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-152002-agent1",
+   "kind": "fix",
+   "lever": "fix(sampling): keep eos/stop out of the completion while min_tokens is unmet",
+   "run_id": "152002",
+   "tip": "3046a69",
+   "unlanded_commits": 1,
+   "subjects": [
+    "fix(sampling): keep eos/stop out of the completion while min_tokens is unmet"
+   ],
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/layers/sampler.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/layers/sampler.py:Sampler"
+   ],
+   "added_lines": 56,
+   "ledger_decision": "rejected",
+   "ledger_pi": null,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    },
+    {
+     "door": "cd#10",
+     "why": "torch.compile: 1.006-1.009"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-153137-agent1",
+   "kind": "fix",
+   "lever": "fix(async): let a client disconnect actually abort its sequence",
+   "run_id": "153137",
+   "tip": "29b2876",
+   "unlanded_commits": 2,
+   "subjects": [
+    "test(alloc): pin can_allocate's refusal when a shared prefix still does not fit",
+    "fix(async): let a client disconnect actually abort its sequence"
+   ],
+   "files": [
+    "mini_vllm/engine/async_engine.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/async_engine.py:AsyncLLMEngine"
+   ],
+   "added_lines": 5,
+   "ledger_decision": "rejected",
+   "ledger_pi": null,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-154326-agent1",
+   "kind": "fix",
+   "lever": "fix(block): allocate a decode block for every token when block_size is 1",
+   "run_id": "154326",
+   "tip": "d0f1955",
+   "unlanded_commits": 1,
+   "subjects": [
+    "fix(block): allocate a decode block for every token when block_size is 1"
+   ],
+   "files": [
+    "mini_vllm/engine/block_manager.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/block_manager.py:BlockManager"
+   ],
+   "added_lines": 11,
+   "ledger_decision": "rejected",
+   "ledger_pi": null,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-160003-agent1",
+   "kind": "fix",
+   "lever": "fix(160003): stop the detokenizer freezing when a tokenizer rewrites emitted text",
+   "run_id": "160003",
+   "tip": "b0fa77f",
+   "unlanded_commits": 1,
+   "subjects": [
+    "fix(160003): stop the detokenizer freezing when a tokenizer rewrites emitted text"
+   ],
+   "files": [
+    "mini_vllm/utils/detokenizer.py"
+   ],
+   "signature": [
+    "mini_vllm/utils/detokenizer.py:IncrementalDetokenizer"
+   ],
+   "added_lines": 12,
+   "ledger_decision": "rejected",
+   "ledger_pi": null,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-161533-agent1",
+   "kind": "fix",
+   "lever": "fix(161533): publish kv block size to Sequence before warmup; pin real preemption",
+   "run_id": "161533",
+   "tip": "55725b9",
+   "unlanded_commits": 1,
+   "subjects": [
+    "fix(161533): publish kv block size to Sequence before warmup; pin real preemption"
+   ],
+   "files": [
+    "mini_vllm/engine/model_runner.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner"
+   ],
+   "added_lines": 6,
+   "ledger_decision": "rejected",
+   "ledger_pi": null,
+   "ledger_kind": "no_gate",
+   "doors": []
+  },
+  {
+   "branch": "bench-dev-improved-170725-agent1",
+   "kind": "perf",
+   "lever": "linear: choose decode bmm panel count from rows as well as weight size (gemm-linear-170725)",
+   "run_id": "170725",
+   "tip": "807d44d",
+   "unlanded_commits": 1,
+   "subjects": [
+    "linear: choose decode bmm panel count from rows as well as weight size (gemm-linear-170725)"
+   ],
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_BMM_PANELS = 8",
+    "mini_vllm/layers/linear.py:_BMM_PANELS_LARGE = 4",
+    "mini_vllm/layers/linear.py:_linear"
+   ],
+   "added_lines": 38,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0277828306106862,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#6",
+     "why": "b1 body panel: saturated at 8"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-172746-agent1",
+   "kind": "fix",
+   "lever": "wip(engine): judge token-id integrality, not only ordering, at admission",
+   "run_id": "172746",
+   "tip": "3930eb5",
+   "unlanded_commits": 1,
+   "subjects": [
+    "wip(engine): judge token-id integrality, not only ordering, at admission"
+   ],
+   "files": [
+    "mini_vllm/engine/llm_engine.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/llm_engine.py:LLMEngine",
+    "mini_vllm/engine/llm_engine.py:import atexit"
+   ],
+   "added_lines": 32,
+   "ledger_decision": "rejected",
+   "ledger_pi": 0.9999946680136543,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-175001-agent1",
+   "kind": "fix",
+   "lever": "fix(kv-mirror): read the rows the decode plan assigned, not the first B",
+   "run_id": "175001",
+   "tip": "856bbfe",
+   "unlanded_commits": 2,
+   "subjects": [
+    "chore(175001): gate evidence (no_gate, pytest, gate_shape)",
+    "fix(kv-mirror): read the rows the decode plan assigned, not the first B"
+   ],
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/utils/context.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/layers/attention.py:_naive_decode",
+    "mini_vllm/utils/context.py:Context",
+    "mini_vllm/utils/context.py:set_context"
+   ],
+   "added_lines": 37,
+   "ledger_decision": "rejected",
+   "ledger_pi": null,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#1",
+     "why": "dense KV mirror: 1.0278 in-situ"
+    },
+    {
+     "door": "cd#2",
+     "why": "paged gather: 0.78-0.83x"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-175339-agent1",
+   "kind": "fix",
+   "lever": "fix(block-manager): guard double allocation with a RuntimeError, not an assert",
+   "run_id": "175339",
+   "tip": "822f199",
+   "unlanded_commits": 1,
+   "subjects": [
+    "fix(block-manager): guard double allocation with a RuntimeError, not an assert"
+   ],
+   "files": [
+    "mini_vllm/engine/block_manager.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/block_manager.py:BlockManager"
+   ],
+   "added_lines": 15,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-180643-agent1",
+   "kind": "fix",
+   "lever": "fix(kv): charge the paged pool before sizing the dense mirror",
+   "run_id": "180643",
+   "tip": "13977ed",
+   "unlanded_commits": 1,
+   "subjects": [
+    "fix(kv): charge the paged pool before sizing the dense mirror"
+   ],
+   "files": [
+    "mini_vllm/engine/model_runner.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner"
+   ],
+   "added_lines": 23,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#1",
+     "why": "dense KV mirror: 1.0278 in-situ"
+    },
+    {
+     "door": "cd#2",
+     "why": "paged gather: 0.78-0.83x"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-182416-agent1",
+   "kind": "fix",
+   "lever": "fix(eos): normalise the tokenizer's eos declaration at its single write point",
+   "run_id": "182416",
+   "tip": "3093c9b",
+   "unlanded_commits": 1,
+   "subjects": [
+    "fix(eos): normalise the tokenizer's eos declaration at its single write point"
+   ],
+   "files": [
+    "mini_vllm/config.py",
+    "mini_vllm/engine/llm_engine.py"
+   ],
+   "signature": [
+    "mini_vllm/config.py:-",
+    "mini_vllm/config.py:_STR_DTYPE_TO_TORCH = {",
+    "mini_vllm/engine/llm_engine.py:LLMEngine",
+    "mini_vllm/engine/llm_engine.py:from tqdm.auto import tqdm"
+   ],
+   "added_lines": 40,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-183626-agent1",
+   "kind": "fix",
+   "lever": "fix(platform): credit reclaimable clean page cache in the cgroup KV headroom",
+   "run_id": "183626",
+   "tip": "ddb58e0",
+   "unlanded_commits": 1,
+   "subjects": [
+    "fix(platform): credit reclaimable clean page cache in the cgroup KV headroom"
+   ],
+   "files": [
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/platform.py:_cgroup_int",
+    "mini_vllm/platform.py:cgroup_memory_headroom_bytes"
+   ],
+   "added_lines": 30,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-200739-agent1",
+   "kind": "perf",
+   "lever": "linear: contiguous panel copies built once at load (200739)",
+   "run_id": "200739",
+   "tip": "b543699",
+   "unlanded_commits": 1,
+   "subjects": [
+    "evidence(200739): measured sub-threshold gate, ledger + snapshot + dashboard",
+    "linear: contiguous panel copies built once at load (200739)"
+   ],
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/layers/embed_head.py",
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/layers/embed_head.py:ParallelLMHead",
+    "mini_vllm/layers/embed_head.py:VocabParallelEmbedding",
+    "mini_vllm/layers/embed_head.py:from torch import nn",
+    "mini_vllm/layers/linear.py:ColumnParallelLinear",
+    "mini_vllm/layers/linear.py:LinearBase",
+    "mini_vllm/layers/linear.py:ReplicatedLinear",
+    "mini_vllm/layers/linear.py:RowParallelLinear",
+    "mini_vllm/layers/linear.py:_BMM_PANELS_LARGE = 4",
+    "mini_vllm/layers/linear.py:_linear"
+   ],
+   "added_lines": 91,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.027357705087405,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-204426-agent1",
+   "kind": "perf",
+   "lever": "perf(204426): take 8 narrow bmm panels at rows==1, keep 4 wide panels for rows>1",
+   "run_id": "204426",
+   "tip": "0a3b604",
+   "unlanded_commits": 1,
+   "subjects": [
+    "cycle 204426: evidence (gate, perf_index 1.0100, rejected)",
+    "perf(204426): take 8 narrow bmm panels at rows==1, keep 4 wide panels for rows>1"
+   ],
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/linear.py:_linear"
+   ],
+   "added_lines": 3,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0099012193282082,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#5",
+     "why": "b1 head panel: 1.0085-1.0147"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-210135-agent1",
+   "kind": "perf",
+   "lever": "perf(activation): activate the SwiGLU gate in place in the fused gate_up buffer",
+   "run_id": "210135",
+   "tip": "d68c97d",
+   "unlanded_commits": 1,
+   "subjects": [
+    "bench: record 210135 gate artifacts (rejected, unstable draw)",
+    "perf(activation): activate the SwiGLU gate in place in the fused gate_up buffer"
+   ],
+   "files": [
+    "mini_vllm/layers/activation.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/activation.py:SiluAndMul"
+   ],
+   "added_lines": 19,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0311317773611344,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-212458-agent1",
+   "kind": "perf",
+   "lever": "perf(layernorm): fold the residual add and the weight scale into their buffers",
+   "run_id": "212458",
+   "tip": "d415358",
+   "unlanded_commits": 1,
+   "subjects": [
+    "bench: record 212458 gate artifacts (rejected, targeted case flat)",
+    "perf(layernorm): fold the residual add and the weight scale into their buffers"
+   ],
+   "files": [
+    "mini_vllm/layers/layernorm.py"
+   ],
+   "signature": [
+    "mini_vllm/layers/layernorm.py:RMSNorm"
+   ],
+   "added_lines": 27,
+   "ledger_decision": "rejected",
+   "ledger_pi": 0.9738011237857664,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#15",
+     "why": "b1 small-op rewrites: 1.003-1.0277*"
+    },
+    {
+     "door": "cd#10",
+     "why": "torch.compile: 1.006-1.009"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-214206-agent1",
+   "kind": "perf",
+   "lever": "wip(gate): judge every case on its own field, not the longest vector",
+   "run_id": "214206",
+   "tip": "73fd436",
+   "unlanded_commits": 1,
+   "subjects": [
+    "bench: publish artifacts for 214206 (no_gate, g214206)",
+    "wip(gate): judge every case on its own field, not the longest vector"
+   ],
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "signature": [
+    "scripts/run_gate.py:SAMPLE_FIELDS = (\"out_tok_s\", \"decode_to",
+    "scripts/run_gate.py:collect",
+    "scripts/run_gate.py:decide",
+    "scripts/run_gate.py:main",
+    "scripts/run_gate.py:ratio",
+    "scripts/run_gate.py:sample_failure_reasons"
+   ],
+   "added_lines": 34,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-215701-agent1",
+   "kind": "perf",
+   "lever": "wip(threads): widen prefill to 1.5x physical cores (24 on 16c/32t)",
+   "run_id": "215701",
+   "tip": "8c36fc6",
+   "unlanded_commits": 1,
+   "subjects": [
+    "bench: publish artifacts for 215701 (rejected, prefill 24 threads)",
+    "wip(threads): widen prefill to 1.5x physical cores (24 on 16c/32t)"
+   ],
+   "files": [
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/platform.py:prefill_threads"
+   ],
+   "added_lines": 21,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0609380240182062,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-220932-agent1",
+   "kind": "fix",
+   "lever": "wip(detok): make the min_tokens stop search start-aware so a straddling stop is honoured",
+   "run_id": "220932",
+   "tip": "c9822f4",
+   "unlanded_commits": 1,
+   "subjects": [
+    "bench: publish artifacts for 220932 (rejected, detokenizer stop straddle; no_gate evidence)",
+    "wip(detok): make the min_tokens stop search start-aware so a straddling stop is honoured"
+   ],
+   "files": [
+    "mini_vllm/utils/detokenizer.py"
+   ],
+   "signature": [
+    "mini_vllm/utils/detokenizer.py:IncrementalDetokenizer"
+   ],
+   "added_lines": 12,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-222029-agent1",
+   "kind": "api",
+   "lever": "wip(server): refuse a client max_tokens the prompt budget cannot honour",
+   "run_id": "222029",
+   "tip": "40a7f32",
+   "unlanded_commits": 1,
+   "subjects": [
+    "bench: publish artifacts for 222029 (rejected, over-budget max_tokens refusal; no_gate evidence)",
+    "wip(server): refuse a client max_tokens the prompt budget cannot honour"
+   ],
+   "files": [
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:_build_sampling_params",
+    "mini_vllm/server/api_server.py:create_app"
+   ],
+   "added_lines": 29,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-223004-agent1",
+   "kind": "perf",
+   "lever": "wip(gate): single-source the judged-field map and record metrics[case].judged",
+   "run_id": "223004",
+   "tip": "9cf1f2a",
+   "unlanded_commits": 1,
+   "subjects": [
+    "bench: record cycle 223004 (rejected, no_gate evidence; single-sourced gate judged field)",
+    "wip(gate): single-source the judged-field map and record metrics[case].judged"
+   ],
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "signature": [
+    "scripts/run_gate.py:CASES = (\"decode_b8\", \"decode_b1\", \"pref",
+    "scripts/run_gate.py:case_ratio",
+    "scripts/run_gate.py:decide",
+    "scripts/run_gate.py:main"
+   ],
+   "added_lines": 55,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-224237-agent1",
+   "kind": "fix",
+   "lever": "wip(detok): make the min_tokens stop search start-aware so a straddling stop is honoured",
+   "run_id": "224237",
+   "tip": "81b53a2",
+   "unlanded_commits": 1,
+   "subjects": [
+    "bench: record cycle 224237 (rejected, no_gate evidence; detok stop-straddle fix promoted)",
+    "wip(detok): make the min_tokens stop search start-aware so a straddling stop is honoured"
+   ],
+   "files": [
+    "mini_vllm/utils/detokenizer.py"
+   ],
+   "signature": [
+    "mini_vllm/utils/detokenizer.py:IncrementalDetokenizer"
+   ],
+   "added_lines": 12,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-225002-agent1",
+   "kind": "perf",
+   "lever": "wip(gate): fail a round whose two sides contribute different sample counts to the judged field",
+   "run_id": "225002",
+   "tip": "de05034",
+   "unlanded_commits": 1,
+   "subjects": [
+    "bench: publish artifacts for 225002 (v010)",
+    "wip(gate): fail a round whose two sides contribute different sample counts to the judged field"
+   ],
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "signature": [
+    "scripts/run_gate.py:case_ratio",
+    "scripts/run_gate.py:decide"
+   ],
+   "added_lines": 35,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-230001-agent1",
+   "kind": "perf",
+   "lever": "wip(gate): floor the judged field's usable sample count, not only the throughput count",
+   "run_id": "230001",
+   "tip": "0dce6d0",
+   "unlanded_commits": 1,
+   "subjects": [
+    "bench: publish artifacts for 230001 (v010)",
+    "wip(gate): floor the judged field's usable sample count, not only the throughput count"
+   ],
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "signature": [
+    "scripts/run_gate.py:decide",
+    "scripts/run_gate.py:verdict"
+   ],
+   "added_lines": 36,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-231304-agent1",
+   "kind": "perf",
+   "lever": "perf(loader): hoist the fp32 weight payload into one huge-page arena (gem-231304)",
+   "run_id": "231304",
+   "tip": "4e0eafe",
+   "unlanded_commits": 1,
+   "subjects": [
+    "cycle 231304: gem-231304 weight-arena gate artifacts (rejected, perf_index 1.0177)",
+    "perf(loader): hoist the fp32 weight payload into one huge-page arena (gem-231304)"
+   ],
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/utils/loader.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/engine/model_runner.py:from mini_vllm.utils.context import get_",
+    "mini_vllm/utils/loader.py:load_model"
+   ],
+   "added_lines": 78,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0176993577395392,
+   "ledger_kind": "gate_comparison",
+   "doors": [
+    {
+     "door": "cd#3",
+     "why": "linear panel/oneDNN: +-3%"
+    },
+    {
+     "door": "cd#9",
+     "why": "THP: 1.0177 raw / 1.0103 de-biased"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    },
+    {
+     "door": "cd#11",
+     "why": "host tail: 1.0081*"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-232002-agent1",
+   "kind": "api",
+   "lever": "fix(api): refuse a model string the server does not serve",
+   "run_id": "232002",
+   "tip": "61cd63b",
+   "unlanded_commits": 1,
+   "subjects": [
+    "bench: publish artifacts for 232002 (v010)",
+    "fix(api): refuse a model string the server does not serve"
+   ],
+   "files": [
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:create_app"
+   ],
+   "added_lines": 32,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#14",
+     "why": "decode dispatch merge: 1.017-1.03066* raw"
+    },
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-233337-agent1",
+   "kind": "evidence",
+   "lever": "-",
+   "run_id": "233337",
+   "tip": "8a39eb7",
+   "unlanded_commits": 1,
+   "subjects": [
+    "cycle 233337: mem-233337 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "cycle 233337: platform/mem cgroup v1 + zero-blocks KV sizing guard (mem-233337)"
+   ],
+   "files": [
+    "mini_vllm/config.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/platform.py"
+   ],
+   "signature": [
+    "mini_vllm/config.py:Config",
+    "mini_vllm/engine/model_runner.py:ModelRunner",
+    "mini_vllm/platform.py:_cgroup_int",
+    "mini_vllm/platform.py:available_memory_bytes",
+    "mini_vllm/platform.py:cgroup_memory_headroom_bytes"
+   ],
+   "added_lines": 113,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  },
+  {
+   "branch": "bench-dev-improved-234419-agent1",
+   "kind": "api",
+   "lever": "cycle 234419: api-234419 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+   "run_id": "234419",
+   "tip": "5e783cf",
+   "unlanded_commits": 1,
+   "subjects": [
+    "cycle 234419: api-234419 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "cycle 234419: publish the served build identity on /version and /metrics (api-234419)"
+   ],
+   "files": [
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/server/api_server.py:START_TIME = time.time()",
+    "mini_vllm/server/api_server.py:create_app",
+    "mini_vllm/server/api_server.py:import asyncio",
+    "mini_vllm/server/api_server.py:import logging"
+   ],
+   "added_lines": 61,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": []
+  },
+  {
+   "branch": "bench-dev-improved-235932-agent1",
+   "kind": "api",
+   "lever": "api-235932: /health must probe engine progress, not just a live thread",
+   "run_id": "235932",
+   "tip": "75da06b",
+   "unlanded_commits": 1,
+   "subjects": [
+    "cycle 235932: api-235932 gate artifacts (no_gate sentinel, perf_index 1.0, rejected)",
+    "api-235932: /health must probe engine progress, not just a live thread"
+   ],
+   "files": [
+    "mini_vllm/engine/async_engine.py",
+    "mini_vllm/server/api_server.py"
+   ],
+   "signature": [
+    "mini_vllm/engine/async_engine.py:AsyncLLMEngine",
+    "mini_vllm/engine/async_engine.py:import threading",
+    "mini_vllm/server/api_server.py:START_TIME = time.time()",
+    "mini_vllm/server/api_server.py:create_app",
+    "mini_vllm/server/api_server.py:import logging"
+   ],
+   "added_lines": 63,
+   "ledger_decision": "rejected",
+   "ledger_pi": 1.0,
+   "ledger_kind": "no_gate",
+   "doors": [
+    {
+     "door": "cd#16",
+     "why": "thread wiring: 0.9206 in-situ"
+    }
+   ]
+  }
+ ]
+}

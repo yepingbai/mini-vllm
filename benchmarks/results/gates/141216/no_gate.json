@@ -1,0 +1,102 @@
+{
+  "run_id": "141216",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-141216-agent1",
+  "base_sha": "06c636aaa3c9ab3a7b0ec17cb996cf6f854c629e",
+  "generated_at": "2026-11-30T14:20:22+08:00",
+  "gate_invoked": false,
+  "reason": "No perf variable this round, and the machine was not gate-capable anyway: the eight read-only lanes ran concurrently and loadavg sat at 38.97-45.21 on 32 cores, i.e. 5.4x the 63.4455 ms b1 step baseline, which CLOSED_DOORS rule 5 forbids treating as a measurement. All four perf lanes returned reject with a registered ceiling: attention 1.0278 (door #1, in-situ n=28), linear null (three NEW independent closes: panel counts below 8 are strictly worse at rows==1 -- p4 0.63x, p2 0.33x -- so 8 is a real optimum; p16 at rows==1 is 0.995-1.008; alternative same-byte GEMM formulations are 0.15-0.49x), scheduling 1.0081 (door #11), memory not returned. The sampling lane proposed a load-time contiguous copy of the LM-head panel B operand, but its own probe shows the shipped path at 41.4 ms against door #5's 11.63 ms measured on a quiet machine, i.e. a 3.6x contention inflation that cannot be converted into a gate ratio; the arithmetic bound stays door #5's 1.1963 -> index 1.0085-1.0147, and the change is not bit-exact (maxdiff 4.29e-06) with a negative M=8 arm. Escape clause applied per docs/SCHEDULED_CYCLE_PROMPT.md: a round whose measured ceiling is under the bar records the reason instead of burning ~6 minutes of ABBA to reconfirm 1.000.",
+  "loadavg_during_lanes": "38.97 / 44.46 / 44.7 / 45.21 (32 logical CPUs, 8 torch threads)",
+  "proposal_lanes": {
+    "release": {
+      "id": "rel-141",
+      "verdict": "propose",
+      "role": "main",
+      "landed": true,
+      "summary": "both deferred tool artefacts land as one set now that ledger/140001.json exists"
+    },
+    "correctness_prev": {
+      "id": "corr-140",
+      "verdict": "propose",
+      "role": "pure-test supplement",
+      "landed": true,
+      "summary": "/v1/chat/completions prompt-length guard pin, 1 test, bite proven"
+    },
+    "methodology": {
+      "id": "meth-141",
+      "verdict": "abstain",
+      "role": "docs errata supplement",
+      "landed": true,
+      "summary": "6 doc/code contradictions corrected, no gate semantics changed"
+    },
+    "correctness": {
+      "id": "corr-141",
+      "verdict": "propose",
+      "role": "deferred",
+      "landed": false,
+      "summary": "streaming /v1/completions n>1 include_usage billed per choice instead of once; validated patch + bite shipped, deferred because this cycle already carries one code-class landing and the box was not quiet; patch hashes in CLOSED_DOORS"
+    },
+    "sampling": {
+      "id": "samp-141",
+      "verdict": "propose (REJECTED)",
+      "role": "perf",
+      "landed": false,
+      "reason": "load-time contiguous LM-head panel B operand; measured 1.31-1.39x but at loadavg 45 where the same shipped path read 41.4 ms vs door #5's 11.63 ms on a quiet box; arithmetic bound still 1.1963 -> index 1.0085-1.0147; not bit-exact; M=8 arm negative (0.939). Registered as closed door #5-b."
+    },
+    "attention": {
+      "id": "attn-141",
+      "verdict": "reject",
+      "ceiling_index": 1.0278
+    },
+    "linear": {
+      "id": "lin-141",
+      "verdict": "reject",
+      "ceiling_index": null
+    },
+    "scheduler": {
+      "id": "sched-141",
+      "verdict": "reject",
+      "ceiling_index": 1.0081
+    },
+    "memory": {
+      "id": "mem-141",
+      "verdict": "no_return_within_window"
+    }
+  },
+  "accepted_change": {
+    "kind": "tool+test+docs",
+    "summary": "Land the two validated-but-deferred release-audit tool artefacts as one set, plus a chat-endpoint length-guard pin, plus six documentation-truth corrections. No perf variable, no threshold change, no estimator change, no golden data touched.",
+    "files": {
+      "scripts/check_release_state.py": "511b620a5fd759b883780a775eac0d0ea0616af735dbe3d7f161e60090958962",
+      "tests/test_release_state.py": "f17181d4ebecd4445bc8afd82084c3f0f4a9d0d911b74ca72039937d0955f504",
+      "benchmarks/results/GATE_REGISTRY.md": "15f981a56b27dd45b661e5abc0ba4b4341e4bee8aef7f529ca7eeb2eddd59f0b",
+      "benchmarks/results/gate_registry.json": "7f4a488a7c17143d097afcd4452546730b579d730d84b0360719e76248b1a1a8"
+    },
+    "why_now": "scripts/gate_registry.py must be regenerated AFTER benchmarks/ledger/140001.json exists. At 06c636a the ledger has 56 entries including 140001, so the regeneration is finally possible; landing it in the same cycle that writes a ledger entry is an ordering hazard, which is exactly why it was deferred at 140001.",
+    "registry_effect": {
+      "entries": 56,
+      "measured_clean": 24,
+      "recorded_true_unmeasured": 23,
+      "measured_unstable": 4,
+      "not_assessed": 5,
+      "measured_entries_that_move": 0,
+      "true_to_false": 0,
+      "invariant_violations": 0,
+      "meaning": "23 historical ledger rows recorded G4_reproducibility=true with no metrics at all; they are now structurally demoted to 'recorded true, unmeasured' so only 24 measured_clean rows are citable as green squares. Any NEW entry recording G4=true with empty metrics now fails --check and the test suite.",
+      "entries_final": 57,
+      "not_assessed_final": 6
+    },
+    "release_state_effect": "check_release_state.py asserts only relations (dashboard accepted == versions/v* dirs == accepted ledger rows; origin/prerelease contains the newest ledger file; ahead_of_main == origin/main..origin/prerelease), never a current count, so it does not rot on appends. It fails loudly on an accepted-but-unpublished cycle: the lane's bare-origin E2E went exit 0 -> exit 1 ('origin/prerelease lacks benchmarks/ledger/999999.json -- publish push not landed yet?') -> exit 0 after push.",
+    "suite": "339 -> 369 (29 tool tests + 1 chat-guard test), all green",
+    "files_note": "the two generated artifacts are regenerated AFTER ledger/141216.json exists, so their hashes cover the 57-entry ledger (141216 itself lands as not_assessed); the 56-entry interim pair the lane reproduced was 72b7693…/b53cd22…. `gate_registry.py --check` is byte-exact on the final pair."
+  },
+  "docs_errata": [
+    "RELEASE_STANDARD.md:133 warmup: documented 'one 32-token decode per process' does not exist; the code warms each of the three cases with generate(max_tokens=8) and then replays one discarded --burn-in pass per server per pass. Corrected to describe the measured state.",
+    "RELEASE_STANDARD.md:135 noise: documented 'CV>8% -> re-measure once, else inconclusive' has no implementation. run_gate.py:188-189 turns a single CV breach into passed=false and exits 1; there is no retry and no inconclusive state machine. Corrected to 'the gate does not retry; the re-measure is manual and record_ledger --decision inconclusive is a human call'.",
+    "RELEASE_STANDARD.md:215 prefill floor: 0.95 on base/cand admits 1/0.95 = 105.26%, not the documented 105% (and the G3 table said <=1.05x). Corrected to 105.26%.",
+    "RELEASE_STANDARD.md:217 round rule: documented 'every round geomean > 1.0' but run_gate.py:213-218 only enforces median(round perf_index) > 1.0, tolerating up to 2 sub-1.0 rounds. The row now states both the specification and the implementation, so no reader can quote the norm as if it were enforced. Tightening the CODE to 'all rounds' changes gate semantics and stays a separate governance proposal (already registered).",
+    "RELEASE_STANDARD.md:220/227 numbering: two consecutive headings were both '### 4.4'; renumbered to 4.5 and 4.6 so citations of SS4.4 are unambiguous.",
+    "CLOSED_DOORS.md:76 citation: the round-rule contradiction pointed at RELEASE_STANDARD.md:201, which is the perf_index estimator definition, not the round rule; corrected to :217.",
+    "README.md:247,279 and TEAM_PROTOCOL.md:218 and SCHEDULED_CYCLE_PROMPT.md:130: current suite count 332 -> 369 after the 30 new tests (327/214/256 had already been retired at 135205)."
+  ]
+}

@@ -1,0 +1,13 @@
+{
+ "passed": 2063,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 2055,
+ "raw": "2063 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_release_parameters.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-200002-agent1: 2063 = 2055 baseline (A77-A104 included) + 8 new tests for the release-parameters arm."
+}

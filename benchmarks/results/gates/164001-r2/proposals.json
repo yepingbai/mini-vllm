@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "归档记全了'怎么跑'（threads/reps/rounds/order/prefix_cache），但决定结果的引擎几何一个键都没有——从归档复跑会拿到另一台引擎。",
+  "id": "engine-geometry-unrecorded",
+  "measured": "7 个引擎参数（max_model_len、kvcache_block_size、num_kvcache_blocks、max_num_seqs、max_num_batched_tokens、enforce_eager、dtype）在 69 份 comparison.json 里 0/69；三处默认值互不相同：config.py 为 None/256/-1/512/16384/False/auto，bench_gate.py:219-227 为 2048/32/256/16/2048/True/float32，bench_cpu.py:576-580 为 2304/32/128/32/4096/True；bench_gate.py:355-356 记了 block_size 32 与 num_kvcache_blocks 256，但那一块从不进归档（§7.127）。",
+  "variable": "文档：§7.129 引擎几何归档缺口普查",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "归档是不是漏了某些字段而不是全都不记。",
+  "id": "engine-geometry-unrecorded-w2",
+  "measured": "拉了 7 个引擎参数逐个数：0/69 全部缺席；config 块里只有 threads/reps/rounds/order/prefix_cache/cases/floors/阈值。",
+  "variable": "文档：§7.129（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "三处默认值差多少。",
+  "id": "engine-geometry-unrecorded-w3",
+  "measured": "block 256 对 32 是 8 倍、max_num_seqs 512 对 16 是 32 倍、max_num_batched 16384 对 2048 是 8 倍；num_kvcache_blocks 默认 -1 会按内存算，门禁写死 256。",
+  "variable": "文档：§7.129（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "两个 harness 是不是用同一套几何。",
+  "id": "engine-geometry-unrecorded-w4",
+  "measured": "不是：bench_gate 2048/32/256/16/2048，bench_cpu 2304/32/128/32/4096，max_model_len 差 256、blocks 与 seqs 各差一倍。",
+  "variable": "文档：§7.129（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "bench_gate 有没有把它自己的几何写下来。",
+  "id": "engine-geometry-unrecorded-w5",
+  "measured": "写了（:355-356 的 block_size 与 num_kvcache_blocks），但那块与 env 一起从不进归档，0/69。",
+  "variable": "文档：§7.129（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "这个缺口能不能靠散文补。",
+  "id": "engine-geometry-unrecorded-w6",
+  "measured": "不能：归档里没有任何一处提到 32 或 2048；机器读不到，人也要翻到 bench_gate.py 源码才知道。",
+  "variable": "文档：§7.129（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "是不是 schema 演进导致的暂时缺口。",
+  "id": "engine-geometry-unrecorded-w7",
+  "measured": "部分是：schema 1 的老记录本来不写引擎参数，但 60 份带 provenance 的新记录同样 0 个引擎键，说明缺口一直没补。",
+  "variable": "文档：§7.129（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "dtype=auto 与写死 float32 是不是等价。",
+  "id": "engine-geometry-unrecorded-w8",
+  "measured": "没验证：本节没追到 auto 在 CPU 上解析成什么，所以不下等价结论，只报告三处取值不同。",
+  "variable": "文档：§7.129（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

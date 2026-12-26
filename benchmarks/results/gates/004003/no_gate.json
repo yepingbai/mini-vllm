@@ -1,0 +1,34 @@
+{
+ "approved_proposal": "004003-deadline-audit",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "17ba2d46",
+ "branch": "bench-dev-improved-004003-agent1",
+ "changed_files": [],
+ "cycle": "004003",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "audit-only: the deadline expired before a construction commit, so the cycle records the probes it read and lands no code",
+ "one_variable": "none (deadline audit)",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 0,
+  "filed": 8,
+  "record": ".orchestrator/proposals/004003/proposals.json"
+ },
+ "reason": "audit-only arm: cycle 004003 hit the T+6 deadline with no construction commit, so it closes rejected. The carried probe was resolved, and it closed a door: of the 188 `<d.dd> tok/s|ms` quotes printed by README.md and docs/*.md (PERF_TREND.md and versions/ excluded as owned by A208/A263), only 42 appear in any benchmarks/ledger metric block; the remaining 146 are sweep-bench and analysis-probe figures the ledger does not carry, so a ledger-membership arm would emit 146 advisories on a clean tree and is refused. Other probes: live-cycles-data.js payload (refused -- owned by A25 and the board arm at check_evidence.py:4259); metrics.csv vs its own ledger copy (refused -- A211); ledger.jsonl vs the row it names (refused -- owned at check_evidence.py:21907); versions/index.json (refused -- owned at :9000); gate_shape.md prose (14 free-form pages, no uniform claim). No threshold, no golden byte and no measurement path changed; v011 decode_b8 78.76 tok/s stands as the latest measured perf number.",
+ "test_suite": {
+  "artifact": "",
+  "baseline": 3789,
+  "delta": 0,
+  "failed": 0,
+  "note": "no construction commit: no test is added and the suite is left at the last green count",
+  "passed": true,
+  "raw": "3789 passed, 1 warning (last green run, cycle 000002-r2)"
+ },
+ "timed_path_proof": "no construction commit: git diff --stat base..HEAD is empty, so no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

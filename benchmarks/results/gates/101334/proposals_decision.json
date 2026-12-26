@@ -1,0 +1,91 @@
+{
+ "schema_version": 1,
+ "cycle": "101334",
+ "run_id": "101334",
+ "agent": "agent1",
+ "base_sha": "bf9dcba6aa110e781a4f8fbd76c9440127eece15",
+ "branch": "bench-dev-improved-101334-agent1",
+ "filed": [
+  "101334-r1",
+  "101334-r2",
+  "101334-r3",
+  "101334-r4",
+  "101334-r5",
+  "101334-r6",
+  "101334-r7",
+  "101334-r8"
+ ],
+ "lane_count": 8,
+ "dispatched_in_one_message": true,
+ "tl_approval": "APPROVED:101334-r4",
+ "one_variable": "One reading of one stored measurement: A327 compares the median peak_rss_mb of a gate's baseline samples with the median of its candidate samples per frozen case, and fires one WARN per gate when the candidate's median differs by at least 128 MB absolute AND at least 2.5% relative. Nothing else moves -- A146's twelve-name presence check, A145's case set, A69/A194/A252/A253/A254/A255's timing reads, the GATE_TIMED_ROOTS set, every archived row's perf_index and every timed code path are held fixed.",
+ "approved": {
+  "id": "101334-r4",
+  "approval": "APPROVED:101334-r4",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_gate_rss_asymmetry.py",
+    "README.md"
+   ]
+  },
+  "why": "The only filed proposal that is a live, machine-visible defect on this base with a legal surface. r1, r2, r5, r7 and r8 are readers whose populations are 21 pre-schema pairs, 2 prose-dependent findings, 0 findings, 0 certificates naming the field and 42/42 already-true digests respectively -- each is noise or green by construction. r3 re-proposes the arm cycle 083307 already spent its variable on (A326). r6 is a correct statistic with an illegal surface: its remedy edits scripts/run_gate.py, one of the four GATE_TIMED_ROOTS. r4 by contrast is one function on a file the gate never executes, with a measured population of 67 both-sided gates / 201 case pairs and 6 findings, one of them an ACCEPTED row (172002, perf_index 1.043554161820279) whose own gate dir recorded the candidate holding 251.9 MB more and whose reason never mentions memory, and 200739's +2274.1 MB is the '+2.38 GB' that CLOSED_DOORS.md #4 states only as prose. Red first: the arm does not exist on base, so the new module fails there by construction; on the landed tree it is 9 passed and four behavioural mutants are each killed by a different test. Calibrated free: 0 verdict changes across 1335 rows, ERRORS 0, warnings 596 -> 602."
+ },
+ "rejected": [
+  {
+   "id": "101334-r1",
+   "why": "The 21 one-sided pairs are all pre-schema-era rows whose absent index is the schema's silence, not an erasure; widening A170's both-numeric guard would report rows that make no machine claim at all (0 findings from a one-sided prototype over the same pairs)."
+  },
+  {
+   "id": "101334-r2",
+   "why": "Two findings over 1259 records, and the provenance limb depends on free prose in note/source -- the class of guard that has been rejected twice before. The genuine 23.27-vs-23.07 erratum is carried as debt instead of patched by a 2-row arm."
+  },
+  {
+   "id": "101334-r3",
+   "why": "Re-proposal of the unmerged A326 arm on the same population: cycle 083307 already spent its single variable on it and the runbook keeps it on that branch (7.504.4). The id A326 stays reserved for that design."
+  },
+  {
+   "id": "101334-r5",
+   "why": "0 findings: 2144 of 2144 stored decode_tok_s values already divide by their own out_tokens and wall_s. A pure pin earns no variable."
+  },
+  {
+   "id": "101334-r6",
+   "why": "Structurally illegal for a parity round: the remedy edits scripts/run_gate.py, a GATE_TIMED_ROOTS member, so the round could not claim timed_path_untouched and would owe a gate run that is a parity draw."
+  },
+  {
+   "id": "101334-r7",
+   "why": "0 findings: all 129 archived certificates lack engine_config, so the limb the arm would compare is absent from every certificate it would read; the visible effect would be a coverage print -- a schema proposal for future rows, not a read of this archive."
+  },
+  {
+   "id": "101334-r8",
+   "why": "42/42 recomputed digests verify, so the archive holds no counter-example; the single finding (ledger/192448.json hashes two docs paths without a changed_files key) is a cosmetic shape issue on a row a prose note already covers."
+  }
+ ],
+ "reject_notes": {
+  "carried_debt": [
+   {
+    "id": "101334-r2",
+    "defect": "gates/133419/no_gate.json:129-135 states attention parts 12.83 + 5.33 + 5.11 and then a core_total of 23.07 (its own parts sum to 23.27); the same 23.07 is quoted verbatim by CLOSED_DOORS.md:10, :117 and docs/SCHEDULED_CYCLE_PROMPT.md:106. gates/135205/no_gate.json:93-97 quotes b1_step_ms 63.4455 and prefill_512_ttft_ms 1345.0 as 'carried from 133419', which contains neither number (1345.0 is ledger/104009.json:170).",
+    "blocked_by": "the only structural limb available depends on free prose in note/source, the guard shape rejected twice before (A106 -> A325 history); the round's one variable went to r4.",
+    "status": "carried"
+   },
+   {
+    "id": "101334-r6",
+    "defect": "docs/RELEASE_STANDARD.md:334 lists a G4 witness set that the writer at scripts/run_gate.py:742-754 no longer emits.",
+    "blocked_by": "scripts/run_gate.py is a GATE_TIMED_ROOT, so a round cannot carry timed_path_untouched and edit it; same class as the carried r6 from 072429.",
+    "status": "carried"
+   },
+   {
+    "id": "previous-r6",
+    "defect": "decide() at scripts/run_gate.py:381 screens primary_tok_s_cv + ttft_cv per case while case_ratio divides only the primary key, so 4 gates that cleared 1.03 died on CV alone (011837 1.1006, 030001 1.0795, 021313 1.0813, 111224 1.0316).",
+    "blocked_by": "scripts/run_gate.py is a GATE_TIMED_ROOT, so a round cannot carry timed_path_untouched while editing it.",
+    "status": "carried, unchanged from 083307"
+   }
+  ]
+ },
+ "checks": {
+  "timed_roots_touched": false,
+  "gate_run": false,
+  "verdict_changes": 0
+ }
+}

@@ -1,0 +1,108 @@
+{
+ "schema_version": 1,
+ "cycle": "002315",
+ "filed": [
+  "002315-lane1-affinity-clamp-prefill-width",
+  "002315-lane2-attention-scale-ctor-validation",
+  "002315-lane3-rmsnorm-fp64-widening",
+  "002315-lane4-golden-config-snapshot",
+  "002315-lane5-sampler-gap-mask",
+  "002315-lane6-a314-unshaped-claim-warn",
+  "002315-lane7-check-evidence-baseline-unreadable",
+  "002315-lane8-signoff-form-guard"
+ ],
+ "lane_count": 8,
+ "approved": "002315-lane3-rmsnorm-fp64-widening",
+ "record": "benchmarks/results/gates/002315/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/002315/lane*/proposal.json，8/8 全部提交（时点取自各 proposal.json 的 mtime，全部早于裁决 00:34:12）。approved 恰好 1 条（lane3：RMSNorm 的 float64 判据）。worker 自报数字一律标注「自报」，TL 亲验过的结论写在本文件同目录的 proposals_decision.json 与 §7.331.C/J。",
+ "proposals": [
+  {
+   "id": "002315-lane1-affinity-clamp-prefill-width",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Clamp the derived prefill thread width by the CPUs the process may actually run on (sched_getaffinity), not just host cpu_count",
+   "one_variable": "The upper bound on the derived prefill width becomes min(<existing terms>, available_cpus) where available_cpus = len(os.sched_getaffinity(0)) if available else os.cpu_count(); physical-core estimation, the 16/24 caps, the >=8-core SMT gate and the MINI_VLLM_PREFILL_THREADS override are all left untouched.",
+   "confidence": "medium",
+   "filed_at": "/data/home/lucasbai/dsh_output/002315/lane1/proposal.json",
+   "filed_clock": "00:27:17"
+  },
+  {
+   "id": "002315-lane2-attention-scale-ctor-validation",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Guard `Attention.__init__` against a non-real / non-positive / non-finite `scale` (the one half of §7.330.K#0 that needs no new config item)",
+   "one_variable": "The acceptance predicate of the `scale` argument in `Attention.__init__`: from 'anything goes' to 'must be a real finite float > 0' (raise ValueError otherwise). No arithmetic is changed, no default is changed, `_sdpa(scale=None)` keeps its documented torch-default semantics for the private helpers.",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/002315/lane2/proposal.json",
+   "filed_clock": "00:26:37"
+  },
+  {
+   "id": "002315-lane3-rmsnorm-fp64-widening",
+   "lane": "lane3",
+   "status": "approved",
+   "verdict": "PATCH_READY",
+   "title": "RMSNorm 把「非 float32」一律当 fp16 处理：config 准入且测试钉住的 float64 模型，残差流每层被静默降到 fp32",
+   "one_variable": "RMSNorm 里决定『是否把激活升到 float32 再算』的 dtype 判据：`orig_dtype is _f32` → `orig_dtype is _f32 or orig_dtype is _f64`（两处：layernorm.py:29 的 rms_forward、:42 的 add_rms_forward）。不改公式、不改 eps、不改返回 dtype、不改 fp16/bf16 的升宽行为、不碰 RoPE。",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/002315/lane3/proposal.json",
+   "filed_clock": "00:28:21"
+  },
+  {
+   "id": "002315-lane4-golden-config-snapshot",
+   "lane": "lane4",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Replace test_kv_mirror_budget's literal fallback with a 726 B golden-pinned Qwen3-0.6B config snapshot (sha256 660db3b7…f27dd)",
+   "one_variable": "The source of truth for the gate geometry when no checkpoint is on the host: in-module literals -> a repo-committed, golden-digest-pinned config snapshot. Only one behaviour changes (the `if path is None` branch of _gate_hf_config becomes unreachable in a checkout of this repo); no arithmetic constant, threshold, budget, skip target or statement about the engine changes.",
+   "confidence": "medium",
+   "filed_at": "/data/home/lucasbai/dsh_output/002315/lane4/proposal.json",
+   "filed_clock": "00:26:32"
+  },
+  {
+   "id": "002315-lane5-sampler-gap-mask",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Mask the tokenizer-vocabulary gap (ids [151669,151936)) to -inf inside Sampler.forward instead of narrowing the LM head: same one semantic variable, zero coupling to prepare_bans",
+   "one_variable": "The sampler's admissible upper bound: a static int `vocab_limit` (tokenizer-derived) whose columns [vocab_limit, logits.size(-1)) are masked to -inf at sampler.py:123-124, before the repetition penalty, the ban index_put, top-k/top-p, softmax and the degenerate fallback. Logits width, head width, embedding rows, dtype, threads, kernel choice and prepare_bans' domain are all unchanged.",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/002315/lane5/proposal.json",
+   "filed_clock": "00:33:05"
+  },
+  {
+   "id": "002315-lane6-a314-unshaped-claim-warn",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "A314: report a gate record whose run-tree field is not a commit id as a located WARN instead of a silent counter bump",
+   "one_variable": "One additive WARN emission for the unshaped (non-commit-id) half of the existing claim list inside check_gate_run_tree_sha. No new counter, no threshold change, no severity change for existing findings, no write-side (prelease_publish.py) change, no baseline entry, no exit-code change.",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/002315/lane6/proposal.json",
+   "filed_clock": "00:27:11"
+  },
+  {
+   "id": "002315-lane7-check-evidence-baseline-unreadable",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "load_baseline: 坏 baseline 从「无文件名的 JSONDecodeError traceback」变成一行带 path 的 SystemExit（scripts/ 下 285 个 json.load 里唯一无守卫的那一个）",
+   "one_variable": "load_baseline 内部「baseline 文件读不出来/读出来不是对象」这一件事的失败面：原来直接冒未捕获异常，改成一条带 path 的 SystemExit。返回值契约（set[str], str）、'-' 过滤逻辑、Z1-baseline-freeze 语义、其余 329 处 json 解析调用一律不动。",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/002315/lane7/proposal.json",
+   "filed_clock": "00:33:56"
+  },
+  {
+   "id": "002315-lane8-signoff-form-guard",
+   "lane": "lane8",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "`tl_signoff` 的 `SIGNED:` 契约只在文档里：把守卫放在写入点（record_ledger.py:384），不要新开一个读者臂",
+   "one_variable": "accepted 行的 tl_signoff 取值契约：从「非空」收紧为「`SIGNED:` 前缀 + 非空 id」，只在写入点（scripts/record_ledger.py:384-386）判一次，不改任何已归档行、不动 check_evidence.py、不动 evidence_baseline.json。",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/002315/lane8/proposal.json",
+   "filed_clock": "00:29:50"
+  }
+ ]
+}

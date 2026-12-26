@@ -1,0 +1,51 @@
+{
+  "cycle": "220338",
+  "run_id": "220338",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-220338-agent1",
+  "base_sha": "0f611e20",
+  "approved_proposal": "approval-agreement",
+  "tl_approval": "APPROVED:approval-agreement",
+  "tl_signoff": "SIGNED:220338",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_approval_agreement.py",
+    "benchmarks/ledger/220338.json",
+    "benchmarks/results/gates/220338/proposals.json",
+    "benchmarks/results/gates/220338/proposals_decision.json",
+    "benchmarks/results/gates/220338/no_gate.json",
+    "benchmarks/results/gates/220338/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/220338/pytest.json",
+    "command": "python -m pytest -q <67 files>",
+    "passed": 909,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 894
+  },
+  "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "a verdict's tl_approval must equal its own decision's: 63 directories state both, all agree",
+  "reason": "tooling, zero tok/s. Both files stamp tl_approval and each reads fine alone, so a verdict naming a different approval than the decision beside it is the only place that disagreement shows.",
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "notes": "no gate: no perf claim, so run_gate.py was not invoked and B8 was not timed. Suite 909 = 894 (215058 post-publish) + 15 new cases; timed roots untouched."
+}

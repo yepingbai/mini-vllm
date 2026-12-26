@@ -1,0 +1,43 @@
+{
+ "run_id": "002002",
+ "cycle": "002002",
+ "branch": "bench-dev-improved-002002-agent1",
+ "base_sha": "1012d89",
+ "lane_count": 1,
+ "filed": [
+  "002002-dashboard-case-cells"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "002002-dashboard-case-cells",
+  "kind": "release-safety",
+  "single_variable": "whether the three 'baseline -> candidate' cells of a versions/vNNN/dashboard.html row (decode_b1 tok/s, decode_b8 tok/s, prefill_512 TTFT) are re-derived from the row's own metrics, or trusted because the writer's formatter typed them",
+  "why": "A41 binds decision, gate index, accuracy and max-CV of a frozen row. Between them sit the three per-case range cells -- the only place the page shows what actually moved: each is two numbers formatted at a per-case precision, with prefill's ratio inverted so a TTFT drop reads as an improvement, and an arrow coloured only outside a 0.1% dead band. A page could carry the right verdict, index and CV for a window whose per-case numbers came from another one.",
+  "tl_approval": "approved as the cycle's single construction; the range cells are the row's evidence and the last of its numeric cells still read by nothing.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_version_dashboard.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 2,
+   "predicate": "for every <tr id=\"cycle-RUN\"> row: each of the three per-case cells must print that case's own baseline and candidate (tok/s via primary_tok_s or out_tok_s at two decimals, TTFT via ttft_p50_ms at none), joined by an arrow coloured up when the ratio exceeds 1.001, down when below 0.999 and uncoloured inside the dead band, with a dash exactly where a side is missing",
+   "archive": "11 bundles, 7260 values compared (4551 before this cycle: three more per row over 903 rows), 7260 matched, 0 unreadable; check_evidence RESULT: PASS, 0 errors, 21 warnings (unchanged)"
+  }
+ },
+ "carried": {
+  "dashboard-reason-unread": "A41 now reads every numeric cell of a frozen row; the reason string (text and title) stays unread.",
+  "bundle-freeze-mechanism": "A41 can only report: a bundle is frozen at accept time.",
+  "metrics-identity-frozen": "A43 cannot repair a bundle it reports for the same reason.",
+  "artifact-prose-unread": "A42 reads one sentence pattern; other prose in an artifact stays unread.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95; the bootstrap behind 1.903/2.107 is not re-run.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'.",
+  "rowclaim-immutable": "A42 can only WARN: ledger rows are immutable.",
+  "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically still passes.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

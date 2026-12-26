@@ -1,0 +1,20 @@
+{
+ "run_id": "004548-r2",
+ "tl": "agent1",
+ "approved": {
+  "id": "004548-r2-reader-registry-totals",
+  "landed": {
+   "commit": "2171aa13d46705851e102cad58ee627cd8678ce2",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_registry_totals_its_entries.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "004548-r2-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; an unmeasured logits change cannot share the cycle"
+  }
+ ]
+}

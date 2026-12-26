@@ -1,0 +1,13 @@
+{
+ "passed": 1878,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1869,
+ "raw": "1878 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_round_completeness.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-161001-agent1: 1878 = 1869 baseline (A77-A80 included) + 9 new tests for the round-completeness arm."
+}

@@ -1,0 +1,51 @@
+{
+  "approved": {
+    "id": "154825-p1",
+    "landed": {
+      "commit": "b092d59e5",
+      "files": [
+        "benchmarks/ledger/154825.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/154825/no_gate.json",
+        "benchmarks/results/gates/154825/proposals.json",
+        "benchmarks/results/gates/154825/proposals_decision.json",
+        "benchmarks/results/gates/154825/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_transcribed_flag.py"
+      ]
+    },
+    "title": "记录里的 transcribed 必须是布尔值"
+  },
+  "approved_proposal": "154825-p1",
+  "base_sha": "9e05750a42eec15cbbd77ff31d989d8c376a6867",
+  "branch": "bench-dev-improved-154825-agent1",
+  "cycle": "154825",
+  "decided_at": "2026-12-25T15:49:00+08:00",
+  "filed": [
+    "154825-p1",
+    "154825-p2",
+    "154825-p3",
+    "154825-p4"
+  ],
+  "lane_count": 4,
+  "rejected": [
+    {
+      "id": "154825-p2",
+      "reason": "只有 1 份分诊摘要可判，样本撑不起臂"
+    },
+    {
+      "id": "154825-p3",
+      "reason": "kind_counts 只数带未落地代码的分支（82 vs 356），口径不同"
+    },
+    {
+      "id": "154825-p4",
+      "reason": "要对每条分支跑 git rev-list，量测成本超出时间盒"
+    }
+  ],
+  "run_id": "154825",
+  "tl_approval": "APPROVED:154825-p1",
+  "tl_signoff": "REJECTED"
+}

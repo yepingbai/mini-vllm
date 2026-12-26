@@ -1,0 +1,140 @@
+{
+ "cycle": "153348",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-153348-agent1",
+ "base_sha": "e35537907a0d41f068e4c140afceec518a518235",
+ "head_sha": "59deded",
+ "approved_proposal": "api-server-153348",
+ "tl_approval": "APPROVED:api-server-153348",
+ "tl_verdict": ".orchestrator/tl/153348.json",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.36798849153291,
+ "b8_basis": "unchanged; no timing was run this cycle. The reference is cycle 132037's decode_b8 baseline side (benchmarks/ledger/132037.json, metrics.decode_b8.baseline.primary_tok_s = 80.36799 tok/s = 99.5421 ms/step; the registered decode_b1 denominator is 1000/16.287150179391276 = 61.39810 ms/step and prefill_512 ttft = 1326.6724 ms). The round cannot move it: the diff is mini_vllm/server/api_server.py (+9/-0) and a new tests/test_api_server_empty_prompt.py (+262). The measured path is LLMEngine.step(); benchmarks/bench_gate.py:63-66 imports only torch/transformers and mini_vllm.LLMEngine/SamplingParams, benchmarks/check_accuracy.py:51,103 the same, and `grep -rn 'mini_vllm\\.server|api_server' benchmarks/*.py scripts/*.py` returns zero code references. The new branch is also guarded by length == 0 while every gate and accuracy prompt is a 128-token golden prompt, so P(candidate faster|slower) is not the question: the two trees time an identical program and perf_index is 1.000 by construction, not by estimate.",
+ "one_variable": "Whether the /v1/completions pre-flight loop classifies a prompt whose tokenised length is ZERO, exactly as it already classifies token-id bounds (:362-371) and over-length (:373-377). One branch inserted between the existing length fetch (:372) and the existing over-length test (:373); it reuses the engine's own message text (\"prompt must contain at least one token\", mini_vllm/engine/sequence.py:33) and the existing HTTPException -> http_error_handler -> error_response path (:658-672), so the new pre-flight refusal and today's non-stream refusal are produced by the SAME function with the SAME message and the SAME key order. No new validation stage, no new state, no timer, no write path, no helper module, no second tokenizer pass.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --numstat e355379..59deded` is exactly mini_vllm/server/api_server.py (9 added, 0 removed) and tests/test_api_server_empty_prompt.py (262 added, 0 removed). No scheduler, model_runner, sampler, attention, block-manager, tokenizer, detokenizer, benchmark harness, golden file or threshold appears.",
+  "`git diff e355379..59deded -- mini_vllm/engine/ benchmarks/golden/ benchmarks/bench_gate.py benchmarks/check_accuracy.py scripts/run_gate.py | wc -l` -> 0.",
+  "`grep -rn 'mini_vllm\\.server|api_server' benchmarks/*.py scripts/*.py` -> 0 code references (the only hits anywhere are prose inside benchmarks/ledger/*.json). bench_gate.py times LLMEngine.step() in-process and imports only torch/transformers and mini_vllm.LLMEngine/SamplingParams (:63-66); scripts/run_gate.py imports no mini_vllm at all.",
+  "The change adds no work to any timed request path: `length` was already computed at :372, so the guard is one integer comparison on a value the handler had to produce anyway, and it precedes the engine call entirely.",
+  "No file outside the two in scope changed: `git status --porcelain` was empty at the code commit apart from the two files; the only later additions are this cycle's evidence (gates/153348/*, ledger/153348.json, published registry/trend/dashboard)."
+ ],
+ "defect_provenance": {
+  "symptom": "A zero-token prompt is refused on the chat surface (:512-513, :518-520) and refused for over-length on the completions surface (:373-377), but the completions pre-flight never tests length == 0, so one ordinary POST with prompt \"\" (or \" \", or [[]], or a zero-token batch member) reaches Sequence.__init__ on the engine thread. The two transports then disagree on the axis error handling keys on: stream=false lets the ValueError escape asyncio.gather (:401-403) into value_error_handler (:666-668) -> 400 invalid_request_error, while stream=true has already committed a 200 status line and emits `data: {\"error\": {\"message\": \"prompt must contain at least one token\", \"type\": \"engine_error\"}}` followed by an unconditional `data: [DONE]` - a success terminator for a request the server can prove unservable before writing a header.",
+  "reproduction": "Measured independently by the TL on the real tree, not on a copy: with the final test file present and mini_vllm/server/api_server.py reverted to e355379 (`git checkout --`), `python -m pytest tests/test_api_server_empty_prompt.py -q` -> 3 failed, 3 passed, and T1's assertion fails with the exact predicted frame: AssertionError: (\"T1 prompt='' stream=true\", 200, b'data: {\"error\": {\"message\": \"prompt must contain at least one token\", \"type\": \"engine_error\"}}\\n\\ndata: [DONE]\\n\\n'). The patch was then restored via `git apply` and the file's sha256 re-checked (130db1ccc6a256dcf31712987a57b74b2be065327af76312045e514542363e83).",
+  "why_it_is_a_regression_not_a_policy": "The tree already states the invariant twice for the same input: the chat surface refuses an empty template output at :518-520 and the completions surface refuses over-length pre-flight at :373-377. The fix adds no new rule; it makes the completions pre-flight cover the one length the existing test omits.",
+  "severity": "Silent and client-facing on the ordinary path: a client that retries on 5xx, or that treats [DONE] as completion, records a successful generation that produced nothing, with no error status to monitor. Reproducible by anyone with one request, and the failure is not observable through the status code."
+ },
+ "correctness_evidence": {
+  "T1_streaming": "prompt \"\" with stream=true -> 400, application/json, zero SSE bytes (no `data:`, no `[DONE]`, no `engine_error`). Red on base for exactly this reason.",
+  "T2_byte_identity": "prompt \"\" on both transports -> 400 with `streaming.content == plain.content` and identical content-type, i.e. byte-identical bodies rather than merely equal status codes.",
+  "T3_all_spellings": "\"\", \" \", [[]], and three zero-token batch members, each on both transports: same status, same body bytes, and no `text_completion` in the batch responses (the healthy sibling is not streamed, so there is no partial 200).",
+  "T4_negative_controls": "Over-length ([[1]*129]) keeps `prompt has 129 tokens, max_model_len is 128`; out-of-vocabulary ([[999999]]) keeps its message with the real vocabulary bound; `prompt: []` keeps its distinct `prompt must not be empty`; the chat surface's zero-token refusal is unchanged on both transports for both an empty message list and an empty chat template; and an empty message CONTENT is still served 200 (the transcript fallback appends \"assistant: \"), so the chat surface is not re-routed to a refusal.",
+  "T5_healthy_paths": "A normal non-stream completion still returns 200 with non-empty text and prompt_tokens > 0; a normal stream still returns 200 text/event-stream, emits text deltas, contains no error chunk, and terminates in [DONE].",
+  "T6_anti_cheat": "A dedicated test asserts the refused request NEVER touches the engine: `_requests`/`_seq_to_request` stay empty, stats()[\"requests\"], active_requests and the free KV block count are unchanged, no Sequence id is minted, and a later request still succeeds. It deliberately asserts no status, so it is green on base - it kills the implementation that admits the request, lets the engine raise, and converts the error into a 400 afterwards.",
+  "golden_pin": "tests/test_api_server.py::test_completion_matches_reference_greedy stays green (single pin re-run, plus the whole tests/test_api_server.py module at 35 passed)."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q",
+  "passed": 958,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "base_passed": 952,
+  "new_tests": 6,
+  "red_before": "3 failed, 3 passed (final test file against the base source at e355379; the three reds are T1/T2/T3, the three greens are the two negative controls and the anti-cheat test)",
+  "new_file_result": "6 passed",
+  "log": "benchmarks/results/gates/153348/pytest.log"
+ },
+ "flake_note": "No failure observed in any run this cycle: the full suite was run twice on the patched tree (958 passed each, 31.45 s and 31.93 s) and the new test file once on the pristine base (3 failed / 3 passed) and once on the patched tree (6 passed). The unreproduced async-gate flake recorded in cycle 150015 did not recur.",
+ "main_touched": false,
+ "changed_files": [
+  "benchmarks/ledger/153348.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/153348/no_gate.json",
+  "benchmarks/results/gates/153348/pytest.json",
+  "benchmarks/results/gates/153348/pytest.log",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_empty_prompt.py"
+ ],
+ "proposals": [
+  {
+   "proposal_id": "api-server-153348",
+   "agent": "api-server",
+   "rank": 1,
+   "decision": "approved",
+   "summary": "One pre-flight branch refuses a zero-token /v1/completions prompt before the status line, so stream=true and stream=false return byte-identical 400 bodies through the same error_response path; covers all zero-token spellings including a batch member; gate-inert (bench_gate.py never imports mini_vllm.server). 3 red / 3 green on base, 6/6 after, suite 952 -> 958."
+  },
+  {
+   "proposal_id": "verification-153348",
+   "agent": "verification",
+   "rank": 2,
+   "decision": "deferred",
+   "summary": "A13 binds each accepted ledger row to its frozen versions/vNNN bundle (ledger.jsonl bytes, manifest scalars and case triples, metrics.csv at 4dp) - the layer no checker reads: a corrupt v008/metrics.csv leaves prelease_publish --check at EXIT 0 and check_release_state at ok:true. Measured 0 real drift today; 1.000, no gate. Lands intact next."
+  },
+  {
+   "proposal_id": "decode-sampling-153348",
+   "agent": "decode-sampling",
+   "rank": 3,
+   "decision": "deferred",
+   "summary": "Test-only pin that corrects the landed '14-op' budget: it is shape-dependent (13 single-row / 14 b8 identity / 15 b8 non-identity) and would have red on base; logits.float() dispatches zero ops at fp32; the 14th op is the mirror_index _to_device at model_runner.py:540; several pinned line numbers drifted. Expected red-on-base 0/8. 1.000, no gate."
+  },
+  {
+   "proposal_id": "memory-capacity-153348",
+   "agent": "memory-capacity",
+   "rank": 4,
+   "decision": "deferred",
+   "summary": "3-line KV-mirror clamp after model_runner.py:291. At the gate's pinned pool (1,879,048,192 B, 256 blocks) it never binds and the allocation is byte-identical; under 924 MiB / 66 blocks it cuts 8 rows / 293,601,280 B to 3 rows / 110,100,480 B. 1.000, no gate; land merged with runtime-threads-153348."
+  },
+  {
+   "proposal_id": "runtime-threads-153348",
+   "agent": "runtime-threads",
+   "rank": 5,
+   "decision": "deferred",
+   "summary": "platform.py:176 calls is_cuda() with no argument (always False), so the torch.cuda.mem_get_info() branch at :177 is dead code; fix dispatches is_cuda(device). Zero calls inside a gate process (harnesses use device='cpu'). 1.000, no gate; author declines the slot."
+  },
+  {
+   "proposal_id": "gemm-linear-153348",
+   "agent": "gemm-linear",
+   "rank": 6,
+   "decision": "deferred",
+   "summary": "CLOSED_DOORS.md row #15: Linear bandwidth wall - floor 35.317 ms vs shipped 35.422 ms, residual 0.105 ms, index 1.000922, envelope <= 1.022546 at every band corner, plus a ban on transcribing the 261.2 / 149.63 / 57.95 ms figures (2.6238x the registered 99.5421 ms b8 step). 31/31 numbers replayed. 1.000, no gate."
+  },
+  {
+   "proposal_id": "prefill-sched-153348",
+   "agent": "prefill-sched",
+   "rank": 7,
+   "decision": "deferred",
+   "summary": "CLOSED_DOORS.md row #16 (after gl): the scheduler's recorded 0.045226% addresses 8.485834% needed, 187.63x short; deletion capped at 1.000521, O(T) bound 1.00557, outer 1.028624. Settles the test-pin question: tests/test_gate_registry.py:279-282 pins only the substrings GATE_REGISTRY / G4-E1, both pre-existing, so append-only is compatible. 1.000, no gate."
+  },
+  {
+   "proposal_id": "attn-kv-153348",
+   "agent": "attn-kv",
+   "rank": 8,
+   "decision": "deferred",
+   "summary": "Retirement memo: plan_kv_mirror returns at model_runner.py:430-431 before the plan commit (:445) because 512 > stride 160, so the mirror is write-inert on prefill_512 and the r_pre = 0.996 term is residual footprint, not paid work - the #1 door's bound becomes [1.0278, 1.029172], still 0.000828 short of 1.0300. Plus a 300-run, 6-config model-free KV-admission probe with 0 violations and 0 surviving defect-shaped reopenings. 1.000, no gate."
+  }
+ ],
+ "deferred_findings": [
+  "verification-153348 (rank 2, next in line): A13 binds each accepted row to its frozen versions/vNNN bundle - 8/8 coverage versus A12's 1/8, fail-closed, additive (check_release_state.py:174-222 already owns run_id/cumulative binding, so A13 must stay out of that jurisdiction). Queue head for the next cycle.",
+  "decode-sampling-153348 (rank 3): the corrected decode-path op budget (13/14/15 by shape) plus dtype-correct predicate pins; ready to land unchanged with no dependency and worth landing before anyone re-derives the budget again.",
+  "memory-capacity-153348 + runtime-threads-153348 (ranks 4-5): land as ONE change - the clamp consumes the fixed oracle, and rt's cgroup v1 piece is still unlanded.",
+  "gemm-linear-153348 (row #15) and prefill-sched-153348 (row #16): append-only registry prose, order gl then pfs per the 151625 verdict; independent of the perf queue.",
+  "attn-kv-153348 (rank 8): retire the dense-mirror reopening. A future reopen must show a legal single variable removing >= 8.56 ms/step on decode_b8 without the flush protocol.",
+  "Standing fact for the record: 162 ledger rows, 8 accepted, best index ever 1.01382, 0 rows ever cleared 1.03; the A/A null band is 0.9694-1.0290 (max 1.0290213670611388)."
+ ],
+ "reason": "No perf claim; the cycle spent its one slot on a live client-facing defect rather than manufacturing a measurement. The round's approved change is a single pre-flight branch on /v1/completions that refuses a zero-token prompt before the status line, so the two transports no longer disagree about the same request: today stream=false returns 400 invalid_request_error while stream=true returns HTTP 200 plus a typed engine_error frame plus a terminal [DONE]. The fix reuses the engine's own message text and the existing error_response path, so the bodies are byte-identical by construction, and it covers all zero-token spellings including a batch member. No gate was run because no proposal requested one and none could pass one: every candidate priced its single variable at exactly 1.000 (a pre-flight branch unreachable from the timed program, a clamp that never binds at the pinned block count, a dead predicate, test/validator files, and two registry rows plus a retirement memo), so a 4-round gate could only sample the 0.9694-1.0290 A/A null band.",
+ "notes": "952 -> 958 tests (+6: 3 red on base, 3 green-on-base guards), full suite green twice on the patched tree; red-before re-measured independently by the TL on the real tree (base source restored with `git checkout --`, then patch re-applied and the file sha256 re-verified) and the three reds are the predicted 200 + engine_error + [DONE] frame, not a test artefact. Timed path untouched (empty diff on mini_vllm/engine/, benchmarks/golden, bench_gate.py, check_accuracy.py, run_gate.py; zero code references to mini_vllm.server in benchmarks/ or scripts/). Accuracy corpus untouched: the 12/12 case set sends 128-token golden prompts, never a zero-token one. Behaviour change is intentional and visible to clients: a zero-token streaming request now gets a 400 JSON body instead of a 200 SSE stream.",
+ "recorded_at": "2026-12-01T15:48:37.295138+08:00"
+}

@@ -1,0 +1,49 @@
+{
+  "branch": "bench-dev-improved-173943-agent1",
+  "cycle": "173943",
+  "filed_at": "2026-12-24T17:40:10+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-24T17:40:10+08:00",
+      "id": "173943-p1",
+      "lane": "verification",
+      "measured": {
+        "binds": 285,
+        "breaks": 0,
+        "detail": "285 份提案声明 read_only，全部为 true；该字段在 check_release_state.py 里此前从未被读过"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/proposals.json proposals[].read_only -> 必须为 true",
+      "title": "只读车道的提案不许自陈改了代码"
+    },
+    {
+      "filed_at": "2026-12-24T17:40:10+08:00",
+      "id": "173943-p2",
+      "lane": "evidence",
+      "measured": {
+        "binds": 224,
+        "breaks": 12,
+        "detail": "12 份未计时证明没有 note，需另立 grandfather 集合，收益低于本轮批准的臂"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/timed_path_proof.json measured=false -> note",
+      "title": "未计时的证明必须写明沿用来历"
+    },
+    {
+      "filed_at": "2026-12-24T17:40:10+08:00",
+      "id": "173943-p3",
+      "lane": "release",
+      "measured": {
+        "binds": 1441,
+        "breaks": 7,
+        "detail": "7 处非零，属历史失败切片记录，需另立 grandfather 集合"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/no_gate.json test_suite.failed -> 0",
+      "title": "no_gate 收据的 test_suite.failed 必须为 0"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+ "id": "010934-p5",
+ "role": "p5 tokenizer/sampling/detokenizer",
+ "hypothesis": "The sampling epilogue still carries removable glue on the greedy path.",
+ "single_variable": "None admissible: the lane measured the remaining glue and self-priced it below the floor.",
+ "files": [
+  "mini_vllm/layers/sampler.py"
+ ],
+ "expected_effect": "Band empty. Measured argmax 0.233 ms at b1 and 0.243 ms at b8; the removable glue around it is <=20 us, i.e. <=1.00013 index.",
+ "ceiling": {
+  "perf_index_max": 1.00071,
+  "below_bar": true,
+  "basis": "20 us of a 101.3 ms step is 1.00013; the lane's 1.00071 is already generous."
+ },
+ "risk": "None taken: no code change proposed; the measured argmax cost exceeds the 0.109 ms the carried notes quote, so the carried number is the thing that needs correcting.",
+ "test_plan": "None this round; the carried 0.109 ms figure should be corrected in whichever table quotes it.",
+ "transcribed": true,
+ "transcription_note": "TL digest of the filed lane."
+}

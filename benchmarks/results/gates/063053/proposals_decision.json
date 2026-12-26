@@ -1,0 +1,37 @@
+{
+  "run_id": "063053",
+  "cycle": "063053",
+  "branch": "bench-dev-improved-063053-agent1",
+  "base_sha": "50a6a5d6629bcf734bf0ae0d3236a4f021b8cddb",
+  "filed": [
+    "063053-p1",
+    "063053-p2",
+    "063053-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "063053-p1",
+    "title": "决策批准过的提案必须是它自己归档的提案",
+    "landed": {
+      "commit": "5e8dda56",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_decision_approval.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "063053-p2",
+      "reason": "7 处是中间插了几轮、上一行 clock 那轮并非真正基线（065835/071611/073234 等都停在 1404），关系方向对但取数口径不对"
+    },
+    {
+      "id": "063053-p3",
+      "reason": "48 处早期轮次把回执写在别的批次里、changed_files 里不列自己那份回执，历史形状缺口太大"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:063053-p1",
+  "decided_at": "2026-12-23T06:32:34+08:00"
+}

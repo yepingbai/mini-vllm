@@ -1,0 +1,39 @@
+{
+  "run_id": "093033",
+  "cycle": "093033",
+  "branch": "bench-dev-improved-093033-agent1",
+  "filed_at": "2026-12-22T09:31:55+08:00",
+  "proposals": [
+    {
+      "id": "093033-p1",
+      "lane": "lane1-readonly",
+      "title": "Add a read-only arm: a decision cannot both approve and reject one proposal",
+      "why": "proposals_decision.json names the approved proposal and the refused ones; readers bind its members to the filed list and its approval to the verdict receipt, but never the two lists to each other, so one record can approve an id and refuse the same id while each list reads fine. Measured: 322 decisions name an approved id beside a rejected list, and three refuse the id they approve (004012, 013036, 023039), grandfathered by value.",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_decision_does_not_both_approve_and_reject_a_proposal.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "093033-p2",
+      "lane": "lane2-perf",
+      "title": "Widen the fused attention tile from 32 to 64 keys",
+      "why": "Halves per-tile loop overhead in the AVX2 decode attention inner loop; needs a gate to price it.",
+      "files": [
+        "mini_vllm/attention.py"
+      ],
+      "timed_path_touched": true
+    },
+    {
+      "id": "093033-p3",
+      "lane": "lane3-bench",
+      "title": "Carry the per-repetition first-token series in raw.json",
+      "why": "Lets the accuracy artefact and the latency spread be audited from one file.",
+      "files": [
+        "benchmarks/bench_serving.py"
+      ],
+      "timed_path_touched": true
+    }
+  ]
+}

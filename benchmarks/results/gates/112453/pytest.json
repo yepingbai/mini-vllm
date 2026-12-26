@@ -1,0 +1,17 @@
+{
+  "kind": "pytest",
+  "cycle": "112453",
+  "branch": "bench-dev-improved-112453-agent1",
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "passed": 1013,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "duration_s": 37.12,
+  "result": "1013 passed, 1 warning in 37.12s",
+  "baseline": 996,
+  "new_tests": [
+    "tests/test_run_gate_in_flight.py (+17: 3 commits - 14 written by corr-112453 against the amended spec, 2 added with the created_at start-time fix, 1 added with the compare-and-delete run_id guard)"
+  ],
+  "note": "Measured on the landed tree (prerelease 26f250b + the 3 files of 7e85cd5), not on an unpatched baseline. Red-first is recorded separately: at c7f4797 the two created_at tests failed (2 failed / 14 passed) and at 26f250b the whole new file fails (corr measured 7 failed / 7 passed, test-112453 measured 5 failed / 5 passed on its own superseded file). Baseline 996 comes from 26f250b itself (111041 pytest.json), so the delta is entirely new pins and no pre-existing test was edited, skipped or weakened."
+}

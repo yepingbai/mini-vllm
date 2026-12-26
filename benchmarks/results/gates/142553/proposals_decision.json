@@ -1,0 +1,39 @@
+{
+ "run_id": "142553",
+ "cycle": "142553",
+ "branch": "bench-dev-improved-142553-agent1",
+ "base_sha": "4fabecf",
+ "lane_count": 1,
+ "filed": [
+  "142553-gate-command"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "142553-gate-command",
+  "kind": "release-safety",
+  "single_variable": "whether the command line a ledger row recorded in provenance.argv describes the same run as the config block beside it -- --reps vs config.reps, --rounds vs config.rounds, the presence of --accuracy vs config.accuracy, and config.rounds vs the number of stored round rows; 60 rows, 215 identities, 7 tests covering an agreeing row, a short round count, a wrong rep count, a missing accuracy flag, fewer stored rounds than promised, a row with no command line and the --flag=value form, no measurement",
+  "why": "provenance.argv is the archive's only record of how a gate was invoked and config is the only record of what that invocation meant. Seventeen arms touch argv and only two flags were ever read out of it (--baseline-ref and --model); nothing compared the rep count, the round count or the accuracy flag with the config. A row whose command line asked for two rounds while config and the rounds array both said four would compute its dispersion and consistency over a run half the length it claims, and every arm would still pass because each number agrees with the record that produced it.",
+  "tl_approval": "approved as the cycle's single construction; the command line had never been checked against the config it is supposed to describe.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_gate_command.py"
+   ],
+   "commit": "c2ff364e90e373ea656ee5f66967f648b75ce9de",
+   "tests_added": 7,
+   "predicate": "--reps, --rounds and the presence of --accuracy in provenance.argv must match config.reps, config.rounds and config.accuracy, and config.rounds must be the number of round rows the ledger stored; a flag or key the row does not record is skipped, not accused",
+   "archive": "60 rows with a command line, 215 identities compared, 0 drift"
+  }
+ },
+ "carried": {
+  "out-flag": "argv's --out was measured and refused: 60 of 60 rows ran into /tmp and were archived elsewhere, so the flag names a scratch path and never the gate dir.",
+  "one-direction": "the arm proves the two records agree; it cannot show the run obeyed its command line.",
+  "legacy": "411 rows record no argv and are skipped rather than guessed.",
+  "defaults": "an omitted flag means the gate used its argparse default; the arm compares presence, not the default value."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

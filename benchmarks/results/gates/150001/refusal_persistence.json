@@ -1,0 +1,175 @@
+{
+ "draws": [
+  {
+   "at": "2026-12-03T00:11:23+0800",
+   "id": "001005",
+   "max_cv": 0.0979,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T00:23:13+0800",
+   "id": "002004",
+   "max_cv": 0.1289,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T00:34:42+0800",
+   "id": "003246",
+   "max_cv": 0.0718,
+   "refused": false
+  },
+  {
+   "at": "2026-12-03T00:56:04+0800",
+   "id": "004224",
+   "max_cv": 0.1182,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T01:12:34+0800",
+   "id": "010202",
+   "max_cv": 0.092,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T01:24:19+0800",
+   "id": "011837",
+   "max_cv": 0.0824,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T01:36:36+0800",
+   "id": "013045",
+   "max_cv": 0.0922,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T01:46:55+0800",
+   "id": "014232",
+   "max_cv": 0.1011,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T02:04:56+0800",
+   "id": "015313",
+   "max_cv": 0.0945,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T02:15:38+0800",
+   "id": "021313",
+   "max_cv": 0.0847,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T02:23:49+0800",
+   "id": "022341",
+   "max_cv": 0.0874,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T02:31:55+0800",
+   "id": "023149",
+   "max_cv": 0.1316,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T03:02:08+0800",
+   "id": "030001",
+   "max_cv": 0.0939,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T03:10:37+0800",
+   "id": "031012",
+   "max_cv": 0.0911,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T03:30:23+0800",
+   "id": "033005",
+   "max_cv": 0.0786,
+   "refused": false
+  },
+  {
+   "at": "2026-12-03T03:50:24+0800",
+   "id": "035008",
+   "max_cv": 0.0907,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T04:13:44+0800",
+   "id": "041002",
+   "max_cv": 0.0765,
+   "refused": false
+  },
+  {
+   "at": "2026-12-03T05:31:43+0800",
+   "id": "053002",
+   "max_cv": 0.0996,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T06:12:15+0800",
+   "id": "061001",
+   "max_cv": 0.0905,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T11:00:35+0800",
+   "id": "110003",
+   "max_cv": 0.0692,
+   "refused": false
+  },
+  {
+   "at": "2026-12-03T11:12:34+0800",
+   "id": "111224",
+   "max_cv": 0.0895,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T11:40:22+0800",
+   "id": "114004",
+   "max_cv": 0.0753,
+   "refused": false
+  },
+  {
+   "at": "2026-12-03T12:20:26+0800",
+   "id": "122008",
+   "max_cv": 0.0812,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T12:30:19+0800",
+   "id": "123009",
+   "max_cv": 0.1052,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T12:50:10+0800",
+   "id": "125002",
+   "max_cv": 0.092,
+   "refused": true
+  },
+  {
+   "at": "2026-12-03T13:00:24+0800",
+   "id": "130001",
+   "max_cv": 0.0777,
+   "refused": false
+  }
+ ],
+ "lag1_autocorr_max_cv": -0.17,
+ "load_never_below": 10.77,
+ "max_cv_sd": 0.0153,
+ "n": 26,
+ "refusal_rate": 0.7692,
+ "refused": 20,
+ "runs": 12,
+ "runs_expected": 10.231,
+ "runs_sd": 1.743,
+ "runs_z": 1.015,
+ "verdict": "refusals are draw-local, not a persistent episode: over the 26 draws since 2026-12-03 the run count is 12 against 10.2 expected under independence (z=1.01) and the lag-1 autocorrelation of max_cv is -0.17, so a refused draw says nothing about the next one. Waiting for a quieter window is not a strategy either: the background load never fell below 10.77 across the 2026-12-03T00:11-2026-12-03T13:00 window that contains all of them.",
+ "window": [
+  "2026-12-03T00:11:23+0800",
+  "2026-12-03T13:00:24+0800"
+ ]
+}

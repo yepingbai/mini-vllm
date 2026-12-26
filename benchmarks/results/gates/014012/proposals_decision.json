@@ -1,0 +1,46 @@
+{
+ "run_id": "014012",
+ "cycle": "014012",
+ "branch": "bench-dev-improved-014012-agent1",
+ "base_sha": "e461c75",
+ "lane_count": 1,
+ "filed": [
+  "014012-registry-evidence"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "014012-registry-evidence",
+  "kind": "release-safety",
+  "single_variable": "whether the evidence file each benchmarks/results/gate_registry.json entry names is still in gates/<run_id>/, and whether each run id the invariant exempts is a row recorded at or before the boundary the same block states -- five tests covering a clean registry, missing evidence, an exemption recorded after the boundary, a boundary that is not a row and a missing registry, no measurement.",
+  "why": "Every registry entry carries the gates/<run_id>/ file whose G4 columns it claims to have re-derived, and the invariant block names the boundary before which an exemption is allowed. Neither was re-read by anything: the evidence is a bare filename that only means something against the gate directory, and the exemption list is filtered without ever being dated against the stated boundary. A44 pins the bytes, A45 the rows, A46 the status tallies, A47 the G4 tallies -- this pins what the rows point at, so a registry naming an artifact the archive no longer holds, or exempting a row recorded long after the rule was tightened, fails instead of passing.",
+  "tl_approval": "approved as the cycle's single construction; the registry's rows, tallies and G4 numbers are bound, and this binds what those rows point at and what the invariant excuses.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_registry_evidence.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 5,
+   "predicate": "every '+'-separated part of entries[].evidence (anything but a dash) must exist under benchmarks/results/gates/<run_id>/; invariant.boundary_run_id must be a row of the registry; and every exempt run id must be a row whose created_at is at or before the boundary row's",
+   "archive": "1 registry, 439 evidence values compared with the archive they point at (415 evidence parts + 1 boundary + 23 exemptions), 439 matched, 0 unreadable; registry-g4 30/30, tallies 36/36, projection 1346/1346 and digest 1/1 unchanged; check_evidence RESULT: PASS, 0 errors, 26 warnings (unchanged)"
+  }
+ },
+ "carried": {
+  "evidence-file-content": "A49 binds the evidence a registry row names to the file's presence, not to its content: a comparison.json emptied after the fact still satisfies both this arm and A44's digest.",
+  "registry-status-classification": "A45 binds identity; the status column remains the registry writer's classifier.",
+  "suite-cross-doc-advisory": "A48's passed-vs-pytest.json and delta comparisons stay WARN: four immutable rows contradict themselves.",
+  "bundle-freeze-mechanism": "A41 can only report: a bundle is frozen at accept time.",
+  "metrics-identity-frozen": "A43 cannot repair a bundle it reports for the same reason.",
+  "artifact-prose-unread": "A42 reads one sentence pattern; other prose in an artifact stays unread.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95; the bootstrap behind 1.903/2.107 is not re-run.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'.",
+  "rowclaim-immutable": "A42 can only WARN: ledger rows are immutable.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant.",
+  "empty-reason-rows": "85 of 447 rows carry no reason at all, so the reason arm only proves the page printed nothing.",
+  "timed-path-flag": "timed_path_untouched is a boolean no arm reads; 81 immutable artifacts state it true beside a changed_files list that names a timed path, so binding it could only WARN."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

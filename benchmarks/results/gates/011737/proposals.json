@@ -1,0 +1,43 @@
+{
+  "run_id": "011737",
+  "cycle": "011737",
+  "branch": "bench-dev-improved-011737-agent1",
+  "filed_at": "2026-12-23T01:18:23+08:00",
+  "proposals": [
+    {
+      "id": "011737-p1",
+      "lane": "correctness",
+      "title": "判定的 branch 必须就是账本行的 branch",
+      "relation": "gates/<run>/<verdict>.branch == ledger/<run>.json.branch",
+      "measured": {
+        "binds": 1357,
+        "breaks": 12,
+        "grandfathered": 12
+      },
+      "read_only": true,
+      "one_variable": true
+    },
+    {
+      "id": "011737-p2",
+      "lane": "correctness",
+      "title": "账本行的 proposal_id 与 tl_approval 必须指同一个提案",
+      "relation": "ledger/<run>.tl_approval == 'APPROVED:' + ledger/<run>.proposal_id",
+      "measured": {
+        "binds": 1536,
+        "breaks": 228
+      },
+      "read_only": true
+    },
+    {
+      "id": "011737-p3",
+      "lane": "tooling",
+      "title": "拒绝行必须给出至少一条 failure_reasons",
+      "relation": "decision=rejected 的判定 failure_reasons 非空",
+      "measured": {
+        "binds": 1112,
+        "breaks": 639
+      },
+      "read_only": true
+    }
+  ]
+}

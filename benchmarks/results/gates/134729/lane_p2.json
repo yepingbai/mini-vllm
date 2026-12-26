@@ -1,0 +1,32 @@
+{
+ "id": "134729-c2",
+ "lane": 2,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "Attention/KV 这条 lane 在门禁几何下已经没有任何能过线的变量：它 13.39 ms 的可回收时间全部是「每步必需读 250.2 MiB」之上的税，而不是可删的工作。本轮的检验对象是最后一个还没被量过的等价数学重排——decode SDPA 的 GQA 表达方式（enable_gqa=True 的广播 vs 把每个 kv head 的 2 个 q head 折进 query 长度做一次 M=2 的 bmm）——假设是后者能让 k/v 每个字节只被读一次、把 8.60 ms 的融合 SDPA 拉向 46 GB/s 的墙。结果否证该假设：融合 CPU SDPA 本来就没有做 GQA 展开（L3 热时 8.94 MiB/层 ÷ 0.1263 ms = 71 GB/s，高于 46 GB/s 的 DRAM 墙 ⇒ 每个字节只读一次），折叠版在单层配对上慢 5.5%、在 280 MiB 冷集上慢 2.6%，且不逐位相同。于是「省字节」与「省工作」两条路都不存在，剩下的只有已经归档的物理地板 1.0262。",
+ "single_variable": "decode 期 GQA 的数学表达方式，唯一一处：mini_vllm/layers/attention.py:165-176 里 `use_gqa = q.size(1) != k.size(1)` 那条分支——走 F.scaled_dot_product_attention(..., enable_gqa=True)（HEAD，:169）还是把 q 从 [B,16,1,128] 视图成 [B,8,2,128] 后对同一个 [B,8,L,128] 的 k/v 做一次不带 GQA 的 SDPA、再把输出 view 回 [B,16,1,128]（FOLD）。字节、布局、mask、scale、KV 写入与 mirror 全部不动，prefill 路径不进这条分支（q.size(1) 与 k.size(1) 只在 decode 的 _naive_decode 里由 q_b/k_b 决定）。",
+ "files": [
+  "mini_vllm/layers/attention.py",
+  "mini_vllm/engine/model_runner.py",
+  "scripts/run_gate.py"
+ ],
+ "expected_effect": "0，且方向为负（实测更慢）：FOLD 相对 HEAD 在 13:48 的低负载窗口（load≈5）单层配对上 0.1332 vs 0.1263 ms/层（慢 5.5%），在 28 层、280 MiB 工作集的冷跑上 7.305 vs 7.124 ms/步（慢 2.6%）；同一配对在 13:51 之后（load 19.07，两个 python 各吃 12/10 核）比值噪声化到 1.11-1.23，但符号一致。更致命的是数值：真门禁形状（B=8, Hq=16, Hkv=8, L=143, D=128, fp32）下 maxdiff 2.98e-7 / 3.28e-7、torch.equal False，违反 RELEASE_STANDARD.md:108「默认 fp32 greedy 路径必须逐 token 相同」，所以即便更快也不可用。",
+ "risk": "若强行落地：(1) 数值风险是 fp32 重结合，默认 greedy 路径不再逐位相同，G2 直接红；(2) 语义风险是折叠加法只在「decode 时 q_len=1 且每组 q head 都看全 key」时等价，chunked prefill / q_len>1 / 非 2 的整数分组都不等价，得再加一条形状守卫，那就成了第二个变量；(3) 性能风险是负数（实测）。本轮 NO-PROPOSAL，没有落地风险。",
+ "test_plan": "本轮只做只读测量，不改仓库：(a) 单层配对 ABBA（同一进程内交替 5 轮，每轮 15 次取中位）在真门禁形状上比 HEAD vs FOLD；(b) 28 层、每年 2×[8,160,8,128] fp32（stride=160 与 model_runner.py:62 的 MIRROR_MAX_LEN_DEFAULT 一致）的 280 MiB 冷集上比同两者，报 ms/步与有效 GB/s；(c) torch.equal 与 maxdiff 判逐位相同；(d) 反证融合路径没有展开：同一形状下手工 repeat_interleave(2) 的 4.63 ms/层 vs 融合 0.1263 ms/层（37 倍）。若日后要立 FOLD，先要 tests/test_attention_gqa_fold_bitexact.py 的 torch.equal 红先绿后——本轮实测它永远不会绿。",
+ "ceiling_estimate": "lane 上限 1.02617（= 已归档地板的复算，逐位相同）。算术：perf_index=(r_b1·r_b8·r_pre)^(1/3)（scripts/run_gate.py:418），b8 单 case 要过 1.03 需 r_b8=1.03^3=1.092727，即在 103.11 ms 的步上省 103.11×(1-1/1.092727)=8.75 ms。而整个 Attention.forward 只有 13.39 ms，其中 5.70 ms 是不可删的字节墙：250.2 MiB = 262.35 MB ÷ 46 GB/s = 5.703 ms。可回收上限 = 13.39-5.70 = 7.69 ms ⇒ r_b8 = 103.11/95.42 = 1.08058 ⇒ index 1.02617 < 1.03。子项更小且全部已关：SDPA 贴墙（8.60→5.70）值 2.90 ms = index 1.00956；把 56 次 index_copy_（§7.490 c4 实测 3.699 ms/步）合成 2 次值 ≤3.699 ms = index 1.01226，且要点亮它必须让 Attention 持有 runner 的步级缓冲（多文件，不再是单变量）；GQA 折叠本条 = 负值。7.69 < 8.75：不是实现问题，是每步 250.2 MiB 的物理量。作为对照，把 attention 当成零成本且不付字节是 index 1.04739，但那 5.70 ms 一分都删不掉。",
+ "measurements": "全部只读、无仓内写入。(1) 形状取自门禁：B=8, Hq=16, Hkv=8, L=143（128 prompt + 15 decode），D=128，fp32，torch.set_num_threads(8)，OMP/MKL=8；镜像 stride 160 取自 model_runner.py:62。(2) 单层配对（13:48，load≈5，交替 5 轮×15 次取中位）：enable_gqa 0.1263 ms/层、FOLD 0.1332 ms/层 ⇒ fold/head = 1.055；有效带宽 8.94 MiB/0.1263 ms = 71 GB/s，高于 46 GB/s 的 DRAM 墙，因此融合 SDPA 对 k/v 每字节只读一次，没有可消除的二次读。(3) 反证展开：k.repeat_interleave(2,dim=1)/v 同形 4.6308 ms/层（37 倍），且结果与 enable_gqa 逐位相同（torch.equal True）——说明 HEAD 没有走展开。(4) 28 层冷集（每年 [8,160,8,128]，工作集 280.0 MiB，用量 250.2 MiB）：HEAD 7.124 ms/步（36.8 GB/s）、FOLD 7.305 ms/步（35.9 GB/s）。(5) 逐位：maxdiff 2.98e-7（L3 热）/3.28e-7（配对复测），torch.equal False。(6) 负载告警：13:51 起 load average 19.07（两个 python 分别 ~1197% 与 ~1011% CPU），此后绝对值不可用；13:51 那次配对给出的 1.11-1.23 是噪声，不能当作 fold 更慢的幅度，只能用符号。本轮没有也不需要跑门禁（不施工）。",
+ "evidence": [
+  "mini_vllm/layers/attention.py:165-176 — `use_gqa = q.size(1) != k.size(1)` 与 `enable_gqa=True`（HEAD 唯一的 GQA 出口；FOLD 就是替换这 10 行）",
+  "mini_vllm/layers/attention.py:277-361 — `_naive_decode`：b8 走 mirror 零拷贝分支（:323-345），q_b=q.unsqueeze(2)（:346-349）、k_b/v_b=k.transpose(1,2)（:350-351），uniform 时无 mask（:352-356）",
+  "mini_vllm/layers/attention.py:151-163 — `_sdpa` 的 scale 传参：scale=D**-0.5 显式传入，折叠版必须保持同一 scale，否则 maxdiff 会被误归因",
+  "mini_vllm/layers/attention.py:87-104 — `_store_kvcache_mirror`（每层每步一次 mirror index_copy_）；:74-77 — 分页写入的两次 index_copy_（56 次/步的来源）",
+  "mini_vllm/engine/model_runner.py:641-667 — `prepare_decode`：slot_mapping 是每步一个、与 layer 无关的张量（这是「56 次 scatter 合成 2 次」在语义上可行的唯一依据，但其上限只有 index 1.0123）",
+  "mini_vllm/engine/model_runner.py:62 — MIRROR_MAX_LEN_DEFAULT=160，本轮冷集用它当 row stride",
+  "scripts/run_gate.py:418 — `perf_index = (r_b1 * r_b8 * r_pre) ** (1.0/3.0)`，本 lane 全部 ceiling 由它推出",
+  "docs/RELEASE_STANDARD.md:108 — 「默认 fp32 greedy 路径必须逐 token 相同」，FOLD 的 maxdiff 2.98e-7 在此条下不可用",
+  "docs/RELEASE_STANDARD.md:110-117 (§3.3) + :26 (G2) — 低精度/近似方案要另立提案且需 ≥98% token_agreement；本 lane 不能靠减字节绕过物理地板",
+  "docs/CYCLE_RUNBOOK.md §7.490（c2 物理地板 1.0262 与 13.39/103.11 的分解）、§7.486 c2（mirror 落地后 index 1.0090 上限）、§7.490 c4（3.699 ms 重复 KV scatter）"
+ ],
+ "patch_sketch": "不施工。被否的补丁长这样（仅为可复现本轮测量）：在 attention.py:165-176 的 `if use_gqa:` 之前插入 `group = q.size(1) // k.size(1)`，当 `group > 1 and q.size(2) == 1 and q.size(1) % k.size(1) == 0` 时把 q 视图成 [B, Hkv, group, D]，调用不带 enable_gqa 的 SDPA，输出 `view(B, -1, 1, D)`；不改 k/v、不改 mask、不改 scale。本轮在真门禁形状上量到它更慢（+2.6% 冷 / +5.5% 热）且不逐位相同，所以这条补丁被否。若下一轮仍要在这个方向找杠杆，唯一剩下的候选是把 56 次分页/mirror index_copy_ 合成每步 2 次（Attention 持 runner 的 [L, 2, B, Hkv, D] 步级缓冲 + run_model 末尾 flush），但它的 ceiling 只有 index 1.01226 且跨两个文件，本 lane 不建议立案。",
+ "red_first": "这条 lane 的红无法成立，且红本身先证明了不可立案：若批 FOLD，第一条红必须是 tests/test_attention_gqa_fold_bitexact.py 里的 `assert torch.equal(fold(q,k,v), F.scaled_dot_product_attention(q,k,v,enable_gqa=True,scale=scale))`——本轮在真门禁形状（B=8,Hq=16,Hkv=8,L=143,D=128,fp32,8 线程）上实测 maxdiff 3.28e-7、torch.equal False，红永远不会转绿；第二条红（性能红）方向是反的：干净基线上「FOLD 比 HEAD 快 ≥5%」的断言当场失败（实测慢 5.5%/2.6%）。也就是说这条变量在开工前就已经同时输掉精度与性能两条判据，这正是本轮记 NO-PROPOSAL 而不是「红先」的原因。",
+ "transcribed": false
+}

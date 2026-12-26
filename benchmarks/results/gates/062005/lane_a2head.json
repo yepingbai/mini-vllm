@@ -1,0 +1,32 @@
+{
+  "lane": "a2-b1-lm-head-floor",
+  "admissible": true,
+  "verdict": "REAL BIT-EXACT WIN, BELOW THE BAR ALONE",
+  "measured": {
+    "shipped_4panel_ms": 15.85,
+    "shipped_min_quiet_ms": 11.54,
+    "best_alt_ms": 12.4,
+    "best_alt": "bmm with 8 column panels at rows==1",
+    "floor_ms": 9.085,
+    "gb_per_s": 68.5,
+    "aa_null_ratio": 1.0016,
+    "panel_ratios_vs_shipped_at_rows1": {
+      "2": null,
+      "4": 1.0,
+      "8": 0.782,
+      "16": 0.792,
+      "32": 0.777,
+      "F_linear": 2.51
+    },
+    "rows8_note": "8 panels is 1.39x SLOWER at rows=8 (paired ratio 1.394), so the change must stay rows-conditional"
+  },
+  "bit_exact": true,
+  "bit_exact_note": "panel splitting never changes K-order: panel counts 1/2/4/8/16/32 are all torch.equal to the pinned F.linear(rows=1) reference at rows=1 and rows=8",
+  "candidate": "mini_vllm/layers/linear.py: make the large-weight panel count rows-dependent (8 panels when rows==1, keep 4 when rows>1); needs `rows` threaded into _panel_plan's cache key and the two 4-panel pins at tests/test_linear_layout.py:140,157 updated",
+  "recoverable_ms": 3.4,
+  "reachable_alone_index": 1.0202,
+  "confidence": "high (paired round-robin with A/A null 1.0016) under loadavg 24-34",
+  "run_id": "062005",
+  "base_sha": "f5502c05f88abd774a891622e5e47f2ad706d60d",
+  "branch": "bench-dev-improved-062005-agent1"
+}

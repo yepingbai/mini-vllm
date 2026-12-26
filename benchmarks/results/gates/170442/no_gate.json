@@ -1,0 +1,48 @@
+{
+  "run_id": "170442",
+  "cycle": "170442",
+  "branch": "bench-dev-improved-170442-agent1",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "perf_index": null,
+  "base_sha": "43dfc49b6a43bb1165fc00505c700b154171180d",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_every_arm_is_computed_and_reported.py"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": true,
+  "test_suite": {
+    "files": 295,
+    "passed": 4644,
+    "failed": 0
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "reason": "read-only reader arm only; no performance claim is made this round",
+  "proposals": {
+    "approved": "170442-p1",
+    "filed": [
+      "170442-p1",
+      "170442-p2",
+      "170442-p3"
+    ],
+    "record": "benchmarks/results/gates/170442/proposals_decision.json"
+  },
+  "main_touched": false,
+  "passed": false,
+  "schema_version": 1,
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "approval": {
+    "tl_approval": "APPROVED:170442-p1",
+    "one_variable": true,
+    "lane_count": 3
+  }
+}

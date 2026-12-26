@@ -1,0 +1,163 @@
+{
+ "id": "153501-l7",
+ "lane": "prefill-construction-hunt",
+ "kind": "propose",
+ "hypothesis": "The 876.654 ms prefill_512 TTFT hides a construction worth far more than the 74.391 ms the cube root needs: the 622.33 MB [151936,1024] LM head runs at M=1 inside the 24-thread prefill widening but still uses the decode panel plan (4 panels), so raising its panel count while the intra-op pool is wide should convert 10-32 ms of the satisfied root.",
+ "single_variable": "the lm_head _BMM_PANELS choice for the M=1 head: key it on the live intra-op pool (torch.get_num_threads() > 8 -> 32 panels) instead of the numel-only constant, so decode keeps 4 panels",
+ "files": [
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/embed_head.py"
+ ],
+ "expected_effect": {
+  "proposal": "key the M=1 lm_head panel count on torch.get_num_threads() (32 panels when the prefill widening is active, 4 otherwise)",
+  "head_p4_vs_p32_at_24_threads_ms": [
+   55.65,
+   24.13
+  ],
+  "paired_rounds_positive": "15/15",
+  "paired_median_ms": 22.4,
+  "paired_min_ms": 10.16,
+  "delta_ms_range": [
+   10.16,
+   31.52
+  ],
+  "prefill_only_index": {
+   "at_10.16_ms": 1.003893,
+   "at_22.40_ms": 1.008665,
+   "at_31.52_ms": 1.012281,
+   "bar_1_03_needs_ms": 74.391
+  },
+  "decode_unchanged_by_construction": true,
+  "exactness_ceiling_panels": 32,
+  "exact_at_panels": [
+   1,
+   2,
+   4,
+   8,
+   16,
+   32
+  ],
+  "not_exact_at_panels": [
+   64,
+   128
+  ]
+ },
+ "risk": "Bit-exactness is established up to 32 panels and known to break at 64/128, so the ceiling is a measured cliff, not a comfort margin. Two probe problems stay open. (1) The 22.40 ms is an isolated-op price taken at loadavg 40-72 with sgemm running at 100-140 of ~258 GFLOP/s, not an end-to-end TTFT delta; the one end-to-end TTFT pair (probe9) was abandoned on lead request, so the gate's own prefill number was never exercised. (2) Keying correctness-adjacent behaviour on ambient torch.get_num_threads() makes the timed path depend on a thread count the runner sets for a reason - a decode step that observes a wide pool for any other reason would silently change its panel plan. The 15/15 sign count and the 22.40 ms median are the only evidence the lever is positive at all, and both come from the same loaded window.",
+ "test_plan": "Attach a probe9-style end-to-end pair: same process, same engine, TTFT over the golden prefill_512 prompt with the panel key folded and unfolded, >= 8 alternating rounds, require a paired TTFT ratio median <= 0.99 with spread < 3%; then torch.equal on the prefill logits and 12/12 greedy agreement at the widened pool. Only then a gate.",
+ "measurements": {
+  "method": "thread trace of one 24-thread prefill forward, then isolated lm_head timing at fixed panel counts and fixed intra-op pool sizes, then 15 alternating paired rounds at 24 threads",
+  "thread_trace": {
+   "linear_calls_at_24_threads": 560,
+   "rmsnorm_calls_at_24_threads": 565,
+   "attention_calls_at_24_threads": 140,
+   "silu_calls_at_24_threads": 140,
+   "calls_at_8_threads": 8,
+   "note": "the widening in model_runner.py:824-832 reaches the whole forward; _panel_plan caches per (shape,dtype,panels) so the first call after the widening decides the plan for every later call"
+  },
+  "head_panels_by_pool": {
+   "24_threads": {
+    "p4": [
+     55.012,
+     56.239
+    ],
+    "p8": [
+     30.967,
+     36.562
+    ],
+    "p16": [
+     21.736,
+     25.291
+    ],
+    "p32": [
+     28.78,
+     31.779
+    ],
+    "p64": [
+     36.033,
+     40.005
+    ],
+    "p128": [
+     24.442,
+     32.945
+    ]
+   },
+   "8_threads": {
+    "p4": [
+     29.9,
+     43.973
+    ],
+    "p8": [
+     26.739,
+     34.004
+    ],
+    "p16": [
+     23.54,
+     34.111
+    ],
+    "p32": [
+     19.999,
+     34.074
+    ]
+   },
+   "4_threads": {
+    "p4": 22.985,
+    "p16": 16.903,
+    "p32": 14.47,
+    "sum_floor": 13.479
+   },
+   "medians_unit": "ms, [min, median] over repeated calls"
+  },
+  "thread_scaling_inversion": {
+   "p4_24_threads_ms": 55.649,
+   "p4_4_threads_ms": 22.985,
+   "note": "the shipped plan is 2.4x SLOWER at 24 threads than at 4 - the 4-panel split under-feeds a wide pool, which is the whole premise of the filing and also the reason the isolated price is not additive"
+  },
+  "paired_rounds": {
+   "rounds": 15,
+   "positive": 15,
+   "median_ms": 22.4,
+   "min_ms": 10.16,
+   "max_ms": 31.52,
+   "order": "alternating, same process"
+  },
+  "streaming_floor": {
+   "bytes": 622329856,
+   "ms": 18.54,
+   "gb_per_s": 33.6,
+   "note": "a pure read of the same 622.33 MB at this box's loaded bandwidth; the 32-panel head at 24.13 ms is already within 1.3x of it"
+  },
+  "end_to_end": {
+   "whole_24_thread_forward_ms": [
+    974.747,
+    1090.445,
+    1281.532
+   ],
+   "frozen_anchor_ms": 876.6541769728065,
+   "note": "replayed forward never reached the anchor under this load; probe9 (the only end-to-end TTFT pair) was killed on lead request before producing a number"
+  },
+  "prefill_only_arithmetic": {
+   "formula": "cbrt(876.6541769728065 / (876.6541769728065 - delta))",
+   "delta_10_16_ms": 1.003893,
+   "delta_22_40_ms": 1.008665,
+   "delta_31_52_ms": 1.012281,
+   "bar_1_03_delta_ms": 74.391
+  }
+ },
+ "bound": "The construction is real and bit-exact to 32 panels, and it is refused on magnitude and on evidence quality. Even the most favourable paired price (31.52 ms) is a prefill-only index of 1.012281 on an 876.6541769728065 ms anchor, and the median price (22.40 ms) is 1.008665 - both an order of magnitude under the 1.03 bar, which would need 74.391 ms from this root. The price itself is an isolated-op number taken at loadavg 40-72 where sgemm ran at 100-140 of ~258 GFLOP/s, the only end-to-end TTFT pair was abandoned, and the 15/15 sign count comes from that same loaded window. Finally, keying the plan on ambient torch.get_num_threads() makes the timed path depend on a thread count set for the prefill widening, which is a new coupling in the hottest kernel for a lever that cannot reach the bar.",
+ "verdict": "PROPOSE",
+ "note": "Read-only against 17709968: no source file was edited, HEAD stayed on bench-dev-improved-153501-agent1, git status --porcelain empty. The filing is a proposal to be approved or refused, not a candidate patch. Caveats that decide the refusal: the delta is priced on an isolated op under loadavg 40-72, probe9 was killed before it produced an end-to-end TTFT pair, and the panel cache means the first call after the widening fixes the plan for the rest of the forward.",
+ "evidence": [
+  "/tmp/r153501/l7/head.json (isolated lm_head at 6 panel counts x 2 pool sizes)",
+  "/tmp/r153501/l7/head_scale.json (p4/p16/p32 at 4,8,12,16,24,32 threads + streaming floor)",
+  "/tmp/r153501/l7/phases.json (phase census of the full 24-thread and 8-thread forward)",
+  "/tmp/r153501/l7/prof.json (aten op census of the 24-thread forward)",
+  "/tmp/r153501/l7/probe9.py (end-to-end TTFT pair, abandoned)",
+  "mini_vllm/layers/linear.py:38-65,68-127",
+  "mini_vllm/layers/embed_head.py:67-69",
+  "mini_vllm/engine/model_runner.py:824-832"
+ ],
+ "schema_version": 1,
+ "cycle": "153501",
+ "agent": "agent1",
+ "read_only": true
+}

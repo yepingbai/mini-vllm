@@ -1,0 +1,868 @@
+{
+ "schema_version": 1,
+ "cycle": "030321",
+ "filed_lanes": [
+  {
+   "lane": "lane1",
+   "id": "lane1-030321-unusable-threads-refusal",
+   "title": "行说了线程数、但说了个读不出来的值：`version_snapshot` 不再把它静默换成写者的 8",
+   "filed_at": "/data/home/lucasbai/dsh_output/030321/lane1/proposal.json",
+   "filed_clock": "03:12:13",
+   "single_variable": "In `_freeze_preconditions` (scripts/version_snapshot.py:670, immediately before `return source`), a row whose `config` is a JSON object *and* contains the key `threads` while `_num(config['threads'])` is None now raises BundleError instead of letting `_contract` freeze the writer literal `threads: 8`; the predicate `\"threads\" in config and _num(config.get(\"threads\")) is None` is the only value that changes, `_contract` and every reader stay byte-identical.",
+   "effort_minutes": 40,
+   "gate_required": false,
+   "files": [
+    "scripts/version_snapshot.py",
+    "tests/test_version_snapshot_contract_usability.py"
+   ],
+   "verdict": "rejected"
+  },
+  {
+   "lane": "lane2",
+   "id": "lane2-030321-a20-threads-positive-int",
+   "title": "A20 reader guard: a frozen contract's threads must be a positive integer, even when it equals its row",
+   "filed_at": "/data/home/lucasbai/dsh_output/030321/lane2/proposal.json",
+   "filed_clock": "03:16:24",
+   "single_variable": "In scripts/check_evidence.py::check_bundle_contract, one predicate is added immediately after the A20 PRESENCE gate's `continue` (HEAD line 2396) and before `rpath` is read (line 2397): `isinstance(contract['threads'], int) and not isinstance(contract['threads'], bool) and contract['threads'] > 0`. A bundle failing it is emitted once as ERROR A20-contract-drift and skipped before the row / legacy / agreement stages. No other predicate, branch, check code or archive path changes; the widened contract_counts[4] label ('unusable') is bookkeeping for this same one predicate, not a second variable.",
+   "effort_minutes": 40,
+   "gate_required": false,
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_contract.py"
+   ],
+   "verdict": "rejected"
+  },
+  {
+   "lane": "lane3",
+   "id": "lane3-030321-a20-threads-numeric-compare",
+   "title": "A20 judges contract.threads by raw Python type while A13 judges the same pair numerically; fix the reader (A20) to use the writer's own coercion, not the writer's int()",
+   "filed_at": "/data/home/lucasbai/dsh_output/030321/lane3/proposal.json",
+   "filed_clock": "03:14:36",
+   "single_variable": "Which side normalizes the thread count when A20 binds a frozen bundle contract to its ledger row: the reader's comparison or the writer's freeze coercion. The writer keeps int(_num(config['threads'])) (scripts/version_snapshot.py:357-360, enforced by the positivity gate at :661-669); the ONE change is A20's reader clause scripts/check_evidence.py:2415-2418, from raw `cfg.get('threads') != contract.get('threads')` to the numeric rule A13 already uses on the same two values (`_a13_float` both sides, cf. check_evidence.py:1164-1170).",
+   "effort_minutes": 25,
+   "gate_required": false,
+   "files": [
+    {
+     "path": "scripts/check_evidence.py",
+     "lines": "2415-2418",
+     "change": "A20 AGREEMENT clause: compare contract.threads with the row's config.threads through `_a13_float(...)` on both sides instead of Python `!=` on raw values; keep the existing message (it still prints both raw values with !r)."
+    },
+    {
+     "path": "scripts/check_evidence.py",
+     "lines": "2345-2352",
+     "change": "Docstring: say AGREEMENT is numeric for threads (the writer's coercion), and that a non-numeric row value still drifts; note the A13 precedent at :1166-1168."
+    },
+    {
+     "path": "tests/test_check_evidence_contract.py",
+     "lines": "58-157",
+     "change": "Add one test: row config.threads = \"8\" with contract threads = 8 is bound, not accused (counts [1,1,1,0,0]); keep the other 8."
+    },
+    {
+     "path": "scripts/version_snapshot.py",
+     "lines": "336-361, 661-669",
+     "change": "UNCHANGED (the other side, deliberately not touched): int coercion and the int-only positivity gate are what the reader is being aligned with."
+    }
+   ],
+   "verdict": "rejected"
+  },
+  {
+   "lane": "lane4",
+   "id": "lane4-030321-manifest-chokepoint-tripwire",
+   "title": "§7.361.G#4 refuted as a live bug: exactly one writer creates versions/vNNN/manifest.json and it always freezes first — pin that chokepoint with one read-only test",
+   "filed_at": "/data/home/lucasbai/dsh_output/030321/lane4/proposal.json",
+   "filed_clock": "03:12:58",
+   "single_variable": "one new read-only test module (tests/test_version_snapshot_manifest_chokepoint.py) that pins the manifest write chokepoint: the sole writer is build_bundle, _freeze_preconditions is called before its first write, and build_bundle is called only from snapshot(). No production code, no runtime behaviour, no data change.",
+   "effort_minutes": 45,
+   "gate_required": false,
+   "files": [
+    "tests/test_version_snapshot_manifest_chokepoint.py (new, read-only static test; draft at /tmp/lane4_030321/test_lane4_manifest_chokepoint.py)",
+    "scripts/version_snapshot.py (read-only evidence: :694 guard, :758 sole manifest write, :812 index, :873 dashboard refresh)",
+    "docs/CYCLE_RUNBOOK.md §7.361.G#4 / §7.362.G#5 (the prose debt this closes)"
+   ],
+   "verdict": "rejected"
+  },
+  {
+   "lane": "lane5",
+   "id": "lane5-030321-bf16-bytes-refuted-harness-dtype-knob",
+   "title": "The byte lever is real in bytes but dead in kernels on this host: fp32->bf16 halves the 2.3839 GB/step of weights (measured census) yet makes the B8 step 2.45x SLOWER (103.9 -> 254.0 ms, measured), so the carried ~1.35 ceiling is refuted; smallest one-variable step left is a --dtype knob in the gate harness, default float32, that makes the bf16/fp16/int8 ceiling measurable without editing the frozen dtype literal",
+   "filed_at": "/data/home/lucasbai/dsh_output/030321/lane5/proposal.json",
+   "filed_clock": "03:14:26",
+   "single_variable": "The dtype the gate harness builds the engine in: add `--dtype {float32,bfloat16,float16}` to benchmarks/bench_gate.py, default \"float32\", pass it through build_engine() (:222 currently the hardcoded string) and record the resolved value in the payload config block (:350 currently the hardcoded literal). Engine code, the bmm panel plan, KV sizing, thresholds, golden data and the timed loop are unchanged. With the default the produced artifact is identical field-for-field to today's, so no gate row can move.",
+   "effort_minutes": 45,
+   "gate_required": false,
+   "files": [
+    "benchmarks/bench_gate.py:222 (build_engine: `dtype=\"float32\"` becomes `dtype=BENCH_DTYPE`), :350 (payload config: record the resolved dtype string instead of the literal), :30-46 (CLI: `--dtype` with default float32 and a three-value choice; keep `--serve`/`--reps`/`--threads` semantics untouched)",
+    "benchmarks/BENCHMARK.md (one paragraph: the dtype the gate rows are produced in, and that a non-fp32 row is measurement evidence, not a gate row)",
+    "tests/test_bench_gate_dtype.py (new; parse-only/unit coverage -- see test_plan; no engine load)"
+   ],
+   "verdict": "rejected"
+  },
+  {
+   "lane": "lane6",
+   "id": "lane6-030321-proposal-scope-vs-landed",
+   "title": "A316: a cycle's pre-construction file claim must be read against that cycle's landed file list -- the estimate is the one number in the pipeline no arm opens",
+   "filed_at": "/data/home/lucasbai/dsh_output/030321/lane6/proposal.json",
+   "filed_clock": "03:16:05",
+   "single_variable": "Whether the file list a cycle's approved proposal states AT FILING TIME (its `files` / `change_scope` entries that are bare repo paths, in `benchmarks/results/gates/<cycle>/proposals.json` or, when the archive states none, the gitignored `.orchestrator/proposals/<cycle>/*.json` of the same approved id) is compared for set-equality against that cycle's landed file list (`approved.landed.files`, else the keys of `timed_path_proof.json:numstat`, else `no_gate.json:change_scope`) -- or trusted, as today, because no arm opens the two together. Locator-style entries (`path:NNN-MMM` plus prose) name anchor sites rather than write targets and are counted, not judged; every other binding (A19, A174, A127) and every other predicate is untouched.",
+   "effort_minutes": 50,
+   "gate_required": false,
+   "files": [
+    "scripts/check_evidence.py  (new `check_proposal_scope_against_landed(rep, paths, propscope_counts=None)` beside A19 at :2242-2321 or beside A174 at :15349; 5 wiring points that mirror A127 exactly: run() kwargs default `propscope_counts=None` at :29042, call `check_proposal_scope_against_landed(rep, paths, propscope_counts)` at :29600, init `propscope_counts = []` at :30132, pass-through at :30267, census print beside :30727-30729)",
+    "tests/test_check_evidence_proposal_scope.py  (new; 10 cases + a 4-mutant set, tmp-dir artefacts only, no repo mutation)",
+    "docs/CYCLE_RUNBOOK.md  (one §7.363 subsection: the census table above, the N=1 verdict, and the reason the predicate is scoped to bare paths)"
+   ],
+   "verdict": "rejected"
+  },
+  {
+   "lane": "lane7",
+   "id": "lane7-030321-row-dependent-decode-panel-count",
+   "title": "Decode GEMM panel count must fall from 8 to 4 at batch 8: one variable in linear.py, -13.85 ms/step in decode_b8, neutral in b1/prefill",
+   "filed_at": "/data/home/lucasbai/dsh_output/030321/lane7/proposal.json",
+   "filed_clock": "03:12:25",
+   "single_variable": "The panel count C of the `torch.bmm` decode path in `_linear` (mini_vllm/layers/linear.py, `_BMM_PANELS = 8` at :42 / `_panel_plan` at :56 / bmm call at :116) becomes a function of the decode row count only: C=8 for rows <= 2 (unchanged b1), C=4 for 4 <= rows <= 8 (b8). Nothing else changes: the same weights, the same value-preserving [C, out/C, in] view, no dtype change, no new op, no change to the head branch (`_BMM_PANELS_LARGE = 4`, which already picks 4), and prefill (rows > 8) still bypasses the panel path entirely.",
+   "effort_minutes": 35,
+   "gate_required": false,
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "verdict": "approved"
+  },
+  {
+   "lane": "lane8",
+   "id": "lane8-030321-a198-flag-command-position",
+   "title": "A198: count a documented --flag only in command position (the tail immediately after the scripts/<x>.py path), not anywhere on the citing line",
+   "filed_at": "/data/home/lucasbai/dsh_output/030321/lane8/proposal.json",
+   "filed_clock": "03:12:30",
+   "single_variable": "In check_doc_cli_flags, the set of flags attributed to a cited script changes from 'every A198_FLAG token anywhere on the line' to 'the A198_FLAG tokens in the command tail, where the tail begins at the first non-space character after the A198_SCRIPT path and must itself start with --, and ends at the first prose character (CJK, backtick, or fullwidth punctuation)'. Nothing else changes: the A198_SCRIPT/A198_FLAG/A198_OPTION regexes, the missing-script branch, the page set, and the docflag_counts arithmetic all stay identical.",
+   "effort_minutes": 25,
+   "gate_required": false,
+   "files": [
+    "scripts/check_evidence.py -- inside check_doc_cli_flags (:17450-17534): add a small helper that returns the command tail after the A198_SCRIPT match and use it in place of the whole-line A198_FLAG.findall at :17524; the tail starts at the first non-space char after the match, must start with '--', and ends at the first char in [`\\u3000-\\u9fff\\uff00-\\uffef]. No regex constant, no branch, no page-set, no counter changes.",
+    "tests/test_check_evidence_doc_cli_flags.py -- add two regression tests: (1) a prose line quoting `git diff --numstat base..B1` alongside `scripts/version_snapshot.py` stays quiet; (2) a fenced bare command `scripts/run_gate.py --rounds 4` is still a claim (pins the 31 bare/fenced lines the span-keyed variant would have lost)."
+   ],
+   "verdict": "rejected"
+  }
+ ],
+ "filed": [
+  "lane1",
+  "lane2",
+  "lane3",
+  "lane4",
+  "lane5",
+  "lane6",
+  "lane7",
+  "lane8"
+ ],
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "filed_after_decision": [],
+ "approved": "lane7-030321-row-dependent-decode-panel-count",
+ "approved_lane": "lane7",
+ "record": "每份提案的完整 JSON 在 /data/home/lucasbai/dsh_output/030321/<lane>/proposal.json；本文件只留 id、单变量与裁决。",
+ "note": "8 个只读 worker 各写 1 份，全部早于裁决（最晚 03:16:24）；TL 只批 1 个。",
+ "proposals": {
+  "lane1": {
+   "lane": "lane1",
+   "id": "lane1-030321-unusable-threads-refusal",
+   "title": "行说了线程数、但说了个读不出来的值：`version_snapshot` 不再把它静默换成写者的 8",
+   "single_variable": "In `_freeze_preconditions` (scripts/version_snapshot.py:670, immediately before `return source`), a row whose `config` is a JSON object *and* contains the key `threads` while `_num(config['threads'])` is None now raises BundleError instead of letting `_contract` freeze the writer literal `threads: 8`; the predicate `\"threads\" in config and _num(config.get(\"threads\")) is None` is the only value that changes, `_contract` and every reader stay byte-identical.",
+   "why": "At HEAD `9f55ccc7`, `_contract()` seeds its dict with the writer literal `\"threads\": 8` (scripts/version_snapshot.py:351) and overwrites it only when the row's value survives `_num`: `threads = _num(config.get(\"threads\")); if threads is not None: contract[\"threads\"] = int(threads)` (:358-360). `_num` (scripts/version_snapshot.py:77-82) returns None for every unreadable shape, so `\"abc\"`, `\"\"`, JSON `null` and a missing key all collapse into the same branch and the literal 8 is published as if the row had said it. Measured on this tree by importing the module: `_contract({'config': {'threads': X}})` returns `threads == 8` for X in `\"abc\"`, `\"\"`, `None`, and for a config without the key and for `config: null` (probe_contract.py). End-to-end through the real writer, `snap.snapshot()` on a temp ledger+versions copy of accepted row 033005 with `config.threads` replaced by `\"abc\"` / `\"\"` / `null` created `v001`, exited 0 and froze `{'model': 'Qwen3-0.6B', 'dtype': 'float32', 'device': 'cpu', 'threads': 8}` -- four times, with no message (probe_snapshot.py). Nothing reports it at freeze time: the presence clause (:601-608) sees a non-None `threads`, the dtype/device clause (:628-641) only judges `CONTRACT_LITERAL_KEYS`, and the §7.362 positivity clause (:661-669) is satisfied by the literal 8. After the fact the reader is not reliably louder either, and this is the sharper half of the defect: reproduced against the real A20 with a temp `benchmarks/ledger` + `benchmarks/results/versions` tree, a row stating `\"abc\"` yields `A20 counts=[1, 1, 0, 0, 0]` with 1 ERROR `contract.threads 8 != row config.threads 'abc'`, and `\"\"` likewise -- i.e. the freeze permanently poisons an immutable bundle that no future run can repair (`_existing`/build_bundle refuse to touch it, scripts/version_snapshot.py:736-740); while a row stating JSON `null` is called *matched*, `counts=[1, 1, 1, 0, 0]`, 0 errors, because the agreement arm skips a null row value (scripts/check_evidence.py:2415-2419). So for strings the only outcome available to a frozen bundle is a lifelong ERROR, and for null it is silence; the freeze is the last and only repair point. The rejection surface is empty, measured: of 1192 ledger rows, 1125 carry `\"config\": null` (whole object absent, must keep the literal fallback), 67 carry `config.threads` as int 8, and **0** carry a config object with the `threads` key present and non-numeric; all 11 accepted rows pass the patched preconditions, and all 11 frozen `benchmarks/results/versions/v*/manifest.json` state `threads: 8` (probe_snapshot.py, probe_simulated_fix.py). No legitimate producer can emit the refused shape: `benchmarks/bench_gate.py:42` declares `--threads` as `type=int, default=8` and :351 records that same `THREADS` int into `config`, so a present-but-unreadable `config.threads` can only be a hand-edited, foreign or corrupted row. Today the clause is a no-op on the archive: `load_cycles()` gives 11 accepted, `_existing()` finds 11 bundles, pending accepted = 0. Carried from the runbook (not discovered here): the §7.362.G#3 debt entry names this exact hole; this lane re-measured `_num` on 12 values and the freeze/A20 behaviour independently. The reason that entry said the fix 'has to change `_contract`, not the freeze clause' is that §7.362's clause judged the already-resolved `contract`, where the fallback has erased the difference; the clause proposed here reads the row's own `config` instead, which is why the same fix fits the refusal site and keeps all refusals in `_freeze_preconditions` (the single site §7.361.G#4 asks for).",
+   "evidence": [
+    {
+     "claim": "`_contract` publishes the literal `threads: 8` for every unreadable `config.threads`; nothing at HEAD distinguishes absent from unusable.",
+     "command": "python /tmp/lane1_030321/probe_contract.py",
+     "result": "`_num(0)=0.0`, `_num(-1)=-1.0`, `_num(8)=8.0`, `_num('8')=8.0`, `_num(None)=None`, `_num('')=None`, `_num('abc')=None`, `_num(nan)=None`, `_num(True)=1.0`, `_num('8.9')=8.9`, `_num(4.0)=4.0`, `_num(' 8 ')=8.0`; `_contract(...)['threads']` = 8 for `threads=8`, `'abc'`, `''`, `null`, no-key, `config=null` (identical output for the four unusable shapes).",
+     "measured": true
+    },
+    {
+     "claim": "The real writer freezes such a row silently: bundle on disk claims 8 for a row that stated \"abc\" / \"\" / null.",
+     "command": "python /tmp/lane1_030321/probe_snapshot.py  (temp ledger + versions under /tmp/lane1_030321/e2e, repo untouched)",
+     "result": "`abc`, `empty`, `null`, `missing` each: `snapshot -> created=1`, contract `{'model': 'Qwen3-0.6B', 'dtype': 'float32', 'device': 'cpu', 'threads': 8}`; no exception, no stderr.",
+     "measured": true
+    },
+    {
+     "claim": "Readers split: a string value becomes a permanent A20 ERROR on an immutable bundle; JSON null is reported as matched.",
+     "command": "python /tmp/lane1_030321/probe_a20.py  (calls scripts.check_evidence.check_bundle_contract on a temp archive tree)",
+     "result": "abc: `counts=[1, 1, 0, 0, 0]`, 1 ERROR \"contract.threads 8 != row config.threads 'abc'\"; empty: same with `''`; null: `counts=[1, 1, 1, 0, 0]`, 0 errors; missing-key: `[1, 1, 1, 0, 0]`, 0 errors. `scripts/check_evidence.py:2415-2419` skips a null row value; `:2386` is presence-only.",
+     "measured": true
+    },
+    {
+     "claim": "The refusal surface over the whole archive is zero.",
+     "command": "python /tmp/lane1_030321/probe_snapshot.py",
+     "result": "1192 ledger rows: `no_config(NoneType)=1125`, `has_key:int:numeric=67` (all int 8), `present-but-unusable=0`; predicate refusals = 0 rows, 0 accepted rows; 11 frozen bundles, `bundles with threads != 8: []`; `_freeze_preconditions` over all 11 accepted rows: 0 refused.",
+     "measured": true
+    },
+    {
+     "claim": "The proposed clause, simulated at the exact insertion point, refuses the three unreadable shapes write-free and changes nothing else.",
+     "command": "python /tmp/lane1_030321/probe_simulated_fix.py  (wrapper = real `_freeze_preconditions` then the new predicate, i.e. same order as the patch)",
+     "result": "abc / empty / null: `REFUSED (versions dir written? False)`; missing-key, int-8, `config: null`, no-config row: still `FROZE threads=8 created=1`; 11/11 accepted rows refused = 0; 11/11 bundles still `threads == 8`.",
+     "measured": true
+    },
+    {
+     "claim": "No legitimate producer can create the refused shape.",
+     "command": "grep -n \"threads\" benchmarks/bench_gate.py scripts/record_ledger.py",
+     "result": "`benchmarks/bench_gate.py:42: parser.add_argument(\"--threads\", type=int, default=8)`; `:298 torch.set_num_threads(THREADS)`; `:351 \"threads\": THREADS` in the recorded config. `scripts/record_ledger.py` mentions no threads key of its own.",
+     "measured": true
+    },
+    {
+     "claim": "The clause is a no-op on today's archive (nothing pending, nothing rewritten).",
+     "command": "python - <<'EOF' ... snap.load_cycles(); snap._existing(VERSIONS) ... EOF",
+     "result": "accepted: 11, bundles: 11, pending accepted: [] (run_ids listed: 20261130-004831, 011820, 031005, 040006, 042006, 044012, 081008, 172002, 082254, 091641, 033005).",
+     "measured": true
+    },
+    {
+     "claim": "Prior-cycle finding that this is a known open debt (naming this lane's topic).",
+     "command": "read docs/CYCLE_RUNBOOK.md §7.362.G item 3 (line 36322) and the next-cycle queue (line 36427)",
+     "result": "\"`\"abc\"` / `\"\"` 静默回落到字面量 8：包会声称一个行里从没写过的线程数。这比冻 0 更难发现，但要改 `_contract`（不是冻结条款），本轮不碰。\"; the post-release queue ranks it second after §7.362.G#1.",
+     "measured": false,
+     "carried_from": "§7.362.G#3 (runbook), re-measured here for behaviour; the row/row-count numbers in that section (1191 rows) are stale versus this tree (1192)."
+    }
+   ],
+   "files": [
+    "scripts/version_snapshot.py",
+    "tests/test_version_snapshot_contract_usability.py"
+   ],
+   "patch_preview": "scripts/version_snapshot.py, inserted at :670 right before `return source`, after the dtype/device (:628-641) and threads-positivity (:661-669) clauses so their order and messages are untouched:\n\n    # §7.362.G#3: the residue above is judged on the *resolved* contract, where the\n    # fallback has already erased the difference; this clause reads the row's own\n    # config. A row that tries to state a thread count and states one that cannot\n    # be read must not be published as this writer's literal 8 ...\n    config = cycle.get(\"config\") if isinstance(cycle.get(\"config\"), dict) else {}\n    if \"threads\" in config and _num(config.get(\"threads\")) is None:\n        raise BundleError(\n            f\"refusing to freeze {version}: run {cycle['run_id']!r} states \"\n            f\"config.threads={config.get('threads')!r}, which is not a number; the \"\n            \"writer would otherwise freeze its own literal 8 -- a thread count the \"\n            \"row never stated -- and an immutable version can never be corrected \"\n            \"afterwards\"\n        )\n    return source\n\n`_contract` (:336-361) is deliberately NOT edited: it stays the pure resolver, and the refusal stays in the one site both write paths already share (`build_bundle` :694 and `snapshot`'s write-free pre-pass :861).",
+   "expected_effect": "A row whose `config` object contains `threads` with a value `_num` cannot read (`\"abc\"`, `\"\"`, `null`, `NaN`) can no longer be frozen at all: `snapshot()` raises BundleError in its write-free pre-pass, prints `version_snapshot: refusing to write; nothing was changed`, exits 1, and leaves no `vNNN` and no `.tmp-vNNN` behind. The two dishonest outcomes measured today both disappear at their only repair point -- the permanent A20 ERROR that a string value would bake into an immutable bundle, and the silent 'matched' that a JSON null produces. Every other shape is bit-for-bit unchanged: `config: null` (1125 rows), a config object with no `threads` key, and `config.threads: 8` (67 rows) still take the existing path and still freeze `threads: 8`; all 11 accepted rows and all 11 frozen manifests are unaffected; `_contract`, `CONTRACT_KEYS`, `CONTRACT_LITERAL_KEYS` and `scripts/check_evidence.py` are untouched, so A20's counts on the current archive stay at their present values.",
+   "risk": "1) The refusal is fail-closed: if an *accepted* row ever records `config.threads` as null/empty/hand-edited text, its release cannot publish from that row (the row is append-only, so the repair is a new row). Measured mitigation: 0/1192 rows have the shape, 0 pending accepted cycles, and `bench_gate.py:42` types `--threads` as int with default 8 while :351 records that int, so no in-tree producer can create it; only a hand-edit, a foreign tool or corruption can. 2) Scope discipline: this intentionally does NOT touch the sibling debts §7.362.G#1 (text `\"8\"` -> `int(8)` then A20 accuses `8 != '8'`) or §7.362.G#2 (JSON `true` -> `False`-checked bool already coerced to 1); both are different variables and stay open, and the new predicate must not be read as fixing them (`_num(True)` is 1.0, not None, so the clause correctly does not fire there). 3) The predicate expression (`\"threads\" in config and _num(config.get(\"threads\")) is None`) duplicates the read at :358; sharing a helper would be a second, cosmetic change, so it is deliberately not done -- a follow-up may collapse them. 4) It audits the row's *statement*, not the provenance of the frozen value: legacy rows with no `config` and configs without the key still fall back to the literal 8, which is the behaviour §7.361/§7.362 protect. 5) A false-positive refusal would be visible and write-free (exit 1, nothing changed), not silent, so the failure mode is a retry with a corrected row, not corrupted evidence.",
+   "test_plan": "Extend tests/test_version_snapshot_contract_usability.py (same helpers `_row`, `_write_ledger`, `_versions`, `_staging`; `RECORDED = \"172002\"`). New tests: (a) `test_a_non_numeric_threads_value_is_refused_before_writing` -- parametrize `\"abc\"`, `\"\"`, `None`; mutate the copied row's `config[\"threads\"]`, call `snap.snapshot(ledger_dir=..., versions_dir=...)`, expect `pytest.raises(snap.BundleError)` whose message contains `states config.threads='abc'`, `not a number` and the run_id; assert `_versions(tmp_path) == []` and `_staging(tmp_path) == []`. (b) `test_a_row_with_config_null_still_freezes` and (c) `test_a_row_without_a_threads_key_still_freezes` -- both must create `v001` with `contract['threads'] == 8` (guards the 1125 config-null rows and the 7 legacy rows). (d) `test_a_numeric_threads_value_still_freezes` -- parametrize `8`, `4`, `1`, assert frozen int equals the stated value. (e) `test_the_dtype_clause_still_speaks_first` -- monkeypatch `_contract` to a blank `dtype` *and* set `config.threads = \"abc\"`, expect the dtype message (proves the new clause is last). (f) `test_no_real_ledger_row_states_an_unusable_threads_count` -- walk `JSON` of all `LEDGER/*.json`, assert every row with a `threads` key has `snap._num(...) is not None` and that the predicate selects 0 rows (archive guard, mirrors §7.362's real-bundle scan). (g) `test_every_frozen_bundle_still_states_threads_eight` -- all 11 `VERSIONS/v*/manifest.json` contracts keep `threads == 8` and pass `_freeze_preconditions` via their accepted row. RED step first: with the source unpatched, (a) is expected `DID NOT RAISE BundleError` (3 failed) and (b)-(g) pass; GREEN: `pytest tests/test_version_snapshot_contract_usability.py -q` all pass, then `pytest tests/ -k version_snapshot` (17 files) stays green, then `pytest tests/test_version_snapshot_contract_presence.py tests/test_version_snapshot_contract.py -q`.",
+   "effort_minutes": 40,
+   "gate_required": false,
+   "measurement_log": [
+    {
+     "at": "2026-12-13T03:08:30+08:00",
+     "command": "git -C /data/home/lucasbai/code/mini-vllm rev-parse --short HEAD; git status --porcelain",
+     "result": "HEAD 9f55ccc7, working tree clean (no output). Read-only: no git state changed."
+    },
+    {
+     "at": "2026-12-13T03:09:10+08:00",
+     "command": "read scripts/version_snapshot.py:60-82, 300-361, 490-670, 687-770, 820-902; grep -n \"_contract|_num|_freeze_preconditions|threads\"",
+     "result": "Confirmed `_num` :77-82, literal :351, conversion :358-360, presence clause :601-608, dtype/device clause :628-641, §7.362 positivity clause :661-669, `return source` :670, contract written :731, both callers :694 and :861."
+    },
+    {
+     "at": "2026-12-13T03:10:05+08:00",
+     "command": "ls benchmarks/ledger | wc -l; ls benchmarks/results/versions | grep -c '^v'; grep -n '^LEDGER' benchmarks/make_dashboard.py",
+     "result": "1192 ledger rows (one `.json` per row); 11 `vNNN` bundles; LEDGER = benchmarks/ledger (make_dashboard.py:47)."
+    },
+    {
+     "at": "2026-12-13T03:10:40+08:00",
+     "command": "python - (json scan of all 1192 rows: config shape / threads presence / type)",
+     "result": "config null = 1125, config object with int `threads` = 67 (value 8 every time), config object with non-numeric `threads` = 0, config object without the key = 0; decisions {rejected 1155, timeout 17, accepted 11, inconclusive 9}."
+    },
+    {
+     "at": "2026-12-13T03:11:20+08:00",
+     "command": "python /tmp/lane1_030321/probe_contract.py",
+     "result": "`_num` table on 12 values and `_contract` returning `threads: 8` for 8 / 'abc' / '' / None / no-key / config-null."
+    },
+    {
+     "at": "2026-12-13T03:12:10+08:00",
+     "command": "python /tmp/lane1_030321/probe_snapshot.py",
+     "result": "Temp-dir `snap.snapshot()` freezes `threads: 8` for `abc`/`empty`/`null`/`missing` (created=1 each, no error); 1192 rows -> 11 accepted, predicate refusals 0, 11 bundles all threads 8, 0 accepted rows refused by current preconditions."
+    },
+    {
+     "at": "2026-12-13T03:13:00+08:00",
+     "command": "python /tmp/lane1_030321/probe_a20.py",
+     "result": "A20 on a temp archive: abc/'' -> counts [1,1,0,0,0], 1 ERROR each (`contract.threads 8 != row config.threads 'abc'`); null/missing -> [1,1,1,0,0], 0 errors."
+    },
+    {
+     "at": "2026-12-13T03:13:45+08:00",
+     "command": "python /tmp/lane1_030321/probe_simulated_fix.py",
+     "result": "Proposed predicate at the exact insertion point: abc/empty/null REFUSED with the versions dir still empty; missing-key/int-8/config-null/no-config still freeze 8; 11/11 accepted rows pass; 11/11 bundles threads 8."
+    },
+    {
+     "at": "2026-12-13T03:14:20+08:00",
+     "command": "python - (load_cycles + _existing pending check); ls tests | grep version_snapshot",
+     "result": "pending accepted = [] (11 accepted == 11 bundles); 17 `tests/test_version_snapshot_*.py` files, incl. contract_presence and contract_usability."
+    },
+    {
+     "at": "2026-12-13T03:15:00+08:00",
+     "command": "sed -n '36171,36340p' docs/CYCLE_RUNBOOK.md; grep -n '静默回落到字面量 8' docs/CYCLE_RUNBOOK.md",
+     "result": "§7.362.G#3 at line 36322 names this debt as deliberately deferred; the post-release queue at line 36427 ranks it second. Carried context only."
+    }
+   ],
+   "notes": "Read-only: the repo was not modified and no state-changing git command was run. All probes live under /tmp/lane1_030321/ (scripts) and write only into /tmp; the only repo writes are none. The rejected alternative, recorded for the TL: 'record explicitly that the value was absent' (e.g. keep `threads: 8` plus a `threads_source: \"row\"|\"literal\"` key, or emit `threads: null`) was not chosen because (i) emitting null breaks both the presence clause (:601-608) and A20's presence arm (check_evidence.py:2386), i.e. it needs a second file, and (ii) keeping 8 with a flag still leaves A20's permanent `8 != 'abc'` ERROR on the immutable bundle, so it does not close the measured failure mode. Not measured by this lane: whether any out-of-tree/foreign producer writes `config.threads` non-numerically (the in-tree producer cannot, bench_gate.py:42/:351); and the A198 doc-anchor warnings this new text would add to check_evidence were not run (full suite out of scope for this phase)."
+  },
+  "lane2": {
+   "lane": "lane2",
+   "id": "lane2-030321-a20-threads-positive-int",
+   "title": "A20 reader guard: a frozen contract's threads must be a positive integer, even when it equals its row",
+   "measured_on": "HEAD 9f55ccc7 (origin/prerelease), read-only probes under /tmp/lane2_030321/",
+   "single_variable": "In scripts/check_evidence.py::check_bundle_contract, one predicate is added immediately after the A20 PRESENCE gate's `continue` (HEAD line 2396) and before `rpath` is read (line 2397): `isinstance(contract['threads'], int) and not isinstance(contract['threads'], bool) and contract['threads'] > 0`. A bundle failing it is emitted once as ERROR A20-contract-drift and skipped before the row / legacy / agreement stages. No other predicate, branch, check code or archive path changes; the widened contract_counts[4] label ('unusable') is bookkeeping for this same one predicate, not a second variable.",
+   "why": "A20 asks two questions today and neither can see an unusable thread count. PRESENCE (scripts/check_evidence.py:2386-2396) only asks that contract.get(k) is not None, so a stated 0 passes; AGREEMENT (:2415-2418) only asks that contract['threads'] == row['config']['threads'], so a frozen 0 over a row stating 0 passes, and :2427-2428 then counts it `matched`. Measured on HEAD: a bundle built from the real v011 manifest and ledger row 033005 with contract.threads=0 and row config.threads=0 yields counts [1, 1, 1, 0, 0], 0 A20 findings -- the identical 'matched' shape §7.362 measured last cycle. The same is true of -1, 8.0, \"8\" and true when the row states the same value. §7.362's write-side clause (scripts/version_snapshot.py:661-668) can only refuse a freeze that has not happened yet; a version directory is immutable (docs/CYCLE_RUNBOOK.md §7.362.F, lines 36307-36313, explicitly records the reader side as untouched debt), so a bundle already on disk stating threads=0 is currently invisible forever. The legacy branch makes the gap wider: :2405-2407 skips a bundle whose row has no config/provenance before agreement is ever computed, so a legacy-era bundle stating 0 is counted 'legacy skipped' with 0 errors (measured counts [1, 0, 0, 1, 0]). The guard therefore has to run before that branch, and it is judged by value only -- the same positive-integer predicate the writer already uses, so it does not audit where the value came from.",
+   "evidence": [
+    {
+     "claim": "A20 PRESENCE only tests for None, so a stated 0 is 'present'.",
+     "where": "scripts/check_evidence.py:2386-2396",
+     "measured": "synthetic contract.threads=0 -> no presence finding"
+    },
+    {
+     "claim": "A20 AGREEMENT is equality only and then counts the bundle matched.",
+     "where": "scripts/check_evidence.py:2415-2418 and :2427-2428",
+     "measured": "contract.threads=0 over row config.threads=0 -> counts [1, 1, 1, 0, 0], 0 A20 findings"
+    },
+    {
+     "claim": "The write-side predicate exists and is exactly 'int, not bool, > 0'; it cannot repair an already-frozen bundle.",
+     "where": "scripts/version_snapshot.py:661-668",
+     "measured": "read at HEAD; same predicate reused verbatim on the reader side"
+    },
+    {
+     "claim": "§7.362.F records the reader side as an open debt: A20 still says matched for threads: 0 and scripts/check_evidence.py was not touched.",
+     "where": "docs/CYCLE_RUNBOOK.md:36307-36313",
+     "measured": "read at HEAD"
+    },
+    {
+     "claim": "The A20 test file is green before the change.",
+     "where": "tests/test_check_evidence_contract.py:58-93",
+     "measured": "python -m pytest tests/test_check_evidence_contract.py -q -> 8 passed"
+    },
+    {
+     "claim": "Frozen archive: 11 bundle manifests, every contract.threads is integer 8.",
+     "where": "benchmarks/results/versions/v001..v011/manifest.json",
+     "measured": "11/11 threads==8, type int; distinct values {8}"
+    },
+    {
+     "claim": "Ledger archive: no row is implicated by the predicate.",
+     "where": "benchmarks/ledger/*.json",
+     "measured": "1192 rows; config.threads distribution {None: 1125, 8: 67}; 0 rows non-positive/non-integer; the 11 frozen bundles cite 11 of these rows (4 bindable, 7 legacy)"
+    }
+   ],
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_contract.py"
+   ],
+   "expected_effect": "Reader side only, no timing path, no gate. (1) RED -> GREEN: a bundle whose contract states 0, -1, 8.0, \"8\" or true now produces exactly one ERROR A20-contract-drift and counts [1, 0, 0, 0, 1] where HEAD produced 0 findings and [1, 1, 1, 0, 0] -- including when the row states the same value. (2) Existing behaviour preserved: contract 8 over row 8 stays [1, 1, 1, 0, 0]; contract 16 over row 8 keeps its agreement error [1, 1, 0, 0, 0]; a contract missing the threads key keeps the presence message [1, 0, 0, 0, 1]; missing model/dtype/device branches are untouched. (3) Legacy coverage: a legacy-era bundle (no row config/provenance) stating 0 was 'legacy skipped' [1, 0, 0, 1, 0] at HEAD and is now accused [1, 0, 0, 0, 1]; the same bundle stating 8 remains legacy [1, 0, 0, 1, 0]. (4) Today's archive: all 11 frozen bundles state int 8, so A20 counts stay [11, 4, 4, 7, 0] and 0 A20 findings; the full checker reports ERRORS 0 / WARNINGS 503 / RESULT PASS both at HEAD and with the exact patched source, i.e. 0 new warnings and 0 new errors. (5) 0 of 1192 ledger rows are implicated, because the guard reads manifests, not rows, and no row states a non-positive/non-integer config.threads. (6) contract_counts[4] widens from 'absent' to 'unusable (key absent or threads not a positive integer)' so the console total still sums; the presence bucket value on the archive stays 0.",
+   "risk": "1) Scope: a huge positive int (e.g. 10**9) still passes; torch's upper bound is a different predicate and is deliberately not modelled. 2) The message for a text \"8\" changes from 'contract.threads 8 != row config.threads 8' to 'states threads=\"8\", not a positive integer'; it is still one A20-contract-drift ERROR, so any baseline keyed cycle:check still applies (the archive has no such bundle). 3) 8.0 is flagged as non-integer even though HEAD calls it matched; this is intended by the 'positive integer' predicate and the writer int()-coerces before freezing, so only hand-edited or self-inconsistent bundles can hit it (0 today). 4) contract_counts[4]'s label changes, not its archive value (0 today); no other counter or print line changes. 5) dtype stays deliberately unbound (row records no dtype), so this does not turn A20 into a dtype check. 6) Reader-side guard cannot remove a bad bundle from an immutable version; it only makes it visible, which is the point. 7) No performance effect and no new gate directory, so gate_required is false; this round has no timing variable.",
+   "test_plan": [
+    "Add to tests/test_check_evidence_contract.py: test_a_bundle_stating_no_usable_threads_is_accused_even_when_the_row_agrees -- parametrize contract/row pairs (0,0), (-1,-1), (8.0,8.0), (\"8\",\"8\"), (true,true), assert exactly one A20-contract-drift ERROR, 'positive integer' in the message, and counts == [1, 0, 0, 0, 1].",
+    "Add: test_a_legacy_era_bundle_stating_no_usable_threads_is_still_accused -- row without config/provenance, contract threads 0 -> 1 ERROR, counts [1, 0, 0, 0, 1]; the same bundle with threads 8 stays legacy with counts [1, 0, 0, 1, 0] (pass-to-pass guard for the 7 legacy bundles).",
+    "Add: test_a_positive_integer_thread_count_still_matches_its_row -- contract 8 over row 8, no A20 findings, counts [1, 1, 1, 0, 0] (pass-to-pass guard).",
+    "Add: test_every_frozen_bundle_in_the_archive_states_a_positive_integer_thread_count -- call check_bundle_contract on ROOT/benchmarks, assert 0 A20 findings, counts[0] == 11 (or >= 11 if a new bundle lands), counts[4] == 0.",
+    "Commands: python -m pytest tests/test_check_evidence_contract.py -q (8 existing stay green, new cases pass); python -m pytest tests/test_check_evidence_contract.py tests/test_version_snapshot_contract_usability.py tests/test_version_snapshot_contract_presence.py -q (writer files untouched, still green); python scripts/check_evidence.py -> RESULT PASS, ERRORS 0, WARNINGS 503, contract line '11 bundle(s) considered, 4 bindable, 4 matched, 7 legacy skipped, 0 unusable'.",
+    "Do not run the full pytest suite in this proposal phase (read-only); no repo files were modified."
+   ],
+   "effort_minutes": 40,
+   "gate_required": false,
+   "no_gate_reason": "No performance variable and no timing-path change; the work is a read-only checker predicate plus one test file. A gate would measure nothing, so the ordinary evidence check and the two contract test files are the acceptance.",
+   "measurement_log": [
+    "HEAD 9f55ccc7. Built /tmp/lane2_030321/tree from benchmarks/results/versions/v011/manifest.json plus benchmarks/ledger/033005.json (config.threads rewritten to 0); python probe on HEAD -> check_bundle_contract counts [1, 1, 1, 0, 0], 0 A20 findings.",
+    "Same synthetic builder with row matching contract for -1, 8.0, \"8\", true -> HEAD counts [1, 1, 1, 0, 0], 0 A20 findings in all five agreeing cases; 8/8 -> [1, 1, 1, 0, 0]; 16/8 -> [1, 1, 0, 0, 0] with the existing agreement message.",
+    "Exact patched copy /tmp/lane2_030321/check_evidence_patched.py (guard + contract_counts[4] 'unusable' docstring/print wording): the five agreeing bad values each produce 1 ERROR A20-contract-drift, counts [1, 0, 0, 0, 1]; 8/8 stays [1, 1, 1, 0, 0]; 16/8 stays [1, 1, 0, 0, 0]; a missing threads key still yields the presence message [1, 0, 0, 0, 1].",
+    "Legacy-era builder (v001 manifest + row 20261130-004831, no config/provenance): HEAD counts [1, 0, 0, 1, 0], 0 A20 (legacy skipped); guard counts [1, 0, 0, 0, 1], 1 ERROR for contract threads 0; contract threads 8 stays [1, 0, 0, 1, 0].",
+    "Real archive A20 scan (both HEAD and exact patched source): 11 bundle manifests considered, all contract.threads integer 8; counts [11, 4, 4, 7, 0], 0 A20 findings.",
+    "Real ledger scan: 1192 row files; config.threads distribution {None: 1125, 8: 67}; rows with non-positive/non-integer config.threads: 0; the 11 frozen bundles cite 11 rows (4 bindable, 7 legacy).",
+    "HEAD full checker (python scripts/check_evidence.py, run read-only, log /tmp/lane2_030321/archive_head.log): contract line 301 = '11 bundle(s) considered, 4 bindable to their row, 4 matched, 7 legacy skipped, 0 not stating all four keys'; ERRORS 0 (0 baselined, 0 new), WARNINGS 503, RESULT PASS.",
+    "Exact patched source full checker with __file__ pinned to the repo path (log /tmp/lane2_030321/archive_guard_final.log): contract line = '11 bundle(s) considered, 4 bindable to their row, 4 matched, 7 legacy skipped, 0 unusable (...)'; ERRORS 0 (0 baselined, 0 new), WARNINGS 503, RESULT PASS -> 0 new warnings, 0 new errors.",
+    "Baseline tests: python -m pytest tests/test_check_evidence_contract.py -q -> 8 passed in 0.37s.",
+    "No repo file was modified; no git state-changing command was run; all scratch files are under /tmp/lane2_030321/ and the proposal is the only file written under /data/home/lucasbai/dsh_output/030321/lane2/."
+   ]
+  },
+  "lane3": {
+   "lane": "lane3",
+   "id": "lane3-030321-a20-threads-numeric-compare",
+   "title": "A20 judges contract.threads by raw Python type while A13 judges the same pair numerically; fix the reader (A20) to use the writer's own coercion, not the writer's int()",
+   "single_variable": "Which side normalizes the thread count when A20 binds a frozen bundle contract to its ledger row: the reader's comparison or the writer's freeze coercion. The writer keeps int(_num(config['threads'])) (scripts/version_snapshot.py:357-360, enforced by the positivity gate at :661-669); the ONE change is A20's reader clause scripts/check_evidence.py:2415-2418, from raw `cfg.get('threads') != contract.get('threads')` to the numeric rule A13 already uses on the same two values (`_a13_float` both sides, cf. check_evidence.py:1164-1170).",
+   "why": {
+    "summary": "A row stating the STRING \"8\" is accepted by the writer and frozen as integer 8, then A20 accuses the bundle of drift because it compares the frozen int with the row's raw JSON string. The same checker already binds the same pair numerically in A13 and reports nothing, so A20 is the side that is wrong; changing the writer instead would either freeze a string into a contract that every other reader (A63, positivity gate) requires to be an int, or turn a today-successful freeze into a refusal.",
+    "writer_behaviour_measured": "scripts/version_snapshot.py:336-361 `_contract()`: contract defaults to {... \"threads\": 8}; then `threads = _num(config.get('threads'))` (:358) and `if threads is not None: contract['threads'] = int(threads)` (:359-360). `_num` (:77-82) is float(value) with NaN dropped, i.e. it deliberately accepts numeric text. Measured on this tree: `_contract({'run_id':'900001','model':{'path':'/models/Qwen3-0.6B'},'config':{'threads':'8'},'provenance':{'torch_version':'2.15.0+cpu'}})` -> {'model': 'Qwen3-0.6B', 'dtype': 'float32', 'device': 'cpu', 'threads': 8} with threads type int (probe /tmp/lane3_030321/probe.py). The freeze gate accepts that row: `_freeze_preconditions(cycle,'v900',ledger_dir)` returned the row file and `_contract(cycle)` still gave threads=8 int (probe /tmp/lane3_030321/freeze probe), because the positivity predicate at version_snapshot.py:661-669 requires isinstance(threads, int) and int 8 satisfies it.",
+    "reader_behaviour_measured": "scripts/check_evidence.py:2415-2418: `if cfg is not None and cfg.get('threads') is not None: if cfg.get('threads') != contract.get('threads'):` -> raw `!=` on 8 vs '8' is True. Reproduced in /tmp/lane3_030321/tree with the exact frozen contract above: `check_bundle_contract` returns counts [1,1,0,0,0] and exactly one error `versions/v900/manifest.json contract disagrees with its row: contract.threads 8 != row config.threads '8'`. This is the same shape the runbook §7.362.G#1 recorded last cycle (carried number: counts `[1,1,0,0,0]`, one `contract.threads 8 != row config.threads '8'`).",
+    "intra_checker_contradiction_measured": "A13, in the SAME file, re-derives the row's threads through `_a13_contract` (check_evidence.py:1044-1047, `int(_a13_float(...))`) and compares numerically at :1166-1168 (`_a13_float(got) != float(want)`). `_a13_float` (:914-926) is documented as 'The writer's own numeric coercion, transcribed from make_dashboard._num'. Measured on the same synthetic pair: `_a13_manifest_drift(row, manifest, '900001')` produced no contract.threads line, i.e. A13 says the bundle matches its row while A20 says it drifts -- the two arms disagree about the identical two artifacts.",
+    "why_the_writer_is_not_the_wrong_side": "Keeping the raw value in `_contract` would (a) violate the writer's own positivity predicate at version_snapshot.py:661-669, which rejects a non-int contract.threads, so a freeze that succeeds today would start raising BundleError, and (b) make the frozen contract carry a JSON string where A63 (check_evidence.py:6419-6421) only compares `isinstance(contract.get('threads'), int)` and where the contract is defined as a thread COUNT. Fixing that would require a second edit (the gate), i.e. two variables; the reader clause is one."
+   },
+   "evidence": [
+    {
+     "id": "E1",
+     "claim": "Synthetic row config.threads=\"8\": freeze yields int 8, then A20 reports counts [1,1,0,0,0] and one A20-contract-drift error with message \"contract.threads 8 != row config.threads '8'\".",
+     "source": "local probe /tmp/lane3_030321/probe.py on HEAD 9f55ccc7",
+     "label": "measured this cycle"
+    },
+    {
+     "id": "E2",
+     "claim": "Same pair is silent in A13: _a13_contract gives {'threads': 8}, _a13_manifest_drift emits no contract.threads line, and the numeric rule at check_evidence.py:1167 is False (no drift).",
+     "source": "local probe /tmp/lane3_030321/probe2.py on HEAD 9f55ccc7",
+     "label": "measured this cycle"
+    },
+    {
+     "id": "E3",
+     "claim": "Archive blast radius re-measured: 1192 ledger rows, 1125 with no config dict, 67 with config, 0 config without threads, 67/67 config.threads are int 8; 11 version bundles, 11/11 contract.threads int 8.",
+     "source": "python walk of benchmarks/ledger/*.json and benchmarks/results/versions/v*/manifest.json on HEAD 9f55ccc7",
+     "label": "measured this cycle (last cycle's carried numbers were 1191 rows / {\"None\": 1125, \"8\": 66})"
+    },
+    {
+     "id": "E4",
+     "claim": "Candidate patch (A20 threads clause -> _a13_float on both sides) leaves today's archive byte-identical: baseline and patched full checker logs diff to 0 lines; both print 'ERRORS: 0 (0 baselined, 0 new); WARNINGS: 503', 'RESULT: PASS', and 'contract: 11 bundle(s) considered, 4 bindable to their row, 4 matched, 7 legacy skipped, 0 not stating all four keys'.",
+     "source": "python scripts/check_evidence.py vs exec-patched copy, logs /tmp/lane3_030321/baseline_check.log and /tmp/lane3_030321/patched_check.log",
+     "label": "measured this cycle"
+    },
+    {
+     "id": "E5",
+     "claim": "Only numeric-text spellings change verdict: with the patched rule, \"8\" / \"8.0\" / \" 8 \" go from drift to match; \"abc\" and \"\" still drift; True, 8.0, 0, -1, 16 keep their current verdict.",
+     "source": "local value matrix probe /tmp/lane3_030321 (see measurement_log step 6)",
+     "label": "measured this cycle"
+    },
+    {
+     "id": "E6",
+     "claim": "A20's existing test file passes before the change: 8 passed in 0.13s.",
+     "source": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider tests/test_check_evidence_contract.py on HEAD 9f55ccc7",
+     "label": "measured this cycle"
+    }
+   ],
+   "files": [
+    {
+     "path": "scripts/check_evidence.py",
+     "lines": "2415-2418",
+     "change": "A20 AGREEMENT clause: compare contract.threads with the row's config.threads through `_a13_float(...)` on both sides instead of Python `!=` on raw values; keep the existing message (it still prints both raw values with !r)."
+    },
+    {
+     "path": "scripts/check_evidence.py",
+     "lines": "2345-2352",
+     "change": "Docstring: say AGREEMENT is numeric for threads (the writer's coercion), and that a non-numeric row value still drifts; note the A13 precedent at :1166-1168."
+    },
+    {
+     "path": "tests/test_check_evidence_contract.py",
+     "lines": "58-157",
+     "change": "Add one test: row config.threads = \"8\" with contract threads = 8 is bound, not accused (counts [1,1,1,0,0]); keep the other 8."
+    },
+    {
+     "path": "scripts/version_snapshot.py",
+     "lines": "336-361, 661-669",
+     "change": "UNCHANGED (the other side, deliberately not touched): int coercion and the int-only positivity gate are what the reader is being aligned with."
+    }
+   ],
+   "expected_effect": {
+    "synthetic_string_row": "before: counts [1,1,0,0,0], 1 ERROR 'contract.threads 8 != row config.threads \\'8\\''; after: counts [1,1,1,0,0], 0 errors (measured with the patch applied in memory).",
+    "today_archive": "no new warning and no new error: A20 contributes 0 errors before and after; full checker output is line-identical (diff 0 lines) with ERRORS 0 / WARNINGS 503 / RESULT PASS and A20 summary 11 considered / 4 bindable / 4 matched / 7 legacy skipped / 0 absent.",
+    "other_readers": "A13, A63 and the A20 count line are untouched; no frozen bundle is read differently on the current archive because 67/67 rows and 11/11 bundles state int 8.",
+    "semantics": "A20 keeps its question ('does the frozen contract state the thread count the row ran with?') and stops asking an unintended second question ('is the row's JSON spelling the same Python type?')."
+   },
+   "risk": {
+    "loosening": "The reader becomes type-agnostic for threads: a hypothetical bundle whose contract states \"8\" over an int-8 row would now match. The writer cannot emit that (positivity gate requires isinstance int, version_snapshot.py:661-669) and 11/11 frozen contracts are int (measured), so no real bundle is affected and no immutable file is rewritten.",
+    "non_numeric_values": "A row stating \"abc\" or \"\" still drifts (measured E5); the separate writer fallback debt §7.362.G#3 is untouched.",
+    "booleans_and_zero": "True/1 and 8.0/8 keep their current verdicts; 0 and -1 still 'match' A20 in a synthetic manifest, unchanged -- A20 stays value-agnostic (§7.362.F) and the writer's positivity gate is the thing that refuses them.",
+    "scope": "One reader clause plus one test plus comment; no writer, no schema, no bundle, no CLI surface. Reverting is a one-line revert.",
+    "residual": "If the project ever decides a contract must carry the row's raw JSON type rather than its numeric value, that is the opposite variable and would need the positivity gate changed too; not proposed here."
+   },
+   "test_plan": [
+    "Add `test_a_string_thread_count_is_bound_not_accused` to tests/test_check_evidence_contract.py using the existing `_tree` helper with row={'model': {...}, 'config': {'threads': '8'}, 'provenance': {'torch_version': '2.15.0+cpu'}} and the default int-8 contract; assert no A20 finding and counts == [1,1,1,0,0].",
+    "Run `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider tests/test_check_evidence_contract.py` (9 expected: 8 existing + 1 new; baseline 8 passed in 0.13s measured).",
+    "Run `python scripts/check_evidence.py` on the real archive and require ERRORS: 0, WARNINGS: 503, RESULT: PASS, and the A20 line '11 bundle(s) considered, 4 bindable, 4 matched, 7 legacy skipped, 0 not stating all four keys' (all measured as the pre-change baseline in /tmp/lane3_030321/baseline_check.log).",
+    "Optional RED probe kept out of the repo: rebuild the synthetic tree in /tmp/lane3_030321 (freeze string row via _contract, run check_bundle_contract) and diff the pre/post counts [1,1,0,0,0] -> [1,1,1,0,0].",
+    "Not run in this read-only phase: the full pytest suite (forbidden by the lane brief); A20's own file plus the full checker are the targeted gate."
+   ],
+   "effort_minutes": 25,
+   "gate_required": false,
+   "measurement_log": [
+    {
+     "step": 1,
+     "what": "Repo identity / cleanliness",
+     "command": "git rev-parse HEAD; git log -1 --oneline",
+     "result": "9f55ccc7a0489cb56de45ea586999361720e3540 (9f55ccc7 cycle 015712 M3 ...), branch bench-dev-improved-030321-agent1, working tree clean; no repo writes made."
+    },
+    {
+     "step": 2,
+     "what": "Read the two sides",
+     "command": "read/grep scripts/version_snapshot.py:77-82,336-361,534-670; scripts/check_evidence.py:914-926,1016-1048,1157-1170,2327-2435,31269-31271",
+     "result": "Writer freezes int through _num+int; A20 compares raw at :2415-2418; A13 compares numerically at :1166-1168; positivity gate requires int at :661-669."
+    },
+    {
+     "step": 3,
+     "what": "Synthetic reproduction (freeze then A20)",
+     "command": "python /tmp/lane3_030321/probe.py",
+     "result": "FREEZE contract threads=8 (int); A20 counts [1,1,0,0,0]; one A20-contract-drift: 'contract.threads 8 != row config.threads \\'8\\''."
+    },
+    {
+     "step": 4,
+     "what": "A13 on the same pair (intra-checker contradiction)",
+     "command": "python /tmp/lane3_030321/probe2.py (part 1)",
+     "result": "_a13_contract -> {'threads': 8}; _a13_manifest_drift contract.threads lines = []; numeric rule False (no drift)."
+    },
+    {
+     "step": 5,
+     "what": "Freeze gate on the string row",
+     "command": "python inline probe calling version_snapshot._freeze_preconditions(cycle,'v900',ledger_dir) and _contract(cycle)",
+     "result": "gate PASSED (source 900001.json), frozen contract threads=8 int -- i.e. the string row is a real freezable input, not a rejected one."
+    },
+    {
+     "step": 6,
+     "what": "Archive blast radius",
+     "command": "python walk of benchmarks/ledger/*.json and benchmarks/results/versions/v*/manifest.json",
+     "result": "1192 rows: 1125 no-config, 67 with config, 0 config-without-threads, 67 int-8; 11/11 bundles contract.threads int 8. Carried last-cycle numbers were 1191 rows and {\"None\":1125,\"8\":66}."
+    },
+    {
+     "step": 7,
+     "what": "Full checker baseline (read-only)",
+     "command": "python scripts/check_evidence.py > /tmp/lane3_030321/baseline_check.log",
+     "result": "EXIT 0; ERRORS: 0 (0 baselined, 0 new); WARNINGS: 503; RESULT: PASS; contract: 11 considered, 4 bindable, 4 matched, 7 legacy skipped, 0 absent. No A20 line."
+    },
+    {
+     "step": 8,
+     "what": "Same full checker with the candidate one-clause patch, in memory (repo untouched)",
+     "command": "python /tmp/lane3_030321/run_patched.py > /tmp/lane3_030321/patched_check.log",
+     "result": "EXIT 0; ERRORS: 0; WARNINGS: 503; RESULT: PASS; A20 summary identical. `diff baseline_check.log patched_check.log` = 0 lines."
+    },
+    {
+     "step": 9,
+     "what": "Collateral verdict matrix for row threads values, baseline vs patched",
+     "command": "python inline probe with True, '8', 8.0, '8.0', ' 8 ', 'abc', '', 0, -1, 16",
+     "result": "'8' / '8.0' / ' 8 ' drift->match; 'abc' and '' drift->drift; True/8.0/0/-1/16 unchanged."
+    },
+    {
+     "step": 10,
+     "what": "A20's own tests before the change",
+     "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider tests/test_check_evidence_contract.py",
+     "result": "8 passed in 0.13s."
+    }
+   ]
+  },
+  "lane4": {
+   "lane": "lane4",
+   "id": "lane4-030321-manifest-chokepoint-tripwire",
+   "title": "§7.361.G#4 refuted as a live bug: exactly one writer creates versions/vNNN/manifest.json and it always freezes first — pin that chokepoint with one read-only test",
+   "single_variable": "one new read-only test module (tests/test_version_snapshot_manifest_chokepoint.py) that pins the manifest write chokepoint: the sole writer is build_bundle, _freeze_preconditions is called before its first write, and build_bundle is called only from snapshot(). No production code, no runtime behaviour, no data change.",
+   "why": {
+    "question": "Is there a third write path that creates benchmarks/results/versions/v*/manifest.json without passing _freeze_preconditions, as §7.361.G#4 and §7.362.G#5 claim?",
+    "answer": "No such path exists at HEAD 9f55ccc7. The claim is a future-risk note, not a current defect, and it is refuted by inventory plus execution.",
+    "inventory": [
+     "scripts/version_snapshot.py:758 is the ONLY write of a vNNN/manifest.json in the tree (inside build_bundle); its guard is scripts/version_snapshot.py:694, i.e. before the first byte of any bundle file is written (line 758 is the second write of the staging dir; line 757 copies ledger.jsonl first, still after 694).",
+     "Only two other writes exist under benchmarks/results/versions/: scripts/version_snapshot.py:812 (index.json, the catalogue derived from manifests already on disk — it cannot create a bundle) and scripts/version_snapshot.py:873 (dashboard.html inside an EXISTING vNNN, reached only from manifests returned by _existing()).",
+     "No other production module writes under versions/: scripts/{prelease_publish,check_release_state,check_evidence,ledger_integrity}.py reference versions/ and have 0 write calls to it (check_evidence.py has 0 write calls at all); benchmarks/{make_dashboard,make_live_dashboard,make_trend}.py write index.html/dashboard.json/live.html/*.svg/PERF_TREND.md, never a manifest (AST scan of every non-test .py).",
+     "The only callers of build_bundle in production are scripts/version_snapshot.py:884 (snapshot) and tests; tests/ and .orchestrator/ write manifest.json only as pytest fixtures in tmp trees.",
+     "Executed: direct build_bundle calls on tampered accepted rows all refuse before creating anything — threads=0, missing candidate_sha, missing proposal_id raise BundleError and leave the target directory EMPTY (3/3, no v900 dir, no .tmp-* staging left); a run_id with no ledger file raises FileNotFoundError (0 artifacts).",
+     "Executed: all 11 accepted rows re-frozen through the guarded path into a fresh directory => 11 bundles created, 0 refusals; dry-run and idempotent full run over a copy of the real archive => 0 new bundles and a byte-identical tree."
+    ],
+    "residual_measured_not_fixed_here": [
+     "build_bundle does not re-check snapshot()'s accepted filter: a direct call on ledger row 010008 (decision 'inconclusive', passes the guard) created a complete v900 bundle in a temp dir. The guard runs; the admission rule does not. Separate variable, not a _freeze_preconditions bypass.",
+     "A hand-written 6-file bundle is adopted, not created, by the tool: a fabricated v012 (contract {}, cases {}) was catalogued (index count 11 -> 12) with 0 refusals and its dashboard.html rewritten by --refresh-dashboards. No code path writes that manifest."
+    ]
+   },
+   "evidence": [
+    "AST inventory of every non-test .py (scripts/, benchmarks/, mini_vllm/; skip tests/.orchestrator/__pycache__): manifest.json writers = {('scripts/version_snapshot.py','build_bundle')} — exactly 1 (/tmp/lane4_030321/probe_inventory.py).",
+    "scripts/version_snapshot.py:694 `source = _freeze_preconditions(cycle, version, ledger_dir)` precedes scripts/version_snapshot.py:757-765 (staging writes + os.rename publish).",
+    "scripts/version_snapshot.py:861 pre-pass calls _freeze_preconditions for every planned version before the refresh loop (:873) and the bundle loop (:884), so both other versions/ writes are behind the same rules object.",
+    "Exact AST-ordered guard check: min(_freeze_preconditions line) < min(write line) inside build_bundle — asserted True on HEAD.",
+    "Per-module scan: scripts/prelease_publish.py (versions refs, 0 writes), scripts/check_release_state.py (0), scripts/check_evidence.py (0 writes total), scripts/ledger_integrity.py (0), benchmarks/make_dashboard.py (2 writes: results/dashboard/index.html, dashboard.json), benchmarks/make_live_dashboard.py (1: live.html), benchmarks/make_trend.py (3: 2 SVG + PERF_TREND.md).",
+    "Re-freeze measured in /tmp/lane4_030321/refreeze: 11 accepted rows -> 11 bundles, 0 BundleError; 11/11 manifests compared to the frozen originals field-by-field, the ONLY differing field is `agent` (frozen \"\" vs row agent \"agent1\") — carried number, measured on the copy.",
+    "Guard sweep over all 1192 ledger rows: 1107 refusals (rejected 1085, timeout 17, inconclusive 5) and 85 passes (accepted 11, rejected 70, inconclusive 4); refusal surface over the 11 freeze candidates (accepted) = 0.",
+    "Tamper probe (/tmp/lane4_030321/tamper): threads=0, empty sha, empty proposal_id each BundleError with an empty target dir (created=false); orphan run_id -> FileNotFoundError, created=false.",
+    "Runtime write surface on a full copy (/tmp/lane4_030321/runtime): dry-run hash unchanged; full run created 0 bundles and hash unchanged; --refresh-dashboards rewrote 11/11 existing dashboard.html (content hash changed 11/11 — template drift, still no manifest touched).",
+    "Proposed test run on HEAD: `python -m pytest test_lane4_manifest_chokepoint.py -q` => 4 passed in 6.54s. RED demo: adding a synthetic scripts/third_writer.py that writes manifest.json makes the inventory assertion report {('scripts/version_snapshot.py','build_bundle'), ('scripts/third_writer.py','repair')}."
+   ],
+   "files": [
+    "tests/test_version_snapshot_manifest_chokepoint.py (new, read-only static test; draft at /tmp/lane4_030321/test_lane4_manifest_chokepoint.py)",
+    "scripts/version_snapshot.py (read-only evidence: :694 guard, :758 sole manifest write, :812 index, :873 dashboard refresh)",
+    "docs/CYCLE_RUNBOOK.md §7.361.G#4 / §7.362.G#5 (the prose debt this closes)"
+   ],
+   "expected_effect": "Zero runtime effect: no production file changes, so the 11 frozen bundles, index.json, the freeze refusal surface (0 of 11 accepted rows) and every existing test are untouched. Effect is on future code: any new module that writes a versions/vNNN/manifest.json, any reordering that moves _freeze_preconditions after the first write, or any second caller of build_bundle fails the suite at the commit that introduces it, converting the runbook's prose caveat into an assertion. Measured on a synthetic tree: the third-writer case fails the inventory assertion exactly once, at the new module.",
+   "risk": "Low. The test is static (AST over the checkout), writes nothing, and runs in ~6.5 s. False-positive exposure: a legitimate rename of the writer, of _freeze_preconditions or of build_bundle requires updating the pinned names in the same change; tests/ and .orchestrator/ are excluded so fixtures cannot trip it. Known blind spots, both measured and deliberately left as separate variables: it cannot see a hand-written bundle being adopted (v012 fabrication was catalogued), and it does not add the missing accepted-flag check in build_bundle (row 010008 created a bundle on a direct call).",
+   "test_plan": [
+    "Add tests/test_version_snapshot_manifest_chokepoint.py with the four assertions (sole manifest writer; guard line < first write line; build_bundle called only from snapshot; _freeze_preconditions called only from build_bundle and snapshot).",
+    "GREEN: python -m pytest tests/test_version_snapshot_manifest_chokepoint.py -q -> 4 passed (measured on the draft at HEAD).",
+    "RED: in a throwaway tree copy, add scripts/third_writer.py writing manifest.json -> test_manifest_has_exactly_one_writer fails naming that module (measured).",
+    "Regression: run the -k version_snapshot family; no production file changed, so it must stay green (not run in this read-only lane)."
+   ],
+   "effort_minutes": 45,
+   "gate_required": false,
+   "measurement_log": [
+    "P0 repo: /data/home/lucasbai/code/mini-vllm @ 9f55ccc7 = origin/prerelease, clean tree; all writes confined to /tmp/lane4_030321/ (archive copy at src/, refreeze/, tamper/, runtime/, fabricated/).",
+    "P1 inventory (AST, non-test .py): manifest.json writers = {('scripts/version_snapshot.py','build_bundle')}; total 3 write sites under versions/ (manifest :758, index :812, dashboard refresh :873) — 1 creates, 2 cannot.",
+    "P2 guard order: build_bundle calls _freeze_preconditions at :694; first staging write at :757; manifest write at :758 => guard line < write line (True).",
+    "P3 re-freeze: accepted rows 11 -> created 11, refused 0; 11 bundles compared, 11 field-diffs total, all of them `agent` (carried: frozen \"\" vs row \"agent1\"), 0 other diffs (snapshot_at and ledger_entry excluded as run-local).",
+    "P4 guard sweep 1192 rows: 1107 refusals (rejected 1085 / timeout 17 / inconclusive 5), 85 passes (accepted 11 / rejected 70 / inconclusive 4) => refusal surface on freeze candidates 0/11.",
+    "P5 tampered direct build_bundle: threads=0 -> BundleError, dir empty; no sha -> BundleError, dir empty; no proposal_id -> BundleError, dir empty; orphan ledger -> FileNotFoundError, created=false (4/4 no artifact).",
+    "P6 write surface on a full archive copy: dry-run hash equal (true); full run created 0, hash equal (true); --refresh-dashboards refreshed 11, all 11 dashboard.html dirs touched, content hash changed (template drift), 0 manifest bytes changed under versions/vNNN.",
+    "P7 residual (separate variables, evidenced for the next cycle): fabricated v012 with contract {} adopted -> index count 11->12, 0 created, 0 refused; direct build_bundle on non-accepted row 010008 (inconclusive) -> complete v900 bundle created.",
+    "P8 closure draft: 4 tests, 4 passed in 6.54s on HEAD; RED with synthetic scripts/third_writer.py -> inventory set grows by ('scripts/third_writer.py','repair')."
+   ]
+  },
+  "lane5": {
+   "lane": "lane5",
+   "id": "lane5-030321-bf16-bytes-refuted-harness-dtype-knob",
+   "title": "The byte lever is real in bytes but dead in kernels on this host: fp32->bf16 halves the 2.3839 GB/step of weights (measured census) yet makes the B8 step 2.45x SLOWER (103.9 -> 254.0 ms, measured), so the carried ~1.35 ceiling is refuted; smallest one-variable step left is a --dtype knob in the gate harness, default float32, that makes the bf16/fp16/int8 ceiling measurable without editing the frozen dtype literal",
+   "single_variable": "The dtype the gate harness builds the engine in: add `--dtype {float32,bfloat16,float16}` to benchmarks/bench_gate.py, default \"float32\", pass it through build_engine() (:222 currently the hardcoded string) and record the resolved value in the payload config block (:350 currently the hardcoded literal). Engine code, the bmm panel plan, KV sizing, thresholds, golden data and the timed loop are unchanged. With the default the produced artifact is identical field-for-field to today's, so no gate row can move.",
+   "why": "The last cycle's refute-all verdict (docs/CYCLE_RUNBOOK.md:36334) priced the only remaining non-scheduling lever as bytes: 'fp32->bf16, B8 upper bound about 1.35, multi-file, beyond a single-variable round'. This lane measured that conclusion instead of repeating it, and the arithmetic is right while the premise is wrong. (1) Byte census, measured on the shipped tree (:112 torch.set_default_dtype(config.dtype) makes every Parameter follow the config dtype): Qwen3-0.6B as mini_vllm builds it holds 226 unique parameter tensors (227 named; lm_head.weight is the tied embed_tokens.weight, tie_word_embeddings=true) totalling 2,384,199,680 B in fp32 and 1,192,099,840 B in bf16. (2) One decode step reads 2,383,937,536 B of them in fp32 (body linears 1,761,607,680 B + tied LM-head table 622,329,856 B; the 262,144 B of layernorms/qk_norms are the only weights a step does not read), so bf16 would save 1,191,968,768 B/step, exactly 50%. At the carried 69.63 ms of aten::bmm that is 34.24 GB/s fp32; with kernels held at the same GB/s, bf16 gives bmm 34.81 ms and a step of 66.1 ms, i.e. ceiling perf_index 1.53 (computed, not measured), which is the 1.35 estimate reconciled downward for slightly worse bf16 GB/s. (3) The premise fails in the kernel: on this host a bf16 tensor-core-less GEMM is a 92-220x slower fallback (synthetic decode panel shapes: qkv 0.254 -> 54.13 ms, o_proj 0.151 -> 32.91, gate_up 0.389 -> 85.77, down 0.228 -> 22.17, lm_head 15.649 -> 1431.94 ms), so the real B8 decode step goes 103.87 -> 253.99 ms, a 2.445x regression (perf_index equal 0.409), and 2 of 8 greedy sequences already diverge within 16 tokens. mini_vllm/utils/../layers/linear.py:116 torch.bmm requires weight.dtype == activation.dtype, so 'bf16 storage + fp32 compute' would need a per-step upcast, which measures worse everywhere (lm_head 143.2 vs 15.65 ms because the 622 MB fp32 temp is materialised per step). fp16 is the same fallback (gate_up 84.30 ms vs 0.423 fp32 = 199x). /proc/cpuinfo for this host is AMD EPYC 7K62 with avx2 only (no avx512/bf16/vnni), torch 2.15.0+cpu with mkldnn enabled: there is no fast low-precision CPU GEMM to ride. (4) Therefore changing Config.dtype (config.py:43, resolver :114) is not a single variable either: the same flag also sizes and types the paged KV cache and its dense mirror (model_runner.py:221 _kv_block_bytes itemsize, :278 kv_cache, :311 mirror itemsize, :326 mirror dtype), so one flag moves weights, activations and KV at once. (5) What is actually missing for anyone to even measure the byte family is that the dtype is a literal in the measurement harness (:222, :350) and no tool can produce a non-fp32 row; every future bf16/int8 proposal would start by editing the harness by hand. That, and only that, is the one-variable step filed here.",
+   "conversion_sites": [
+    "mini_vllm/config.py:43 (`dtype: Any = \"auto\"`), :24 `_RUNTIME_DTYPES`, :114 `_resolve_dtype` -- the only place a dtype is validated; it already accepts bfloat16/float16, so no engine change is needed to *request* bf16",
+    "mini_vllm/engine/model_runner.py:112 `torch.set_default_dtype(config.dtype)` is what makes all 226 Parameter allocations follow the dtype (no layer hardcodes a weight dtype: linear.py/embed_head.py/layernorm.py call torch.empty/Parameter with no dtype), :135 restores it",
+    "mini_vllm/engine/model_runner.py:221 `_kv_block_bytes` itemsize, :278 `kv_cache` dtype, :311 mirror itemsize, :326 mirror dtype -- same flag, so weights and KV cannot be moved independently today",
+    "mini_vllm/layers/linear.py:116 `torch.bmm(x.expand(...), weight_panels)` -- dtype equality with the activation is required, so weight-only bf16 needs a cast path that does not exist",
+    "benchmarks/bench_gate.py:222 `dtype=\"float32\"` in build_engine and :350 `\"dtype\": \"float32\"` in the payload config -- the harness literal that makes the bf16 row unrepresentable"
+   ],
+   "evidence": [
+    "WEIGHT CENSUS (measured, this lane, /data/home/lucasbai/dsh_output/030321/lane5/weights_census.json; probe builds Qwen3ForCausalLM under torch.set_default_dtype, no checkpoint load): 226 unique tensors / 227 named (lm_head.weight tied to model.embed_tokens.weight), fp32 2,384,199,680 B = 2.3842 GB; bf16 1,192,099,840 B. Groups fp32: embed_tokens [151936,1024] 622,329,856; qkv_proj 28x[4096,1024] 469,762,048; o_proj 28x[1024,2048] 234,881,024; gate_up_proj 28x[6144,1024] 704,643,072; down_proj 28x[1024,3072] 352,321,536; qk_norm 56x[128] 28,672; 28x2 input/post layernorms 229,376; final_norm 4,096",
+    "PER-STEP READS (computed from the census): 2,383,937,536 B/step fp32 = body linears 1,761,607,680 + tied LM head 622,329,856; bf16 1,191,968,768 B/step; saving exactly 1,191,968,768 B/step (50%). Derived bandwidth at the carried 69.63 ms bmm: 2.38394 GB / 0.06963 s = 34.24 GB/s, consistent with the carried 33 GB/s and the 65.2 GB/s floor at docs/CYCLE_RUNBOOK.md:36334",
+    "END-TO-END A/B (measured, real weights, /data/home/lucasbai/dsh_output/030321/lane5/bf16_probe.json; same engine params as benchmarks/bench_gate.py:215-228 except dtype, 8 threads, 8 seqs x 16 tokens, 120 inter-token gaps each): fp32 itl_mean 103.866 ms / p50 103.817; bfloat16 itl_mean 253.991 ms / p50 253.630 -> ratio 2.445x slower, perf_index-equivalent 0.409. fp32 reproduces the carried 100.9 ms baseline, so the comparison is anchored",
+    "KERNEL ATTRIBUTION (measured, /data/home/lucasbai/dsh_output/030321/lane5/bmm_kernels.json; synthetic torch.bmm on the exact decode panel shapes, 8 threads, 2 warmup + 12 reps): fp32 qkv 0.254 ms/65.9 GB/s, o_proj 0.151/55.5, gate_up 0.389/64.7, down 0.228/55.1, lm_head 15.649/39.8; bf16 qkv 54.13/0.155, o_proj 32.91/0.127, gate_up 85.77/0.147, down 22.17/0.284, lm_head 1431.94/0.217 GB/s -> 92x to 220x slower per call. These fp32 numbers sit at/above the 65.2 GB/s floor, i.e. the in-engine 34 GB/s is the small-M/launch overhead already priced by lane7, not a dtype artifact",
+    "FP16 CONTROL (measured, fp16_bmm.json): gate_up 84.30 ms at 0.149 GB/s vs fp32 0.423 ms at 59.5 GB/s = 199x slower. Low-precision CPU bmm has no fast kernel in this build, so 'try half instead of bf16' is the same door",
+    "UPCAST FALLBACK (measured, bmm_kernels.json key bf16_upcast_fp32bmm: read bf16 weight, .float(), fp32 bmm): qkv 0.439, o_proj 0.243, gate_up 0.721, down 0.366, lm_head 143.221 ms -- worse than fp32 on every shape (lm_head 9.2x worse), because the half-size read is repaid with a full-size fp32 temp per step. Weight-only low precision cannot be realised by casting in the hot path",
+    "HOST CAPABILITY (measured): /proc/cpuinfo model name 'AMD EPYC 7K62 48-Core Processor', ISA flags avx2 only (no avx512f/avx512_bf16/avx512_vnni/amx); torch 2.15.0+cpu, torch.backends.mkldnn.is_available() True. There is no BF16/VNNI/AMX unit for oneDNN to dispatch to",
+    "ACCURACY (measured, bf16_probe.json): bfloat16 greedy output differs from fp32 on 2 of 8 sequences within 16 tokens (seq 5 first divergence at token index 10: 1819 vs 1269; seq 6 at index 14: 44364,14374 vs 14374,220). benchmarks/check_accuracy.py:73 compares token ids exactly (no tolerance), so bf16 would fail the gate's accuracy arm on this host even if it were fast. Note the checkpoint already declares \"torch_dtype\": \"bfloat16\" (models/Qwen3-0.6B/config.json), so today's fp32 weights are an upcast: the divergence is bf16 accumulation, not extra weight information",
+    "CARRIED NUMBERS (labelled estimate, not re-measured here): B1 65.4 ms, B8 100.9 ms, aten::bmm 41.14/69.63 ms = 72% of B8, SDPA 2.42/6.63, KV store 1.49/3.30, sampler 0.32, engine overhead 0.8, bandwidth floor 65.2 GB/s vs 33 GB/s achieved, scheduling ceiling perf_index 1.0121 (1.0242 with profiler's 4.53 ms), 'bf16 B8 ceiling about 1.35' -- all from docs/CYCLE_RUNBOOK.md:36334",
+    "COMPUTED CEILING (not measured, arithmetic on the two measured byte totals): if bf16 kernels ran at the fp32 34.24 GB/s then bmm 69.63 -> 34.81 ms, step 100.9 -> 66.1 ms, perf_index 1.53; the carried 1.35 corresponds to bf16 at 27.5 GB/s. Both are unreachable here: measured bf16 kernel bandwidth is 0.13-0.28 GB/s, ~150x below what the estimate assumed",
+    "$ git -C /data/home/lucasbai/code/mini-vllm status --porcelain | wc -l -> 0; no repo file touched, probes and JSON all under /data/home/lucasbai/dsh_output/030321/lane5/, no gate run"
+   ],
+   "files": [
+    "benchmarks/bench_gate.py:222 (build_engine: `dtype=\"float32\"` becomes `dtype=BENCH_DTYPE`), :350 (payload config: record the resolved dtype string instead of the literal), :30-46 (CLI: `--dtype` with default float32 and a three-value choice; keep `--serve`/`--reps`/`--threads` semantics untouched)",
+    "benchmarks/BENCHMARK.md (one paragraph: the dtype the gate rows are produced in, and that a non-fp32 row is measurement evidence, not a gate row)",
+    "tests/test_bench_gate_dtype.py (new; parse-only/unit coverage -- see test_plan; no engine load)"
+   ],
+   "expected_effect": {
+    "measured_today_fp32": "103.87 ms/step, 8 seqs x 16 tokens, 120 gaps (anchors the carried 100.9 ms)",
+    "measured_if_the_dtype_is_flipped_to_bf16": "253.99 ms/step = 0.409x of fp32, i.e. perf_index-equivalent 0.409; 2/8 greedy sequences change tokens. This is what the filed change would let any later round reproduce in-tree, and it refutes the carried ~1.35",
+    "computed_ceiling_if_a_fast_low_precision_kernel_existed": "step bytes 2,383,937,536 -> 1,191,968,768 B (50%); bmm 69.63 -> 34.81 ms at the measured fp32 34.24 GB/s; step 66.1 ms; perf_index 1.53 (carried estimate was ~1.35). Not achievable on an AVX2-only host with this torch build",
+    "effect_of_the_filed_variable_itself": "1.000 by construction. Default stays float32, so every gate row, threshold comparison and archived artifact is unchanged; the only new capability is that a dtype A/B can be produced and archived without editing the harness literal, which is what turns 'bf16 ~1.35' from an estimate into a number"
+   },
+   "risk": "The knob is measurement-only and deliberately perf-neutral, so it cannot pay a gate index by itself -- it is the enabler, not the lever, and the parent should treat it as a non-perf landing (no_gate) rather than a perf attempt. Risks stated honestly. (1) It touches a TIMED file (benchmarks/bench_gate.py is inside TIMED per benchmarks/results/gates/075006/nonperf_landing_inventory.py:17), so the diff must be shown to be a no-op for the default path: default \"float32\" must produce the same value at :350 as the current literal and the same engine kwargs at :222, otherwise every archived row becomes non-comparable; the test plan pins both. (2) A non-fp32 row must not be publishable: the ledger/gate row contract still freezes dtype float32, so the payload should record the dtype while run_gate/ledger continue to accept only fp32 rows, or the round must refuse to publish a bf16 row; without that guard someone can archive a 0.409x row as a candidate. (3) It is a knob nobody can currently profit from: measured bf16 0.409x, fp16 199x slower per call, and the upcast fallback worse than fp32, so the honest window for this knob is a host with avx512_bf16/vnni (or oneDNN s8s8) -- on this EPYC 7K62 there is none. (4) The deeper risk is that the whole byte family is unreachable on this host, in which case the next real lever is a shape-specific fp32 kernel or an int8/oneDNN path, both multi-file and neither one round.",
+   "test_plan": "RED (unfixed tree): `python benchmarks/bench_gate.py --help` exits 0 before importing torch and prints no `--dtype`; `grep -n 'dtype=\"float32\"' benchmarks/bench_gate.py` hits :222 and `grep -n '\"dtype\": \"float32\"'` hits :350, so the new test `tests/test_bench_gate_dtype.py::test_cli_exposes_dtype` (subprocess --help, assert '--dtype' in stdout) and `::test_payload_records_dtype` (assert a pure `resolve_dtype(ARGS.dtype)` -> ('float32', torch.float32) mapping exists) both fail with AttributeError/assert. GREEN (after): --help lists `--dtype {float32,bfloat16,float16}` with default float32; three unit cases on the resolver map 'float32'->'float32', 'bfloat16'->'bfloat16', 'float16'->'float16'; a payload-shape case asserts config['dtype'] == the resolved string and that it equals 'float32' for the default invocation; a guard case asserts an unknown dtype is refused by argparse (exit 2) rather than silently falling back. Regression pin for the no-op claim: the default invocation must emit config keys byte-identical to today's (dtype/threads/omp/mkl/interop/block_size/num_kvcache_blocks/reps/prefix_cache/cases); a scale-down `--reps 1` run on the default dtype alone must land inside the A/A half-width. Command: `python -m pytest tests/test_bench_gate_dtype.py -q` plus `python benchmarks/bench_gate.py --model /data/home/lucasbai/models/Qwen3-0.6B --out <scratch>/g_fp32.json --reps 1` (scratch only, no --serve, no gate). Accuracy arm untouched: an fp32 row must still pass 12/12 golden cases.",
+   "effort_minutes": 45,
+   "gate_required": false,
+   "fit_assessment": "Does NOT fit one variable / one round as a performance change, and this round proves it rather than assuming it. Making the engine run bf16 end to end is one config value (config.py:43) but it moves weights, activations and KV cache together (model_runner.py:221/:278/:311/:326), it needs linear.py:116 dtype-equality handling if only weights are moved, its measured result is 0.409x, and it changes 2/8 greedy outputs so it needs accuracy validation before it could be believed. Attempting it as a gate round would spend a gate on a known-negative. Hence the filed single variable is the smallest step that is still one variable and strictly additive: the harness dtype knob with an fp32 default, measured to change no output and no artifact, which is the precondition for anyone to measure the byte family honestly (bf16, fp16, and later int8) on whatever host the next round runs on.",
+   "measurement_log": [
+    {
+     "what": "weight tensor census fp32 vs bf16 (no checkpoint load, default-dtype construction)",
+     "cmd": "python dsh_output/030321/lane5/probe_weights.py",
+     "result": "226 unique tensors / 227 named (lm_head tied); fp32 2,384,199,680 B, bf16 1,192,099,840 B; step reads 2,383,937,536 -> 1,191,968,768 B",
+     "label": "measured"
+    },
+    {
+     "what": "end-to-end decode_b8 A/B on real weights, 8 threads",
+     "cmd": "python dsh_output/030321/lane5/probe_bf16_step.py",
+     "result": "fp32 103.866 ms/step mean (120 gaps), bf16 253.991 ms/step mean -> 2.445x slower; 2/8 sequences diverge",
+     "label": "measured"
+    },
+    {
+     "what": "synthetic bmm bandwidth per decode panel shape, fp32 vs bf16 vs upcast",
+     "cmd": "python dsh_output/030321/lane5/probe_bmm_kernels.py",
+     "result": "fp32 39.8-65.9 GB/s, bf16 0.127-0.284 GB/s (92-220x slower), upcast worse than fp32 on all 5 shapes",
+     "label": "measured"
+    },
+    {
+     "what": "fp16 control on one shape",
+     "cmd": "python dsh_output/030321/lane5/probe_fp16_bmm.py",
+     "result": "gate_up fp16 84.30 ms vs fp32 0.423 ms (199x)",
+     "label": "measured"
+    },
+    {
+     "what": "host/torch capability",
+     "cmd": "grep /proc/cpuinfo flags; python -c 'import torch; print(torch.__version__, torch.backends.mkldnn.is_available())'",
+     "result": "AMD EPYC 7K62, avx2 only (no avx512/bf16/vnni/amx); torch 2.15.0+cpu, mkldnn available",
+     "label": "measured"
+    },
+    {
+     "what": "carried cycle-015712 numbers used as anchors",
+     "cmd": "read docs/CYCLE_RUNBOOK.md:36334",
+     "result": "B1 65.4 / B8 100.9 ms, bmm 41.14/69.63 ms (72%), floor 65.2 vs 33 GB/s, ceiling 1.0121, bf16 ~1.35",
+     "label": "carried from last cycle, not re-measured"
+    },
+    {
+     "what": "byte-only ceiling arithmetic",
+     "cmd": "2.3839 GB / 0.06963 s = 34.24 GB/s; 1.1920 GB at same GB/s = 34.81 ms",
+     "result": "step 66.1 ms -> perf_index 1.53 hypothetical; unreachable at 0.13-0.28 GB/s measured bf16 kernel bandwidth",
+     "label": "computed, explicitly not measured"
+    },
+    {
+     "what": "repo cleanliness",
+     "cmd": "git -C /data/home/lucasbai/code/mini-vllm status --porcelain | wc -l",
+     "result": "0",
+     "label": "measured"
+    }
+   ]
+  },
+  "lane6": {
+   "lane": "lane6",
+   "id": "lane6-030321-proposal-scope-vs-landed",
+   "title": "A316: a cycle's pre-construction file claim must be read against that cycle's landed file list -- the estimate is the one number in the pipeline no arm opens",
+   "single_variable": "Whether the file list a cycle's approved proposal states AT FILING TIME (its `files` / `change_scope` entries that are bare repo paths, in `benchmarks/results/gates/<cycle>/proposals.json` or, when the archive states none, the gitignored `.orchestrator/proposals/<cycle>/*.json` of the same approved id) is compared for set-equality against that cycle's landed file list (`approved.landed.files`, else the keys of `timed_path_proof.json:numstat`, else `no_gate.json:change_scope`) -- or trusted, as today, because no arm opens the two together. Locator-style entries (`path:NNN-MMM` plus prose) name anchor sites rather than write targets and are counted, not judged; every other binding (A19, A174, A127) and every other predicate is untouched.",
+   "why": [
+    "The estimate is written before construction and read by nothing. A19 (`scripts/check_evidence.py:2242-2321`, code `A19-landed-files-unlisted`) binds `approved.landed.files` to the cycle's `changed_files`; both of those lists are written AFTER the fact by the same cycle, so the pair it closes is landed-vs-recorded, not proposed-vs-landed. A174 (`scripts/check_evidence.py:15349-15446`, code `A174-proposal-landed-work`) resolves a proposal's own `landed.commit` against `git diff-tree`; that block is also written after construction. Neither reads `files`, the field the proposal used to say what it was going to touch.",
+    "Measured absence of a reader, not an impression: `grep -n 'proposals\\.json' scripts/check_evidence.py` returns 0 hits -- no arm reads the per-cycle proposals registry at all -- and `grep -n 'change_scope' scripts/check_evidence.py` also returns 0 hits, although 24 gate cycles write `no_gate.json:change_scope` as their authored scope. The only arm that touches a proposal, A174, reads the `landed` block and skips every proposal without one (`scripts/check_evidence.py:15395-15406`).",
+    "The incident this round was asked about is disclosed at `docs/CYCLE_RUNBOOK.md:36291-36294`: estimated `+19 / -0`, landed `+37 / -7` for `scripts/version_snapshot.py` (plus `+95 / -0` for the test). Nothing in the archive would have contradicted the estimate; the correction exists only because a human wrote the sentence by hand, three times (`benchmarks/results/gates/015712/proposals.json`, `no_gate.json`, `proposals_decision.json` all carry the same prose).",
+    "The census below says the file half of that estimate is already accurate (26/26 exact) and the line half is unarchived (0/157 approved proposals carry a machine-readable line estimate). So this round does not propose to police line counts -- it proposes to close the one half the archive can actually measure, and to print the size of the half it cannot."
+   ],
+   "evidence": {
+    "archive_size": "1192 ledger rows and 1157 gate directories (carried, §7.362.H / §7.362.I of docs/CYCLE_RUNBOOK.md; not re-measured this lane).",
+    "landed_lists_available": "157 of 1157 gate cycles carry a landed file list at HEAD 9f55ccc7: 120 via `proposals_decision.json:approved.landed.files`, 13 via `timed_path_proof.json:numstat` (dict or 'a\\\\td\\\\tpath' list), 24 via `no_gate.json:change_scope` (priority order, the three sets are disjoint).",
+    "claims_pairable": "Of those 157, exactly 30 approved proposals state a `files` list at all: 5 in the published archive (`benchmarks/results/gates/<cycle>/proposals.json`, in-tree) and 25 only in `.orchestrator/proposals/<cycle>/*.json`, which `.gitignore:10` excludes from the published tree (labelled: the durable-archive number is 5, the working-tree number is 30).",
+    "file_claim_agreement": "26 of the 30 name only bare repo paths; all 26 equal the landed set exactly -- 0 drift, 0 false positives (25 from the gitignored tree, 1 from the published archive: 161031 vs its own numstat; 170621 is pure-path too and exact, so the durable pair count is 2 exact of 5 claims).",
+    "file_claim_drift": "The remaining 4 are locator lists (`path:NNN` / prose) and are NOT write claims: 190205 (claimed 2 paths, landed 3 -- `tests/test_cycle_guard_start_exit.py` landed 6+/3- and is named nowhere in the claim: the one real scope drift in the sample), 152935 (5 claimed paths, 2 landed -- the 3 extras are read-only reference sites the proposal says it pins), 175853 (4 claimed, 2 landed, same anchor shape), 170621 (2 claimed, 2 landed, exact). Under an A127-style leading-token rule these 4 would produce 3 WARNs today, 2 of them false -- that measurement is why the predicate is scoped to bare paths.",
+    "unpaired": "127 of the 157 landed cycles resolve an approved id but their proposal states no file list at all -- 81% of the cycles that have a landed list cannot be paired. That is the size of the blind spot, and it is the number the new census line prints.",
+    "line_claims": "0 of 157 approved proposals carries a machine-readable line estimate. The only structured `+N/-M` `lines` fields in the whole tree are two, both in `benchmarks/results/gates/161031/proposals.json` (`scripts/run_gate.py` +1/-0, `scripts/check_evidence.py` +38/-26), and both belong to a lane that was not approved (161031's approved lane touched block_manager.py / scheduler.py / test_scheduler.py).",
+    "line_prose": "8 of the 13 numstat cycles restate `+N/-M` somewhere in prose. In 6 the numbers are the landed per-file stats and sum exactly to the archived total (001411 38+179=217/1; 010304 39+190=229/3; 205219 17+6(+122)=145/4; 213706 37+28=65 and 13+13=26; 224001-r3 63+102=165/2; 232842 32+178=210/0). In 161031 the prose numbers are a non-approved lane's estimates. In 015712 the prose carries both.",
+    "the_only_pair": "015712 is the only cycle in the archive where an estimate and a landed stat coexist: claimed `+19 / -0` (prose, `proposals_decision.json:approved.why`) vs `timed_path_proof.json:numstat` = {scripts/version_snapshot.py: 37/7, tests/test_version_snapshot_contract_usability.py: 95/0}. Delta +18 adds (37/19 = 1.947x) and +7 deletes (0 -> 7).",
+    "verdict_on_the_question": "N = 1. The +19/-0 -> +37/-7 drift is not measurable as one-off or systematic from this archive: there is exactly one row to measure, and it is the row the runbook chose to disclose by hand. What IS systematic is the pair's absence -- 0/157 for lines, 5/157 for durable file claims. Where the archive can be measured (bare-path file claims) the estimate is perfect: 26/26."
+   },
+   "files": [
+    "scripts/check_evidence.py  (new `check_proposal_scope_against_landed(rep, paths, propscope_counts=None)` beside A19 at :2242-2321 or beside A174 at :15349; 5 wiring points that mirror A127 exactly: run() kwargs default `propscope_counts=None` at :29042, call `check_proposal_scope_against_landed(rep, paths, propscope_counts)` at :29600, init `propscope_counts = []` at :30132, pass-through at :30267, census print beside :30727-30729)",
+    "tests/test_check_evidence_proposal_scope.py  (new; 10 cases + a 4-mutant set, tmp-dir artefacts only, no repo mutation)",
+    "docs/CYCLE_RUNBOOK.md  (one §7.363 subsection: the census table above, the N=1 verdict, and the reason the predicate is scoped to bare paths)"
+   ],
+   "expected_effect": "A316 is a new WARN-level arm plus one census line. On today's tree (HEAD 9f55ccc7, 1192 ledger rows, 1157 gate dirs) it emits 0 findings: 30 approved proposals name files, 26 read as write lists and 26 equal the landed list, 4 carry locator entries and are not judged, 127 landed cycles name no list and are counted as unpaired. `ERRORS: 0 (0 baselined, 0 new)` and `WARNINGS: 503` are unchanged (503 carried from §7.362.H, not re-measured this lane). The new line is intended to read `proposal-scope: 30 approved proposal(s) name the files they will touch, 26 read as write lists and 26 equal the landed list, 4 carry locator entries and are not judged, 127 landed cycle(s) name no list`. Power is proved by mutation, not by today's data: 4 synthetic mutants (drop a claimed path, add a claimed path, swap a bare claim for a locator, empty the landed list) are caught 4/4 and a clean control stays silent.",
+   "risk": [
+    "Coverage, stated plainly: 26 pairs cover 17% of the 157 landed cycles and 2 pairs cover 1.3% of the durable archive -- a green arm says the estimate is right where it exists, not that estimates exist.",
+    "The 26 exact rows are one template: 25 of 26 are `scripts/check_evidence.py` + one new `tests/test_check_evidence_*.py`, so 26/26 may describe a lane family rather than proposals in general. The sample contains exactly one non-template row (161031) and it is exact, but n=1.",
+    "It cannot see the drift that started this lane: the +19/-0 -> +37/-7 delta is a line count, and 0/157 approved proposals carry a machine-readable line estimate, so A316 would stay silent on 015712 exactly as every other arm did. The round makes the scope half visible and prints the line half's size; it does not close it.",
+    "25 of 30 claims live in `.orchestrator/proposals/`, which `.gitignore:10` excludes and A174 already reads -- a claim there can be edited after the fact, so the working-tree census (30/26) is reproducible on this checkout but not on a fresh clone, where it collapses to the durable 5/2. Both numbers are printed rather than one.",
+    "Scoping to bare paths is what keeps today at 0 warnings, and it costs the one true positive in the sample: 190205 landed `tests/test_cycle_guard_start_exit.py` (6+/3-) that its proposal never names, and A316 skips that row because the claim is a locator list. Distinguishing an anchor from a write target needs a declared marker in the proposal schema -- a separate variable, deferred.",
+    "Set equality is brittle against a claim that names a directory (`mini_vllm/layers/`). No such claim exists today among the 30 (verified), but the arm must treat a directory entry as a prefix rather than a set member, or it will over-accuse the first round that writes one."
+   ],
+   "test_plan": [
+    "Unit, silent paths: bare-path claim equal to `approved.landed.files` -> no finding; same via `numstat` keys and via `change_scope` -> no finding (3 cases, fixtures copied from 170621/161031/135744 shapes, tmp dirs only).",
+    "Unit, firing paths: claimed path absent from landed -> exactly 1 WARN naming it; landed path absent from claim -> exactly 1 WARN naming it; both directions at once -> 1 WARN, not 2 (2 cases).",
+    "Unit, skip paths: locator-only claim -> 0 findings and the locator counter +1; no landed list -> 0 findings; no approved id -> 0 findings; unreadable JSON -> 0 findings (A10 owns it); registry entry preferred over `.orchestrator` when both exist for the same id (5 cases).",
+    "Real archive, read-only: run the arm over `benchmarks/results/gates/` at HEAD and assert the census tuple `(claims=30, pure_equal=26, locator=4, unpaired=127, findings=0)` and that the durable-only sweep yields `(5, 2, 3, ...)` with 0 findings -- the second assertion is what makes the `.orchestrator` dependency visible instead of assumed.",
+    "Mutation: 4 mutants on a temporary copy of one gate dir (drop a claimed path, add a claimed path, replace a bare claim with `path:NNN (read-only anchor)`, empty the landed list) -> 4/4 caught; the unmutated control stays silent 4/4.",
+    "Regression: `python -m pytest tests/test_check_evidence_proposal_scope.py -q` green, then a full `python scripts/check_evidence.py` on a clean tree must still print `ERRORS: 0 (0 baselined, 0 new)`, `WARNINGS: 503` (carried baseline) and `RESULT: PASS`; any rise is a stop-and-revert.",
+    "Not run this lane: the full suite (4814 passed at §7.362.I), the gate, and any timed-path measurement -- A316 reads JSON only and changes no runtime code."
+   ],
+   "effort_minutes": 50,
+   "gate_required": false,
+   "measurement_log": [
+    "Environment: read-only, HEAD 9f55ccc7 = origin/prerelease, branch bench-dev-improved-030321-agent1; no git command that changes state was run; scratch under /data/home/lucasbai/dsh_output/030321/lane6/ only.",
+    "Probe 1 (census.py): paired every proposal doc carrying `files`/`change_scope` with any landed set in the same cycle, unconditionally -- 64 pairs, 26 exact, 38 drift. Rejected as over-accusing: the unfiltered pairing matches a cycle's non-approved lanes against the one thing that cycle landed (190205: 8 lane proposals each compared to a cycle_guard commit, 7 spurious drift rows).",
+    "Probe 2 (census2.py): approval-scoped -- pair only the proposal whose id equals the cycle's `approved.id`/`approved_proposal`/`proposals.approved`, normalise each claimed entry to its leading path token -- 30 pairs, 27 exact, 3 drift. Output kept at census2_raw.json.",
+    "Probe 3 (census3.py, the reference implementation of the proposed predicate): bare-path-only scoping, landed priority `landed.files` > `numstat` > `change_scope` -- 30 claims, 26 bare-path and 26 exact, 4 locator-only and skipped, 127 landed cycles with no claim, 0 findings. Output at census3.json.",
+    "Probe 4 (line dimension): scanned all 3974 proposal artefacts for `+N / -M`; 244 artefact files in 127 cycles contain the string, but the string is estimate in some and landed measurement in others and the two are not distinguishable textually. Structured search: only 2 machine-readable `lines` fields with a `+N/-M` value exist in the whole tree, both in gates/161031/proposals.json, both in a non-approved lane.",
+    "Probe 5 (numstat arithmetic): for the 13 numstat cycles printed per-file figures and compared with the prose numbers of the same cycle -- 6 cycles' prose sums exactly to the archived total (arithmetic in `evidence.line_prose`), 161031's prose is a non-approved lane's estimates, 015712's prose carries both an estimate and the landed stat.",
+    "Probe 6 (the disclosure itself): located the `+19 / -0` vs `+37 / -7` sentence at docs/CYCLE_RUNBOOK.md:36291-36294 and confirmed it is copied verbatim into three artefacts of 015712 (proposals.json, no_gate.json, proposals_decision.json) -- prose in all three, no field anywhere.",
+    "Probe 7 (readers): `grep -n 'proposals\\.json' scripts/check_evidence.py` -> 0 hits; `grep -n 'change_scope' scripts/check_evidence.py` -> 0 hits. A19 and A174 read only post-construction blocks (scripts/check_evidence.py:2242-2321, :15349-15446).",
+    "Probe 8 (durability): `git check-ignore -v .orchestrator/proposals/001411` -> `.gitignore:10:.orchestrator/`; hence the census reports the durable (5 claims / 2 exact) and working-tree (30 / 26) numbers separately.",
+    "Not measured this lane: current WARN count and the full suite -- 503 WARN and 4814 passed are carried from §7.362.H / §7.362.I and labelled as carried wherever used."
+   ]
+  },
+  "lane7": {
+   "lane": "lane7",
+   "id": "lane7-030321-row-dependent-decode-panel-count",
+   "title": "Decode GEMM panel count must fall from 8 to 4 at batch 8: one variable in linear.py, -13.85 ms/step in decode_b8, neutral in b1/prefill",
+   "single_variable": "The panel count C of the `torch.bmm` decode path in `_linear` (mini_vllm/layers/linear.py, `_BMM_PANELS = 8` at :42 / `_panel_plan` at :56 / bmm call at :116) becomes a function of the decode row count only: C=8 for rows <= 2 (unchanged b1), C=4 for 4 <= rows <= 8 (b8). Nothing else changes: the same weights, the same value-preserving [C, out/C, in] view, no dtype change, no new op, no change to the head branch (`_BMM_PANELS_LARGE = 4`, which already picks 4), and prefill (rows > 8) still bypasses the panel path entirely.",
+   "why": "The decode step is a pure weight-streaming problem and the panel dimension is the only thing setting how fast BLAS reads those weights. Measured now on the real Qwen3-0.6B fp32 weights (8 threads, same contract as the gate), summed over 28 layers x {q,o,gate,up,down} plus the tied head = 2.149 GB streamed once per forward: at M=8, C=8 costs 79.43 ms (27.1 GB/s) while C=4 costs 65.58 ms (32.8 GB/s) and C=2 65.76 ms -- the same bytes, 13.85 ms apart (17.4%), because 8 panels narrow each GEMM to N=256..768 and the small-M kernel stops streaming. At M=1 the ordering inverts and C=8 is already the best of {2,4,8,16}: 77.04 / 44.76 / 29.56 / 29.43 ms, so the current constant is right for b1 and wrong for b8. Production b8 is exactly this shape: 8 rows, and only the 622 MB head gets 4 panels while every other weight gets 8 (linear.py:56-73). Carried (last cycle's profiler, not re-measured this round): decode_b1 step 65.4 ms with aten::bmm 41.14 ms; decode_b8 step 100.9 ms with aten::bmm 69.63 ms (69% of the step); SDPA 2.42/6.63, KV store 1.49/3.30, sampler 0.32, engine 0.8. So bmm is the dominant term in b8 and it is the term this variable moves. Headroom check that makes this credible rather than lucky: b1's 65.4 ms moves 2.38 GB (28 layers ~63 MB + 622 MB head, fp32) = 36 GB/s, and the machine's measured streaming floor is 67.7 GB/s (torch.sum over the 622 MB head, 9.19 ms) / 66.9 GB/s (dot); the M=1 panel aggregate already hits 72.7 GB/s on 2.149 GB, i.e. the b1 GEMM path is near floor and must not be touched, while the M=8 path at 27.1 GB/s is 2.4x off it. The obvious head-only tweak is refuted by the same numbers: switching the head to C=8 for rows=1 buys 12.12 -> 9.57 ms (2.55 ms, b1 only) = perf_index 1.013, below target, and 0 in b8 where the head already uses 4.",
+   "evidence": [
+    "measured now: M=8 panel sweep on real weights, 2.149 GB/forward: C=8 79.43 ms (27.1 GB/s) vs C=4 65.58 ms (32.8 GB/s) vs C=2 65.76 ms vs C=16 76.40 ms; script /data/home/lucasbai/dsh_output/030321/lane7/m2.py",
+    "measured now: M=1 sweep, same bytes: C=2 77.04, C=4 44.76, C=8 29.56, C=16 29.43 ms -- C=8 is already optimal for b1, so the change must be row-conditional, not a constant change",
+    "measured now: head-only [151936,1024]=622.3 MB fp32: M=1 C=2 19.11 / C=4 12.12 / C=8 9.57 ms; M=8 C=2 20.03 / C=4 19.54 / C=8 32.27 ms -- explains why the code already special-cases the head to 4 panels and why a head-side fix is b1-only",
+    "measured now: streaming floor on this box = 9.19 ms for 622.3 MB (67.7 GB/s, torch.sum) and 9.31 ms (66.9 GB/s, dot) -- the 65.2 GB/s carried figure reproduces",
+    "measured now: checkpoint inventory 311 tensors / 751.6 M params, 622.3 MB tied head, per-layer 2D weights 54.5 MB for the 5-projection proxy (real fused qkv is ~63 MB), fp32 bytes per forward 2.149 GB (proxy) / 2.38 GB (with k,v and embed)",
+    "carried, not re-measured this round: b1 step 65.4 ms, b8 step 100.9 ms, bmm 41.14 / 69.63 ms, SDPA 2.42 / 6.63, KV 1.49 / 3.30, sampler 0.32, engine 0.8, best prior candidate batch-1 paged-KV-gather ceiling 1.0121 (1.0242 crediting profiler overhead)",
+    "file:line: mini_vllm/layers/linear.py:42 (_BMM_PANELS = 8), :49-51 (_BMM_PANELS_LARGE = 4 + threshold), :56-73 (_panel_plan, the single decision point), :116 (torch.bmm(x.expand(n_panels,-1,-1), weight_panels)), :90-93 docstring already records that panels help M=1 and that the M>1 branch is a wash",
+    "file:line: scripts/run_gate.py:418 perf_index = (r_b1 * r_b8 * r_pre) ** (1/3) -- a b8-only win still lands, and scripts/run_gate.py:701 recomputes the same triad per round before the median at :435-446"
+   ],
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "expected_effect": {
+    "b8_step_ms_before": 100.9,
+    "b8_bmm_ms_before": 69.63,
+    "measured_panel_ratio_M8": 0.8256,
+    "b8_bmm_ms_after": 57.48,
+    "b8_step_ms_after": 88.75,
+    "r_b8": 1.137,
+    "r_b1": 1.0,
+    "r_pre": 1.0,
+    "perf_index_ceiling": 1.044,
+    "perf_index_basis": "(1.000 * 1.137 * 1.000) ** (1/3); b1 and prefill are neutral by construction (rows=1 keeps C=8, rows=512 bypasses the panel path)",
+    "break_even": "perf_index 1.03 needs r_b8 >= 1.0927, i.e. >= 8.56 ms of the 12.15 ms predicted saving (70% transmission, 12.3% of bmm). The measured panel delta is 17.4% of bmm, a 1.39x margin.",
+    "if_only_half_transmits": "6.1 ms -> r_b8 1.064 -> perf_index 1.021, a miss; hence the gate must confirm the step delta, not the microbenchmark"
+   },
+   "risk": "1) The 13.85 ms is a standalone microbenchmark; if the b8 step overlaps GEMM with KV/attention work the step delta could be smaller -- break-even is 70% transmission, so a 30% loss still misses. 2) The M=8 numbers come from a proxy layer (q,o,gate,up,down as separate tensors, repeated 28x) rather than the engine's fused qkv, so absolute times differ from the profiler (mine 79.43 vs carried 69.63 for bmm); only the within-M ratio is used, and it is measured on identical bytes and tensors. 3) The plan cache key at linear.py:107 is (weight.data_ptr(), bias is None) and would silently keep the rows=8 plan for a rows=1 step if the row bucket is not folded into the key -- this is the most likely way to make b1 regress 2.6x (77.04 ms) and the gate would catch it as a b1 regression. 4) Any case with 3 <= rows <= 7 is untested by the gate; the rule keeps C=8 for rows <= 2 and C=4 for 4..8, so rows=3 gets C=4 by the bucket, unmeasured. 5) Correctness is preserved exactly: each output element is still the same K-ordered dot product, only the column blocking changes, so the accuracy gate should be bit-identical -- if it is not, the change is wrong.",
+   "test_plan": "1) Unit-level: for one [out,in] weight and rows in {1,2,4,8}, assert `_linear` output equals `F.linear` bit-exactly for both panel buckets (the existing linear tests should already parametrize this; add the rows=4..8 bucket). 2) Assert the plan cache returns a different entry for rows=1 vs rows=8 on the same weight (the regression this change can most easily introduce). 3) Microbenchmark inside the candidate checkout: rerun the M=1/M=8 aggregate sweep and require ratio >= 0.87 (i.e. at least half the predicted 13.85 ms) before spending a gate. 4) One ABBA gate (scripts/run_gate.py, 2 rounds) and require perf_index >= 1.03 with r_b1 >= 0.995 and r_pre >= 0.995; the pass criterion is the step-level delta, not the microbenchmark. 5) Accuracy gate must be unchanged/bit-identical; any drift means the panel view is not value-preserving. Do not run the full test suite; run only tests touching mini_vllm/layers/linear.py and the gate's own contract tests.",
+   "effort_minutes": 35,
+   "gate_required": false,
+   "measurement_log": [
+    {
+     "when": "2026-12-13T03:12+08:00",
+     "what": "checkpoint inventory without loading tensors: 311 tensors, 751.6 M params, lm_head/embed [151936,1024] = 622.3 MB, fp32 bytes per forward 3.006 GB counting both tied copies / 2.38 GB with tie honoured",
+     "how": "struct-read of the safetensors header in /data/home/lucasbai/dsh_output/030321/lane7/measure_head.py"
+    },
+    {
+     "when": "2026-12-13T03:14+08:00",
+     "what": "streaming floor 67.7 GB/s (sum, 9.19 ms) and 66.9 GB/s (dot, 9.31 ms) on the 622.3 MB head; head M=1 C=4 11.45 ms / C=8 9.33 ms / C=2 17.51 / C=1 GEMV 33.75; head M=8 C=2 19.15 / C=4 19.29 / C=8 31.15 / GEMV 52.09",
+     "how": "python3 measure_head.py, 8 threads, median of 5-7 reps, OMP/MKL/OPENBLAS pinned to 8"
+    },
+    {
+     "when": "2026-12-13T03:19+08:00",
+     "what": "end-to-end GEMM aggregate over 28 layers x 5 projections + tied head, 2.149 GB/forward: M=1 C=2 77.04 / C=4 44.76 / C=8 29.56 / C=16 29.43 ms (72.7-73.0 GB/s at C>=8); M=8 C=2 65.76 / C=4 65.58 / C=8 79.43 / C=16 76.40 ms (32.7 vs 27.1 GB/s)",
+     "how": "python3 m2.py, real fp32 weights cast from the bf16 checkpoint exactly as the engine does, correct per-projection input width (1024/2048/3072), median of 3 reps"
+    },
+    {
+     "when": "2026-12-13T03:21+08:00",
+     "what": "aggregation semantics: perf_index = (r_b1 * r_b8 * r_pre) ** (1/3), median over rounds; so a b8-only 1.137 gives 1.044 and a b1-only 1.039 gives 1.013",
+     "how": "grep of scripts/run_gate.py:418 and :701, :435-446"
+    },
+    {
+     "when": "2026-12-13T03:08+08:00",
+     "what": "read prior gate records: benchmarks/results/gates/075006/no_gate.json (non-perf landing inventory: 10 no-gate rows silently changed the timed path, 161533 touched ModelRunner.__init__), 235057 (instrument-defect doc), 235159 (SDPA transposed-KV lead refuted: non-contiguous 0.867 vs contiguous 0.652 ms, forcing contiguous() costs 8.30 ms), 235754/235932 (verifier and liveness defects). No prior lane in this cycle had proposed a panel-count change.",
+     "how": "python3 json reads of benchmarks/results/gates/*/no_gate.json; no bench_gate, no run_gate, no full test suite run; repo untouched"
+    }
+   ],
+   "verdict": "propose-one",
+   "notes": "This is a correctness-preserving change (same dot products, different column blocking) whose ceiling is 1.044 and whose break-even is 1.03 with a 1.39x measured margin. It also explains the standing '33 GB/s achieved vs 65.2 GB/s floor' gap: at M=1 the GEMM aggregate is already at 72.7 GB/s, so the remaining bandwidth gap is NOT in the linear path at b1 -- it is the b8 panel choice plus the ~22 ms of b1 that the profile does not attribute to bmm, which is a multi-variable target and out of scope for this round."
+  },
+  "lane8": {
+   "lane": "lane8",
+   "id": "lane8-030321-a198-flag-command-position",
+   "title": "A198: count a documented --flag only in command position (the tail immediately after the scripts/<x>.py path), not anywhere on the citing line",
+   "single_variable": "In check_doc_cli_flags, the set of flags attributed to a cited script changes from 'every A198_FLAG token anywhere on the line' to 'the A198_FLAG tokens in the command tail, where the tail begins at the first non-space character after the A198_SCRIPT path and must itself start with --, and ends at the first prose character (CJK, backtick, or fullwidth punctuation)'. Nothing else changes: the A198_SCRIPT/A198_FLAG/A198_OPTION regexes, the missing-script branch, the page set, and the docflag_counts arithmetic all stay identical.",
+   "why": {
+    "measured_premise_correction": "The topic premise ('every double-dash token on that same line is treated as a flag, hence 24 warnings') conflates two independent branches of one check id. scripts/check_evidence.py:17445-17447 define the regexes; the flag loop is at :17524 (`for flag in A198_FLAG.findall(line)`), while a separate branch at :17514-17522 fires on A198_SCRIPT alone when the named script is absent from the tree, before any flag is read. Measured census of today's 24 warnings: 15 from the flag branch, 9 from the missing-script branch. Only the 15 are reachable by any flag-position variable.",
+    "census_24": {
+     "flag_branch_15_all_false_positives": [
+      "6x --numstat attributed to version_snapshot.py (CYCLE_RUNBOOK.md:31927, :32188, :32786), check_evidence.py (:32996), cycle_guard.py (:33229), prelease_publish.py (:33689) -- the token belongs to `git diff --numstat base..B1`, which happens to share the line with a scripts/ path",
+      "1x --name-only attributed to run_gate.py (CYCLE_RUNBOOK.md:32788) -- belongs to `git diff --name-only`",
+      "4x --since attributed to record_ledger.py (CYCLE_RUNBOOK.md:33891, :34128, :34375, :34838) -- the documented command is `check_evidence --since <cycle>`, a verbatim and correct call to check_evidence.py (which does declare --since, verified by extracting add_argument: --baseline, --flag, --since); the line merely also names `scripts/record_ledger.py` earlier in the same arrow-chain pipeline description",
+      "3x --no-prefix-cache attributed to run_gate.py (CYCLE_RUNBOOK.md:23367, :33744, :33837) -- this is a hardcoded argv element that run_gate.py passes to the server subprocess at run_gate.py:475 (inside a subprocess argv list, not an add_argument); the pages say exactly this ('run_gate.py:475 硬编码的 --no-prefix-cache 参数化'), so no CLI flag of run_gate is being misquoted",
+      "1x --decision attributed to prelease_publish.py (docs/SCHEDULED_CYCLE_PROMPT.md:31) -- --decision is record_ledger.py's flag; the page attributes it correctly ('`--decision` 的 choices 有 5 个（`record_ledger.py:326`）') but writes that path without the scripts/ prefix, so A198_SCRIPT anchors the line on the other citation, scripts/prelease_publish.py:379"
+     ],
+     "flag_branch_true_positives": 0,
+     "missing_script_branch_9": "atomic_io.py x8 (CYCLE_RUNBOOK.md:31486, :31695, :31915, :32111, :32176, :32260, :32431, :32705) and make_ledger_row.py x1 (:32368). Neither path exists in the tree and neither has any commit on any ref (`git log --all -- scripts/atomic_io.py` and `... make_ledger_row.py` are both empty). The atomic_io.py lines explicitly propose it as a new module ('但要新模块 scripts/atomic_io.py', '抽 scripts/atomic_io.py'); these are proposals, not dead references. This branch is a distinct variable (proposed vs. deleted script) and is deliberately NOT touched here."
+    },
+    "why_this_variable": "Recall on the archive is currently 0 true positives out of 15 flag warnings, so the arm is pure noise on today's docs; the drift it was built for (a flag genuinely belonging to the cited script but absent from its parser) can be preserved entirely by requiring the flag to be where a flag is actually read from: the command tail. All 12 pinned tests already use exactly that shape (`run `python scripts/run_gate.py --rounds 4``), so this tightens toward the fixtures' own semantics rather than away from them.",
+    "rejected_alternatives_measured": {
+     "(a)-as-same-code-span": "Restricting to flags inside the same inline code span as the path also removes all 15 false positives, but the archive has 83 lines where a flag sits in command position after a scripts/ path and only 52 of them are inside an inline span; the other 31 are bare or inside fenced blocks. A span-keyed rule would silently drop 31 of 83 genuine command lines (37%), i.e. lose the ability to catch real drift on fenced commands. The command-tail formulation keeps all 83.",
+     "(b)-exempt-prose-lines": "Replayed the whole test file against a prose-exempt variant (scan only lines inside a fenced block): 9 of 12 tests fail, including test_known_flag_is_clean, test_unknown_flag_fires, test_readme_is_scanned, test_single_quoted_argument_is_found and test_each_page_is_counted_once, because every pinned positive fixture is a prose sentence with no fence around it. Option (b) loses true positives by construction."
+    }
+   },
+   "evidence": [
+    "python scripts/check_evidence.py (branch bench-dev-improved-030321-agent1, HEAD 9f55ccc7 = origin/prerelease, clean tree): RESULT PASS, 504 WARN lines, of which 24 are A198-doc-cli-flag -- matches the stated 24. Full output kept at dsh_output/030321/lane8/check_run.txt.",
+    "scripts/check_evidence.py:17445 A198_SCRIPT, :17446 A198_FLAG, :17447 A198_OPTION, :17450 def check_doc_cli_flags, :17524 the flag loop `for flag in A198_FLAG.findall(line)` (line-wide, order-free, no command-position test), :17514-17522 the separate missing-script branch.",
+    "Census harness dsh_output/030321/lane8/measure.py imports check_evidence and reuses its own compiled regexes; it reproduces the live run exactly -- current warnings = 24, with the same (page, line, flag) set as the run output, so baseline fidelity is verified, not assumed.",
+    "Under the candidate rule the same harness reports: current 24, candidate 9, and 83 lines with a flag in command position. The 15 dropped warnings are exactly the 15 false positives listed above; the 9 kept are exactly the missing-script branch; 0 flag warnings remain among the 83 command-position lines.",
+    "Flag-declaration extraction from the six cited parsers (grep add_argument): run_gate has no --no-prefix-cache and no --name-only; version_snapshot has no --numstat; check_evidence declares --since; record_ledger declares --decision but not --since; prelease_publish declares --run-id but not --decision. run_gate.py:475 holds \"--no-prefix-cache\" inside a subprocess argv list, i.e. not an add_argument.",
+    "grep -rn A198 tests/ -> tests/test_check_evidence_doc_cli_flags.py (12 test functions; the .pyc hit is a build artifact). Its docstring line 1 is 'A198 -- a documented command line must quote flags its parser accepts.'; test_missing_script_fires and test_other_scripts_are_not_consulted pin the other branch.",
+    "dsh_output/030321/lane8/verify_tests.py replays all 12 test functions against a patched copy of the function with only this variable applied: 12 passed, 0 failed. counts contracts [1,2,0], [1,2,1], [2,4,0], [1,1,0], [1,1,1] all still hold.",
+    "dsh_output/030321/lane8/verify_b.py replays the same 12 tests against option (b): 3 passed, 9 failed."
+   ],
+   "files": [
+    "scripts/check_evidence.py -- inside check_doc_cli_flags (:17450-17534): add a small helper that returns the command tail after the A198_SCRIPT match and use it in place of the whole-line A198_FLAG.findall at :17524; the tail starts at the first non-space char after the match, must start with '--', and ends at the first char in [`\\u3000-\\u9fff\\uff00-\\uffef]. No regex constant, no branch, no page-set, no counter changes.",
+    "tests/test_check_evidence_doc_cli_flags.py -- add two regression tests: (1) a prose line quoting `git diff --numstat base..B1` alongside `scripts/version_snapshot.py` stays quiet; (2) a fenced bare command `scripts/run_gate.py --rounds 4` is still a claim (pins the 31 bare/fenced lines the span-keyed variant would have lost)."
+   ],
+   "expected_effect": "A198-doc-cli-flag on today's archive: 24 -> 9 warnings (15 false positives removed, 0 added). Total archive WARN 504 -> 489. RESULT stays PASS (A198 is advisory only). True positives retained: all 83 command-position flag citations across README.md and docs/ are still resolved against their parsers; on today's archive those 83 yield 0 warnings because every one is a correct call, so recall is preserved at its present (zero-drift) value and the arm keeps its teeth for a future rename. The residual 9 are the missing-script branch and are out of scope for this variable; they need a separate proposal (proposed-module vs. deleted-script disambiguation).",
+   "risk": "Low. (1) A genuine command line whose first post-path token is not a flag (e.g. `python -m scripts/x.py` style ordering, or a subcommand word before the flag) would stop being scanned -- no such line exists in today's 83, and the pinned fixtures all put the flag first. (2) A flag appearing after a CJK value on an otherwise real command line would be cut by the tail terminator; only flags before the first non-ASCII character are lost, and no archive line is affected today. (3) command lines where the path carries a line-number suffix (`scripts/run_gate.py:475`) stop the tail at ':' -- this is the intended behaviour (a line-number citation is prose, not a command) and is exactly what removes the three --no-prefix-cache false positives. (4) The docflag_counts arithmetic and every existing test assertion are unchanged, so no downstream consumer of the counters shifts. (5) The change is advisory-only and cannot flip the gate.",
+   "test_plan": "1) pytest tests/test_check_evidence_doc_cli_flags.py -- all 12 existing tests plus the 2 new ones pass (the 12 were pre-verified under the patch: 12/12). 2) python scripts/check_evidence.py -- assert A198-doc-cli-flag count is 9 (from 24) and total WARN is 489 (from 504), RESULT PASS. 3) Grep the 9 residuals to confirm they are all the 'not in the tree' message variant, i.e. none is a flag finding. 4) Spot-check that the 83 command-position lines still increment docflag_counts (instrument the counter, expect claims-resolved to stay above 83) so the arm has not silently gone dark. Do not reformat the surrounding function; keep the diff to the helper plus one call site.",
+   "effort_minutes": 25,
+   "gate_required": false,
+   "measurement_log": [
+    "03:08 created /data/home/lucasbai/dsh_output/030321/lane8; verified HEAD 9f55ccc7 on bench-dev-improved-030321-agent1, git status clean.",
+    "03:10 ran python scripts/check_evidence.py once (allowed): EXIT 0, RESULT PASS, 504 WARN, 24 A198-doc-cli-flag. Saved to check_run.txt.",
+    "03:11 grep -rn A198 tests/ -> tests/test_check_evidence_doc_cli_flags.py (12 tests) + a stale .pyc match.",
+    "03:12 read scripts/check_evidence.py:17420-17545 (arm + docstring) and 17445-17447 / 17524 for exact line numbers.",
+    "03:13 parsed the 24 warnings into (page, line, script, flag): 15 FLAG / 9 MISSING_SCRIPT; scripts atomic_io.py 8, run_gate.py 4, record_ledger.py 4, version_snapshot.py 3, prelease_publish.py 2, make_ledger_row.py 1, check_evidence.py 1, cycle_guard.py 1; flags --numstat 6, --since 4, --no-prefix-cache 3, --name-only 1, --decision 1.",
+    "03:15 read the offending doc lines (CYCLE_RUNBOOK.md:23367, 31927, 32788, 33744, 33837, 33891, 34128, 34375, 34838; SCHEDULED_CYCLE_PROMPT.md:31) and confirmed each flag's real owner; confirmed run_gate.py:475 holds --no-prefix-cache in a subprocess argv list, not an add_argument.",
+    "03:17 extracted add_argument sets for run_gate/record_ledger/version_snapshot/prelease_publish/check_evidence/cycle_guard: none of the 15 pairs is a genuine parser miss.",
+    "03:18 git log --all for scripts/atomic_io.py and scripts/make_ledger_row.py: both empty; git ls-files shows neither -> the 9 residuals are proposed/aspirational names, a separate variable.",
+    "03:19 wrote measure.py (reuses check_evidence's own regexes) -> baseline 24 (identical set to the live run, fidelity confirmed), candidate 9, command-position lines 83.",
+    "03:20 measured the form split of those 83 lines: 52 inside an inline code span, 31 bare/fenced -> the 'same code span' variant of (a) would lose 31 lines (37%).",
+    "03:21 wrote verify_tests.py (patched copy of the function, only this variable) and replayed all 12 test functions: 12 passed, 0 failed.",
+    "03:22 wrote verify_b.py (option (b), fenced-only scanning) and replayed the same 12: 3 passed, 9 failed -> (b) rejected on measurement, not opinion.",
+    "03:23 wrote proposal.json. No repo file was modified; no state-changing git command was run; no full test suite was run."
+   ]
+  }
+ },
+ "verdicts": {
+  "lane1": "rejected",
+  "lane2": "rejected",
+  "lane3": "rejected",
+  "lane4": "rejected",
+  "lane5": "rejected",
+  "lane6": "rejected",
+  "lane7": "approved",
+  "lane8": "rejected"
+ }
+}

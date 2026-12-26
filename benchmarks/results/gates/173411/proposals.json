@@ -1,0 +1,32 @@
+{
+ "run_id": "173411",
+ "agent": "agent1",
+ "base_sha": "79f25e8fb96512136344c7f1975cd28849e78662",
+ "proposals": [
+  {
+   "id": "173411-reader-gate-row-series",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate's ttft series must be the series its ledger row files",
+   "why": "comparison.json prints ttft_values and the ledger row files the same series; the gate's copy is read against raw.json and the row's copy against its own summaries, but the two copies were never compared with each other",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_ttft_values_are_the_rows_series.py"
+   ]
+  },
+  {
+   "id": "173411-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "173411-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

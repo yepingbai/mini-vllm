@@ -1,0 +1,43 @@
+{
+ "approved_proposal": "131829-doc-cycle-id",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "a206e9b4",
+ "branch": "bench-dev-improved-131829-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_doc_cycle_id.py",
+  "benchmarks/ledger/131829.json",
+  "benchmarks/results/gates/131829/no_gate.json",
+  "benchmarks/results/gates/131829/proposals_decision.json",
+  "benchmarks/results/gates/131829/pytest.json",
+  ".orchestrator/proposals/131829/"
+ ],
+ "cycle": "131829",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A310, which reports a document citing a six-digit cycle id that neither a ledger row nor a branch holds -- the citation is a pointer and nothing re-reads it, so a mistyped id keeps pointing at nothing. 88 documents read, 508 citations resolved, 2 dangling: docs/ANALYSIS_NULL_RECALIBRATION.md:133 cites 172115 and docs/BRANCH_TRIAGE.md:168 cites 195706. Construction landed inside its box; the suite is 4447 passed with the 14 new tests.",
+ "one_variable": "doc-cycle-id",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/131829/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/131829/pytest.json",
+  "baseline": 4433,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A310",
+  "passed": true,
+  "raw": "4447 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat a206e9b4..HEAD lists scripts/check_evidence.py, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,15 @@
+{
+ "passed": 1036,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1034,
+ "summary": "1036 passed, 1 warning in 37.98s",
+ "raw": "1036 passed, 1 warning in 37.98s",
+ "command": "python3 -m pytest tests -q",
+ "new_tests": [
+  "tests/test_check_evidence_ledger.py::test_a_sub_unity_envelope_max_is_malformed_not_a_reference",
+  "tests/test_check_evidence_ledger.py::test_a_cycle_less_baseline_entry_cannot_baseline_a_whole_archive_finding"
+ ],
+ "note": "baseline 1034 is 7b41b83's green suite; +2 new cases in tests/test_check_evidence_ledger.py gives 1036. Both new tests were run red first against the unpatched script: 2 failed. The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+}

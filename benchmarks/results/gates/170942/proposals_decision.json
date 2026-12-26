@@ -1,0 +1,24 @@
+{
+ "run_id": "170942",
+ "tl": "lead",
+ "approved": {
+  "id": "ledger-gate-model-echo-170942",
+  "landed": {
+   "commit": "862342c5c43022772b3f11b2409119c1fcf972bc",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_ledger_gate_model_echo.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "ledger-model-path-only-170942",
+   "why": "the path alone is not the identity of the weights; a row naming the right directory but a different digest passes"
+  },
+  {
+   "id": "accuracy-started-before-comparison-170942",
+   "why": "72 of 72 order that way, but the ordering is the writer's emission order, not a fact about the measurement"
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{
+ "run_id": "085003",
+ "command": "python -m pytest -q",
+ "summary": "20 failed, 1275 passed, 1 warning in 43.90s",
+ "failed": 20,
+ "passed": 1275,
+ "collected": 1295,
+ "baseline": 1295,
+ "note": "dev 分支 20 failed 是已知态（registry/trend/dashboard 由 prerelease ledger 派生），合并前在 prerelease 上重跑。"
+}

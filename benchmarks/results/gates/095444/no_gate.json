@@ -1,0 +1,57 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "095444",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-095444-agent1",
+ "base_sha": "5ba9a26c7c23d0a867d8b5374aa5550c8045b795",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "release-safety record: no perf lane is open",
+ "failure_reasons": [
+  "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+ ],
+ "tl_approval": "APPROVED:preemption-path-accounting",
+ "tl_signoff": "SIGNED:095444",
+ "tl_approved": true,
+ "tl_proposal_id": "preemption-path-accounting",
+ "approved_proposal": "preemption-path-accounting",
+ "one_variable": "文档记录：抢占的触发条件是『池子满 且 有序列跨块边界』——16×2048 的形状只准入 4 条、在 max_model_len 处 length 结束，压不出任何抢占（12 条饿死）；改用 L=512 + max_tokens 16/40/128 后3 种形状共 9 次真实 preempt（3/2/4），66/66 条输出与 solo 逐 token 相同，5/5 次排空 free 回满 256、kv_cache_usage 0.0，RSS 平台 4692.3 / 4729.0 MB 极差 0.0",
+ "proposals": 8,
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/095444/timed_path_proof.json",
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/095444/no_gate.json",
+  "benchmarks/results/gates/095444/proposals.json",
+  "benchmarks/results/gates/095444/proposals_decision.json",
+  "benchmarks/results/gates/095444/pytest.json",
+  "benchmarks/results/gates/095444/timed_path_proof.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/095444/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning",
+  "suite_size": 4490
+ },
+ "note": "release-safety record: no perf lane is open; runbook §7.208 added（抢占的触发条件是『池子满 且 有序列跨 32-token 块边界』；16×2048 的形状只准入 4 条、在 max_model_len 处 length 结束，压不出抢占，只是让 12 条饿死；L=512 + max_tokens 16/40/128 三种形状共 9 次真实 preempt（3/2/4），66/66 条输出与 solo 逐 token 相同，5/5 次排空 free 回满 256、kv_cache_usage 0.0，三波排空态 VmRSS 全 4692.3 MB、搅动臂末 13 个采样全 4729.0 MB）。本轮有两次全绿全量套件：第一次 1257.50 s，起跑后§7.208 的措辞与一处 RSS 平台长度又改过（把初稿的『此前没有任何一次真实抢占』更正为 §7.168 已有的那一次，并把平台从末 19 个采样改成末 13 个），所以 pytest.json 引用的是第二次——在 5 件产物与 §7.208 终稿已在树中时起跑的那一轮：4490 passed, 1 warning, 1032.55 s, EXIT=0。该轮之后只再改了一句 RSS 平台长度的散文，无代码改动。"
+}

@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-045124-agent1",
+ "cycle": "045124",
+ "filed_at": "2026-12-25T04:55:00+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T04:55:00+08:00",
+   "id": "045124-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 58,
+    "breaks": 0,
+    "detail": "ttft/itl/e2e 的 p99 列在 check_release_state.py 里基本没被读（ttft_p99 2 次、itl_p99 2 次、e2e_p99 2 次，且都不是与 p50 对比）；三列 20 行共 58 对全部 p99>=p50"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "summary.csv {ttft,itl,e2e}_p99_ms -> 同一行自己的 _p50_ms",
+   "title": "summary 每行的 p99 延迟不可能低于它自己的 p50"
+  },
+  {
+   "filed_at": "2026-12-25T04:55:00+08:00",
+   "id": "045124-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 18,
+    "breaks": 1,
+    "detail": "tpot_p50=(e2e_p50-ttft_p50)/(output_len-1) 在 18 行里 1 行不符（第 18 行），不能作为不变式，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "tpot_p50_ms -> (e2e_p50_ms-ttft_p50_ms)/(output_len-1)",
+   "title": "summary 的 tpot 由自己那三个数算出"
+  },
+  {
+   "filed_at": "2026-12-25T04:55:00+08:00",
+   "id": "045124-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 20,
+    "breaks": 0,
+    "detail": "e2e_p50_ms 恒 >= ttft_p50_ms，属于同一族的分位数序关系，与本轮批准的关系同族，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "e2e_p50_ms -> >= ttft_p50_ms",
+   "title": "summary 的端到端中位数不短于首 token 中位数"
+  }
+ ]
+}

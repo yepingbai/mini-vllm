@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "run_id": "180532",
+  "created_at": "2026-12-19T18:06:19+0800",
+  "branch": "bench-dev-improved-180532-agent1",
+  "proposal_id": "artifact-branch-binding",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:artifact-branch-binding",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "reason": "tooling, zero tok/s. A round records the branch it built on and no arm asked whose branch it is; the round binds the recorded branch to the run whose directory holds it.",
+  "notes": "no gate: no perf claim, B8 not timed. Suite 650 = 636 (175806) + 14 new cases; timed roots untouched.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/180532/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "cycle": "180532",
+  "base_sha": "91e8c090",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_artifact_branch.py",
+    "benchmarks/ledger/180532.json",
+    "benchmarks/results/gates/180532/proposals.json",
+    "benchmarks/results/gates/180532/proposals_decision.json",
+    "benchmarks/results/gates/180532/no_gate.json",
+    "benchmarks/results/gates/180532/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/180532/pytest.json",
+    "command": "python -m pytest -q <48 files>",
+    "passed": 650,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 636
+  },
+  "one_variable": "an artifact's branch is compared with its own run: 1292 artifacts stamp a branch, 1289 name their own run, two measured grandfathers (023003 empty slot, 102101 names 100430), one retry-last spelling held green; 25 artifacts predate the field"
+}

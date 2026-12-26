@@ -1,0 +1,66 @@
+{
+ "id": "065430-y5",
+ "lane": "y5-sampling",
+ "verdict": "closed",
+ "hypothesis": "The '12/12 exact, 192/192 tokens' claim is a TOKEN-ID certificate, not a logits certificate: check_accuracy.py never sees a logit, compares only integer token ids, and the whole path is temperature=0 greedy with top_k=-1/top_p=1.0 forced, so no RNG is constructed or advanced. A <=1 ulp logits edit therefore passes iff it does not flip an argmax. That is exactly the contract RELEASE_STANDARD 3.2 states ('default fp32 greedy path must be token-identical'), so it is a correct instrument, not a hole.",
+ "single_variable": "none - read-only audit of the accuracy harness (benchmarks/check_accuracy.py + the --accuracy half of scripts/run_gate.py). No file under the repo was modified; git status --short stayed empty; no gate was burned; price 0.",
+ "files": "Audited, not edited: benchmarks/check_accuracy.py (211 lines), scripts/run_gate.py:767-792 (the --accuracy half), benchmarks/golden/golden.json (accuracy_cases hold only prompt_token_ids + expected_token_ids; grep -c logit = 0), mini_vllm/layers/sampler.py:205-227, mini_vllm/sampling_params.py:86-100,214-216, mini_vllm/engine/model_runner.py:673-674, docs/RELEASE_STANDARD.md:104-120.",
+ "expected_effect": "0.00000 - audit only, perf_index 1.000 by construction. The accuracy harness runs in a separate subprocess after the timed window (scripts/run_gate.py:777-788) and never touches the measured step; the sampler it exercises is 246.5 us/step = 0.247% of a step (already priced by the previous cycle).",
+ "risk": "No perf risk. The only residual risk is mis-citation, and it is the real finding: accuracy.json proves 'same 192 token ids on 12 greedy cases', NOT 'logits bit-identical'. Anyone citing 12/12 as bit-exactness evidence for a linear/attention rewrite is over-claiming - the harness is structurally blind to sub-argmax-flip drift (<=1 ulp changes pass silently). Conversely it is not weak: a 1-ulp top-2 GAP does flip the token and fails the gate.",
+ "test_plan": "(1) Exact comparison: check_accuracy.py:143-149 sets actual=token_ids vs expected_token_ids, first_mismatch (:73-79) is integer !=, :172 requires exact==total and agreement==1.0. (2) No logit escapes the engine; golden.json stores none. (3) No RNG: :136-140 passes temperature=0.0 and no top_p/top_k (defaults 1.0/-1, sampling_params.py:97-98); greedy is temperature<=1e-5 (:214-216); model_runner.py:673-674 forces -1/1.0; sampler.py:225-227 returns logits.max before softmax. (4) Probe (<5 s): RNG state unchanged on an all-greedy forward, hostile top_p=0.5 ignored, tie picks lowest id, 1-ulp gap flips 2->5. Falsifier: a logit/tolerance check or seed-dependent branch here - neither exists.",
+ "ceiling_estimate": "1.00000 (0 ms, 0 index). Not a speedup candidate: the sampling/accuracy path was closed last cycle at 246.5 us/step = 0.247% of a step; this lane prices the measurement instrument at 0 and does not reopen it. Any reopening would need a token-flip measurement, not a timing one.",
+ "measurements": [
+  {
+   "what": "Comparison quantity in the accuracy gate",
+   "value": "token ids only; 0 logit comparisons anywhere",
+   "how": "check_accuracy.py:143 actual=list(result['token_ids']), :144 expected=expected_token_ids, :145 first_mismatch, :73-79 integer !=, :172 passed=(exact==total and agreement==1.0). grep -c logit benchmarks/golden/golden.json = 0."
+  },
+  {
+   "what": "Sampling params actually passed by the accuracy harness",
+   "value": "temperature=0.0, max_tokens=len(expected), ignore_eos=True; top_p/top_k NOT passed",
+   "how": "check_accuracy.py:136-140. Defaults fill in top_k=-1, top_p=1.0 (sampling_params.py:97-98), and per-request seed stays None (:100)."
+  },
+  {
+   "what": "RNG consumed on the accuracy path",
+   "value": "zero - torch RNG state byte-identical across an all-greedy sampler forward",
+   "how": "Probe: clone get_rng_state(), call Sampler.forward with temperatures=[0.0], torch.equal(before,after)=True. Mechanism: sampler.py:225-227 all-greedy short-circuit returns logits.max(dim=-1) before softmax/_seeded_multinomial; model_runner.py:673-674 also forces top_p=1.0 for greedy rows. check_accuracy.py:98 torch.manual_seed(0) is therefore inert here."
+  },
+  {
+   "what": "Does a passed-but-hostile top_p weaken the claim",
+   "value": "no - top_p=0.5 with temperature=0 still returns the argmax",
+   "how": "Probe: Sampler.forward(logits, temperatures=[0.0], top_ks=[-1], top_ps=[0.5]) returned the argmax token, because the short-circuit at sampler.py:225-227 precedes _apply_top_p."
+  },
+  {
+   "what": "Tie-break direction on the greedy path",
+   "value": "lowest id wins (exact tie at ids 2 and 5 -> token 2)",
+   "how": "Probe: logits[0,2]=logits[0,5]=9.0, all-greedy forward returns [2]; logits.max(dim=-1) (sampler.py:217) returns the first maximal index. Matches last cycle's forced-tie finding."
+  },
+  {
+   "what": "Would a <=1 ulp logits edit still pass the golden",
+   "value": "yes if the argmax does not flip; a 1-ulp top-2 GAP does flip and fails",
+   "how": "Probe with float32 nextafter: ulp(9.0)=9.5367e-07; gap 1 ulp (id5 over id2) changes the token 2 -> 5, so the gate is exactly argmax-sensitive. Last cycle's min top-2 gap 4.3869e-03 is ~4600 ulp at that magnitude (and 1840x the measured 5-ulp panel-vs-panel delta 2.384e-06)."
+  },
+  {
+   "what": "Can an approximate-mode certificate sit beside an exact gate",
+   "value": "no - run_gate.py never forwards --allow-approx and the payload records mode",
+   "how": "run_gate.py:777-788 builds the subprocess cmd from --repo/--model/--golden/--out/--threads only; grep allow.approx scripts/run_gate.py is empty. check_accuracy.py:33 declares the flag, :169-172 branches, :186 records mode='exact'|'approx'."
+  }
+ ],
+ "evidence": [
+  "benchmarks/check_accuracy.py:73-79",
+  "benchmarks/check_accuracy.py:133-149",
+  "benchmarks/check_accuracy.py:96-100",
+  "benchmarks/check_accuracy.py:108-124",
+  "benchmarks/check_accuracy.py:167-172",
+  "benchmarks/check_accuracy.py:174-198",
+  "scripts/run_gate.py:767-792",
+  "benchmarks/golden/golden.json:1-40",
+  "mini_vllm/layers/sampler.py:205-227",
+  "mini_vllm/layers/sampler.py:280-288",
+  "mini_vllm/sampling_params.py:86-100",
+  "mini_vllm/sampling_params.py:214-216",
+  "mini_vllm/engine/model_runner.py:673-674",
+  "docs/RELEASE_STANDARD.md:104-120"
+ ],
+ "transcribed": false
+}

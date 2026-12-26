@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "004149",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-004149-agent1",
+  "base_sha": "d5e4fe53d2fb5d2ecf8bfbbe56de40c2f9270440",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:preempt-stop-transparency",
+  "tl_signoff": "SIGNED:004149",
+  "tl_approved": true,
+  "tl_proposal_id": "preempt-stop-transparency",
+  "approved_proposal": "preempt-stop-transparency",
+  "one_variable": "文档记录：抢占把请求打回队首并整段重 prefill，但对 stop 字符串/id 的结果透明、max_tokens 与 min_tokens 计数不重开，代价是同一段前缀被算第二遍",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/004149/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/004149/no_gate.json",
+    "benchmarks/results/gates/004149/proposals.json",
+    "benchmarks/results/gates/004149/proposals_decision.json",
+    "benchmarks/results/gates/004149/timed_path_proof.json",
+    "benchmarks/results/gates/004149/pytest.json",
+    "benchmarks/ledger/004149.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/004149/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1022.85s (0:17:02)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.241",
+  "runbook_heading": "抢占对停止语义透明：被抢回队首、整段重 prefill 的请求，stop 字符串与 stop id 两条路都给出与无抢占时逐字段相同的 ids/文本/reason，max_tokens 与 min_tokens 计数不重开，代价是同一段前缀被算第二遍",
+  "probe_dir": "/data/home/lucasbai/dsh_output/004149/preempt_stop",
+  "note": "release-safety record: no perf lane is open; runbook §7.241 added（抢占 × stop 透明性）。Scheduler.preempt（scheduler.py:166-172）只置 WAITING/is_prefill 并自增计数，BlockManager.deallocate（block_manager.py:182-189）清 block_table 与 num_cached_tokens，token_ids 一条不动，所以恢复步走 prefill 分支整段重算。（1）被抢 seq 29（stop='w5', min_tokens=6）在 num_tokens=6/completion=4/cached=5/2 块处被抢，下一步 is_prefill=True、num_tokens=7、cached=6——6 个已存在 token 一步补齐并同时采样。（2）同参数对照（宽松池 64 块 vs 紧池 6 块）：stop='w5',min_tokens=6 → 7 条/23 字符/stop 两侧相同；stop='w5 w5 w5',min_tokens=6 → 12 条/40 字符/length 两侧相同；stop_token_ids=[5],min_tokens=6 → ids=[102,100,96,110,93,100,96,5]、31 字符、stop 两侧相同。（3）被抢过的 max_tokens=12 请求仍停在第 12 条（length），预算不重开。（4）min_tokens=6 窗口内的 w5 被跳过，重 prefill 后 floor 不回退，请求仍在第 7 条的下一个 w5 才停（23 字符）。（5）受害者是 running 队尾：stop 请求放批尾（admitted 26/27/28/29）必然被抢（seq 29）；放批首时受害者换成普通请求（seq 13/19/24），stop 臂一次未被抓。（6）异步四条并发：stop 臂 seq 41 未被抢、seq 44（12 token）在 completion 4 与 6 各被抢一次，四条 delta 拼接都等于终态 text、终态 text 都是 decode(ids) 前缀；抢占后 free 6/waiting 0/running 0/requests 4/is_fatal False/active 0，之后健康请求 length 7 字符。探针落 /data/home/lucasbai/dsh_output/004149/preempt_stop/{preempt_stop_probe.py,preempt_stop_probe.json}；不产生性能数字。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1022.85s (0:17:02), EXIT=0。"
+}

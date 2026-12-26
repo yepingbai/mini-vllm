@@ -1,0 +1,36 @@
+{
+  "run_id": "161215",
+  "cycle": "161215",
+  "branch": "bench-dev-improved-161215-agent1",
+  "base_sha": "ba8f754af326c4b65f113718a2ab78414237bb9b",
+  "filed": [
+    "161215-p1",
+    "161215-p2",
+    "161215-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "161215-p1",
+    "title": "A publish receipt's tree must be the tree of the head it names",
+    "landed": {
+      "commit": "e80e1f3b",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_published_tree_is_the_tree_of_its_head.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "161215-p2",
+      "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+    },
+    {
+      "id": "161215-p3",
+      "reason": "the publisher already refuses to skip a row silently; the change would alter published output with no reader able to catch a wrong skip"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:161215-p1",
+  "decided_at": "2026-12-22T16:13:16+08:00"
+}

@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "092002-quoted-accuracy-golden",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "069f9a3b",
+ "branch": "bench-dev-improved-092002-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/092002/proposals_decision.json",
+  "benchmarks/results/gates/092002/pytest.json",
+  "benchmarks/results/gates/092002/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_quoted_accuracy_golden.py",
+  "README.md",
+  ".orchestrator/proposals/092002/",
+  "benchmarks/ledger/092002.json"
+ ],
+ "cycle": "092002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A68 asks the standalone gates/<id>/accuracy.json whether its ground truth is the golden's, but certificates are also copied into comparison.json, no_gate.json and version snapshots, and those copies were never re-derived. 1025 quoted blocks, 2046 claims, 0 drift.",
+ "one_variable": "one variable: an accuracy block quoted inside another artifact must still be the frozen golden's. A179 re-derives every nested accuracy block outside the standalone certificate (golden digest, model digest, prompt and expected ids) against benchmarks/golden/golden.json. Blocks without a known case id or without golden claims are skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "092002-quoted-accuracy-golden",
+  "filed": [
+   "092002-quoted-accuracy-golden"
+  ],
+  "record": "benchmarks/results/gates/092002/proposals_decision.json"
+ },
+ "reason": "one variable: an accuracy block quoted inside another artifact must still be the frozen golden's. A179 re-derives every nested accuracy block outside the standalone certificate (golden digest, model digest, prompt and expected ids) against benchmarks/golden/golden.json. Blocks without a known case id or without golden claims are skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/092002/pytest.json",
+  "baseline": 2709,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A179 (an accuracy block quoted inside another artifact must still be the golden's); the rest of the archive is unchanged.",
+  "passed": 2721,
+  "raw": "2721 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_quoted_accuracy_golden.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

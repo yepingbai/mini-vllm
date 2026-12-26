@@ -1,0 +1,17 @@
+{
+ "passed": 1040,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1036,
+ "summary": "1040 passed, 1 warning in 38.97s",
+ "raw": "1040 passed, 1 warning in 38.97s",
+ "command": "python3 -m pytest tests -q",
+ "new_tests": [
+  "tests/test_check_evidence_scan_scope.py::test_a_certificate_that_is_not_exact_fails_a16",
+  "tests/test_check_evidence_scan_scope.py::test_an_exact_certificate_does_not_fire_a16",
+  "tests/test_check_evidence_scan_scope.py::test_a_deleted_certificate_fails_a16",
+  "tests/test_check_evidence_scan_scope.py::test_an_unreadable_certificate_fails_a16"
+ ],
+ "note": "baseline 1036 is 0c09e03's green suite; +4 new A16 cases gives 1040. All four were run red first against the unpatched script (4 failed, 7 deselected). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+}

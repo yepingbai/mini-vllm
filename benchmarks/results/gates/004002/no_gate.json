@@ -1,0 +1,57 @@
+{
+ "approved_proposal": "the two throughputs a decode comparison publishes must agree",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "5cfbf07",
+ "branch": "bench-dev-improved-004002-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "README.md",
+  "tests/test_check_evidence_decode_dual_throughput.py",
+  "benchmarks/results/gates/004002/proposals_decision.json",
+  "benchmarks/results/gates/004002/pytest.json",
+  "benchmarks/results/gates/004002/no_gate.json",
+  ".orchestrator/proposals/004002/",
+  "benchmarks/ledger/004002.json"
+ ],
+ "cycle": "004002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: every decode comparison publishes one token rate under two names -- 276 case arms, 276 holding, 0 not.",
+ "one_variable": "whether comparison.json decode_tok_s equals primary_tok_s for each decode case and arm: a decode cell stores one measured token rate under two names -- decode_tok_s, which the tables, trend plots and summaries quote, and primary_tok_s, the scalar the gate divides and the ledger records -- and while A128 ties primary_tok_s to its sample's median and A66 ties the CV to that sample, no arm compares the two names, so an edited or cross-copied decode_tok_s publishes two speeds for one run while every checker stays green, and the number nobody gates is the one a reader quotes. prefill_512 is out of scope there. The arm requires agreement; 276 decode case arms publish a speed twice, 276 agree, 0 do not; 8 tests; no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "004002-decode-dual-throughput",
+  "approved_round": "release-safety",
+  "filed": [
+   "004002-decode-dual-throughput"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "the sample's median on both axes and its CV: landed in 002006 (A128), 003003 (A129) and earlier as A66.",
+   "comparison.json against no_gate.json: measured, the 69 dirs carrying a comparison.json carry no no_gate.json, so that pair never exists in the archive.",
+   "comparison.json's perf_index: not stored there at all (record_ledger derives it), so there is no self-asserted product to re-multiply.",
+   "out_tok_s against decode_tok_s and ttft_p50_ms: measured, no closed form reproduces out_tok_s in any of the 69 archived comparisons, so there is no identity to assert.",
+   "a cycle's new_tests against its own changed_files: landed in 000001 as A127.",
+   "a bundle's stored ratio and the cumulative chain: landed in 233001 (A125) and 234001 (A126).",
+   "row created_at against the clock time in its run_id: measured in 001001, two midnight-crossing rows make it false.",
+   "the bundle manifest files inventory: already owned by A13_bundle_files."
+  ],
+  "record": "benchmarks/results/gates/004002/proposals_decision.json"
+ },
+ "reason": "whether comparison.json decode_tok_s equals primary_tok_s for each decode case and arm: a decode cell stores one measured token rate under two names -- decode_tok_s, which the tables, trend plots and summaries quote, and primary_tok_s, the scalar the gate divides and the ledger records -- and while A128 ties primary_tok_s to its sample's median and A66 ties the CV to that sample, no arm compares the two names, so an edited or cross-copied decode_tok_s publishes two speeds for one run while every checker stays green, and the number nobody gates is the one a reader quotes. prefill_512 is out of scope there. The arm requires agreement; 276 decode case arms publish a speed twice, 276 agree, 0 do not; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/004002/pytest.json",
+  "baseline": 2256,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-004002-agent1 with the decode-dual arm in place (2264 = 2256 baseline, which already carries A77-A129, + 8 new tests).",
+  "passed": 2264,
+  "raw": "2264 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched scripts/check_evidence.py and one new test file; the only other edit is one README number, which A119 requires to follow the collected count. git status --porcelain otherwise shows this cycle's gate artifacts, the ledger row and the gitignored proposal dir. No engine, gate, golden case or benchmark harness file was written.",
+ "timed_path_untouched": true
+}

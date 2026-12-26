@@ -1,0 +1,28 @@
+{
+ "run_id": "014320",
+ "agent": "agent1",
+ "base_sha": "5a9169e2043712fb335b802a7a4b62df6c09a7a6",
+ "proposals": [
+  {
+   "id": "014320-reader-registry-summary-status",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the gate registry's summary must repeat its own status table",
+   "why": "one count is stated twice, in the table and in the summary sentence the dashboard quotes; nothing compared them",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_registry_summary_matches_its_status_table.py"
+   ]
+  },
+  {
+   "id": "014320-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "kv cache layout tweak",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

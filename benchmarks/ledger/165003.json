@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "run_id": "165003",
+  "created_at": "2026-11-30T17:02:16+0800",
+  "branch": "bench-dev-improved-165003-agent1",
+  "proposal_id": "meth-164007-gate-sample-floor",
+  "agent": "agent1",
+  "tl_approval": "meth-164007-gate-sample-floor",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "gate-hardening landing: --min-samples + None-CV failure reasons close G4-FLOOR-1; no perf claim, no gate burned, no version bump",
+  "notes": "Landed dd77d60 (single-parent, file checkout from 51c2128). Diff touches scripts/run_gate.py, two gate test files and three doc count lines; nothing under mini_vllm/. Ledger audit: 168 recorded case-side blocks, all with samples>=6 and finite CVs -> 0 decisions change. Declared residuals: sentinels stay exempt from the sample floor (--sentinel-cases can still certify on one sample); min_samples>2 would need record_ledger.CV_FAILURE widened (governance proposal, not smuggled). Suite 437 passed / 546 s at loadavg 143-145 (same suite is ~13 s at loadavg 8). Next: bounded dense KV mirror (lin-165003) is the only on-record lever above 1.03.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/165003/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

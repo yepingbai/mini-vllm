@@ -1,0 +1,63 @@
+{
+  "branch": "bench-dev-improved-140604-agent1",
+  "cycle": "140604",
+  "filed_at": "2026-12-25T14:06:45+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T14:06:45+08:00",
+      "id": "140604-p1",
+      "lane": "verification",
+      "measured": {
+        "binds": 1654,
+        "breaks": 0,
+        "detail": "1654 条写了 b8_basis 的记录里 1120 条点了版本号，逐个都能在 benchmarks/results/versions/ 找到对应包，0 破；这条键在 scripts/check_release_state.py 里从未被读过，所以记录可以引一个档案从未接受过的快照而没人发现"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<id>/*.json 的 b8_basis -> benchmarks/results/versions/ 下是否存在同名包",
+      "title": "记录的 B8 依据必须指向档案里真有的版本包"
+    },
+    {
+      "filed_at": "2026-12-25T14:06:45+08:00",
+      "id": "140604-p2",
+      "lane": "verification",
+      "measured": {
+        "binds": 383,
+        "breaks": 0,
+        "detail": "383 处 transcribed 全是 bool，0 破；但与 p1 同属字段形状族，一轮只 arm 一个变量，故本轮只 arm b8_basis"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<id>/*.json 的 transcribed -> 是否为 bool",
+      "title": "transcribed 必须是布尔值"
+    },
+    {
+      "filed_at": "2026-12-25T14:06:45+08:00",
+      "id": "140604-p3",
+      "lane": "verification",
+      "measured": {
+        "binds": 1660,
+        "breaks": 1600,
+        "detail": "1660 条提案里 1600 条的 lane 不在协议表的 8 个名字里（read-only-checker 179、correctness 137、lane1 129、lane2 129、lane3 111、tooling 108 等 206 种写法），历史用词自由，闭集不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals[].lane -> docs/TEAM_PROTOCOL.md 表里的 lane 名集合",
+      "title": "提案的 lane 必须是协议表里的 8 条 lane 之一"
+    },
+    {
+      "filed_at": "2026-12-25T14:06:45+08:00",
+      "id": "140604-p4",
+      "lane": "verification",
+      "measured": {
+        "binds": 2536,
+        "breaks": 52,
+        "detail": "2536 处写了 run_id 的产物里 52 处是另一个 id（comparison.json 写的是它引用的那次 A/A 运行的 id，如 20261203-041343、aa10_122003），语义本就不同，故不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<id>/*.json 的 run_id -> 目录名",
+      "title": "产物里的 run_id 必须就是它所在目录的那一轮"
+    }
+  ]
+}

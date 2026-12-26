@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "043001-r2",
+  "id": "accuracy-passed-absent",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "b9a6dd8c",
+ "branch": "bench-dev-improved-043001-r2-agent1",
+ "cycle": "043001-r2",
+ "decision": "rejected",
+ "filed": [
+  "accuracy-passed-absent",
+  "accuracy-passed-absent-w2",
+  "accuracy-passed-absent-w3",
+  "accuracy-passed-absent-w4",
+  "accuracy-passed-absent-w5",
+  "accuracy-passed-absent-w6",
+  "accuracy-passed-absent-w7",
+  "accuracy-passed-absent-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/043001-r2/proposals.json",
+ "run_id": "043001-r2"
+}

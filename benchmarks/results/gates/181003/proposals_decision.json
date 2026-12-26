@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "181003",
+  "id": "scripts-single-file-dominance",
+  "note": "w1 独批：scripts 34996 行里 88% 是 check_evidence.py 单文件，121 条规则常量零类"
+ },
+ "filed": [
+  "scripts-single-file-dominance",
+  "scripts-single-file-dominance-w2",
+  "scripts-single-file-dominance-w3",
+  "scripts-single-file-dominance-w4",
+  "scripts-single-file-dominance-w5",
+  "scripts-single-file-dominance-w6",
+  "scripts-single-file-dominance-w7",
+  "scripts-single-file-dominance-w8"
+ ],
+ "record": "benchmarks/results/gates/181003/proposals.json",
+ "refuted": [
+  "scripts-single-file-dominance-w2",
+  "scripts-single-file-dominance-w3",
+  "scripts-single-file-dominance-w4",
+  "scripts-single-file-dominance-w5",
+  "scripts-single-file-dominance-w6",
+  "scripts-single-file-dominance-w7",
+  "scripts-single-file-dominance-w8"
+ ]
+}

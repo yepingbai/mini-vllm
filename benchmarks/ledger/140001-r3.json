@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "140001-r3",
+  "created_at": "2026-12-05T14:01:16+0800",
+  "branch": "bench-dev-improved-140001-r3-agent1",
+  "proposal_id": "140001-r3-version-cumulative-chain",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:140001-r3-version-cumulative-chain",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: the cumulative a version snapshot publishes must be the product of the per-version perf_index it accumulates. A205 walks benchmarks/results/versions in name order, multiplies each snapshot's own perf_index into a running product and requires that snapshot's cumulative to equal it. A13 and A22 only compare the cumulative with copies of itself.",
+  "notes": "A205 recomputes the cumulative chain: 11 snapshots read, 11 cumulative(s) recomputed, 0 the product of the versions does not produce. Suite 3009 -> 3021 (12 new tests), 0 failed. No timed path: scripts/run_gate.py, benchmarks/bench_gate.py, benchmarks/golden/ and mini_vllm/ untouched.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/140001-r3/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

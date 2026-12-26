@@ -1,0 +1,35 @@
+{
+  "approved": {
+    "id": "191001-dashboard",
+    "kind": "release-safety",
+    "landed": {
+      "archive": "11/11 frozen boards agree with their own manifest; check_evidence RESULT: PASS with no new ids",
+      "commit": "PENDING",
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_dashboard.py"
+      ],
+      "predicate": "the board's badge must name the manifest's run, perf_index (4dp) and cycle, and the vcard for that version must show a prefix of its candidate sha, its run, its perf_index (3dp) and its cumulative chain",
+      "tests_added": 11
+    },
+    "single_variable": "whether a bundle's rendered dashboard is re-read against the manifest beside it, or only proven present by the inventory arm",
+    "tl_approval": "approved as the cycle's single construction; the lane showed dashboard.html was the last artifact with no reader of its own, that all 11 archived boards agree on every value so the arm is additive, and that placing it inside the copy gate keeps one id per defect.",
+    "why": "The bundle is the archive's only immutable artifact, and the board is the one place a human reads the release -- it can describe a different cycle or a different multiplier while every file-level check stays green. The arm turns that into a verdict."
+  },
+  "base_sha": "662f4e2",
+  "branch": "bench-dev-improved-191001-r2-agent1",
+  "carried": {
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+    "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+    "unchecked-contract-halves": "manifest.contract dtype/device remain writer constants, recorded nowhere in the archive.",
+    "unread-board-body": "the board's own tables and charts -- the per-case panels and the cycles table -- are still not parsed; this arm binds only the badge and the version card."
+  },
+  "cycle": "191001-r2",
+  "filed": ["191001-dashboard"],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "191001-r2",
+  "tl_signoff": "agent1 (TL)"
+}

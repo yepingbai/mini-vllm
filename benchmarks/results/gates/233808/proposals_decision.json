@@ -1,0 +1,87 @@
+{
+ "schema_version": 1,
+ "cycle": "233808",
+ "run_id": "233808",
+ "agent": "agent1",
+ "base_sha": "5ce1b47783fe8aa2b5ba2e5dbb3ecdf6b4480593",
+ "branch": "bench-dev-improved-233808-agent1",
+ "filed": [
+  "233808-p1",
+  "233808-p2",
+  "233808-p3",
+  "233808-p4",
+  "233808-p5",
+  "233808-p6",
+  "233808-p7",
+  "233808-p8"
+ ],
+ "lane_count": 8,
+ "tl_approval": "APPROVED:233808-p8",
+ "one_variable": "One variable: whether the ``unfrozen_bundles()`` refusal -- an older accepted cycle that never got its immutable ``versions/vNNN`` bundle -- is evaluated before 0g stamps this run's gate record and before step 1 spends a version, instead of at step 1.5 after the registry, PERF_TREND.md, the dashboards and the regenerated-artifact stamp were all rewritten. One predicate (the position of one refusal), one file, no change to what it refuses, to the engine, or to any timed bytecode.",
+ "approved": {
+  "id": "233808-p8",
+  "approval": "APPROVED:233808-p8",
+  "landed": {
+   "files": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_unfrozen_refusal_precedes_freeze.py"
+   ],
+   "commit": "3a509ea9b70a6bd8dbfc4ff9a838ff63be7a3732"
+  },
+  "why": "Seven of eight lanes closed themselves with a measured ceiling below the 4-round MDE, and the one that looked passable (p3, 1.0324) is two knobs with a failing body-only half. p8 is the only variable whose value does not depend on the instrument: a refusal that leaves a half-written publication behind, and a version number that cannot be given back, is the same defect shape as 0c/0d/0d-bis/0d-ter/0e -- all of which were moved in front of the first write for exactly this reason. It is one predicate, one file, red-first provable, and it costs nothing on the timed path."
+ },
+ "rejected": [
+  {
+   "id": "233808-p1",
+   "why": "Measured ceiling, not a hypothesis: the whole host-side step tail is 0.504 ms/step -- 0.79% of b1 and 0.50% of b8 -- so deleting 100% of it is 1.0081/1.0044, and the k-token amortisation the lane then probed is 1.0003 because 3-gram self-repeat on the twelve gate prompts is 10.1% (k_eff <= 1.09). No implementable fraction reaches 1.0927."
+  },
+  {
+   "id": "233808-p2",
+   "why": "The hoisted single-store KV ceiling is 1.0276 in the favourable reading and 1.0054 in the profiler-faithful one, and the favourable number lands on the residual closed door #1 already priced at 1.0278. Three probes (GQA head expansion, store contiguity, run-slice assign) each refuted its own hypothesis, so the cost is the per-layer call count, not a fixable layout."
+  },
+  {
+   "id": "233808-p3",
+   "why": "It is two knobs, not one: body P8->P32 (1.0590) plus head P4->P8 (1.026-1.045). Body-only is 1.0193, which FAILS, so the passing number only exists when both halves land together -- a one-variable violation. The combined point estimate 1.0324 sits inside the 4-round MDE 1.0423 with a low end of 1.0280 that misses the bar, the joint-product shape is the one already priced at 1.02917 (ledger/084008, no_gate), the head half is closed door #5 (1.0085-1.0147), and it would burn a gate on a coin flip plus a tests/test_linear_layout.py pin rewrite. The rows-aware plan is real; it is queued as a debt, to be re-proposed after an in-situ ABBA microbenchmark that aborts unless the body delta is >=4.2 ms and the head delta >=2.5 ms."
+  },
+  {
+   "id": "233808-p4",
+   "why": "The entire per-step allocation block is 0.54/0.55 ms -- 1.00469 for deleting all of it -- with prefill buffer reuse 1.0086, KV pre-fault 1.0014 and de-biased THP 1.0103. The archived alloc-churn attempt was implemented and measured at 0.9186, i.e. slower; this lane is closed by evidence, not by absence of ideas."
+  },
+  {
+   "id": "233808-p5",
+   "why": "The detokenizer never executes inside ``step()``, so the largest candidate was not a candidate. What remains is 0.55%/0.56% of the step for the whole logits->token span (1.00390 for deleting all of it) and 1.00587 for all non-model host work."
+  },
+  {
+   "id": "233808-p6",
+   "why": "The legal harness ceiling is exactly 0.000: the timed window already excludes setup and the remaining harness cost is outside the boundary. The census agrees from the other side -- 7 of 71 archived gates reached 1.03 and every one of them was killed by CV, not by the index."
+  },
+  {
+   "id": "233808-p7",
+   "why": "No perf lever: the only implementable correctness-side speedup (a dead single-sequence prefill mirror write) is 1.0013. Its real product is a finding worth more than the round's perf work: benchmarks/check_accuracy.py:134 sends ONE prompt per generate() call, so the 12/12 certificate is a batch-1 certificate and this round's b8 limb is numerically uncertified -- a wrong 8-way mirror at r_b8=1.0927 would score 1.0300 and pass with the accuracy gate green. Repairing the certificate changes the harness, not the engine, so it is recorded as a debt to be taken ahead of any b8-only patch rather than folded into a perf round."
+  }
+ ],
+ "merge_mode": "artifacts-only cherry-pick (rejected round: the code stays on bench-dev-improved-233808-agent1, only the gate artifacts, the ledger row and the publisher-owned outputs reach prerelease)",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "approved_proposal": "233808-p8",
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "filed": [
+   "233808-p1",
+   "233808-p2",
+   "233808-p3",
+   "233808-p4",
+   "233808-p5",
+   "233808-p6",
+   "233808-p7",
+   "233808-p8"
+  ],
+  "approved": "233808-p8",
+  "record": "benchmarks/results/gates/233808/proposals_decision.json"
+ },
+ "note": "The TL's decision for cycle 233808. Eight lanes were filed read-only and exactly one was approved. The round is recorded as no_gate with the index pinned at the parity value 1.0 because the approved variable is in scripts/prelease_publish.py, which the timed region never imports -- a gate would have compared identical timed bytecode. perf and accuracy fields stay null for that reason; ``passed`` is False because it describes the gate, not the test suite."
+}

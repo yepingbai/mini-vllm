@@ -1,0 +1,35 @@
+{
+ "cycle": "082432",
+ "tl_approval": "APPROVED:d7docs",
+ "supplement_approval": "APPROVED:d4evid",
+ "approved": {
+  "id": "d7docs",
+  "title": "runbook 7.529 defect register",
+  "landed": {
+   "files": [
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "supplement": {
+   "id": "d4evid",
+   "title": "record_ledger prints the MEASURED_UNSTABLE pin append + --dry-run",
+   "landed": {
+    "files": [
+     "scripts/record_ledger.py",
+     "tests/test_record_ledger_pin_hint.py"
+    ]
+   }
+  }
+ },
+ "rejected": [
+  {
+   "id": "d1samp",
+   "why": "not approved this round"
+  },
+  {
+   "id": "d2api",
+   "why": "not approved this round"
+  }
+ ],
+ "note": "d1samp and d2api are filed with reproductions but propose source changes to sampler.py and protocol.py; those are recorded in 7.529 as debt for a human ratification packet, not landed."
+}

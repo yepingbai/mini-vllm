@@ -1,0 +1,36 @@
+{
+ "run_id": "115627",
+ "cycle": "115627",
+ "branch": "bench-dev-improved-115627-agent1",
+ "base_sha": "9da242a5db30791e164d9f1c628bfed89b58e3c0",
+ "filed": [
+  "115627-p1",
+  "115627-p2",
+  "115627-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "115627-p1",
+  "title": "A proposal's timed-path flag must agree with the files it lists",
+  "landed": {
+   "commit": "a9c4a9bf",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposal_timed_claim_matches_its_own_files.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "115627-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be judged this round"
+  },
+  {
+   "id": "115627-p3",
+   "reason": "timed path and a second variable; keep one variable per round"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:115627-p1",
+ "decided_at": "2026-12-22T11:58:39+08:00"
+}

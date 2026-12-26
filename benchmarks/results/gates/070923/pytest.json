@@ -1,0 +1,39 @@
+{
+  "run_id": "070923",
+  "passed": 35,
+  "failed": 0,
+  "skipped": 0,
+  "errors": 0,
+  "completed": true,
+  "g1_earned": false,
+  "collected": 35,
+  "summary": "35 passed in 2.56s",
+  "raw": "35 passed in 2.56s",
+  "note": "no candidate was built this round, so no G1 suite run was owed and none is claimed. A tree-health spot check of the six test files that pin the paths the lanes reasoned about (KV cache view scope, linear layout and panel dispatch, lm_head last-token slicing, layernorm fp64 precision, sampler greedy non-finite logits) ran green on the unpatched tree: 35 passed, 0 failed in 2.56 s. The full suite is 5367 tests in 525 files and does not finish inside 420 s on this host (runbook 7.522.8, 7.524.6), so it was not run and is not claimed.",
+  "spot_check": {
+    "files": [
+      "tests/test_cache_view_scope.py",
+      "tests/test_linear_layout.py",
+      "tests/test_linear_panel_dispatch_pin.py",
+      "tests/test_lm_head_last_token.py",
+      "tests/test_layernorm_fp64_precision.py",
+      "tests/test_sampler_greedy_nonfinite_logits.py"
+    ],
+    "passed": 35,
+    "failed": 0,
+    "seconds": 2.56,
+    "claimed_as_g1": false
+  },
+  "base_sha": "c1b51059ee11b388a6cead2ee3259a2acc36586d",
+  "branch": "bench-dev-improved-070923-agent1",
+  "published": {
+    "final_head": "c1b51059ee11b388a6cead2ee3259a2acc36586d",
+    "final_tree": "22f1793e8091686f876b281e0395557e8de34d31",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-070923-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

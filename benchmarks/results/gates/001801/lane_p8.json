@@ -1,0 +1,18 @@
+{
+ "id": "001801-p8",
+ "role": "release-engineering",
+ "hypothesis": "A221 的趋势图臂不可达，因为它的横轴标定硬编码成字面刻度 200/600（_A221_XLBL 只匹配裸数字 :18792；:26863-26866 要求 ticks 同时含 200 与 600）。实际发货图把轴标成 500 与 1k（figs/perf_trend.svg 的 <text ...>500</text> 与 <text ...>1k</text>），于是 findall 解析不了 1k、200 not in ticks 提前 return、figpt_counts[0] += 1（:26893）永不执行、24 条 claim 从不比对、summary（:32847）永远 0。套件之所以一直绿，只因 tests/test_check_evidence_trend_figure.py:43-45 恰好合成了死代码要求的 200/400/600 刻度集。根因是 check_trend_figure_points（:26803-26935）里的标签解析 + 锚点选择，不是 perf/golden 问题。",
+ "single_variable": "仅 check_trend_figure_points 内的横轴标定：(a) _A221_XLBL（:18792）捕获 ([^<]+) 而非 (\\d+)；(b) 新增 8 行 _a221_row(text) 解析 500/1k/1.5k/2M，垃圾返回 None；(c) :26863-26870 的固定 (200,600) 锚点改为：跳过不可解析刻度、要求 >=2 个不同 x 的可解析刻度、以 sorted(ticks.items()) 首末为锚；(d) _cycle(px)（:26872-26873）用该对锚做线性插值。claim 集、容差（0.002 值/0.3 cycle）、WARN 级别、A221 文案、perf_index 语义、200/400/600 fixture 路径全不动（min/max(200,400,600)=(200,600)，既有测试标定逐字节相同）。",
+ "files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trend_figure.py"
+ ],
+ "expected_effect": "在真实 prerelease 上 figpt_counts[0] 从 0 -> 1（今日实测 trend-figure: 0 figure(s) read, 0 claim(s) compared），24 条 claim 真正被比对。红 first：今日 500/1k fixture 得 counts==[0,0,0,0] 无 finding；修后同 fixture 得 [1,6,6,0]，把某个被接受点左移一个 cycle（row 500 -> 499，0.43 px，超出 0.3-cycle 容差）得 counts[3]==1 且 rep[0]['check']=='A221-trend-figure'、消息含 'row 000500 cycle is drawn as 499'。诚实副作用：解冻该臂后当前树大概率 WARN（图中 refused 折线 1172 点 vs ledger 现 1268 条 refused，刻度间距对应 ~1261 行快照），这是该臂本该暴露的陈旧/截断信号（仅 WARN、advisory）。",
+ "ceiling": {
+  "perf_index_max": 1.0,
+  "below_bar": true,
+  "basis": "A221 是 scripts/check_evidence.py 里的 WARN-only 图/证据校验，不在基准或门禁量测路径上，不改任何计时、不记账、不动 golden 与 perf_index；本轮门禁不可能因此通过。本提案只恢复覆盖（0 -> 1 图、24 条 claim 被评估），故 below_bar=true 属构造性。"
+ },
+ "risk": "(1) 解冻后会多出一条 advisory WARN（refused 1172 vs ledger 1268），需按陈旧图/截断证据triage，不得当作回归或 perf 主张；(2) 标定变成数据驱动，若未来渲染器把刻度放在非线性位置会首次误报（有 len(ticks)>=2 且 x_lo!=x_hi 的守卫，畸形轴仍走『放过』路径）；(3) 锚点改 min/max 对 3 整数刻度集无变化，无需 rebase 任何 golden/fixture；(4) 未跑 pytest 与渲染器（只读 + 允许的一次 check_evidence.py），修后 WARN 数是从 SVG 解析（11 accepted / 1172 refused）与 ledger 普查（1279 行、11 accepted、1268 refused）推断，非实测。",
+ "test_plan": "红 first，加在 tests/test_check_evidence_trend_figure.py（13 个既有测试全部保持不变且绿）：新增 1000 行 ledger 构造器（997 rejected/perf_index null 占位；accepted 在 row 500 perf 1.1 与 row 1000 perf 1.05；refused 在 row 750 perf 0.95）与真实标签的 SVG（500 在 x=276.6、1k 在 x=491.7，折线坐标 X500+(cycle-500)*(X1000-X500)/500）。Test A（今日红）：干净夹具断言 rep==[] 且 counts==[1,6,6,0]。Test B（要求的红断言）：row 500 的点改成 cycle=499 -> counts==[1,6,5,1]、check=='A221-trend-figure'、消息含 'row 000500 cycle is drawn as 499'；今日无任何 finding，即因死臂而红。Test C：_a221_row('1k')==1000、('500')==500、('bogus') is None。diff 预算：check_evidence.py ~14 行、tests ~35 行，净 +6 行左右；改后跑一次 check_evidence.py，期望 trend-figure: 1 figure(s) read, 24 claim(s) compared。"
+}

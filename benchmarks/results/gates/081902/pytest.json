@@ -1,0 +1,27 @@
+{
+  "run_id": "081902",
+  "scope_file": "/tmp/scope081902.txt",
+  "files": 181,
+  "command": "python -m pytest $(cat /tmp/scope081902.txt) -q",
+  "baseline": {
+    "passed": 2640
+  },
+  "predicted": {
+    "passed": 2655
+  },
+  "passed": 2655,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "pre-publish: previous slice (180 files, 2640) plus the new module (+15).",
+  "published": {
+    "final_head": "e2dfadf92adc7cef9ee6d82a8a23491cd37034dc",
+    "final_tree": "adc96e18c39ced2b131ff9ebe147527c1269cfca",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-081902-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

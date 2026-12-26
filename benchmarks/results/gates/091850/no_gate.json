@@ -1,0 +1,67 @@
+{
+ "cycle": "091850",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-091850-agent1",
+ "base_sha": "ba68414",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 83.31,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、零新测量（只读档案：loadavg 与 CV 触顶的关系）。",
+ "one_variable": "none built。本轮把 090007 量到的『30% 抽样被 CV 上限判死』接到可观测的主机负载上。",
+ "cv_load_correlation": {
+  "path": "benchmarks/results/gates/091850/cv_load_correlation.json",
+  "doc": "docs/PROPOSAL_HOST_ADMISSION.md",
+  "runs": 62,
+  "base_cv_breach_rate": 0.339,
+  "spearman_L1_vs_maxcv": 0.794,
+  "spearman_spike_vs_maxcv": 0.51,
+  "nonwiden_by_closing_L1": {
+   "[0,8)": {"n": 32, "breaches": 0, "rate": 0.0},
+   "[8,10)": {"n": 5, "breaches": 1, "rate": 0.2},
+   "[10,12)": {"n": 5, "breaches": 5, "rate": 1.0},
+   "[12,inf)": {"n": 16, "breaches": 14, "rate": 0.875}
+  },
+  "env_start_evidence": "5 runs with provenance.env_start opened at L1 1.9-5.0 and closed at 10.8-16.6: the load arrives INSIDE the window, so a pre-flight check cannot catch it",
+  "admission_cost_benefit": {
+   "L1_lt_8": "keeps 32/58 draws (55%), blocks 20/20 breaches (100%)",
+   "L1_lt_10": "keeps 37/58 draws (64%), blocks 19/20 breaches (95%)"
+  },
+  "confound": "4 thread-widen candidates sit on the high-load side by construction (BC1-E6/E7 dead lever); the table above excludes them",
+  "conclusions": [
+   "CV 触顶不是随机噪声，而是可观测的主机状态：结束 loadavg[0] 与池化最大 CV 的 spearman 是 +0.794",
+   "普通 8 线程门禁里，结束 L1<8 的 32 次一次也没触顶；L1>=10 的 21 次里 19 次触顶",
+   "负载是在窗口内到达的（起点 1.9-5.0、终点 10.8-16.6），所以准入要判在窗口结束，不是开跑前",
+   "这条规则与 E/H 正交：E/H 改哪些抽样算数，本规则改哪些抽样有资格被统计"
+  ]
+ },
+ "changed_files": [
+  "docs/PROPOSAL_HOST_ADMISSION.md",
+  "docs/PROPOSAL_GATE_CALIBRATION.md",
+  "benchmarks/results/gates/091850/cv_load_correlation.py",
+  "benchmarks/results/gates/091850/cv_load_correlation.json",
+  "benchmarks/results/gates/091850/no_gate.json",
+  "benchmarks/results/gates/091850/pytest.json",
+  "benchmarks/ledger/091850.json",
+  ".orchestrator/proposals/091850/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/091850/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat ba68414 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/091850/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema 未改；分析脚本只读 benchmarks/results/gates/*/comparison.json",
+  "新提案是 DRAFT，未改 CYCLE_RUNBOOK.md、未改任何判定"
+ ],
+ "reason": "090007 已量到 CV 上限吃掉约 30% 的抽样且与轮数无关，但没说这 30% 由什么决定。本轮用 62 次档案的 comparison.json 把结束时的 loadavg[0] 与逐 case 逐臂池化 CV 对齐：spearman +0.794（L1/L15 的『变忙比值』只有 +0.510，所以起作用的是绝对水平）。剔除 4 次线程加宽候选（高负载是候选自己造成的，BC1-E6/E7 已测死）后，普通 8 线程门禁里结束 L1<8 的 32 次一次也没触顶，L1 在 [10,12) 的 5 次全触顶，[12,inf) 的 16 次触顶 14 次；按 L1>=10 拦截可保留 64% 抽样、拦掉 95% 的触顶。关键补充：5 次带 env_start 的门禁起点 L1 只有 1.9-5.0、终点 10.8-16.6，说明负载是在窗口内到达的（门禁自身 8 线程底噪约 7），所以『开跑前看一眼』挡不住它，只能在窗口结束时判污染、按 inconclusive 重抽。写成 DRAFT 提案 docs/PROPOSAL_HOST_ADMISSION.md（含混杂、单值 loadavg 不分臂、可能掩盖真实回归三条风险与缓解），不改任何阈值/口径。未合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "上一轮我把 CV 触顶的 30% 写成『修不了，只能靠负载准入』，然后把负载准入列进 next_variable 就走了——等于把唯一可动的方向留成了口号，而且没查过它到底可不可测。档案里 62 次 comparison.json 本来就带 loadavg 三元组和逐臂 CV，跑一次对齐就能知道。",
+  "before_after": "before: '约 30% 的抽样被 CV 上限判死，与轮数无关；要省它得做主机负载准入（未量化）。' after: '这 30% 不是随机的：结束 loadavg[0] 与最大 CV 的 spearman +0.794；普通 8 线程门禁 L1<8 的 32 次 0 触顶、L1>=10 的 21 次 19 触顶；负载在窗口内到达（起点 1.9-5.0 -> 终点 10.8-16.6），所以规则必须是窗口结束判污染并重抽，写成可单独批准的 DRAFT。'"
+ },
+ "next_variable": "仪器侧：CV 触顶与结束负载的关系已量化（L1>=10 -> 95% 触顶），负载准入提案待人类裁决；E/H 也待裁决。下一轮若无裁决：(a) 用 62 次档案回归『结束时 L1 与该轮 median perf_index 的偏差』，检验污染抽样是否也在系统性地压低/抬高 pi（若有方向性偏差，则现有 accepted 行可能受污染），或 (b) 把 83 个带未落地代码的分支按『是否只用已测死杠杆』分类，给人类可安全丢弃/可重测两栏清单。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；分析脚本可复跑（cv_load_correlation.py 约 1 s）。"
+}

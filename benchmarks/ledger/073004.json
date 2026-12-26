@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "run_id": "073004",
+  "created_at": "2026-11-30T07:35:46+0800",
+  "branch": "bench-dev-improved-073004-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "REJECTED:no_approved_proposal",
+  "decision": "rejected",
+  "reason": "no_approved_proposal: 7/8 lanes measured abstain, 8th is reporting-only and cannot satisfy G3; fresh per-op measurements (bmm 68.8ms + KV gather 12.9ms + store 5.9ms + SDPA 4.3ms of a 113ms B8 step; scheduler+sampler+metadata <=0.42ms/step; non-GEMM residue <=1.9% if fully deleted; attention lane cap 4-5%; third weight layout falsified at 1.32-1.44x slower) confirm the roofline, and 1.03^3=1.0927 on one decode case exceeds the whole measured 1.006-1.025 lever population; no gate burned",
+  "notes": "8 proposals at .orchestrator/proposals/073004 (7 abstain + 1 reporting-only); TL record .orchestrator/tl/073004.json. Branch retained at base 2ac593d, no commit, no merge, main untouched. Structural finding recorded for the owner: sub-threshold value-safe levers (061009 +7.6% B8 packed panels at +2.38GB RSS, 051009 +3.7% B1 head panels, 065006 +3.4% B8 run-view KV) are individually unmergeable under the one-variable + 1.03 cube-root gate, so nothing can accumulate; exits are a combined 'stack' candidate gated once, or the §3.3 numerics track (bf16 weights, the only lever that cuts the 2.38GB/step stream).",
+  "perf_index": null,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "2ac593dfcabeb828e31db05538ac045a0b524460",
+    "branch": "bench-dev-improved-073004-agent1",
+    "dirty": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "2ac593dfcabeb828e31db05538ac045a0b524460",
+    "worktree": null
+  },
+  "metrics": {},
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [
+    "no_approved_proposal",
+    "gate_not_run"
+  ],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": true,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 0
+}

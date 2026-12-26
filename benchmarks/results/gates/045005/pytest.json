@@ -1,0 +1,13 @@
+{
+ "baseline": 989,
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_api_server_unknown_model.py"
+ ],
+ "note": "989 on base 6efab73 -> 1013. The change adds one module of 24 instances and touches no existing test; no passing test pinned the lenient behaviour it removes (checked: all 13 create_app sites in tests/ pass served_model_name='tiny' and every payload sends 'tiny' or omits model, and tests/test_api_server.py:73 already asserts the same 404 envelope). Red-first, measured on this tree: with mini_vllm/server/api_server.py checked back out to 6efab73 and the new module left in place, 11 failed / 13 passed in 1.92 s -- the failures are exactly the six door refusals, the four envelope-agreement cases, and tokenize doing work before refusing. With the fix: 24 passed, full suite 1013 passed.",
+ "passed": 1013,
+ "raw": "1013 passed, 1 warning in 35.08s",
+ "skipped": 0
+}

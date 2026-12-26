@@ -1,0 +1,32 @@
+{
+ "run_id": "163340",
+ "agent": "agent1",
+ "base_sha": "506032ba461dfd72318b6feabf59a2b271f05c74",
+ "proposals": [
+  {
+   "id": "163340-reader-primary-middle",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate's headline throughput must be the middle of the series it prints",
+   "why": "comparison.json publishes primary_tok_s beside primary_tok_s_values, samples and primary_tok_s_cv; the spread arm reads those from ledger rows and explicitly skips the headline, so the gate's own block is unread",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_primary_tok_s_is_the_middle_of_its_series.py"
+   ]
+  },
+  {
+   "id": "163340-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "163340-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

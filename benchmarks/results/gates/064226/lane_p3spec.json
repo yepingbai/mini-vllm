@@ -1,0 +1,59 @@
+{
+  "lane": "p3spec",
+  "run_id": "064226",
+  "admissible": true,
+  "question": "What is the exact minimal diff for a rows-aware panel plan, and what does it break?",
+  "mechanism": "one file, one variable: _panel_plan(weight, bias, rows=1) takes the wide 4-panel split for a >=64M-element weight only when rows > 1; every other case (all body weights, the head at rows==1) keeps _BMM_PANELS=8; the per-module plan cache key gains rows so a rows=8 lookup cannot inherit a rows=1 plan",
+  "files": [
+    "mini_vllm/layers/linear.py"
+  ],
+  "diff_lines_added": 12,
+  "rows_gt1_proof": "rows>1 and prefill never see the new branch. (a) Prefill M=512 skips the whole decode path at linear.py:99 (0 < x.size(0) <= 8), so _panel_plan is not called, the cache is not touched, bmm is not called (shadow run: prefill512 bmm: []). (b) rows 2..8 on a >=64M weight: `rows > 1` is True, so the predicate reduces exactly to the old one; n_panels, the [C,out/C,in] view, the bmm batch and the reshape are bit-identical. (c) rows==1 on a non-large weight unchanged. The only behavioural delta in the tree is a >=64M weight at rows==1: 4 -> 8 panels, and each panel is one GEMV whose reduction is over K only, so it stays exact.",
+  "shadow_run": "patched module injected via a pytest plugin, repo untouched; with only the panel-count pins updated: 22 passed + 1 xfailed, real 622 MB head at rows=1 with 8 panels torch.equal to F.linear (maxdiff 0.0); without the pin updates 10 pre-existing assertions fail, all of them pins, none a bit-exactness check",
+  "failing_tests": [
+    {
+      "id": "tests/test_linear_layout.py:140",
+      "kind": "panel-count-pin",
+      "update": "expected = _BMM_PANELS if rows == 1 else _BMM_PANELS_LARGE inside the EXACT_ROWS loop; the adjacent torch.equal at :141 stays"
+    },
+    {
+      "id": "tests/test_linear_layout.py:157",
+      "kind": "panel-count-pin",
+      "update": "test_forced_four_panel_path_on_a_small_weight: same rows split with the threshold monkeypatched low; torch.equal at :158 stays"
+    },
+    {
+      "id": "tests/test_linear_panel_dispatch_pin.py:109",
+      "kind": "panel-count-pin",
+      "update": "assert both edges (rows=1 -> 8, rows=2 -> 4) instead of flipping the literal; constants pin at :73-76 unaffected"
+    },
+    {
+      "id": "tests/test_models.py:166",
+      "kind": "panel-count-pin",
+      "update": "probe rows=1 vs rows=2 against the same weights so the element-threshold no-op guard stays honest"
+    },
+    {
+      "id": "tests/test_lm_head_last_token.py:205",
+      "kind": "panel-count-pin",
+      "update": "rows==1 forced-large path now expects _BMM_PANELS; torch.equal at :206 stays"
+    },
+    {
+      "id": "tests/test_linear_panel_plan_cache.py:68,89,115,124,147",
+      "kind": "cache-key-pin",
+      "update": "key literals gain rows; :161 strict xfail must stay xfailed (never XPASS)"
+    }
+  ],
+  "targeted_tests_passing_unpatched_tree": {
+    "files": [
+      "tests/test_linear_layout.py",
+      "tests/test_linear_panel_dispatch_pin.py",
+      "tests/test_linear_panel_plan_cache.py",
+      "tests/test_linear_single_row_fallthrough.py",
+      "tests/test_lm_head_last_token.py",
+      "tests/test_linear_shard_extent.py"
+    ],
+    "result": "37 passed, 1 xfailed in 2.56s"
+  },
+  "cache_key_note": "the only plan cache is the per-module self._linear_cache created in LinearBase.__init__; no _PADDED_WEIGHTS exists anywhere in the tree; the LM head calls _linear(..., cache=None) so it re-plans every call and cannot cache a wrong-row plan; entries are a weight reference + int + a view, no data copy, bounded by 8 per weight under the decode guard",
+  "confidence": "medium",
+  "notes": "Mechanically one variable, one file, and the shadow run is strong. Two cautions: (1) evidence direction -- the 52 GB/s / 12.0 ms figure is for 4 panels at M=2, and the 4-panel M=1 number was never recorded before this cycle, so the perf claim needed p1insitu's same-round paired decode_b1 measurement (which it got: 0.9618); (2) the ten pin updates are admissible only if declared in change_scope/required_tests and approved (verification owns tests/; TEAM_PROTOCOL P3 allows one main + one test/tool supplement). They are pin updates that keep every bit-exactness assertion and keep the xfail strict. One out-of-tree caller (benchmarks/results/gates/012114/lane-e/probe_layer_python.py:92) is kept importable by the rows=1 default but should pass rows if re-run."
+}

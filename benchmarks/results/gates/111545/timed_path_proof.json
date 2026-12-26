@@ -1,0 +1,108 @@
+{
+ "schema_version": 1,
+ "cycle": "111545",
+ "measured": false,
+ "measured_this_round": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/111545.json",
+  "benchmarks/results/gates/111545/no_gate.json",
+  "benchmarks/results/gates/111545/proposals.json",
+  "benchmarks/results/gates/111545/proposals_decision.json",
+  "benchmarks/results/gates/111545/pytest.json",
+  "benchmarks/results/gates/111545/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/version_snapshot.py",
+  "tests/test_version_snapshot_atomic_refresh.py"
+ ],
+ "timed_path_intersection": [],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> 121851 -> 134302 -> 145004 -> 154705 -> 163707 -> 171344 -> 181235 -> 191000 -> 194332 -> 203845 -> 211602 -> 215620 -> 223042 -> 230802 -> 234634 -> 002315 -> 005918 -> 020039 -> 023757 -> 033606 -> 041015 -> 044611 -> 052914 -> 062311 -> 071059 -> 083443 -> 091810 -> 100024 -> 103610 -> 111545",
+  "what_changed_on_the_timed_path": "nothing. 本轮改的两个文件是 `scripts/version_snapshot.py` 与 `tests/test_version_snapshot_atomic_refresh.py`，都在 `timed_path_files` 之外（`scripts/` 根本不在 tuple 里），所以 `timed_path_intersection` 是空数组、`timed_path_untouched` 写 true。运行期也实测过：真实 0.6B 引擎 import + 一次 greedy 生成之后 `sys.modules` 里没有任何 `scripts.*` 模块——解码与 prefill 的每一步都不可能执行到本轮的代码。",
+  "what_a243_does_with_this_row": "`scripts/check_evidence.py` 的 A243（`check_no_gate_parity`，`:23079`）只检查 `timed_path_untouched is True` 的行，并要求 `perf_index == 1.0`、witness 的 `timed_path_intersection` 为空。本行是 true 且交集为空，因此**会被这条检查覆盖**：它要求的东西都成立。写清这一点，是因为上一轮（§7.344）同一字段必须写 false、那条检查对它反而不生效——两种情况的证据形态不同。",
+  "licence_is_not_a_speed_claim": "不跑门禁的许可来自「本轮没有构建任何性能变量 + 改的是发布脚本、不在任何一步 forward 里」，不是「这段代码不可能变快」。临时文件 + fsync 的成本本轮没有测量，不写数字。",
+  "counting_method": "`changed_files_this_cycle` = 本轮全部改动文件（authored ∪ publish 重生成），与 no_gate.json:changed_files 同一集合；`timed_path_intersection` 是它与 `timed_path_files` 的交集，为空。"
+ },
+ "reachability_probe": {
+  "script": "/data/home/lucasbai/dsh_output/111545/timed_path_probe.py",
+  "log": "/data/home/lucasbai/dsh_output/111545/timed_path_probe.log",
+  "method": "build a real mini_vllm.LLM on Qwen3-0.6B and run generate(max_tokens=8), printing sorted(m for m in sys.modules if m == 'scripts' or m.startswith('scripts.')) before the load and after the decode step",
+  "scripts_modules_before": [],
+  "scripts_modules_after_decode": [],
+  "load_seconds": 1.8,
+  "generation_tokens": "[9, 2, 9, 2, 9, 2, 9, 2]",
+  "generation_seconds": 0.6,
+  "callers_of_version_snapshot": "`scripts/prelease_publish.py:62` imports it at release time; no engine module does"
+ },
+ "success_path_parity": {
+  "why": "the licence for calling this a release-safety fix rather than a behaviour change: the same real archive was refreshed by both shapes and the 11 boards are identical",
+  "archive": "benchmarks/results/versions (11 frozen bundles, 67 tracked files)",
+  "before_shape": {
+   "log": "/data/home/lucasbai/dsh_output/111545/refresh_parity_prefix.log",
+   "refreshed": 11,
+   "changed_by_refresh": [
+    "v001",
+    "v002",
+    "v003",
+    "v004",
+    "v005",
+    "v006",
+    "v007",
+    "v008"
+   ],
+   "digests": {
+    "v001": "1a77641b37311d8b",
+    "v002": "2cdaa26cbae3b181",
+    "v003": "b654ae2513f08cad",
+    "v004": "058d010b074887bc",
+    "v005": "40e3445f2debba69",
+    "v006": "8224a4b234b6264b",
+    "v007": "6b2057e97e342cd4",
+    "v008": "c33f217ab57d9eb3",
+    "v009": "dadfd53627aae7bc",
+    "v010": "ee0f35a35afaf777",
+    "v011": "e88dd6a6ab190ccf"
+   }
+  },
+  "after_shape": {
+   "log": "/data/home/lucasbai/dsh_output/111545/refresh_parity_fixed.log",
+   "refreshed": 11,
+   "changed_by_refresh": [
+    "v001",
+    "v002",
+    "v003",
+    "v004",
+    "v005",
+    "v006",
+    "v007",
+    "v008"
+   ],
+   "digests": {
+    "v001": "1a77641b37311d8b",
+    "v002": "2cdaa26cbae3b181",
+    "v003": "b654ae2513f08cad",
+    "v004": "058d010b074887bc",
+    "v005": "40e3445f2debba69",
+    "v006": "8224a4b234b6264b",
+    "v007": "6b2057e97e342cd4",
+    "v008": "c33f217ab57d9eb3",
+    "v009": "dadfd53627aae7bc",
+    "v010": "ee0f35a35afaf777",
+    "v011": "e88dd6a6ab190ccf"
+   }
+  },
+  "boards_identical_across_shapes": 11,
+  "stale_temp_files_after_each_run": [],
+  "v001_to_v008_note": "v001-v008 change under BOTH shapes: that is renderer drift, which is what --refresh-dashboards is for, not something this fix introduced"
+ },
+ "note": "no gate was run this round; the B8 figure is the last published median, not a measurement. The change publishes a refreshed frozen board through a same-directory temp file + fsync + os.replace instead of Path.write_text truncating it in place. Both changed files are outside the gate's timed tuple and no engine module imports scripts/ at runtime, so timed_path_untouched is honestly true. The licence for not gating is that no performance variable was constructed, not that the change cannot be faster."
+}

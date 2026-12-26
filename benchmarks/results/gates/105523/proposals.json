@@ -1,0 +1,94 @@
+{
+ "schema_version": 1,
+ "cycle": "105523",
+ "filed": 8,
+ "note": "8 条只读车道的原始提案逐条落盘在 /data/home/lucasbai/dsh_output/105523/<lane>/proposal.json；这里是 TL 视角的登记表。approved 恰好 1 条（w1），w2–w7 六条 ready 变量排队，w8 是审计车道（recorded，不产出代码）。批准 w1 是**上一轮自己写下的第一顺位**：`benchmarks/ledger/101251.json` 的 notes、`gates/101251/no_gate.json` 的 note 与 runbook §7.314.E 都把「record_ledger.py 的 approved 非 dict 崩溃」列为下一轮首位，本轮照办——它不是新的好点子，而是既定队列的第一项。",
+ "proposals": [
+  {
+   "id": "105523-ledger-approved-shape-guard",
+   "lane": "w1: ledger / evidence tooling",
+   "status": "approved",
+   "verdict": "ready",
+   "title": "record_ledger: guard the non-dict `approved` read so a scalar approval is 'no claim', not an AttributeError",
+   "one_variable": "`scripts/record_ledger.py::proposal_approval_mismatch` 第 302 行的 `(decision.get('approved') or {}).get('id')` 加 `isinstance(..., dict)` 守卫，与 A17 读取端 `check_evidence.py:2111-2113` 逐字一致：`approved` 是字符串/列表/数字时不再抛 AttributeError，而是「无名可指、不做绑定声明」，行照既有规则写入；`scripts/record_ledger.py` +2/−1，测试 +26（1 条参数化覆盖 str/list/int）",
+   "evidence": {
+    "before": "`{\"approved\": \"lane-a\"}` 的 proposals_decision.json 让 `scripts/record_ledger.py` 在写任何行之前以 `AttributeError: 'str' object has no attribute 'get'`（record_ledger.py:302）traceback 退出 1——不是工具其余部分统一使用的受控 `SystemExit` 拒绝",
+    "root_cause": "proposal_approval_mismatch() 是 092332 新增的绑定规则，只守卫了 decision 的顶层形状（`if not isinstance(decision, dict)`，:300-301），没守卫嵌套的 `approved`",
+    "writer_reader_disagreement": "同一个文件在读取端 A17（`check_evidence.check_ledger_approval`，:2111）用 `... if isinstance(decision.get('approved'), dict) else None` 守卫并静默跳过；写端却崩溃——本轮让写端与它所喂的读端一致",
+    "after": "str / list / int 三种非 dict 形状：不触发绑定规则，行按既有规则写入（proposal_id 原样），无 traceback；dict 形状（档案中唯一实际出现过的形状）仍逐字比较，不匹配仍 SystemExit 且不落行",
+    "new_tests": {
+     "file": "tests/test_record_ledger_proposal_binding.py",
+     "added_lines": 26,
+     "unpatched": "3 failed, 4 passed in 0.25s——三条参数化全部以 `AttributeError: 'str'/'int' object has no attribute 'get'` 从 scripts/record_ledger.py:302 抛出（RED 的理由正确：traceback 而非 SystemExit）；4 条既有用例保持绿",
+     "patched": "7 passed in 0.16s（重复运行 0.21s / 0.26s 仍 7 passed）"
+    },
+    "adjacent": "54 个名字含 ledger/prelease/record 的测试文件：未修 357 passed + 3 failed，修后 360 passed in 30.60s（差额恰为新增 3 条）；tests/test_check_evidence_ledger.py 50 条另跑（每条重扫 1110 个 gate 目录）",
+    "honest_gap": "只探了 tmp 树（GATES/LEDGER 用 monkeypatch 指向 tmp_path），未在真实档案上制造非 dict decision 文件；非 dict 顶层 decision 的 A17 崩溃与 `prelease_publish.py:449` 的同源未守卫读**不在**本变量内，按 one-variable 留给后续轮次"
+   },
+   "proposal_path": "/data/home/lucasbai/dsh_output/105523/w1/proposal.json"
+  },
+  {
+   "id": "105523-a16-admission-arm-id",
+   "lane": "w2: evidence/ledger tooling",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "Report the certificate-admission finding under A16, the arm that declares it, instead of under A17 (A273: one id, one function)",
+   "why_deferred": "与 101251/w1 逐字节相同（sha256 4322ca12…743f，两个目标 blob 零漂移）。它清掉的是仓库自己每次扫描都在报的 `WARN A273-arm-id-ownership`（498→497 WARNING、A273 1→0、ERRORS 0），纯卫生级：没有任何用户可见或 fail-open 后果。",
+   "proposal_path": "/data/home/lucasbai/dsh_output/105523/w2/proposal.json"
+  },
+  {
+   "id": "105523-config-max-model-len-clamp-warning",
+   "lane": "w3: config validation / diagnostics",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "Config: an explicit max_model_len above the checkpoint limit is clamped with no diagnostic",
+   "why_deferred": "第 4 次重提，仍是 ready：`max_model_len=1024` 在 256 位置的 tiny 上静默变成 256（0 WARNING），Qwen 65536→40960 同；补丁 +17/−1 单文件，只加一条 WARNING，stdout 逐字节不变（702c1b…）。改成日志是诊断面的现代码改动，优先级低于「工具崩溃」。",
+   "proposal_path": "/data/home/lucasbai/dsh_output/105523/w3/proposal.json"
+  },
+  {
+   "id": "105523-perf-trend-chain-length",
+   "lane": "w4: release bookkeeping / generated-artifact truth",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "PERF_TREND.md 第 9 行仍印冻结的「8 版」，而同页第 10 行是「11 / 1144」：把链长改为由账本派生（第 4 次重提）",
+   "why_deferred": "第 4 次重提：重新数了 1144 条账本（rejected 1107 / accepted 11 / timeout 17 / inconclusive 9），`CHAIN_NOTE` 的 `8 版` 字面量由 make_trend:165 与 version_snapshot:414 插入，补丁后渲染 11 版、`stale=[]`、幂等，4 failed→4 passed + 220 条相邻回归绿。纯文字层，不动阈值/计时/账本。",
+   "proposal_path": "/data/home/lucasbai/dsh_output/105523/w4/proposal.json"
+  },
+  {
+   "id": "105523-a243-read-timed-path-witness",
+   "lane": "w5: evidence tooling correctness",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "A243 never opens the timed_path_proof witness: a no-gate row can swear the timed path untouched while its own proof lists files that moved on it",
+   "why_deferred": "第 2 次重提，是本轮最有分量的一条 deferred：`grep scripts/` 对 `timed_path_proof` 零命中，1000 条 parity 行里 259 条指针可解析成 JSON，把 witness 改成 measured=true + 非空交集，未修的扫描仍 PASS/0 ERROR；补丁 +29 只在这一处解引用并报 A243 ERROR，档案里 1109 个 gate 目录零误红。它是审计臂的洞而非用户契约，故让位 w1。",
+   "proposal_path": "/data/home/lucasbai/dsh_output/105523/w5/proposal.json"
+  },
+  {
+   "id": "105523-reject-non-positive-batched-tokens",
+   "lane": "w6: model construction / config counts",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "Config silently rewrites a non-positive max_num_batched_tokens to kvcache_block_size; every sibling count is refused",
+   "why_deferred": "第 2 次重提：`--max-num-batched-tokens=-1000` 现在 exit 0 跑出正常生成（5.30s），补丁后 exit 1 `ValueError: max_num_batched_tokens must be positive, got -1000`（+9 行单文件）；正数钳位（4→32、32→32、33→33）逐字不变。它是**行为变更**（0/负数不再静默），需要一轮自己的说明，与 w1 同轮会破坏 one-variable。",
+   "proposal_path": "/data/home/lucasbai/dsh_output/105523/w6/proposal.json"
+  },
+  {
+   "id": "105523-release-state-ref-bundle",
+   "lane": "w7: release engineering / gate consistency",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "check_release_state.py never looks for the frozen versions/vNNN bundle on --ref, so a publish that landed the ledger row and the dashboard but not the bundle still prints ok:true and exits 0",
+   "why_deferred": "第 2 次重提：`--ref` 侧只查账本行文件名与 dashboard accepted 数，vNNN bundle 永不被问；fixture 上未修 `ok:true`/0 problems/exit 0，修后 `ok:false`/1 problem/exit 1，真实仓库仍 `ok:true`（accepted 11、ahead_of_main 2058），21→22 green。这是发布后置校验的 fail-open，下一轮首选之一。",
+   "proposal_path": "/data/home/lucasbai/dsh_output/105523/w7/proposal.json"
+  },
+  {
+   "id": "105523-audit-101251",
+   "lane": "w8: audit of cycle 101251",
+   "status": "recorded",
+   "verdict": "audit",
+   "title": "审计 101251 的 25 条声明：21 verified / 3 真但过窄 / 1 false，并给出下轮单文件修复建议",
+   "why_recorded": "审计车道不产出代码变量。唯一 false 声明（§7.314.B#2 把 9999 说成「在 embedding 表范围里」——探针 vocab=128，9999 早已越界）与 3 条真但过窄（1c18e240 成了无 ref 可达的孤立 SHA、`timed_path_untouched` 与 mini_vllm/server 的 +19 行之间的语义落差、`timed_path_files` 是作者自证清单且无脚本校验）全部逐条记入 runbook §7.315.E，§7.314 原文不改。它给出的下轮建议（孤立代理项 4 端点 500 → 单文件守卫 + 5 条 payload 测试）排在既有队列之后。",
+   "proposal_path": "/data/home/lucasbai/dsh_output/105523/w8/proposal.json"
+  }
+ ]
+}

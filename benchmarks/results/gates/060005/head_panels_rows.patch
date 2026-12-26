@@ -1,0 +1,53 @@
+diff --git a/mini_vllm/layers/linear.py b/mini_vllm/layers/linear.py
+index 8ceda70..acc5c90 100644
+--- a/mini_vllm/layers/linear.py
++++ b/mini_vllm/layers/linear.py
+@@ -29,8 +29,14 @@ _LARGE_WEIGHT_ELEMS = 64_000_000
+ _BMM_PANELS_LARGE = 4
+ 
+ 
+-def _panel_plan(weight: torch.Tensor, bias: torch.Tensor | None):
+-    """Step-invariant decode-panel decision for one weight: (n_panels, panels, out_features)."""
++def _panel_plan(weight: torch.Tensor, bias: torch.Tensor | None, rows: int = 1):
++    """Decode-panel decision for one weight: (n_panels, panels, out_features).
++
++    ``rows`` only matters for very large weights, whose best panel count depends
++    on how many activation rows are in flight: the 622 MB head reads at
++    ~57 GB/s with 8 panels at M=1 but only ~32 GB/s at M=8, where 4 wider
++    panels are ~1.8x faster (19.2 vs 34.1 ms).  See the constants above.
++    """
+     if (
+         bias is not None
+         or weight.dim() != 2
+@@ -38,11 +44,10 @@ def _panel_plan(weight: torch.Tensor, bias: torch.Tensor | None):
+         or weight.size(0) % _BMM_PANELS != 0
+     ):
+         return None
+-    n_panels = (
+-        _BMM_PANELS_LARGE
+-        if weight.numel() >= _LARGE_WEIGHT_ELEMS and weight.size(0) % _BMM_PANELS_LARGE == 0
+-        else _BMM_PANELS
+-    )
++    if weight.numel() >= _LARGE_WEIGHT_ELEMS and weight.size(0) % _BMM_PANELS_LARGE == 0:
++        n_panels = _BMM_PANELS if rows <= 1 else _BMM_PANELS_LARGE
++    else:
++        n_panels = _BMM_PANELS
+     panels = weight.size(0) // n_panels
+     return n_panels, weight.view(n_panels, panels, weight.size(1)).transpose(1, 2), weight.size(0)
+ 
+@@ -86,12 +91,12 @@ def _linear(
+         # with copy_, which keeps it; a rebind such as the tied LM head changes
+         # it and re-plans).
+         if cache is None:
+-            plan = _panel_plan(weight, bias)
++            plan = _panel_plan(weight, bias, rows)
+         else:
+-            key = (weight.data_ptr(), bias is None)
++            key = (weight.data_ptr(), bias is None, rows)
+             entry = cache.get(key)
+             if entry is None:
+-                entry = cache[key] = (weight, _panel_plan(weight, bias))
++                entry = cache[key] = (weight, _panel_plan(weight, bias, rows))
+             plan = entry[1]
+         if plan is not None:
+             n_panels, weight_panels, out_features = plan

@@ -1,0 +1,20 @@
+{
+ "run_id": "231316",
+ "tl": "agent1",
+ "approved": {
+  "id": "231316-reader-version-factor-echo",
+  "landed": {
+   "commit": "85fb6268ffcf53290ba2bd09eaae7f902852384c",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_index_echoes_manifest_factor.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "231316-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a kernel fusion cannot share the cycle"
+  }
+ ]
+}

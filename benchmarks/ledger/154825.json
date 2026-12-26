@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-154825-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-25T15:49:00+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gate_artifact": "benchmarks/results/gates/154825/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "transcribed 布尔性只读臂：记录若写了这个标志必须是 JSON bool（446 处 0 破；该键此前从未被读过，非空字符串为真、null 为假，按它分支的读者会站错边），另测分诊摘要 n_clusters 只绑 1 条、其各类计数与 n_branches 口径不同（82 vs 356）、branches[].unlanded_commits 需逐分支 git rev-list 超出时间盒；只读工具轮，无 perf 主张；新增 11 用例",
+  "perf_index": null,
+  "proposal_id": "154825-p1",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "154825",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:154825-p1",
+  "tl_signoff": "REJECTED"
+}

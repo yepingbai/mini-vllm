@@ -1,0 +1,37 @@
+{
+ "run_id": "124002",
+ "cycle": "124002",
+ "branch": "bench-dev-improved-124002-agent1",
+ "base_sha": "210caeb",
+ "lane_count": 1,
+ "filed": [
+  "124002-perf-claim-backed"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "124002-perf-claim-backed",
+  "kind": "release-safety",
+  "single_variable": "whether every ledger row that states a measured perf_index has the gates/<run_id>/comparison.json that produced it -- six tests covering an unbacked index, a backed index, the 1.0 a no_gate row records, a missing index, a boolean index and a tree without a ledger directory, no measurement.",
+  "why": "A51 and A52 bind the row's index to the artifact only when the artifact is there. 90 rows state an index other than the 1.0 a no_gate row records, 69 have their comparison.json and 21 do not -- seven of them accepted (011820, 031005, 040006, 042006, 044012, 081008, 20261130-004831) -- so the archive reports numbers that decided a release with no record of how they were measured.",
+  "tl_approval": "approved as the cycle's single construction; a row reporting a measured index is a claim about a file and nothing traced it.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_perf_backing.py"
+   ],
+   "commit": "edfe0dbd9de0cc267a17170ca144bf66114fbe05",
+   "tests_added": 6,
+   "predicate": "a ledger row whose perf_index is a number other than 1.0 must have gates/<run_id>/comparison.json; a miss is advisory",
+   "archive": "90 rows state a measured index, 69 backed, 21 unbacked (7 accepted)"
+  }
+ },
+ "carried": {
+  "legal-legacy": "the unbacked rows are immutable and their directories are long gone, so every miss stays advisory.",
+  "truth-unread": "A61 binds the claim to the file's presence; whether the ratios inside agree with the index is A51's business.",
+  "accuracy-twin": "A60 does the same for the accuracy claim; neither arm re-runs the gate.",
+  "commit-reachability": "A56 reads the spelling only; whether the SHA is reachable from prerelease is still unwitnessed."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

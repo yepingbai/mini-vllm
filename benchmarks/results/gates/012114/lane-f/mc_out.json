@@ -1,0 +1,107 @@
+{
+ "inputs": {
+  "M_index": 1.0052151820267663,
+  "S_ROUND": {
+   "decode_b1": 0.012184903726475703,
+   "decode_b8": 0.04087035597336757,
+   "prefill_512": 0.015053667014118836
+  },
+  "S_RUN": {
+   "decode_b1": 0.0091853759686157,
+   "decode_b8": 0.05074225115837757,
+   "prefill_512": 0.004387947728532353
+  },
+  "total_index_sd_pct": 1.8826013212424195,
+  "cv_clear": 0.5333333333333333
+ },
+ "curve": [
+  {
+   "true_index": 1.0,
+   "p_pass_shipped": 0.0311,
+   "p_pass_index_and_floors_only": 0.0582
+  },
+  {
+   "true_index": 1.01,
+   "p_pass_shipped": 0.08,
+   "p_pass_index_and_floors_only": 0.1495
+  },
+  {
+   "true_index": 1.02,
+   "p_pass_shipped": 0.1618,
+   "p_pass_index_and_floors_only": 0.3018
+  },
+  {
+   "true_index": 1.03,
+   "p_pass_shipped": 0.2657,
+   "p_pass_index_and_floors_only": 0.4987
+  },
+  {
+   "true_index": 1.04,
+   "p_pass_shipped": 0.3709,
+   "p_pass_index_and_floors_only": 0.6929
+  },
+  {
+   "true_index": 1.045,
+   "p_pass_shipped": 0.411,
+   "p_pass_index_and_floors_only": 0.7694
+  },
+  {
+   "true_index": 1.05,
+   "p_pass_shipped": 0.44,
+   "p_pass_index_and_floors_only": 0.8256
+  },
+  {
+   "true_index": 1.056,
+   "p_pass_shipped": 0.4624,
+   "p_pass_index_and_floors_only": 0.8683
+  },
+  {
+   "true_index": 1.06,
+   "p_pass_shipped": 0.472,
+   "p_pass_index_and_floors_only": 0.8868
+  },
+  {
+   "true_index": 1.07,
+   "p_pass_shipped": 0.4889,
+   "p_pass_index_and_floors_only": 0.9184
+  },
+  {
+   "true_index": 1.08,
+   "p_pass_shipped": 0.5033,
+   "p_pass_index_and_floors_only": 0.9414
+  }
+ ],
+ "mde50_shipped": 1.0794,
+ "mde80_shipped": 1.2,
+ "mde50_instrument": 1.0301,
+ "mde80_instrument": 1.0474,
+ "stacking": {
+  "two_leg_index_lift": 1.0298,
+  "b1+b8": {
+   "p_pass_shipped": 0.3224,
+   "p_pass_index_only": 0.6049,
+   "true_index": 1.0351
+  },
+  "b1+prefill": {
+   "p_pass_shipped": 0.3004,
+   "p_pass_index_only": 0.5635,
+   "true_index": 1.0351
+  },
+  "b8+prefill": {
+   "p_pass_shipped": 0.3224,
+   "p_pass_index_only": 0.6048,
+   "true_index": 1.0351
+  },
+  "single_b1_leg_same_index": {
+   "b1_ratio": 1.092,
+   "p_pass_shipped": 0.3004,
+   "p_pass_index_only": 0.5635,
+   "true_index": 1.0351
+  },
+  "three_legs_1.045": {
+   "p_pass_shipped": 0.4435,
+   "p_pass_index_only": 0.8303,
+   "true_index": 1.0504
+  }
+ }
+}

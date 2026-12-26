@@ -1,0 +1,58 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "HTTP/SSE 服务端端到端契约十九条（只读探针：真实 Qwen3-0.6B、CPU/bf16、门禁几何 16/2048/32/256，42 个观测点，TestClient 走完整 ASGI 栈）：（1）create_app 工厂 0.0181 s、引擎热加载 2.311 s，PUBLIC_PATHS 只有 /health；（2）/、/health、/version、/v1/models 字段符合 OpenAI 预期，/v1/models/default 是可用别名；（3）GET /v1/models/<绝对路径> 在路由层 404（原始与 %2F 编码都一样），get_model 的 model_path 分支 HTTP 不可达；（4）无 key 访问 /v1 返回 401 + WWW-Authenticate: Bearer + code=invalid_api_key，/health 仍 200；（5）api_key 为空串或带首尾空白在构造期 ValueError；客户端凭据两侧空白被 strip 后接受；（6）/metrics 7 族、初值全 0、计数器单调，requests_total 数序列（n=2 记 2）；（7）/v1/tokenize 形状跟随请求：单字符串扁平列表、单元素批量 [[13048]]；detokenize 还原 Hello world；（8）非流式 completion 文本与流式 8 个 data 帧拼接逐字符相同，末帧 [DONE]；（9）默认流式无 usage 帧，include_usage 才多出 choices=[]+usage 的第 10 帧且在 [DONE] 前；（10）chat 模板把 3 token 的 Say hi. 变成 11 token prompt，usage.prompt_tokens 与模板 token 数相等；（11）chat 流式首帧只发 role=assistant/content 空串，角色出现一次，结束帧 delta={}+finish_reason；（12）chat_template_kwargs={enable_thinking:false} 把 prompt 11→15 token 且 content 不再以 思考 开头；（13）9 类错误请求全返回同一 error 信封与 invalid_request_error；（14）越界 id 上界是 tokenizer 的 151669，不是 embedding 的 151936，151700 也被 400 挡住；（15）未实现字段 logit_bias 被 extra=allow 接受并正常完成（200）；（16）n=2 时 HTTP usage prompt=5（计一次）、引擎 prompt_tokens_total 增量=10（计两次），两套口径不能混用；（17）客户端读到第 3 帧关闭后 active_requests 立刻为 0（序列已 abort，不会跑满 200 token）；（18）running/free/kv gauge 陈旧到下一次 step（0.2–3.7 s 四个采样点读数不变），新请求触发 step 后回到 running=0、free=256；（19）AsyncLLMEngine.stats() 缺 preemptions 键，/metrics 也没有对应族。本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "文档记录：真实 0.6B 上 HTTP/SSE 服务端契约——OpenAI 信封与 /v1/models 别名、单元素批量 tokenize 形状、completion 流式 9 帧与 include_usage 第 10 帧、chat 模板 11 token 与 enable_thinking 15 token、9 类 4xx 同信封且上界 151669、n=2 时 HTTP 计一次 prompt 而引擎计两次、客户端断连即 abort 但 gauge 陈旧到下一次 step",
+    "verdict": "approved",
+    "id": "http-api-end-to-end-integration"
+  },
+  {
+    "agent": "w2",
+    "claim": "GET /v1/models/<绝对路径> 可以取到模型卡",
+    "measured": false,
+    "variable": "路由层 404",
+    "verdict": "refuted",
+    "id": "model-path-get-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "单元素批量的 tokens 会退化成扁平列表",
+    "measured": false,
+    "variable": "仍是嵌套 [[13048]]",
+    "verdict": "refuted",
+    "id": "single-element-batch-flat-b2"
+  },
+  {
+    "agent": "k4",
+    "claim": "默认流式会带一帧 usage",
+    "measured": false,
+    "variable": "默认没有",
+    "verdict": "refuted",
+    "id": "stream-usage-default-k3"
+  },
+  {
+    "agent": "k5",
+    "claim": "越界判据应当用 embedding 表 151936",
+    "measured": false,
+    "variable": "上界 151669",
+    "verdict": "refuted",
+    "id": "prompt-bound-is-embedding-k4"
+  },
+  {
+    "agent": "k6",
+    "claim": "/metrics 的 prompt_tokens_total 可以直接当计费量",
+    "measured": false,
+    "variable": "n=2 时相差 n 倍",
+    "verdict": "refuted",
+    "id": "usage-equals-engine-counters-k5"
+  },
+  {
+    "agent": "k7",
+    "claim": "客户端断连后序列会继续 decode 到 max_tokens",
+    "measured": false,
+    "variable": "active_requests 立刻为 0",
+    "verdict": "refuted",
+    "id": "disconnect-keeps-decoding-k6"
+  }
+]

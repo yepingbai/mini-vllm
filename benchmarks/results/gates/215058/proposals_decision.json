@@ -1,0 +1,34 @@
+{
+  "run_id": "215058",
+  "tl": "agent1",
+  "tl_approval": "APPROVED:artifact-kind-names-its-role",
+  "approved_scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_artifact_kind.py"
+  ],
+  "approved": {
+    "id": "artifact-kind-names-its-role",
+    "landed": {
+      "commit": "76133d4f"
+    }
+  },
+  "rejected": [
+    {
+      "id": "run-id-names-its-directory",
+      "reason": "1062 state a run_id, 50 name a timestamp (004224, 010008 comparison files); cycle/run_id already bound on the record shapes that owe one"
+    },
+    {
+      "id": "signoff-names-its-run",
+      "reason": "378 signed artifacts, 51 name a slug not a run (000007, 001008); 942 older ledger rows do the same"
+    }
+  ],
+  "rejected_scope": [
+    {
+      "id": "perf-gate",
+      "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+    }
+  ],
+  "one_variable": "an artifact's kind must equal the role its file name means: 1375 artifacts state one, all agree",
+  "gate": null,
+  "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module (15 cases); no engine file, no gate file, no golden case. No perf claim, so no gate run."
+}

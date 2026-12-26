@@ -1,0 +1,1551 @@
+{
+  "runs": [
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [
+          "decode_b1.baseline.ttft_cv=0.098>0.08"
+        ],
+        "cv_candidate": [],
+        "floor": [
+          "decode_b1_regressed:0.977",
+          "decode_b8_regressed:0.952"
+        ],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 207.62293994054198,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0594105828245086,
+      "reasons": [
+        "decode_b1.baseline.ttft_cv=0.098>0.08",
+        "decode_b1_regressed:0.977",
+        "decode_b8_regressed:0.952"
+      ],
+      "run_id": "001005"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [],
+        "cv_candidate": [
+          "decode_b8.candidate.ttft_cv=0.126>0.08",
+          "decode_b1.candidate.primary_tok_s_cv=0.129>0.08"
+        ],
+        "floor": [
+          "decode_b8_regressed:0.971"
+        ],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 213.32889251597226,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0629370875813806,
+      "reasons": [
+        "decode_b8.candidate.ttft_cv=0.126>0.08",
+        "decode_b1.candidate.primary_tok_s_cv=0.129>0.08",
+        "decode_b8_regressed:0.971"
+      ],
+      "run_id": "002004"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [
+          "decode_b8_regressed:0.975"
+        ],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 213.2113083228469,
+      "floor_only": true,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.050712366139944,
+      "reasons": [
+        "decode_b8_regressed:0.975"
+      ],
+      "run_id": "003246"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [
+          "prefill_512.baseline.primary_tok_s_cv=0.090>0.08"
+        ],
+        "cv_candidate": [
+          "decode_b8.candidate.ttft_cv=0.118>0.08"
+        ],
+        "floor": [
+          "decode_b1_regressed:0.960"
+        ],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 209.28167812526226,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.067224848940142,
+      "reasons": [
+        "decode_b8.candidate.ttft_cv=0.118>0.08",
+        "prefill_512.baseline.primary_tok_s_cv=0.090>0.08",
+        "decode_b1_regressed:0.960"
+      ],
+      "run_id": "004224"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [
+          "prefill_512.baseline.primary_tok_s_cv=0.088>0.08"
+        ],
+        "cv_candidate": [
+          "decode_b8.candidate.ttft_cv=0.092>0.08"
+        ],
+        "floor": [
+          "decode_b1_regressed:0.948",
+          "decode_b8_regressed:0.973"
+        ],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 212.98279840685427,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.052857442754835,
+      "reasons": [
+        "decode_b8.candidate.ttft_cv=0.092>0.08",
+        "prefill_512.baseline.primary_tok_s_cv=0.088>0.08",
+        "decode_b1_regressed:0.948",
+        "decode_b8_regressed:0.973"
+      ],
+      "run_id": "010202"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [
+          "decode_b8.baseline.ttft_cv=0.082>0.08"
+        ],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 216.3414004445076,
+      "floor_only": false,
+      "passes_without_baseline_cv": true,
+      "perf_index": 1.1006016331462727,
+      "reasons": [
+        "decode_b8.baseline.ttft_cv=0.082>0.08"
+      ],
+      "run_id": "011837"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [
+          "prefill_512.baseline.primary_tok_s_cv=0.092>0.08",
+          "prefill_512.baseline.ttft_cv=0.084>0.08"
+        ],
+        "cv_candidate": [
+          "decode_b8.candidate.ttft_cv=0.091>0.08"
+        ],
+        "floor": [
+          "decode_b8_regressed:0.980"
+        ],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 214.85419793985784,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.069382867368737,
+      "reasons": [
+        "decode_b8.candidate.ttft_cv=0.091>0.08",
+        "prefill_512.baseline.primary_tok_s_cv=0.092>0.08",
+        "prefill_512.baseline.ttft_cv=0.084>0.08",
+        "decode_b8_regressed:0.980"
+      ],
+      "run_id": "013045"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [
+          "prefill_512.baseline.primary_tok_s_cv=0.089>0.08",
+          "prefill_512.baseline.ttft_cv=0.086>0.08"
+        ],
+        "cv_candidate": [
+          "decode_b1.candidate.primary_tok_s_cv=0.101>0.08",
+          "decode_b1.candidate.ttft_cv=0.081>0.08"
+        ],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 214.22605854086578,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0717130865363265,
+      "reasons": [
+        "decode_b1.candidate.primary_tok_s_cv=0.101>0.08",
+        "decode_b1.candidate.ttft_cv=0.081>0.08",
+        "prefill_512.baseline.primary_tok_s_cv=0.089>0.08",
+        "prefill_512.baseline.ttft_cv=0.086>0.08"
+      ],
+      "run_id": "014232"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [
+          "decode_b8.baseline.ttft_cv=0.095>0.08",
+          "decode_b1.baseline.primary_tok_s_cv=0.085>0.08",
+          "decode_b1.baseline.ttft_cv=0.088>0.08",
+          "prefill_512.baseline.primary_tok_s_cv=0.093>0.08",
+          "prefill_512.baseline.ttft_cv=0.086>0.08"
+        ],
+        "cv_candidate": [
+          "decode_b8.candidate.ttft_cv=0.093>0.08"
+        ],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 210.1013039741665,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0935306200357056,
+      "reasons": [
+        "decode_b8.baseline.ttft_cv=0.095>0.08",
+        "decode_b8.candidate.ttft_cv=0.093>0.08",
+        "decode_b1.baseline.primary_tok_s_cv=0.085>0.08",
+        "decode_b1.baseline.ttft_cv=0.088>0.08",
+        "prefill_512.baseline.primary_tok_s_cv=0.093>0.08",
+        "prefill_512.baseline.ttft_cv=0.086>0.08"
+      ],
+      "run_id": "015313"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [
+          "decode_b1.baseline.ttft_cv=0.081>0.08",
+          "prefill_512.baseline.primary_tok_s_cv=0.081>0.08"
+        ],
+        "cv_candidate": [
+          "decode_b8.candidate.ttft_cv=0.085>0.08"
+        ],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 213.1626793090254,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0812932309784713,
+      "reasons": [
+        "decode_b8.candidate.ttft_cv=0.085>0.08",
+        "decode_b1.baseline.ttft_cv=0.081>0.08",
+        "prefill_512.baseline.primary_tok_s_cv=0.081>0.08"
+      ],
+      "run_id": "021313"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.995<1.03"
+        ],
+        "cv_baseline": [
+          "decode_b8.baseline.ttft_cv=0.085>0.08",
+          "prefill_512.baseline.primary_tok_s_cv=0.087>0.08",
+          "prefill_512.baseline.ttft_cv=0.087>0.08"
+        ],
+        "cv_candidate": [
+          "decode_b8.candidate.ttft_cv=0.084>0.08",
+          "prefill_512.candidate.primary_tok_s_cv=0.086>0.08",
+          "prefill_512.candidate.ttft_cv=0.087>0.08"
+        ],
+        "floor": [
+          "decode_b1_regressed:0.971"
+        ],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:1.064,0.949,1.006,0.953"
+        ]
+      },
+      "decision": "inconclusive",
+      "duration_s": 211.43345254473388,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9949690380123227,
+      "reasons": [
+        "decode_b8.baseline.ttft_cv=0.085>0.08",
+        "decode_b8.candidate.ttft_cv=0.084>0.08",
+        "prefill_512.baseline.primary_tok_s_cv=0.087>0.08",
+        "prefill_512.baseline.ttft_cv=0.087>0.08",
+        "prefill_512.candidate.primary_tok_s_cv=0.086>0.08",
+        "prefill_512.candidate.ttft_cv=0.087>0.08",
+        "decode_b1_regressed:0.971",
+        "perf_index=0.995<1.03",
+        "rounds_not_consistent:1.064,0.949,1.006,0.953"
+      ],
+      "run_id": "022341"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.989<1.03"
+        ],
+        "cv_baseline": [
+          "decode_b8.baseline.ttft_cv=0.132>0.08"
+        ],
+        "cv_candidate": [
+          "prefill_512.candidate.primary_tok_s_cv=0.105>0.08",
+          "prefill_512.candidate.ttft_cv=0.095>0.08"
+        ],
+        "floor": [
+          "decode_b1_regressed:0.976"
+        ],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "inconclusive",
+      "duration_s": 213.29260548390448,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.989106275452103,
+      "reasons": [
+        "decode_b8.baseline.ttft_cv=0.132>0.08",
+        "prefill_512.candidate.primary_tok_s_cv=0.105>0.08",
+        "prefill_512.candidate.ttft_cv=0.095>0.08",
+        "decode_b1_regressed:0.976",
+        "perf_index=0.989<1.03"
+      ],
+      "run_id": "023149"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [
+          "decode_b8.baseline.ttft_cv=0.082>0.08"
+        ],
+        "cv_candidate": [
+          "decode_b8.candidate.ttft_cv=0.094>0.08"
+        ],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 213.6694788876921,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0794708632554868,
+      "reasons": [
+        "decode_b8.baseline.ttft_cv=0.082>0.08",
+        "decode_b8.candidate.ttft_cv=0.094>0.08"
+      ],
+      "run_id": "030001"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [
+          "decode_b1.baseline.primary_tok_s_cv=0.080>0.08",
+          "prefill_512.baseline.primary_tok_s_cv=0.091>0.08",
+          "prefill_512.baseline.ttft_cv=0.084>0.08"
+        ],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 215.13560133241117,
+      "floor_only": false,
+      "passes_without_baseline_cv": true,
+      "perf_index": 1.0993840196544895,
+      "reasons": [
+        "decode_b1.baseline.primary_tok_s_cv=0.080>0.08",
+        "prefill_512.baseline.primary_tok_s_cv=0.091>0.08",
+        "prefill_512.baseline.ttft_cv=0.084>0.08"
+      ],
+      "run_id": "031012"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "accepted",
+      "duration_s": 212.91560833528638,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0995477010754384,
+      "reasons": [],
+      "run_id": "033005"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.986<1.03"
+        ],
+        "cv_baseline": [
+          "decode_b1.baseline.ttft_cv=0.091>0.08"
+        ],
+        "cv_candidate": [],
+        "floor": [
+          "decode_b1_regressed:0.953"
+        ],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:1.010,0.970,0.952,0.979"
+        ]
+      },
+      "decision": "rejected",
+      "duration_s": 214.47580224461854,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9862457525887077,
+      "reasons": [
+        "decode_b1.baseline.ttft_cv=0.091>0.08",
+        "decode_b1_regressed:0.953",
+        "perf_index=0.986<1.03",
+        "rounds_not_consistent:1.010,0.970,0.952,0.979"
+      ],
+      "run_id": "035008"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.997<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [
+          "decode_b8_regressed:0.962"
+        ],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 212.69007207080722,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9965074430283454,
+      "reasons": [
+        "decode_b8_regressed:0.962",
+        "perf_index=0.997<1.03"
+      ],
+      "run_id": "041002"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.995<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:1.006,1.004,0.967,0.989"
+        ]
+      },
+      "decision": "rejected",
+      "duration_s": 227.69599785655737,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9947289307976362,
+      "reasons": [
+        "perf_index=0.995<1.03",
+        "rounds_not_consistent:1.006,1.004,0.967,0.989"
+      ],
+      "run_id": "045005"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.994<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [
+          "decode_b1_regressed:0.971"
+        ],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 231.5600297898054,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9936034184588282,
+      "reasons": [
+        "decode_b1_regressed:0.971",
+        "perf_index=0.994<1.03"
+      ],
+      "run_id": "050157"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.999<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:0.996,1.001,1.003,0.992"
+        ]
+      },
+      "decision": "rejected",
+      "duration_s": 229.81623021699488,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9986794836529613,
+      "reasons": [
+        "perf_index=0.999<1.03",
+        "rounds_not_consistent:0.996,1.001,1.003,0.992"
+      ],
+      "run_id": "051250"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.003<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 229.52984269335866,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0032172898475764,
+      "reasons": [
+        "perf_index=1.003<1.03"
+      ],
+      "run_id": "052121"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.011<1.03"
+        ],
+        "cv_baseline": [
+          "decode_b8.baseline.ttft_cv=0.084>0.08",
+          "decode_b1.baseline.ttft_cv=0.085>0.08"
+        ],
+        "cv_candidate": [
+          "decode_b8.candidate.ttft_cv=0.100>0.08"
+        ],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 208.1966558918357,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0105251270036624,
+      "reasons": [
+        "decode_b8.baseline.ttft_cv=0.084>0.08",
+        "decode_b8.candidate.ttft_cv=0.100>0.08",
+        "decode_b1.baseline.ttft_cv=0.085>0.08",
+        "perf_index=1.011<1.03"
+      ],
+      "run_id": "053002"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.024<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 230.69750879704952,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0236994404798927,
+      "reasons": [
+        "perf_index=1.024<1.03"
+      ],
+      "run_id": "053641"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.999<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:0.994,0.992,0.993,1.000"
+        ]
+      },
+      "decision": "rejected",
+      "duration_s": 230.57138301245868,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9993126724475884,
+      "reasons": [
+        "perf_index=0.999<1.03",
+        "rounds_not_consistent:0.994,0.992,0.993,1.000"
+      ],
+      "run_id": "055510"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.017<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 229.42126644589007,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.016652347528514,
+      "reasons": [
+        "perf_index=1.017<1.03"
+      ],
+      "run_id": "060435"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.002<1.03"
+        ],
+        "cv_baseline": [
+          "decode_b1.baseline.ttft_cv=0.090>0.08"
+        ],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 193.07273452356458,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0015505976362118,
+      "reasons": [
+        "decode_b1.baseline.ttft_cv=0.090>0.08",
+        "perf_index=1.002<1.03"
+      ],
+      "run_id": "061001"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.994<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:0.996,0.984,0.999,0.989"
+        ]
+      },
+      "decision": "rejected",
+      "duration_s": 229.36970672383904,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9937912225516558,
+      "reasons": [
+        "perf_index=0.994<1.03",
+        "rounds_not_consistent:0.996,0.984,0.999,0.989"
+      ],
+      "run_id": "062041"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.012<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 231.11058424785733,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0115245564685014,
+      "reasons": [
+        "perf_index=1.012<1.03"
+      ],
+      "run_id": "063119"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.015<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 229.4320643749088,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0149857837160443,
+      "reasons": [
+        "perf_index=1.015<1.03"
+      ],
+      "run_id": "064432"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.996<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:0.998,1.002,0.986,0.991"
+        ]
+      },
+      "decision": "rejected",
+      "duration_s": 228.23598504066467,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9955435994382039,
+      "reasons": [
+        "perf_index=0.996<1.03",
+        "rounds_not_consistent:0.998,1.002,0.986,0.991"
+      ],
+      "run_id": "065907"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.995<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 229.64681776612997,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9945981523510091,
+      "reasons": [
+        "perf_index=0.995<1.03"
+      ],
+      "run_id": "072201"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.992<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:0.986,0.990,0.999,0.989"
+        ]
+      },
+      "decision": "rejected",
+      "duration_s": 235.06173715554178,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9923065184863648,
+      "reasons": [
+        "perf_index=0.992<1.03",
+        "rounds_not_consistent:0.986,0.990,0.999,0.989"
+      ],
+      "run_id": "073351"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.996<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 230.40389137528837,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9961462044311886,
+      "reasons": [
+        "perf_index=0.996<1.03"
+      ],
+      "run_id": "075357"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.008<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 230.25189855508506,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0079545745420084,
+      "reasons": [
+        "perf_index=1.008<1.03"
+      ],
+      "run_id": "080448"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "accepted",
+      "duration_s": 232.0755876749754,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.047965204985951,
+      "reasons": [],
+      "run_id": "082254"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.001<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:1.015,1.003,0.996,0.992"
+        ]
+      },
+      "decision": "rejected",
+      "duration_s": 231.31861448846757,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.000682358623734,
+      "reasons": [
+        "perf_index=1.001<1.03",
+        "rounds_not_consistent:1.015,1.003,0.996,0.992"
+      ],
+      "run_id": "085813"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "accepted",
+      "duration_s": 216.12987964600325,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.1659242746272722,
+      "reasons": [],
+      "run_id": "091641"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.002<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [
+          "prefill_512.candidate.primary_tok_s_cv=0.082>0.08",
+          "prefill_512.candidate.ttft_cv=0.095>0.08"
+        ],
+        "floor": [],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:0.999,1.009,0.963,0.967"
+        ]
+      },
+      "decision": "rejected",
+      "duration_s": 177.70243738032877,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0016785379884938,
+      "reasons": [
+        "prefill_512.candidate.primary_tok_s_cv=0.082>0.08",
+        "prefill_512.candidate.ttft_cv=0.095>0.08",
+        "perf_index=1.002<1.03",
+        "rounds_not_consistent:0.999,1.009,0.963,0.967"
+      ],
+      "run_id": "113627"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.007<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 229.5923433471471,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0072415836022457,
+      "reasons": [
+        "perf_index=1.007<1.03"
+      ],
+      "run_id": "114408"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.993<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:0.987,0.995,0.981,0.990"
+        ]
+      },
+      "decision": "rejected",
+      "duration_s": 228.32802233472466,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9929759880882917,
+      "reasons": [
+        "perf_index=0.993<1.03",
+        "rounds_not_consistent:0.987,0.995,0.981,0.990"
+      ],
+      "run_id": "120420"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.004<1.03"
+        ],
+        "cv_baseline": [
+          "decode_b1.baseline.ttft_cv=0.085>0.08"
+        ],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 177.47438927181065,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0037112836897006,
+      "reasons": [
+        "decode_b1.baseline.ttft_cv=0.085>0.08",
+        "perf_index=1.004<1.03"
+      ],
+      "run_id": "122003"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.991<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [
+          "decode_b1_regressed:0.979"
+        ],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:1.004,1.008,0.981,0.994"
+        ]
+      },
+      "decision": "rejected",
+      "duration_s": 229.80429691635072,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9913032364430616,
+      "reasons": [
+        "decode_b1_regressed:0.979",
+        "perf_index=0.991<1.03",
+        "rounds_not_consistent:1.004,1.008,0.981,0.994"
+      ],
+      "run_id": "123215"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.014<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 226.27528209984303,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0138238779977857,
+      "reasons": [
+        "perf_index=1.014<1.03"
+      ],
+      "run_id": "124848"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.987<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [
+          "decode_b1_regressed:0.975"
+        ],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:1.010,0.990,0.968,0.971"
+        ]
+      },
+      "decision": "rejected",
+      "duration_s": 230.99940377660096,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9868057013152691,
+      "reasons": [
+        "decode_b1_regressed:0.975",
+        "perf_index=0.987<1.03",
+        "rounds_not_consistent:1.010,0.990,0.968,0.971"
+      ],
+      "run_id": "130141"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.993<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [
+          "decode_b1_regressed:0.979"
+        ],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:1.000,0.982,0.976,0.997"
+        ]
+      },
+      "decision": "rejected",
+      "duration_s": 232.2773007452488,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.992630839088761,
+      "reasons": [
+        "decode_b1_regressed:0.979",
+        "perf_index=0.993<1.03",
+        "rounds_not_consistent:1.000,0.982,0.976,0.997"
+      ],
+      "run_id": "132037"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.028<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 234.0956733301282,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0277828306106862,
+      "reasons": [
+        "perf_index=1.028<1.03"
+      ],
+      "run_id": "170725"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "accepted",
+      "duration_s": 235.3281565643847,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.043554161820279,
+      "reasons": [],
+      "run_id": "172002"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.027<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [
+          "candidate_worktree_dirty"
+        ],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 242.0743957553059,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.027357705087405,
+      "reasons": [
+        "candidate_worktree_dirty",
+        "perf_index=1.027<1.03"
+      ],
+      "run_id": "200739"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.010<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 231.23138349317014,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0099012193282082,
+      "reasons": [
+        "perf_index=1.010<1.03"
+      ],
+      "run_id": "204426"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [
+          "prefill_512.baseline.primary_tok_s_cv=0.084>0.08",
+          "prefill_512.baseline.ttft_cv=0.081>0.08"
+        ],
+        "cv_candidate": [
+          "prefill_512.candidate.primary_tok_s_cv=0.082>0.08"
+        ],
+        "floor": [],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:1.008,0.972,1.069,0.992"
+        ]
+      },
+      "decision": "rejected",
+      "duration_s": 221.72322016395628,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0311317773611344,
+      "reasons": [
+        "prefill_512.baseline.primary_tok_s_cv=0.084>0.08",
+        "prefill_512.baseline.ttft_cv=0.081>0.08",
+        "prefill_512.candidate.primary_tok_s_cv=0.082>0.08",
+        "rounds_not_consistent:1.008,0.972,1.069,0.992"
+      ],
+      "run_id": "210135"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=0.974<1.03"
+        ],
+        "cv_baseline": [
+          "decode_b1.baseline.ttft_cv=0.083>0.08"
+        ],
+        "cv_candidate": [
+          "decode_b1.candidate.primary_tok_s_cv=0.081>0.08",
+          "prefill_512.candidate.primary_tok_s_cv=0.087>0.08"
+        ],
+        "floor": [
+          "decode_b1_regressed:0.926"
+        ],
+        "other": [],
+        "rounds": [
+          "rounds_not_consistent:0.992,1.025,0.946,0.968"
+        ]
+      },
+      "decision": "rejected",
+      "duration_s": 217.66575613617897,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 0.9738011237857664,
+      "reasons": [
+        "decode_b1.baseline.ttft_cv=0.083>0.08",
+        "decode_b1.candidate.primary_tok_s_cv=0.081>0.08",
+        "prefill_512.candidate.primary_tok_s_cv=0.087>0.08",
+        "decode_b1_regressed:0.926",
+        "perf_index=0.974<1.03",
+        "rounds_not_consistent:0.992,1.025,0.946,0.968"
+      ],
+      "run_id": "212458"
+    },
+    {
+      "classes": {
+        "bar": [],
+        "cv_baseline": [
+          "decode_b8.baseline.ttft_cv=0.083>0.08"
+        ],
+        "cv_candidate": [],
+        "floor": [
+          "decode_b8_regressed:0.976"
+        ],
+        "other": [],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 212.7821143604815,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0609380240182062,
+      "reasons": [
+        "decode_b8.baseline.ttft_cv=0.083>0.08",
+        "decode_b8_regressed:0.976"
+      ],
+      "run_id": "215701"
+    },
+    {
+      "classes": {
+        "bar": [
+          "perf_index=1.018<1.03"
+        ],
+        "cv_baseline": [],
+        "cv_candidate": [],
+        "floor": [],
+        "other": [
+          "candidate_worktree_dirty"
+        ],
+        "rounds": []
+      },
+      "decision": "rejected",
+      "duration_s": 224.10861416719854,
+      "floor_only": false,
+      "passes_without_baseline_cv": false,
+      "perf_index": 1.0176993577395392,
+      "reasons": [
+        "candidate_worktree_dirty",
+        "perf_index=1.018<1.03"
+      ],
+      "run_id": "231304"
+    }
+  ],
+  "summary": {
+    "buckets": {
+      "accepted": {
+        "gate_minutes": 14.9,
+        "run_ids": [
+          "033005",
+          "082254",
+          "091641",
+          "172002"
+        ],
+        "runs": 4
+      },
+      "accepted_with_baseline_cv": {
+        "gate_minutes": 0.0,
+        "run_ids": [],
+        "runs": 0
+      },
+      "all_gate_rows": {
+        "gate_minutes": 195.1,
+        "run_ids": [
+          "001005",
+          "002004",
+          "003246",
+          "004224",
+          "010202",
+          "011837",
+          "013045",
+          "014232",
+          "015313",
+          "021313",
+          "022341",
+          "023149",
+          "030001",
+          "031012",
+          "033005",
+          "035008",
+          "041002",
+          "045005",
+          "050157",
+          "051250",
+          "052121",
+          "053002",
+          "053641",
+          "055510",
+          "060435",
+          "061001",
+          "062041",
+          "063119",
+          "064432",
+          "065907",
+          "072201",
+          "073351",
+          "075357",
+          "080448",
+          "082254",
+          "085813",
+          "091641",
+          "113627",
+          "114408",
+          "120420",
+          "122003",
+          "123215",
+          "124848",
+          "130141",
+          "132037",
+          "170725",
+          "172002",
+          "200739",
+          "204426",
+          "210135",
+          "212458",
+          "215701",
+          "231304"
+        ],
+        "runs": 53
+      },
+      "inconclusive": {
+        "gate_minutes": 7.1,
+        "run_ids": [
+          "022341",
+          "023149"
+        ],
+        "runs": 2
+      },
+      "rejected": {
+        "gate_minutes": 173.0,
+        "run_ids": [
+          "001005",
+          "002004",
+          "003246",
+          "004224",
+          "010202",
+          "011837",
+          "013045",
+          "014232",
+          "015313",
+          "021313",
+          "030001",
+          "031012",
+          "035008",
+          "041002",
+          "045005",
+          "050157",
+          "051250",
+          "052121",
+          "053002",
+          "053641",
+          "055510",
+          "060435",
+          "061001",
+          "062041",
+          "063119",
+          "064432",
+          "065907",
+          "072201",
+          "073351",
+          "075357",
+          "080448",
+          "085813",
+          "113627",
+          "114408",
+          "120420",
+          "122003",
+          "123215",
+          "124848",
+          "130141",
+          "132037",
+          "170725",
+          "200739",
+          "204426",
+          "210135",
+          "212458",
+          "215701",
+          "231304"
+        ],
+        "runs": 47
+      },
+      "rejected_because_bar": {
+        "gate_minutes": 123.2,
+        "run_ids": [
+          "035008",
+          "041002",
+          "045005",
+          "050157",
+          "051250",
+          "052121",
+          "053002",
+          "053641",
+          "055510",
+          "060435",
+          "061001",
+          "062041",
+          "063119",
+          "064432",
+          "065907",
+          "072201",
+          "073351",
+          "075357",
+          "080448",
+          "085813",
+          "113627",
+          "114408",
+          "120420",
+          "122003",
+          "123215",
+          "124848",
+          "130141",
+          "132037",
+          "170725",
+          "200739",
+          "204426",
+          "212458",
+          "231304"
+        ],
+        "runs": 33
+      },
+      "rejected_by_cv_any": {
+        "gate_minutes": 66.1,
+        "run_ids": [
+          "001005",
+          "002004",
+          "004224",
+          "010202",
+          "011837",
+          "013045",
+          "014232",
+          "015313",
+          "021313",
+          "030001",
+          "031012",
+          "035008",
+          "053002",
+          "061001",
+          "113627",
+          "122003",
+          "210135",
+          "212458",
+          "215701"
+        ],
+        "runs": 19
+      },
+      "rejected_only_by_baseline_cv": {
+        "gate_minutes": 7.2,
+        "run_ids": [
+          "011837",
+          "031012"
+        ],
+        "runs": 2
+      },
+      "rejected_only_by_floor": {
+        "gate_minutes": 3.6,
+        "run_ids": [
+          "003246"
+        ],
+        "runs": 1
+      },
+      "rejected_with_baseline_cv": {
+        "gate_minutes": 59.5,
+        "run_ids": [
+          "001005",
+          "004224",
+          "010202",
+          "011837",
+          "013045",
+          "014232",
+          "015313",
+          "021313",
+          "030001",
+          "031012",
+          "035008",
+          "053002",
+          "061001",
+          "122003",
+          "210135",
+          "212458",
+          "215701"
+        ],
+        "runs": 17
+      }
+    },
+    "estimated_cycle_minutes_at_10min_budget": 530,
+    "gate_hours_total": 3.3,
+    "gate_minutes_total": 195.1,
+    "gate_rows": 53,
+    "median_gate_s": 226.27528209984303,
+    "share_of_gate_time_rejected_only_by_baseline_cv": 0.037
+  }
+}

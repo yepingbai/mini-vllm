@@ -1,0 +1,48 @@
+{
+ "cycle": "011001",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-011001-agent1",
+ "base_sha": "c28f0b7",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the registry's own tallies must be a count of its own rows",
+ "one_variable": "whether each of the tallies benchmarks/results/gate_registry.json prints about itself -- by_decision, by_status and six summary headlines -- is re-derived by counting the entries in the same file, or trusted because the entries are right -- five tests covering a clean recount, a drifted per-decision cell, a status total that disagrees with its column, a summary headline its tables do not support and a missing registry, no measurement.",
+ "reason": "A45 pins each registry entry to the ledger row it names, so the rows are now checked; the tables printed above them were read by nothing. by_decision counts those entries by (decision, status), by_status collapses the same counts by status, and summary restates six of them as the headline numbers a reader quotes without opening the rows -- and publish step 2 regenerates all of it with the code that wrote the entries, so a table that disagreed with its own body would be published and pass. The arm recounts every tally from the body. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "011001-registry-tallies"
+  ],
+  "approved": "011001-registry-tallies",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/011001/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_registry_tallies.py",
+  "benchmarks/results/gates/011001/proposals_decision.json",
+  "benchmarks/results/gates/011001/pytest.json",
+  "benchmarks/results/gates/011001/no_gate.json",
+  ".orchestrator/proposals/011001/",
+  "benchmarks/ledger/011001.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/011001/pytest.json",
+  "baseline": 1637,
+  "passed": 1642,
+  "failed": 0,
+  "delta": 5,
+  "raw": "1642 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-011001-agent1 with the registry-tallies arm in place (1642 = 1637 baseline + 5 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/011001/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: whether the gate registry's printed tallies are a count of its own rows. A45 had bound each entry to its ledger row, so a dropped or edited row is caught; the numbers printed above the rows were still the writer's own arithmetic, re-run by the same publish step that writes the entries. The arm recounts (decision, status) pairs from the entries and requires by_decision, by_status and six summary headlines to agree. Read back against the archive after publish, at 445 rows: registry-tallies 1 registry, 36 tally values compared with the entries beneath them, 36 matched, 0 unreadable; registry-projection 1 registry, 1337 values compared with the rows they project, 1337 matched, 0 unreadable; registry-digest 1/1; version-dashboard unchanged at 9969/9969; artifact-row-claim 27/27, 23 matched. check_evidence RESULT: PASS, 0 errors, 21 warnings (unchanged). Honest boundary: the status column itself (measured_clean / measured_unstable / not_assessed) is still the registry writer's own classifier, so a registry whose statuses were corrupted together with its tallies would satisfy both arms; and summary.measured_entries_that_move, summary.moves and summary.true_to_false are second-order numbers over the G4 columns that this arm does not re-derive. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

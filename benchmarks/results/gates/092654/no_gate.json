@@ -1,0 +1,123 @@
+{
+ "cycle": "092654",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-092654-agent1",
+ "base_sha": "604b78d",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == 604b78d046eb7af296155704f15c388a294b1e21, admitted by cycle_guard's base_ref_refusal().",
+ "approved_proposal": "092654-decode-sampling-top-k-int32-brick",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether top_k above the per-row int32 sampler column is refused at SamplingParams construction (mini_vllm/core/sampling_params.py, bound 2**31-1) instead of failing inside ModelRunner.run after the scheduler has charged KV to the sequence. No other variable.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff 604b78d --stat: mini_vllm/core/sampling_params.py +16, tests/test_sampling_params_top_k_range.py +132 (new). The added lines are two range checks in __post_init__, executed once per request at construction, before the engine sees the sequence; the sampler, scheduler, model_runner, kernels and timed loop have empty diffs.",
+  "the gate (run_gate.py --rounds 4 --accuracy) was not invoked as a timing gate: no timing was burned, so perf_index is recorded 1.0 and b8_tok_s is the carried accepted level 79.23574815981877",
+  "the sampler is provably unchanged: 44,800 fixed-seed draws (64x700 rows, real vocab 151936, mixed greedy/temperature/top_k/top_p/penalty/bans, top_k=2**31-1 included) are byte-identical on both trees, sha256 ba1647ff...7c28d, first_diff None",
+  "the accuracy bar is untouched and re-measured: 12/12 exact, token_agreement 1.0000, invalid 0"
+ ],
+ "reason": "A schema-legal top_k takes the engine down permanently. SamplingParams accepts 2147483648, the request is admitted, Scheduler.schedule charges its KV blocks, and then _to_device([...], torch.int32) at model_runner.py:527 raises 'value cannot be converted to type int32 without overflow' -- inside ModelRunner.run, after the charge. The poisoned sequence stays in Scheduler.running, so every later step re-raises on it even for unrelated healthy requests. Measured on real Qwen3-0.6B: pristine running/free after the bad request is 1/63, then 2/62, 3/61, 4/60 across three successive HEALTHY requests, all failing; restart is the only recovery. Patched: ValueError naming 2147483647 at construction, running 0, free 64/64, and three healthy requests return [12095, 13, 576] with free still 64. Undetected (the value is a legal integer and no test sent one), unrecoverable (the row cannot be scheduled away or aborted by the failing caller), self-propagating (each admitted request leaks a block and re-poisons the step). It was the designated NEXT safety item, and this cycle's api-server lane re-audited 43 adversarial bodies on the new base and found no remaining schema-legal fatal body, so decode-sampling is now the most severe fatal defect on the board. The bound refuses nothing the sampler could honour: any top_k at or above the vocabulary keeps the whole row.",
+ "defect_provenance": [
+  "mini_vllm/core/sampling_params.py (604b78d) validates top_k only as '-1/0 or a positive integer', so 2**31 and above are legal SamplingParams",
+  "mini_vllm/worker/model_runner.py:527 materialises top_k into a per-row int32 tensor via _to_device, which raises RuntimeError on overflow instead of clamping",
+  "the raise happens inside ModelRunner.run, i.e. after mini_vllm/core/scheduler.py has already allocated the step's KV blocks to this sequence, and LLMEngine.step has no rollback for a failing step, so the row stays running with blocks charged",
+  "the same failing row is re-scheduled on every following step, so the error repeats for all subsequent requests: a process-wide brick from one schema-legal input, the same class as 081107 and the api-server brick closed in 7407a31"
+ ],
+ "correctness_evidence": {
+  "bite": "Deterministic at the construction boundary and provable in engine state. Pristine real-model: top_k=2**31 accepted, generate raises int32 overflow, running/free 1/63 then 2/62, 3/61, 4/60 for healthy follow-ups. Patched: ValueError 'top_k must be <= 2147483647 (the per-row sampler tensor is int32), got 2147483648', running 0, free 64/64, healthy requests succeed. Over HTTP at 604b78d: pristine top_k=2**31 -> 500 then a healthy follow-up also 500; patched -> 400 naming the bound then 200.",
+  "no_false_positive": "The bound is above every value the sampler can use: top_k >= vocab_size already means keep the whole row, and 2**31-1 is still accepted. 44,800 fixed-seed draws identical; full suite 860 passed; accuracy 12/12 exact.",
+  "tests_added": "tests/test_sampling_params_top_k_range.py (132 lines, 6 tests): accepts 2**31-1, refuses 2**31 and above with the bound in the message, refuses via the HTTP params builder, proves the engine is not bricked (running/free unchanged), and pins the greedy path. Unpatched 3 failed / 3 passed; patched 6 passed."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "860 passed, 1 warning in 24.82s",
+  "passed": 860,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 854,
+  "delta": 6,
+  "flake_note": "The pre-existing flake tests/test_async_engine.py::test_duplicate_live_request_id_is_refused_and_survivor_completes fails on pristine under load and passed in this run; no delta attributable to the patch."
+ },
+ "proposals": [
+  {
+   "id": "092654-api-server-zero-token-prompt",
+   "lane": "api-server",
+   "verdict": "rejected",
+   "gist": "Reject a zero-token prompt with the same 400 invalid_request_error on the streaming and non-streaming paths, before the 200 text/event-stream header is committed (today {\"prompt\": \"\", \"stream\": true} is answered 200 + engine_error + [DONE], and a mixed batch even emits a success frame next to the error frame) — This is a correctness/contract defect, not a denial of service: the engine survives (en"
+  },
+  {
+   "id": "092654-attn-kv-atomic-derived-publish",
+   "lane": "attn-kv",
+   "verdict": "rejected",
+   "gist": "Publish every derived artifact under benchmarks/results/ atomically (temp + fsync + os.replace) so a killed or ENOSPC'd write can never leave a truncated tracked file, and make --check report a truncated artifact as stale instead of dying on it — This is a data-integrity defect in the artifacts the release branch is judged by, and it defeats the detector that exists to catch it. (1) It destroys th"
+  },
+  {
+   "id": "092654-decode-sampling-top-k-int32-brick",
+   "lane": "decode-sampling",
+   "verdict": "approved",
+   "gist": "Reject top_k >= 2**31 at SamplingParams construction: the int32 sampler tensor otherwise raises after the scheduler has charged KV and permanently bricks the engine — A single schema-legal HTTP request permanently kills the whole engine, not one request: measured state after the poisoned step was running=1 free=63/64, and each following healthy request was admitted (running=2 free=62, running=3 fr"
+  },
+  {
+   "id": "092654-memory-capacity-kv-budget-admission",
+   "lane": "memory-capacity",
+   "verdict": "rejected",
+   "gist": "Refuse an explicit --num-kvcache-blocks larger than the engine's own KV budget at Config time, before any weight load or torch.empty (pristine accepts 1e9, loads every weight, then dies with a 58,720,256,000,000,000-byte allocator error) — Medium, below cycle 090436's remote DoS: local/operator-only, no persistent state, no cross-request blast radius, and the process exits rather than serving wron"
+  },
+  {
+   "id": "092654-prefill-sched-lease-reclaim-legacy",
+   "lane": "prefill-sched",
+   "verdict": "rejected",
+   "gist": "Reclaim the cycle lock on the owner-recorded lease, keeping the old mtime rule only for lease-less legacy records — Two concurrent cycles on one box corrupt every subsequently published benchmark number (the 062055 ledger measured the same probe at 569.4 GFLOPS under loadavg 11.5 vs 853.7 at loadavg 1.6, 1.50x), and the guard's sole stated purpose is to prevent that. The damage is quiet and self-p"
+  },
+  {
+   "id": "092654-runtime-threads-env-json-live-config",
+   "lane": "runtime-threads",
+   "verdict": "rejected",
+   "gist": "bench_cpu env.json publishes the argv, not the Config the engine builds: --max-model-len 999999 is published while the engine runs 40960, --max-num-batched-tokens 16 is published while the engine runs 32, and --num-kvcache-blocks -1/0 is published as a real block count (tokens_capacity -32/0) while the engine derives 2304 blocks / 73728 tokens at construction. Resolve the Config before capture_env"
+  },
+  {
+   "id": "092654-verification-chain-note-derived",
+   "lane": "verification",
+   "verdict": "rejected",
+   "gist": "Dashboard / PERF_TREND / version README chain sentence: derive the accepted-version count from the cycles being rendered and the 端点实测 ratio/95% CI from gates/204001/no_gate.json instead of the frozen CHAIN_NOTE literal (a 9th accepted cycle currently renders '8 版', and deleting or editing the named gate artifact changes nothing); also replace the dormant make_report.py '8.2×' literal with the spee"
+  },
+  {
+   "id": "092654-gemm-linear-no-submission",
+   "lane": "gemm-linear",
+   "verdict": "rejected",
+   "gist": "Lane produced patches and measurements (acc 12/12 on both trees, /tmp/gl-092654/) but did not submit a JSON proposal inside the cycle window; its finding is unchanged from 090436 (silent broadcast load, exit 0, 2048 identical q rows) and its ready patch /tmp/gl-090436/gemm-linear.patch is carried verbatim, so it loses nothing by waiting one more cycle."
+  }
+ ],
+ "deferred_findings": [
+  "gemm-linear: no proposal submitted this cycle; ready patch /tmp/gl-090436/gemm-linear.patch (shape/broadcast refusal only, cast arm closed), re-measured 12/12 both trees.",
+  "api-server: streaming zero-token prompt 400 patch ready /tmp/as-092654/api-server.patch (4 failed/8 passed -> 12 passed); residual /v1/detokenize out-of-range tokens returns 500 while health stays 200.",
+  "attn-kv: 13 publish-site atomic writes; ready patch /tmp/ak-092654/attn-kv.patch; named residual: truncated results/raw/*.jsonl is silently swallowed by load_raw_dir.",
+  "verification: CHAIN_NOTE derived + make_report.py:933 literal; ready patch /tmp/vf-092654/verification.patch; residual: endpoint evidence b5cb80b is 94 commits behind HEAD and renders as 实测 with no sha/date.",
+  "runtime-threads: env.json published from the live Config; ready patch /tmp/rt-092654/runtime-threads.patch; residual: keep-first env.json on rerun, and S3/S7 hardcode max_model_len so a lowered --max-model-len still claims L_in=2048.",
+  "memory-capacity: single budget; ready patch /tmp/mc-092654/memory-capacity.patch; residual: the 50 percent CPU policy can refuse a physically fitting explicit block count.",
+  "prefill-sched: lease-based reclaim with legacy back-compat; ready patch /tmp/pfs-092654/prefill-sched.patch.",
+  "residual: pre-existing flake test_async_engine.py::test_duplicate_live_request_id_is_refused_and_survivor_completes fails on pristine under load; patch deltas are the signal."
+ ],
+ "main_touched": false,
+ "notes": "no_gate cycle: sampling-parameter validation only, no timing burned. The gemm-linear lane did not submit a JSON proposal inside the window; its ready 090436 patch is carried verbatim. Gate artifacts here: no_gate.json, pytest.json, accuracy.json.",
+ "changed_files": [
+  "mini_vllm/core/sampling_params.py",
+  "tests/test_sampling_params_top_k_range.py",
+  "benchmarks/results/gates/092654/no_gate.json",
+  "benchmarks/results/gates/092654/pytest.json",
+  "benchmarks/results/gates/092654/accuracy.json",
+  "benchmarks/ledger/092654.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles-data.js"
+ ]
+}

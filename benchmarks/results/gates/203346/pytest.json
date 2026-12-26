@@ -1,0 +1,25 @@
+{
+ "run_id": "203346",
+ "scope_file": "/tmp/scope203346.txt",
+ "files": 231,
+ "command": "python -m pytest $(cat /tmp/scope203346.txt) -q",
+ "baseline": {
+  "passed": 3583
+ },
+ "predicted": {
+  "passed": 3604
+ },
+ "passed": 3604,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: previous slice (230 files, 3583) plus the new module (+21).",
+ "published": {
+  "final_head": "fe15d4b78590f07dd50babfdd43dd173a8a22e7d",
+  "final_tree": "ea3a254cf2ad4d0fe7439ee1dc29d48f57024689",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-203346-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

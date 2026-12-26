@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "165817",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-165817-agent1",
+  "base_sha": "40479b27d1d11b10d5ac46337cfc919fe9c37ef1",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:linear-panel-plan-cache-tp-ledger",
+  "tl_signoff": "SIGNED:165817",
+  "tl_approved": true,
+  "tl_proposal_id": "linear-panel-plan-cache-tp-ledger",
+  "approved_proposal": "linear-panel-plan-cache-tp-ledger",
+  "one_variable": "文档记录：linear.py 的面板 plan 决策与缓存契约（键不含 shape/dtype、无淘汰且持有权重强引用）、面板/padded/direct 三条路径在小 N 上的数值边界、tp 构造期快照与四个 weight_loader 的 shard 偏移",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/165817/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/165817/no_gate.json",
+    "benchmarks/results/gates/165817/proposals.json",
+    "benchmarks/results/gates/165817/proposals_decision.json",
+    "benchmarks/results/gates/165817/timed_path_proof.json",
+    "benchmarks/results/gates/165817/pytest.json",
+    "benchmarks/ledger/165817.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/165817/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1058.58s (0:17:38)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.279",
+  "runbook_heading": "layers/linear.py 的解码面板：_panel_plan 的四个前置条件、plan 缓存的三处隐患、tp 状态的构造期快照",
+  "probe_dir": "/data/home/lucasbai/dsh_output/165817/linear",
+  "note": "release-safety record: no perf lane is open; runbook §7.279 added（layers/linear.py 解码面板 + tp 状态）。（1）_panel_plan：weight (16,4) 连续无 bias → 8 面板/out_features 16/视图 (8,4,2)/stride [8,1,4]；(8,4) → (8,4,1) stride [4,1,4]；(24,4) → (8,4,3) stride [12,1,4]；行数 % 8 != 0、带 bias、1D、3D、非连续 (4,16).t() 全部 None；(4,16).t().contiguous() 回到连续后同第一行；(64000,1000) numel 恰 64,000,000 → 4 面板 (4,1000,16000) stride [16000000,1,1000]；(63992,1000) → 8 面板 (8,1000,7999)；(65534,1000) → None；常量为 _BMM_PANELS=8/_BMM_PANELS_LARGE=4/_LARGE_WEIGHT_ELEMS=64_000_000。（2）plan 缓存：cache=None 连续 3 次 plan_calls=3；cache={} 三次只算 1 次 cache_len=1；键是 (weight.data_ptr(), bias is None)；重绑 weight → cache_len=2 无淘汰；同 data_ptr 换 shape → RuntimeError: Expected size for first two dimensions of batch2 tensor to be: [8, 8] but got: [8, 4].；同一 weight 先带 bias 再不带 → cache_len=2、plans=[None,真plan]、keys=[False,True]；重绑后旧 storage 仍被 entry[0] 持有（old_ptr 在 held_ptrs 里）。（3）dispatch/数值（weight (16,4)，rows 1..10）：rows=1 面板且逐位相等（0.0）；rows 2..7 面板、非逐位、max_abs_diff 2.38e-07；rows=8 面板、4.77e-07；rows 9/10 direct 且 0.0；rows=0 → F.linear (0,16)；3D (2,3,4) → F.linear 且相等；weight (10,4) rows=1 → padded，比单行 F.linear 差 1.19e-07、与两行结果的第 0 行逐位相等；rows=3 direct 相等；带 bias rows=3 direct 相等；非连续 weight direct 相等；非连续 x（base[::2]）rows=3 仍走 bmm、差 2.38e-07；面板输出与手写 8 段 bmm 逐位相等；bf16 weight rows=2 走面板差 0.0；in_features=1 可跑 (1,16)；out[:rows] 在 rows<=8 是 no-op。（4）tp 状态：默认 (0,1)；init_parallel_state(1,2) → (1,2)、'1'/'2' 被 int 强转、恢复后读回 (0,1)；tp=2 建层再 reset 到 1 → layer.tp_size 仍 2、weight 仍 (8,4) 而 get_tp_size() 已 1；divide(16,4)=4；divide(10,3) → AssertionError: 10 not divisible by 3。（5）loader（tp=1）：ColumnParallelLinear(4,16) 载入 (16,4) 整表（首行 [0,1,2,3]、末行 [60,61,62,63]）；RowParallelLinear(16,4) → weight (4,16) + bias [0,1,2,3]，bias 为 1D 时直接 copy_（各 rank 全量复本）；MergedColumn([4,8]) → output_size 12、shard 0 在 0-3 行、shard 1 在 4-11 行；shard_id=2 → IndexError；QKV(4,2,4,2) → weight (16,4)，q 0-7/k 8-11/v 12-15；省略 kv heads → num_kv_heads 4、weight (24,4)；'qk' → AssertionError:（空信息）；LinearBase bias=False → register_parameter('bias', None)、weight_loader 挂在参数对象上、base forward 抛 NotImplementedError、_linear_cache 在基类建好。探针落 /data/home/lucasbai/dsh_output/165817/linear/{linear_probe.py,linear_probe.json}（47 个观测点、4 条报错路径）；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1058.58s (0:17:38), EXIT=0。"
+}

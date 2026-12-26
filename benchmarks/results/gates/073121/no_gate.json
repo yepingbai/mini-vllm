@@ -1,0 +1,59 @@
+{
+ "approval": {
+  "approval": "APPROVED:073121-p1",
+  "approved_by": "tl",
+  "at": "2026-12-24T07:33:24+08:00",
+  "one_variable": true
+ },
+ "base_sha": "5d9481d63dc0d8e4c8c8eef82e394890b9bfafec",
+ "branch": "bench-dev-improved-073121-agent1",
+ "changed_files": [
+  "benchmarks/ledger/073121.json",
+  "benchmarks/results/gates/073121/no_gate.json",
+  "benchmarks/results/gates/073121/proposals.json",
+  "benchmarks/results/gates/073121/proposals_decision.json",
+  "benchmarks/results/gates/073121/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_standard_citations.py"
+ ],
+ "cycle": "073121",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": true,
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "073121-p1",
+  "filed": [
+   "073121-p1",
+   "073121-p2",
+   "073121-p3"
+  ],
+  "record": "benchmarks/results/gates/073121/proposals_decision.json"
+ },
+ "reason": "timed path 已测穷，本轮按 no_gate 工具轮只加一条只读读取臂，不做 perf 主张",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "run_id": "073121",
+ "schema_version": 1,
+ "test_suite": {
+  "failed": 0,
+  "files": 384,
+  "passed": 6160,
+  "suite_size": 6160
+ },
+ "timed_path_untouched": true
+}

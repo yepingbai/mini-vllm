@@ -1,0 +1,59 @@
+{
+ "schema_version": 1,
+ "cycle": "152935",
+ "timed_path_untouched": true,
+ "timed_tuple": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "timed_tuple_source": "docs/CYCLE_RUNBOOK.md 记的 tuple（benchmarks/bench_gate.py + 两个 engine 文件 + layers/ + models/）",
+ "changed_paths": [
+  "tests/test_make_report.py",
+  "tests/test_sampling_params_finite.py"
+ ],
+ "changed_paths_vs_timed_tuple": [],
+ "authored_plus_regenerated": [
+  "benchmarks/ledger/152935.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/152935/no_gate.json",
+  "benchmarks/results/gates/152935/proposals.json",
+  "benchmarks/results/gates/152935/proposals_decision.json",
+  "benchmarks/results/gates/152935/pytest.json",
+  "benchmarks/results/gates/152935/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "tests/test_make_report.py",
+  "tests/test_sampling_params_finite.py"
+ ],
+ "authored_plus_regenerated_vs_timed_tuple": [],
+ "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+ "bench_gate_sha_frozen": true,
+ "guard_check": {
+  "method": "对 authored ∪ regenerated 的每个路径做前缀匹配：路径 == tuple 项 或 以 `mini_vllm/layers/`、`mini_vllm/models/` 这类目录项开头即算命中",
+  "hits": [],
+  "numstat_files": [
+   "tests/test_make_report.py",
+   "tests/test_sampling_params_finite.py"
+  ],
+  "note": "本轮只改 tests/ 两个文件各一行，publish 会重写 10 个 benchmarks/results 派生件；`benchmarks/bench_gate.py` 只被读取用于校验 sha，未写。"
+ },
+ "numstat": [
+  "1\t1\ttests/test_make_report.py",
+  "1\t1\ttests/test_sampling_params_finite.py"
+ ],
+ "files_changed": 2,
+ "insertions": 2,
+ "deletions": 2,
+ "b1": "43c1624757cb70b045c1b6154dd2a2888ca6f627",
+ "b1_clock": "15:40:24"
+}

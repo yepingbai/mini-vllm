@@ -1,0 +1,14 @@
+{
+  "kind": "pytest",
+  "cycle": "105040",
+  "branch": "bench-dev-improved-105040-agent1",
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "passed": 996,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "duration_s": 38.8,
+  "result": "996 passed, 1 warning in 38.80s",
+  "baseline": 996,
+  "note": "No test file was added or edited this cycle: the only tracked change is docs/CLOSED_DOORS.md's 作废登记 errata plus the ledger record, neither of which any test imports. The count is identical to the prerelease baseline at d5ccac2."
+}

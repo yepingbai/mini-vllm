@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "041002-r2",
+  "id": "rounds-not-the-index",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "c7b5e8f6",
+ "branch": "bench-dev-improved-041002-r2-agent1",
+ "cycle": "041002-r2",
+ "decision": "rejected",
+ "filed": [
+  "rounds-not-the-index",
+  "rounds-not-the-index-w2",
+  "rounds-not-the-index-w3",
+  "rounds-not-the-index-w4",
+  "rounds-not-the-index-w5",
+  "rounds-not-the-index-w6",
+  "rounds-not-the-index-w7",
+  "rounds-not-the-index-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/041002-r2/proposals.json",
+ "run_id": "041002-r2"
+}

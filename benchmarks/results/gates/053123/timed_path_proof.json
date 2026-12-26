@@ -1,0 +1,12 @@
+{
+ "note": "本轮改的是 `mini_vllm/engine/sequence.py` 的 pickle 线上格式，它**在**引擎路径上但不产生任何数值变化：字段 1–8 的位置与取值不变，`__setstate__` 尾部一字未动，没有 float/tensor/dtype/sampler 行被编辑；新增的两个字段只在 `world_size > 1` 的 shm 传输里出现，而门禁是单进程（`ModelRunner.call()` 在 `world_size == 1` 时直接调用本方法，不写 shm），所以三个计时 case 的代码与张量逐字节不变。没有计时结论（正确性修复，perf 中性），未跑门禁；B8 复用 v011 的冻结值 78.7643590802359 tok/s（源行 benchmarks/ledger/033005.json 的 candidate decode_b8）。",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": false,
+ "timed_path_intersection": [
+  "mini_vllm/engine/sequence.py"
+ ],
+ "world_size_at_gate": 1,
+ "shm_used_at_gate": false,
+ "numeric_delta": "0"
+}

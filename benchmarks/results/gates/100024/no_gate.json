@@ -1,0 +1,121 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "100024",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-100024-agent1",
+ "base_sha": "591853036fed63621d6707472f2da38b9336b9b0",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "release-safety record: no perf lane is open（16 条性能车道全部关闭）。本轮唯一变量是「`Scheduler.preempt()` 在把被抢占的 sequence 放回 `waiting` 之前，是否先把它从 `running`/`waiting` 摘除」。修前 `preempt()`（`mini_vllm/engine/scheduler.py:166`）只做五件事：`num_preemptions += 1`、status=WAITING、is_prefill=True、`block_manager.deallocate(seq)`、`waiting.appendleft(seq)`——它从不把 sequence 从 `running` 里摘掉，于是抢占之后同一个 `Sequence` 同时被两个队列拥有。下一次 prefill 从 `waiting` 收它并**再 append 一份**进 `running`（实测 `running.count(seq)==2`），下一次 decode 把两份都派给模型：一步解码为同一个请求写两个 token、两行 KV，而 `postprocess` 只按一个 zip 项清 `num_scheduled_tokens`，`num_cached_tokens` 从此永久落后 `num_tokens`（实测 8 vs 9）。紧邻的 `_requeue_unaccounted`（`:158-164`）与 `abort` 都是先 `remove` 再 `appendleft`，`preempt()` 是唯一漏掉这一步的入队路径。修法：在 `num_preemptions += 1` 之前加两行成员判断（`:175-178`），`if seq in self.running: self.running.remove(seq)` 与 `if seq in self.waiting: self.waiting.remove(seq)`，并在其上加 8 行注释说明为什么（含与两个同族路径的对齐）。两个引擎调用点（`:113 self.preempt(self.running.pop())`、`:115` 的 seq 来自 `:110 self.running.popleft()`）传进来的 sequence 已被弹出，这两条判断在那里恒为假，代价是抢占路径上两次 O(max_num_seqs) 的 deque 扫描。改动只有 `mini_vllm/engine/scheduler.py`（+12）与 `tests/test_scheduler_preempt_detach.py`（+86），都不在门禁计时的文件集里；`preempt()` 在门禁几何下**不可达**，这是本轮实测的（`preempt_reachability.py`：门禁三个 case 跑完，`preempt()` 调用 0 次；负控 16 blocks 时调用 1 次并把请求跑完、两队列清空）。没有构建任何可测吞吐变量，本轮也没有测量任何时间。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:100024-lane1-preempt-detach",
+ "tl_signoff": "SIGNED:100024",
+ "tl_approved": true,
+ "tl_proposal_id": "100024-lane1-preempt-detach",
+ "approved_proposal": {
+  "id": "100024-lane1-preempt-detach",
+  "lane": "lane1",
+  "title": "preempt() 先摘除再入队：被抢占的 sequence 不能同时留在 running 与 waiting",
+  "verdict": null
+ },
+ "one_variable": "`Scheduler.preempt()` 在把被抢占的 sequence 放回 `waiting` 之前，是否先把它从 `running`/`waiting` 摘除。修前：一次抢占之后同一个 `Sequence` 同时被两个队列拥有，下一次 prefill 从 `waiting` 收它并**再 append 一份**进 `running`（`running.count(seq)==2`），下一次 decode 把两份都派给模型：一步解码为同一个请求写两个 token、两行 KV，而 `postprocess` 只按一个 zip 项清账，`num_cached_tokens` 从此永久落后 `num_tokens`。修后：`num_preemptions += 1` 之前加两行成员判断（`mini_vllm/engine/scheduler.py:175-178`），与 `_requeue_unaccounted`（`:158-164`）与 `abort` 的写法对齐；两个引擎调用点传进来的 sequence 已经被弹出，两条判断在那里恒为假。改动只落 `mini_vllm/engine/scheduler.py`（+12）与一个新测试文件（+86）；没有构建任何性能变量。",
+ "change_scope": [
+  "mini_vllm/engine/scheduler.py",
+  "tests/test_scheduler_preempt_detach.py",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/100024.json",
+  "benchmarks/results/gates/100024/no_gate.json",
+  "benchmarks/results/gates/100024/proposals.json",
+  "benchmarks/results/gates/100024/proposals_decision.json",
+  "benchmarks/results/gates/100024/pytest.json",
+  "benchmarks/results/gates/100024/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/engine/scheduler.py",
+  "tests/test_scheduler_preempt_detach.py"
+ ],
+ "proposals": {
+  "filed": 8,
+  "filed_lanes": [
+   "lane1",
+   "lane2",
+   "lane3",
+   "lane4",
+   "lane5",
+   "lane6",
+   "lane7",
+   "lane8"
+  ],
+  "not_filed": [],
+  "lane_count": 8,
+  "approved": "100024-lane1-preempt-detach",
+  "record": "benchmarks/results/gates/100024/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：没有构建性能变量。改的是一个不改变任何正常步的调度器公共方法（门禁几何下抢占 0 次），被测推理路径（`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/`）一个字符都没变。"
+ },
+ "model": null,
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/100024/timed_path_proof.json",
+ "authored_files": [
+  "benchmarks/ledger/100024.json",
+  "benchmarks/results/gates/100024/no_gate.json",
+  "benchmarks/results/gates/100024/proposals.json",
+  "benchmarks/results/gates/100024/proposals_decision.json",
+  "benchmarks/results/gates/100024/pytest.json",
+  "benchmarks/results/gates/100024/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/engine/scheduler.py",
+  "tests/test_scheduler_preempt_detach.py"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/100024/pytest.json"
+ ],
+ "changed_files_rule": "changed_files = authored_files ∪ regenerated_artifacts_by_publish；publish 只重盖投影，不新增账本行",
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "49a6abe7a8129d0b648f4c70894f9cbc85c8910c",
+  "passed": 4739,
+  "failed": 0,
+  "duration_s": 1142.96,
+  "artifact": "benchmarks/results/gates/100024/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "runbook_section": "§7.343",
+ "runbook_heading": "先摘除再入队",
+ "probe_dir": "/data/home/lucasbai/dsh_output/100024",
+ "notes": [
+  "8 个车道全部落盘，批准恰好 1 条（lane1）；提案文件的 mtime 都在 10:10:53–10:10:53，B1 在 10:10:17、裁决文件 2026-12-12T10:11:06+0800——即**提案落盘比 B1 晚 36 秒、裁决又晚 13 秒**。时间戳只记录落盘时刻（8 条结论来自更早的 worker 报告，是我压缩成文件时 B1 已提交），这是本轮的流程瑕疵（正确顺序是先落盘提案再提交），本行与 `proposals_decision.json`（`proposals_written_after_b1: true`）按事实记录，不把它写成「签核在前」。",
+  "全量套件 4739 passed, 1 xfailed, 1 warning in 1142.96s (0:19:02)（干净 B1 树，FULL_SUITE_EXIT=0）。本轮全量只跑一遍：红先发生在**单测**层（`red_lane1.log`：`1 failed in 0.18s`，失败体是 `assert list(scheduler.running).count(seq) == 0`），修完 `green_lane1.log` 37 passed，再跑全量。",
+  "新测试 1 条（无模型、0.18 秒）：相邻回归 40 passed in 2.73s（`tests/test_scheduler*.py` + `tests/test_block_manager.py` + `tests/test_engine_e2e.py` + `tests/test_async_engine.py`，`ADJ_EXIT=0`，命令写在 adjacent.log 的日志头里）。",
+  "门禁可达性本轮是**实测**而不是推理：`preempt_reachability.py` 直接导入 `benchmarks/bench_gate.py`（几何与三个 case 都来自那个文件），把 `Scheduler.preempt` 包一层计数器：门禁几何（256 blocks × 32 tokens）下 `preempt_calls=0`，三个 case 全部完成；负控（16 blocks、`max_model_len=256`、只跑 `decode_b8`）下 `preempt_calls=1`（seq 15），仍产出 128 个 token、跑完 `still_running`/`still_waiting` 皆空。负控证明计数器不空转，也证明修后的调度器在真实抢占下把请求跑完。",
+  "同一文件有先例：cycle 174001 改的也是 `mini_vllm/engine/scheduler.py`（`_requeue_unaccounted`），那一轮的 `no_gate.json` 同样是 `timed_path_untouched true` + `perf_index 1.0`，理由同样是「正常一步里不做任何事」。本轮沿用这条判据，并把它升级成上面的实测。",
+  "worker 自报、本轮只抽查未重跑的数字：lane2 的 360 次 append 0 短表与故障注入分叉 token；lane3 的 3 条 DID NOT RAISE（`[8,8]` 权重进 `ColumnParallelLinear(8,4)` 静默截断）；lane4 的 1e6 blocks 下 `0`/`-1` 都得 1024、而注释承诺 64；lane5 的 23040 次 T=5 抽样命中 25 个空洞 id；lane6 的「今天 69 份归档裁决/60 行账本两算法 0 处不一致」；lane7 的变异后测试仍绿；lane8 的半块看板静默且 `check_evidence.py:1532` 明确列它。它们只用于「是否值得开工」的判断，未重跑、未写入本行结论。",
+  "本轮没有测量任何时间：两行成员判断的代价（两次 O(max_num_seqs) deque 扫描）、抢占路径的墙钟成本一条都没测，台账与本节不出现「快/慢」断言。perf_index 1.0 是占位、不是实测。",
+  "`gates/100024/` 在全量套件跑完之后才落树——`tests/test_check_evidence*.py` 的「真实归档」用例会扫 `benchmarks/results/gates/`，半成品目录会被扫到并让整套变红。"
+ ],
+ "created_at": "2026-12-12T10:30:16+0800"
+}

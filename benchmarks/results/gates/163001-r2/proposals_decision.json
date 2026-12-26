@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "163001-r2-filed-approval",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "50194d55",
+ "branch": "bench-dev-improved-163001-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_filed_approval.py",
+  "README.md",
+  "benchmarks/results/gates/163001-r2/no_gate.json",
+  "benchmarks/results/gates/163001-r2/proposals_decision.json",
+  "benchmarks/results/gates/163001-r2/pytest.json",
+  ".orchestrator/proposals/163001-r2/",
+  "benchmarks/ledger/163001-r2.json"
+ ],
+ "cycle": "163001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "a gate record names the proposal it approved and the ones it filed, and nothing compared the two: 241 records read, 232 approved proposals compared, 230 among the filed list, 2 not filed (151003 names 151003-profile-attribution, 152040 names r150001) -- both advisory because the rows are immutable.",
+ "one_variable": "one variable: the proposal a gate record approves must be one the same record filed. Every gates/<id>/proposals_decision.json records the work it considered and the single proposal it approved. A56 resolves the commit the approval claims to have landed and A172/A176 bind the record's cycle, but nothing re-read the pair itself, so a record could approve a proposal it never lists among the ones filed -- another lane's, another cycle's, or a name that appears nowhere -- and the approval would still read as a decision about this run's work. A220 reads the filed list from either shape the archive keeps (the proposals dict and the top-level filed list of the lane records) and requires a named approval to appear among the filed ones, leaving a record that approves nothing alone because a cycle may file proposals and land none. Measured on 241 records / 232 claims: 230 approvals are among the filed proposals and 2 are not (gates/151003 names 151003-profile-attribution while filing eight other lanes; gates/152040 names r150001, a retest of an earlier run), both advisory because the rows are immutable. No threshold, no golden byte and no measurement path changed. Chosen over summary-csv-row-identity, docs-flag-existence, gate-registry-reason, snapshot-cv-tile, branch-run-id, proposal-id-prefix, manifest-files-existence and fig-svg-label, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "163001-r2-filed-approval",
+  "filed": [
+   "163001-r2-filed-approval"
+  ],
+  "record": "benchmarks/results/gates/163001-r2/proposals_decision.json"
+ },
+ "reason": "one variable: the proposal a gate record approves must be one the same record filed. Every gates/<id>/proposals_decision.json records the work it considered and the single proposal it approved. A56 resolves the commit the approval claims to have landed and A172/A176 bind the record's cycle, but nothing re-read the pair itself, so a record could approve a proposal it never lists among the ones filed -- another lane's, another cycle's, or a name that appears nowhere -- and the approval would still read as a decision about this run's work. A220 reads the filed list from either shape the archive keeps (the proposals dict and the top-level filed list of the lane records) and requires a named approval to appear among the filed ones, leaving a record that approves nothing alone because a cycle may file proposals and land none. Measured on 241 records / 232 claims: 230 approvals are among the filed proposals and 2 are not (gates/151003 names 151003-profile-attribution while filing eight other lanes; gates/152040 names r150001, a retest of an earlier run), both advisory because the rows are immutable. No threshold, no golden byte and no measurement path changed. Chosen over summary-csv-row-identity, docs-flag-existence, gate-registry-reason, snapshot-cv-tile, branch-run-id, proposal-id-prefix, manifest-files-existence and fig-svg-label, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/163001-r2/pytest.json",
+  "baseline": 3190,
+  "delta": 13,
+  "failed": 0,
+  "note": "13 new tests for A220 (an approval must be among the proposals the record filed); the rest of the archive is unchanged.",
+  "passed": 3203,
+  "raw": "3203 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_gate_filed_approval.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

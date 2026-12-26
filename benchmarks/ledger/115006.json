@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "run_id": "115006",
+  "created_at": "2026-11-30T12:07:31+0800",
+  "branch": "bench-dev-improved-115006-agent1",
+  "proposal_id": "linear-layout-test",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:linear-layout-test",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "no perf construction: 8 lanes returned 5 abstain and 3 non-perf proposals; TL approved exactly one (tests/test_linear_layout.py, the only executable-path-free deliverable). No perf variable was approved, so no gate was run",
+  "notes": "New measurements this cycle (all read-only lanes, no repo path changed before the approved deliverable): (1) b8 attention+KV has an ABSOLUTE ceiling of index 1.0397 - the whole 12.2 ms of a 110.9 ms step removed for free gives r_b8 1.1236; so the densest remaining b8 route cannot pass the bar by construction. (2) The densest b8 KV proposal (per-sequence dense mirror, bitwise-identical, V/A=0.352) was projected at 1.045-1.066 from a 41.3 ms 'b8 step' - 41.3 ms is the b1 LINEAR budget, not the step; redone it is 1.017-1.025. (3) The one genuinely bit-exact b1 win found in twelve cycles: LM head 16 panels at rows==1, head 16.47->13.05 ms, b1 step 79.74->76.17 ms (ratio 1.047), index 1.019 - but head rows==1 already runs at 64.6 GB/s vs the 63.1 GB/s read wall (0.6223 GB -> 9.63 ms floor), so b1 caps at 1.089 vs the 1.0927 a single-case pass needs; the body half is worth 0.11 ms (8 panels = 8 threads already saturated). (4) b8 linear's 33-35 GB/s is M=8 sgemm inefficiency, not layout: identical code reaches 0.82-0.89 of the stream at rows=1 and 0.50-0.57 at rows=8; panel count, oneDNN and transposed orientation are all within +/-3%. (5) Corrections to prior notes: with --no-prefix-cache the b1 _cache_view hits 812/812, so the 33-37 MB/step gather fallback attributed to the gate in 110009 is a prefix-caching-on cost, not a gate cost; and the 62fa7c0 wording 'fp32 layout drift has no wall' is wrong as an authorization - RELEASE_STANDARD.md:108 governs fp32 too, the gate merely cannot observe sub-argmax drift. (6) Two gate-harness defects verified and left unfixed: perf_index=NaN/+Inf yields failure_reasons=[] and passed=True (run_gate.py:105-107 vs :343/:356/:362, while bench_gate.py:126,131 drops non-finite values), and the pooled-sample estimator has sd 2.60pp vs 1.90pp for the per-round paired ratio, so P(pass|true +3%) is only ~0.59 and ~25% of null gates are killed by the CV guard instead. Approved deliverable: tests/test_linear_layout.py, 14 tests / 1.73 s, full suite 242 -> 256 passed in 5.30 s, bit-exactness pinned at the five real shapes for rows 1 and 8, bounded at rows 5/6/7 by 1e-3 (margin/2 is 2.19e-3), prefill fall-through pinned, forced 4-panel branch via monkeypatch; mutation-tested to fail 10/14 if the panel order breaks. Next-cycle candidates, ranked: (a) the gate estimator as a standalone proposal with a fresh A/A envelope, (b) the finite-value guard as a standalone tightening, (c) the b8 dense KV mirror only if a second broad lever arrives to carry it, (d) the head row1-panels change only as part of a >=3-case bundle.",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [
+    "no approved perf variable: 5/8 abstain, 3 propose non-perf (layout test approved; estimator + docs deferred) - every admissible single-variable ceiling measured this cycle is 1.019-1.040 and a single-case pass needs 1.0927",
+    "b8 attention+KV has an absolute ceiling of index 1.0397 even if the entire 12.2 ms were removed for free (110.9 -> 98.7 ms), so the densest remaining b8 route cannot reach 1.03 by construction",
+    "the one bit-exact b1 win found (LM head 16 panels at rows==1) is already at the 63.1 GB/s read wall and worth 3.4 ms = b1 +4.7% = index 1.019"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": true,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,27 @@
+{
+ "passed": 21,
+ "summary": "21 passed in 0.67s",
+ "suite": [
+  "tests/test_kv_mirror_plan_atomic.py",
+  "tests/test_kv_mirror.py",
+  "tests/test_kv_mirror_budget.py",
+  "tests/test_kv_mirror_alloc.py",
+  "tests/test_kv_mirror_mixed_length.py"
+ ],
+ "red_first": {
+  "base": "f50c8864^",
+  "run": "2 failed, 3 passed in 0.56s on a detached worktree of the pre-patch commit (`git worktree add --detach <dir> f50c8864^`, the committed test file copied in): the failed step overwrites row 0 with the evictor's KV (row0[0,0,0,0,0]=3.0 where the owner X's paged value is 7.0) and the owner's next step then reads 3.0 while its own plan says (0, 16, 17); the three 041554 cases already pass on the parent, which is the point -- the bookkeeping half was already fixed there.",
+  "after": "5 passed (the new file), 21 passed in 0.67s (the five kv-mirror suites)",
+  "note": "The two red cases are the single variable itself: a plan that returns without committing must not have written a row. They use the real kv_cache/kv_mirror tensors (BS=8, NB=8, LAYERS=2, ROWS=2, STRIDE=32) instead of the object() stub, because the whole point is that _assert_pristine reads only bookkeeping: the 041554 rollback is correct and the data is already wrong, so a state-only assertion cannot see it. No existing test pinned the write-in-loop behaviour -- every other tensor assertion in the five suites is on the success path and passes under both trees -- and lane p7 additionally verified torch.equal over the whole mirror tensor plus identical plan/row_of/filled/last_use/step, so the success path is byte-identical."
+ },
+ "log": "/data/home/lucasbai/dsh_output/cycle-045120/pytest.log",
+ "scope_note": "model_runner.py is on the timed path, but this edit changes only where the rebuild happens relative to the bail-outs; on a successful step the same rebuilds run against the same rows with the same values, so the timed path executes identical work. The five suites are every existing test that drives plan_kv_mirror or the mirror row accounting.",
+ "published": {
+  "final_head": "f50c886462bb57348dd68a11c2bcf0cf53c3e422",
+  "final_tree": "a4096954297ca8b6724ae63dfd20552d26353a22",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-045120-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

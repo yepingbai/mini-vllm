@@ -1,0 +1,45 @@
+{
+ "id": "013036-r1",
+ "lane": "Scheduling / batching",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The scheduler is not a lever at gate geometry: the measurable host-side step tail is 0.504 ms/step (prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357, of which argmax alone 0.217, tolist 0.006, schedule 0.024), so deleting 100% of it yields perf_index 1.00452, and the only two schedulable sub-items that could be legally removed (0.287 ms of schedule/host work) give 1.00256. hash_blocks and the preemption/fairness guard execute zero times under the gate's --no-prefix-cache, single-request geometry, so they have no timed mass at all.",
+ "single_variable": "Whether the per-step scheduling/prepare tail can be shortened by one change. No single variable in this lane was found that clears the bar; the lane's proposal is a negative result with arithmetic.",
+ "files": [
+  "benchmarks/bench_gate.py:161",
+  "benchmarks/bench_gate.py:182-201",
+  "mini_vllm/engine/scheduler.py",
+  "mini_vllm/engine/model_runner.py:577-682",
+  "scripts/run_gate.py:470-476"
+ ],
+ "expected_effect": "0 tok/s. The lane's output is a ceiling: the entire scheduling/host tail is 0.504 ms/step, i.e. 1.00452 index if it were free, versus the 1.092727 product the bar needs. A passable single-case shape needs 2.733 ms off b1 or 4.376 ms off b8.",
+ "risk": "None: no file is touched. Residual risk is a false negative -- the tail census is a static reading plus previously archived measurements, not a fresh in-situ profile this round.",
+ "test_plan": "n/a: no patch. Any future attempt must first show a single sub-item above 1.08 ms/step in situ, which the census says does not exist.",
+ "ceiling_estimate": "Delete-100% tail: r_b1 63.4455/(63.4455-0.504)=1.00801, r_b8 101.57/(101.57-0.504)=1.00499, r_pre 1.00058 => cbrt(1.01367)=1.00452. Legal (non-mandatory) removal, 0.287 ms: 1.00256. Both are 5.4x-15.2x short of the 1.092727 product.",
+ "measurements": {
+  "host_step_tail_ms": 0.504,
+  "tail_breakdown_ms": {
+   "prepare_decode": 0.082,
+   "prepare_sample": 0.035,
+   "sampler": 0.357,
+   "argmax_alone": 0.217,
+   "tolist": 0.006,
+   "schedule": 0.024
+  },
+  "delete_all_index": 1.00452,
+  "legal_subset_index": 1.00256,
+  "mirror_append_ms": 2.643,
+  "mirror_append_index": 1.00882,
+  "bar": "perf_index 1.03 needs product 1.092727 (single case -8.5% time)",
+  "gate_geometry": "--no-prefix-cache, 256 KV blocks, 8-deep decode; hash_blocks/fairness guard provably 0 executions"
+ },
+ "evidence": [
+  "benchmarks/bench_gate.py:161 (timed engine.step())",
+  "benchmarks/bench_gate.py:182-201 (decode window = 15 step durations, decode-only)",
+  "scripts/run_gate.py:470-476 (--no-prefix-cache on the gate)",
+  "benchmarks/ledger/045851.json (mirror append 2.643 ms, ceiling 1.0162)",
+  "benchmarks/results/gates/004012/lane_p1.json (same tail census one round earlier)"
+ ],
+ "patch_sketch": "none -- no patch proposed.",
+ "red_first": "n/a: no code change proposed and no test written; the lane is a read-only ceiling computation over archived measurements.",
+ "transcribed": false
+}

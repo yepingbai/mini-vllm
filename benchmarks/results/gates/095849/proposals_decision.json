@@ -1,0 +1,51 @@
+{
+  "approved": {
+    "id": "095849-p1",
+    "landed": {
+      "commit": "e39c3d673",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_probe_sheets.py",
+        "docs/CYCLE_RUNBOOK.md",
+        "benchmarks/ledger/095849.json",
+        "benchmarks/results/gates/095849/no_gate.json",
+        "benchmarks/results/gates/095849/proposals.json",
+        "benchmarks/results/gates/095849/proposals_decision.json",
+        "benchmarks/results/gates/095849/pytest.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json"
+      ]
+    },
+    "title": "两份探针表必须描述同一台机器"
+  },
+  "approved_proposal": "095849-p1",
+  "base_sha": "ccfd07216203250d67118777e7e675f84cb943be",
+  "branch": "bench-dev-improved-095849-agent1",
+  "cycle": "095849",
+  "decided_at": "2026-12-25T09:59:57+08:00",
+  "filed": [
+    "095849-p1",
+    "095849-p2",
+    "095849-p3",
+    "095849-p4"
+  ],
+  "lane_count": 4,
+  "rejected": [
+    {
+      "id": "095849-p2",
+      "reason": "同一关系已有臂在读（_decision_is_stamped_after_what_it_decides）"
+    },
+    {
+      "id": "095849-p3",
+      "reason": "同刻命题有 2 处历史例外，不成不变式"
+    },
+    {
+      "id": "095849-p4",
+      "reason": "折线点数与台账的逐点对应已有臂覆盖"
+    }
+  ],
+  "run_id": "095849",
+  "tl_approval": "APPROVED:095849-p1",
+  "tl_signoff": "APPROVED:095849-p1"
+}

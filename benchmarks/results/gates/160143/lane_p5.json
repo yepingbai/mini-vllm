@@ -1,0 +1,97 @@
+{
+ "id": "160143-c5",
+ "lane": 5,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "A derived artifact in the archive carries a published number that no arm re-reads, because it is either embedded in an HTML page or produced by an aggregation step whose reader chain stops one hop short. Measured on the real archive, the four candidate surfaces are all closed: the two page-embedded payloads are regenerated from the same files at every publish, and the only remaining aggregation (raw traces -> summary.csv) is reproduced cell-for-cell by the tree's own writer, so a guard on any of them would be born green and could not be red-first proven.",
+ "single_variable": "Which archive files some arm opens: the arm set would gain one reader for a file that today has zero readers whose output is checked (dashboard/live.html's embedded seed, or the 26 published columns of benchmarks/results/summary.csv). No such reader adds a live finding, so the variable is unbound for a reason: the writers already close it at the source.",
+ "files": [
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles.html",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/make_live_dashboard.py",
+  "benchmarks/make_live_cycles.py",
+  "benchmarks/results/summary.csv",
+  "benchmarks/results/raw/*.jsonl",
+  "benchmarks/results/RESULTS.md",
+  "benchmarks/bench_cpu.py",
+  "benchmarks/BENCHMARK.md",
+  "benchmarks/results/versions/index.json",
+  "benchmarks/results/versions/v001..v011/manifest.json",
+  "scripts/check_evidence.py"
+ ],
+ "expected_effect": "None. A guard added at any of these four surfaces would report 0 findings on the current archive and would cost 0.01-0.10 s inside a 130 s audit, i.e. it buys 0 signal per run today. The probes also show why the surface looks open but is not: dashboard/live.html embeds a 20,132-byte copy of versions/index.json plus all 11 manifests (make_live_dashboard.py:62 collect_seed -> :751 seed_json -> :743 <script id=\"seed\">), and every one of the 15 seeded objects still equals the file it was copied from, because the page is rebuilt from those same files at each publish; summary.csv is the only aggregation left (bench_cpu.py:640 median_row via _point -> write_summary) and re-rendering it from the archived 34 traces with the committed writer reproduces all 520 printed cells exactly.",
+ "risk": "Two ways a guard here would hurt rather than help. (1) False positives from rounding conventions: summary.csv mixes precisions inside one column, because summarize() rounds a rate to 2 dp (bench_cpu.py:486) while median_row() recomputes it at 3 dp (bench_cpu.py:650), so a literal check of BENCHMARK.md:166's identity 'out_tok_s == n_requests*output_len/wall_s' fires on 15 of 60 rate cells (max relative residual 1.2e-4) purely from that convention, and an arm that 'fixed' them would be publishing a tolerance-driven correction to numbers that are right. (2) Wrong thing guarded: a check that summary.csv equals what the committed writer renders is a CI property of the harness, not a property of an immutable archive; it can only ever fail when someone edits bench_cpu.py, which code review already sees, and it silently assumes raw/*.jsonl is retained forever.",
+ "test_plan": "Four read-only probes, each runnable in well under a second, all executed against the archive as shipped (scripts in the scratch dir, nothing written into the repo): (a) seed: parse the JSON at dashboard/live.html:743 and structural-diff it against versions/index.json and each versions/vNNN/manifest.json -- 15 objects, 0 differences; (b) live-cycles payload: parse dashboard/live-cycles-data.js (strip the trailing '};' after the window.__CYCLES__ assignment) and ledger-index.json against benchmarks/ledger/*.json -- already owned by A25/A38 and 17,227 + 1,327 cells green; (c) aggregation: group raw/*.jsonl by point tag, take the 'type':'summary' record from each rep, call bench_cpu.median_row(rows) for the point, render with bench_cpu.csv_row and compare the printable string of all 26 SUMMARY_COLUMNS against the summary.csv row -- 520 cells, 0 differences; (d) the unbound board cell: git cat-file -e <dashboard.json git.head_sha> and confirm that commit contains the newest ledger row the board lists -- df958ec2 exists, dated 2026-12-17 15:55:10, board generated_at 15:55:27, benchmarks/ledger/033005.json present in that tree. If any probe had fired, the red-first proof would be to re-run it with the offending cell reverted to the writer's value and watch the finding count drop by exactly one.",
+ "ceiling_estimate": "0 findings per run at all four surfaces, and 0 available in principle on a frozen archive: the page seeds are copies made from the files at publish time (so the only way they drift is if someone edits live.html by hand, which a rebuild would erase), and the aggregation is deterministic and already reproduced from source. The realistic ceiling for a new arm here is catching a future bench_cpu.py change that skips median_row's rate recomputation -- an event that leaves the archive's own numbers untouched.",
+ "measurements": [
+  {
+   "probe": "live.html embedded seed",
+   "objects": 15,
+   "cells": 15,
+   "findings": 0,
+   "wall_s": 0.09,
+   "detail": "20,132-byte seed at dashboard/live.html:743 == versions/index.json + 11 manifests, structural diff, no tolerance"
+  },
+  {
+   "probe": "live-cycles-data.js / ledger-index.json",
+   "cells": 18554,
+   "findings": 0,
+   "wall_s": 0.0,
+   "detail": "already bound by A25 (17,227 values, 17,227 matched) and A26 (1,327 values, 1,327 matched) per the full audit summary"
+  },
+  {
+   "probe": "raw traces -> summary.csv (rates vs mean-of-ratios)",
+   "traces": 34,
+   "points": 20,
+   "cells": 400,
+   "findings": 39,
+   "wall_s": 0.09,
+   "detail": "every one of the 39 sits in out_tok_s/total_tok_s/req_s of a 2-rep point and is explained by BENCHMARK.md:162-167: the table publishes the ratio of the medians, not the mean of the ratios (S2/T16/B2 out_tok_s 22.425 printed vs 22.475 averaged; S1/T32/B1 2.155 vs 7.3)"
+  },
+  {
+   "probe": "summary.csv internal rate identity",
+   "cells": 60,
+   "findings": 15,
+   "wall_s": 0.1,
+   "detail": "all 15 on the 5 single-rep points (S6on, S6off, S8 B8, S8 B32, S9 B1, S9 B8), max relative residual 1.2e-4 (S6on total_tok_s 484.36 printed vs 484.417), caused by summarize() rounding rates to 2 dp while the table's own wall_s is 3 dp -- not drift, and A185 already re-checks each trace's rates within one printed unit"
+  },
+  {
+   "probe": "summary.csv == csv_row(median_row(raw summaries))",
+   "cells": 520,
+   "findings": 0,
+   "wall_s": 0.01,
+   "detail": "all 26 columns x 20 rows print identically; the committed writer reproduces the committed table from the archived reps, so the aggregation has no unpublished hand edit"
+  },
+  {
+   "probe": "dashboard.json publish-commit cell (declared unbound by index-board)",
+   "cells": 1,
+   "findings": 0,
+   "wall_s": 0.02,
+   "detail": "git.head_sha df958ec2 is a real commit (2026-12-17 15:55:10 +0800), precedes generated_at 15:55:27 +0800, and its tree contains benchmarks/ledger/033005.json, the newest row the board lists"
+  },
+  {
+   "probe": "sensitivity control (scratch copy, not the archive)",
+   "cells": 520,
+   "findings": 1,
+   "wall_s": 0.01,
+   "detail": "changing out_tok_s 13.769 -> 13.775 on S1/T8/B1 in a copy of summary.csv fires exactly 1 finding and 0 collateral, so the aggregation probe is not a probe that cannot fail"
+  }
+ ],
+ "evidence": [
+  "scripts/check_evidence.py:17220 -- A185 says of raw/*.jsonl: 'The summary is the only line anyone reads -- make_report.py turns it into summary.csv and A88 renders RESULTS.md from that table -- and no arm opened a raw file at all.'",
+  "scripts/check_evidence.py:17230-17233 -- A185 compares a rate 'to within one unit of its last printed digit, because the writer's rounding and the wall it divides by can each move that digit', i.e. the identity is already checked with the archive's own precision, per trace.",
+  "scripts/check_evidence.py:10017 -- A88 loads results/summary.csv (mod.load_summary) and re-renders RESULTS.md from the tree's own table; together with A185 this is the whole reader set for the aggregation.",
+  "bench_cpu.py:626-631 -- LABEL_COLUMNS includes n_requests, so it keeps its int type through the median loop and median_row's recompute guard 'isinstance(n_requests, int)' at :652 stays true; the recomputation is therefore live, not dead (checked because a float there would have made it dead).",
+  "bench_cpu.py:632-634 -- 'Throughput columns are ratios (tokens / wall); median_row recomputes them from the median wall instead of averaging them, because the mean of ratios is not the ratio of the means and the published table must satisfy its own identity (BENCHMARK.md 6.2).'",
+  "BENCHMARK.md:162-167 -- 'out_tok_s / total_tok_s / req_s 都是比值 ... 让 summary.csv 的每一行都满足自己的恒等式 out_tok_s == n_requests*output_len/wall_s'; the doc also names A319 and A185 as the arms that read that identity.",
+  "bench_cpu.py:486-488 -- summarize() calls _round(out_tokens / wall) with the default 2 dp, while median_row at :650-652 rounds to 3 dp; this is the sole source of the 15 sub-0.02% residuals in the single-rep rows.",
+  "benchmarks/make_live_dashboard.py:62,104,743,751 -- collect_seed() copies index.json verbatim plus every manifest into {'built_at','versions_dir','index','manifests'}, and build_page() json.dumps it into <script id=\"seed\">, i.e. the page stores a copy made from those same files, never a hand-entered number.",
+  "benchmarks/make_live_cycles.py:50-52 -- DATA='live-cycles-data.js' and INDEX='ledger-index.json' are the only two payloads make_live_cycles writes, and both are bound by A25/A26 (17,227 + 1,327 cells green in the full audit).",
+  "benchmarks/results/dashboard/dashboard.json -- git.head_sha 'df958ec2', head_subject 'fix(audit): A324 compares the approval receipt ...', generated_at '2026-12-17T15:55:27+0800'; git log -1 df958ec2 => 2026-12-17 15:55:10 +0800, and git cat-file -e df958ec2:benchmarks/ledger/033005.json exits 0.",
+  "audit_full.txt (full scripts/check_evidence.py run, exit 0, 895 lines) -- 310 check functions defined and 310 reached, 309 arms emitting an id, 0 never rendered counters; the only declared unbound cells are index-board's publish-commit cell (:16), index-ranges' max-CV/reason (:19, now covered by index-cv-reason) and the bundle contract's dtype (:307)."
+ ],
+ "patch_sketch": "No patch: the probe set returns 0 live findings on the archive, so there is nothing for an arm to bind. For the record, the arm that would have been filed if probe (c) had fired is ~25 lines and would live next to A185: import bench_cpu with sys.path.insert on benchmarks/ (its module-level imports are stdlib only, so importing is safe and costs ~0.01 s), group results/raw/*.jsonl by _slug's tag, take each file's 'type':'summary' record, call median_row(rows) then csv_row(), and add(rep, 'summary-table', 'ERROR', 'A<slug>-summary-row-render', ...) on any cell whose printed string differs from the summary.csv cell, with a live_counts list [point(s), cell(s), differing]. It is rejected not because it is expensive (0.01 s against a 130 s audit) but because it verifies the harness's writer, not the archive: the archive already satisfies it in full, so the arm would be a regression test smuggled into an audit.",
+ "red_first": "Not achievable on the real archive, which is the finding. Every probe was run against the archive as shipped and returned 0: 15/15 seed objects identical, 520/520 rendered cells identical, 17,227 + 1,327 live-cycle and index cells green (A25/A26), and the board's declared-unbound publish commit resolves to a real commit that contains the newest row the board lists. The only way to make the aggregation probe fire was to edit a COPY of summary.csv in the scratch dir (out_tok_s 13.769 -> 13.775 on S1/T8/B1), where it fires exactly 1 finding with 0 collateral -- which proves the probe is sensitive but is not admissible red-first evidence, and the repo was never touched. A guard filed on any of these four surfaces would be born green and could not be red-first proven, so this lane files NO-PROPOSAL with the measured counts rather than an arm.",
+ "transcribed": false
+}

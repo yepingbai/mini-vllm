@@ -1,0 +1,25 @@
+{
+ "run_id": "171012",
+ "scope_file": "/tmp/scope171012.txt",
+ "files": 217,
+ "command": "python -m pytest $(cat /tmp/scope171012.txt) -q",
+ "baseline": {
+  "passed": 3313
+ },
+ "predicted": {
+  "passed": 3331
+ },
+ "passed": 3331,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: previous slice (216 files, 3313) plus the new module (+18).",
+ "published": {
+  "final_head": "ebfa04c8d7fc313301ff222e61fbc9c786fadee1",
+  "final_tree": "673e14405ab0770b6ce315386df04a2c65f0bd9c",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-171012-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

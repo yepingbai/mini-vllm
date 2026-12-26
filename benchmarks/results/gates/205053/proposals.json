@@ -1,0 +1,62 @@
+{
+ "run_id": "205053",
+ "agent": "agent1",
+ "base_sha": "390ac06851758fb26221f380733b0ef62eb93f3d",
+ "proposals": [
+  {
+   "id": "published-stamp-ids-full-205053",
+   "lane": "read-only-checker",
+   "claim": "a publish stamp's final_head and final_tree are full forty-character object ids",
+   "measured": {
+    "stamps_with_a_head": 315,
+    "stamps_with_a_tree": 315,
+    "ids_checked": 630,
+    "full": 630
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_published_stamp_ids_full.py"
+   ],
+   "note": "no timed file is written; the arm reads the ids a stamp states"
+  },
+  {
+   "id": "branch-mentions-run-205053",
+   "lane": "read-only-checker",
+   "claim": "a record's branch name contains the run id",
+   "measured": {
+    "records_with_a_branch": 1403,
+    "naming_the_run": 1397,
+    "not_naming_it": 6
+   },
+   "outcome": "rejected",
+   "why": "6 records carry a branch that does not name them (023003 has the empty form bench-dev-improved--agent1, 113627 says prerelease); the archive already grandfathers those branch spellings and a new arm would only restate the grandfather list",
+   "files": []
+  },
+  {
+   "id": "no-gate-cases-empty-205053",
+   "lane": "read-only-checker",
+   "claim": "a no_gate record reports no timed cases",
+   "measured": {
+    "no_gate_records_with_a_cases_field": 46,
+    "carrying_cases": 0
+   },
+   "outcome": "rejected",
+   "why": "46 of 46 are already empty, so the arm adds nothing today, and only 46 records carry the field at all",
+   "files": []
+  },
+  {
+   "id": "published-contract-value-205053",
+   "lane": "read-only-checker",
+   "claim": "a publish stamp names the contract run-tree-sha/1",
+   "measured": {
+    "stamps": 316,
+    "naming_the_contract": 315,
+    "carrying_none": 1
+   },
+   "outcome": "rejected",
+   "why": "315 of 316 already say run-tree-sha/1 and one carries no contract; hard-coding today's contract string turns a version bump into a red archive rather than a reader change",
+   "files": []
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "approved": {
+  "cycle": "123001-r2",
+  "id": "golden-corpus-freeze-census",
+  "note": "release-safety census of the frozen golden accuracy corpus"
+ },
+ "cycle": "123001-r2",
+ "filed": 8,
+ "record": "benchmarks/results/gates/123001-r2/proposals.json",
+ "refuted": 7
+}

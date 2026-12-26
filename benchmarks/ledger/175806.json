@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "run_id": "175806",
+  "created_at": "2026-12-19T17:59:06+0800",
+  "branch": "bench-dev-improved-175806-agent1",
+  "proposal_id": "suite-citation-binding",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:suite-citation-binding",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "reason": "tooling, zero tok/s. An artifact names the suite that licensed its round and the row's pointer to that suite is bounded while the artifact's was not; the round resolves the citation inside the run's own directory.",
+  "notes": "no gate: no perf claim, B8 not timed. Suite 636 = 622 (174001-r4) + 14 new cases; timed roots untouched.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/175806/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "cycle": "175806",
+  "base_sha": "c4d72d35",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_citation.py",
+    "benchmarks/ledger/175806.json",
+    "benchmarks/results/gates/175806/proposals.json",
+    "benchmarks/results/gates/175806/proposals_decision.json",
+    "benchmarks/results/gates/175806/no_gate.json",
+    "benchmarks/results/gates/175806/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/175806/pytest.json",
+    "command": "python -m pytest -q <47 files>",
+    "passed": 636,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 622
+  },
+  "one_variable": "an artifact's test_suite.artifact is resolved inside its own run directory: 1082 citations, all relative, all resolving inside their own run, zero exceptions; 10 prose test_suite blocks and 4 empty citations stay unjudged as absences"
+}

@@ -1,0 +1,94 @@
+{
+ "id": "102835-y1",
+ "lane": "y1-sched-admission",
+ "verdict": "PROPOSED",
+ "hypothesis": "Scheduler.add() (mini_vllm/engine/scheduler.py:47-48) is the only residency-growing entry point in the scheduler and the only one with no invariant: it appends blindly. The three paths that also move a Sequence between queues all carry hand-written detach guards for exactly this hazard -- abort (scheduler.py:52-56), _requeue_unaccounted (scheduler.py:201-207), preempt (scheduler.py:223-226) -- and the preempt one was landed as 49a6abe7 with the explicit argument that the guard is a no-op at the two engine call sites and 'only repairs the public method'. add() is the remaining hole in that same set, so the scheduler's uniqueness assumption is enforced on every exit path but not at the door. Measured consequences of handing add() a Sequence it should refuse: (a) re-adding a RUNNING sequence puts two rows of the same object in one decode batch -- rows [(0,1),(0,1)], input_ids [77,77], positions [5,5], slot_mapping [5,5] i.e. 1 distinct KV slot for 2 rows, and 2 tokens appended to one sequence in one step, leaving num_tokens 8 vs num_cached_tokens 6; postprocess (scheduler.py:250-253) zeroes num_scheduled_tokens on the first zip entry so the second row is accounted as 0 tokens; (b) re-adding a FINISHED sequence resurrects a request the engine already returned as final: after abort the seq is FINISHED/'abort' with block_table [] and 8/8 blocks free, and add() then schedules it as RUNNING with 4 tokens, re-allocates a block (8->7 free), and appends token 99 to a sequence whose finish_reason is still 'abort'; (c) the corruption survives its own repair path -- _requeue_unaccounted builds its work list with a list comprehension over running, so a duplicated resident object is yielded twice, removed twice and appendleft'd twice, leaving waiting holding the same object twice (2 copies, 8/8 blocks free).",
+ "single_variable": "Scheduler.add() refuses a Sequence that is already resident (present in self.waiting or self.running) or whose status is already FINISHED, instead of unconditionally appending it to self.waiting.",
+ "files": [
+  "mini_vllm/engine/scheduler.py",
+  "tests/test_scheduler_add_admission.py"
+ ],
+ "expected_effect": "Zero throughput change by construction: add() runs once per request at admission, not per step, and the guard costs 0.281 us per call (measured: seq in deque over 8 waiting + 8 running objects, 200k iterations, 0.1071 + 0.1738 us). The effect is enforcement only: two measured silent corruptions (duplicate decode row writing one KV slot twice with a permanent num_tokens - num_cached_tokens gap; a FINISHED/aborted request becoming RUNNING again and appending to its reported token list) become one loud RuntimeError at the single admission point, and the double-append in _requeue_unaccounted stops being reachable. This is the third and last member of the class already landed twice (600d5047 for _requeue_unaccounted, 49a6abe7 for preempt).",
+ "risk": "Low, and the blast radius is measured rather than asserted: there is exactly one production call site of scheduler.add (mini_vllm/engine/llm_engine.py:127), and it is fed by a Sequence minted on the line above (llm_engine.py:126 'seq = Sequence(prompt, params)'), so a fresh object with a fresh seq_id every call; the async path only reaches it through add_request (mini_vllm/engine/async_engine.py:340 -> llm_engine.py:198). 8 test call sites pass a freshly constructed Sequence. So the guard is a no-op for every existing path -- the same shape 49a6abe7 accepted. Residual risks: (i) raising instead of silently repairing could surface a re-add in a probe or benchmark script outside those greps (benchmarks/results/**/*.py call add_request repeatedly, but each call mints a new Sequence, so they are safe); mitigate by grepping benchmarks/ as well and by running the full suite. (ii) The check compares object identity via 'in deque'; two distinct Sequence objects sharing a seq_id are still admissible -- that collision needs the legacy __setstate__ minting at sequence.py:165, which is a different (TP mirror) door and is deliberately out of scope here. (iii) The guard must not mutate any state before raising, or a refused admission would leave a half-charged sequence; the sketch checks first and raises before touching the queue.",
+ "test_plan": "1. Red first: tests/test_scheduler_add_admission.py::test_add_refuses_a_resident_sequence, ::test_add_refuses_a_finished_sequence, ::test_add_still_accepts_a_fresh_sequence, ::test_double_append_in_requeue_unaccounted_is_unreachable -- run against HEAD and confirm the first two fail (no raise is produced today; my probe records the queues growing instead) and the third passes. 2. Implement the guard in scheduler.py:47-48. 3. python -m pytest -q -p no:cacheprovider tests/test_scheduler.py tests/test_scheduler_preempt_detach.py tests/test_scheduler_unaccounted_step.py tests/test_scheduler_tail_preempt.py (25 passed on HEAD, 0.43 s) and then the full pytest -q for G1. 4. Re-run /data/home/lucasbai/dsh_output/l1-102835/probe_add_invariant.py and assert every dup/fin_* key now raises instead of producing a batch row; keep add_invariant.json as the before-picture. 5. No perf gate: schedule+postprocess together are 0.0259 ms = 0.041% of the b1 63.4455 ms step (docs/CLOSED_DOORS.md:20), and add() is not on the step path at all, so G3 cannot move; the change is gate-inert by the criterion docs/PROPOSAL_NON_PERF_LANDING.md asks for (touches mini_vllm/engine/ but not the timed path).",
+ "ceiling_estimate": "Perf ceiling 1.0000x (measured floor on the cost, not an estimate of gain): the entire host-side scheduling budget is 0.0259 ms = 0.041% of the b1 63.4455 ms step (docs/CLOSED_DOORS.md:20), and the added guard is 0.281 us once per request at admission. Correctness ceiling: 2 measured silent corruptions -> 1 typed refusal, and 1 unreachable repair path (double appendleft) closed.",
+ "measurements": [
+  {
+   "claim": "Re-adding a RUNNING sequence yields a decode batch with two rows of the same seq_id, one KV slot and two tokens appended in one step.",
+   "value": "rows [[0,1],[0,1]]; input_ids [77,77]; positions [5,5]; slot_mapping [5,5]; distinct slots 1; block_tables [[0,1],[0,1]]; tokens appended in one step 2; num_tokens 8 vs num_cached_tokens 6 (gap 2)",
+   "method": "own read-only probe /data/home/lucasbai/dsh_output/l1-102835/probe_add_invariant.py section 1, ModelRunner.prepare_decode on the scheduler's own batch; raw output in l1-102835/add_invariant.json; reproduces the previous round's dupadd2.py/dupslot.py numbers",
+   "anchor": "mini_vllm/engine/scheduler.py:47-48, mini_vllm/engine/scheduler.py:250-253"
+  },
+  {
+   "claim": "Re-adding a FINISHED (aborted) sequence resurrects it as RUNNING, re-allocates a KV block and appends a token to a request already reported final.",
+   "value": "after abort: status FINISHED, finish_reason 'abort', block_table [], 8/8 blocks free; after add+schedule: batch [(0,'RUNNING',4)], block re-allocated (8->7 free), num_cached_tokens 0, num_tokens 4; after one step: status RUNNING with finish_reason still 'abort', token_ids [5,6,7,8,99]",
+   "method": "probe_add_invariant.py section 3, cross-checked standalone against HEAD",
+   "anchor": "mini_vllm/engine/scheduler.py:47-48, mini_vllm/engine/scheduler.py:266-268"
+  },
+  {
+   "claim": "The duplicate survives its own repair path: _requeue_unaccounted removes and appendleft's the same object twice, leaving waiting with two copies.",
+   "value": "running copies 2 -> after _requeue_unaccounted: running 0, waiting 2, same object twice in waiting: 2, free blocks 8/8",
+   "method": "probe: duplicate residency, then one schedule() left un-postprocessed, then an explicit _requeue_unaccounted()",
+   "anchor": "mini_vllm/engine/scheduler.py:201-207"
+  },
+  {
+   "claim": "Blast radius: one production admission site, fed by a freshly constructed Sequence, so no current caller can legally re-add.",
+   "value": "scheduler.add( call sites: 1 in mini_vllm (llm_engine.py:127) + 8 in tests; add_request call sites: async_engine.py:340 and llm_engine.py:198; llm_engine.py:126 mints Sequence(prompt, params) every call",
+   "method": "grep -rn over mini_vllm/, tests/, benchmarks/ on HEAD 833919d1",
+   "anchor": "mini_vllm/engine/llm_engine.py:126-127"
+  },
+  {
+   "claim": "The guard is free relative to the step path and off it entirely.",
+   "value": "0.1071 us + 0.1738 us = 0.281 us per add() call (8 waiting + 8 running, 200k iters); reference budget: schedule 0.0082-0.0117 + postprocess 0.0177-0.0280 = 0.0259 ms = 0.041% of b1 63.4455 ms",
+   "method": "timeit.perf_counter loop on deque membership; budget quoted from the closed-doors table",
+   "anchor": "docs/CLOSED_DOORS.md:20"
+  },
+  {
+   "claim": "Existing scheduler suite is green on HEAD, so the pin must be a new file and the failure is genuinely red-first.",
+   "value": "25 passed in 0.43 s (test_scheduler.py, test_scheduler_preempt_detach.py, test_scheduler_unaccounted_step.py, test_scheduler_tail_preempt.py)",
+   "method": "python -m pytest -q -p no:cacheprovider",
+   "anchor": "tests/test_scheduler_preempt_detach.py:1-19"
+  }
+ ],
+ "evidence": [
+  {
+   "claim": "add() is a bare append with no status/queue check.",
+   "anchor": "mini_vllm/engine/scheduler.py:47-48"
+  },
+  {
+   "claim": "abort() detaches from both queues before requeueing -- the same invariant, enforced on an exit path.",
+   "anchor": "mini_vllm/engine/scheduler.py:52-56"
+  },
+  {
+   "claim": "_requeue_unaccounted detaches before requeueing, and its docstring names duplicate schedulability as the reason.",
+   "anchor": "mini_vllm/engine/scheduler.py:201-207"
+  },
+  {
+   "claim": "preempt() carries the detach guard with a comment stating that without it 'the next prefill pass would admit the copy from waiting and append it to running again, and one decode step would then run the same sequence twice'.",
+   "anchor": "mini_vllm/engine/scheduler.py:214-226"
+  },
+  {
+   "claim": "Precedent: commit 49a6abe7 landed exactly this class of guard for preempt with the reasoning 'the two engine call sites hand over a sequence they already popped, so these guards are no-ops there' -- i.e. repairing only the public method was accepted.",
+   "anchor": "git log -1 49a6abe7; tests/test_scheduler_preempt_detach.py:1-19"
+  },
+  {
+   "claim": "postprocess zips rows against tokens and zeroes num_scheduled_tokens on the first entry, so the second copy of the same object is accounted as 0 tokens.",
+   "anchor": "mini_vllm/engine/scheduler.py:250-253"
+  },
+  {
+   "claim": "The only production caller passes a Sequence minted on the preceding line, so the guard is a no-op for every existing path.",
+   "anchor": "mini_vllm/engine/llm_engine.py:126-127"
+  },
+  {
+   "claim": "The async facade reaches the scheduler only through add_request.",
+   "anchor": "mini_vllm/engine/async_engine.py:340"
+  },
+  {
+   "claim": "Host-side scheduling is 0.041% of the b1 step, which is why this is filed as an enforcement fix and not a perf one.",
+   "anchor": "docs/CLOSED_DOORS.md:20"
+  }
+ ],
+ "patch_sketch": "mini_vllm/engine/scheduler.py:47-48\n\n    def add(self, seq: Sequence) -> None:\n        # The one admission point, and the only residency-growing method without\n        # an invariant.  abort/_requeue_unaccounted/preempt all detach before\n        # requeueing because a Sequence reachable from two queues is schedulable\n        # twice; add() would create that state directly.  Refuse before touching\n        # any queue: a refused admission must leave both queues and the KV pool\n        # exactly as they were.\n        if seq.status is SequenceStatus.FINISHED:\n            raise RuntimeError(\n                f\"cannot admit finished sequence {seq.seq_id} \"\n                f\"(finish_reason={seq.finish_reason!r})\"\n            )\n        if seq in self.waiting or seq in self.running:\n            raise RuntimeError(\n                f\"sequence {seq.seq_id} is already resident \"\n                f\"(status={seq.status.name})\"\n            )\n        self.waiting.append(seq)\n\nSequenceStatus is already imported at scheduler.py:14, so the diff needs no new import.",
+ "red_first": "tests/test_scheduler_add_admission.py, written and run before the guard:\n\n(1) test_add_refuses_a_resident_sequence -- prefill a Sequence via scheduler.add + schedule + postprocess, then scheduler.add(seq) again; pytest.raises(RuntimeError) plus a post-condition that waiting == [], running == [seq], seq.num_cached_tokens and block_manager.num_free_blocks are unchanged. On HEAD this fails at the raises: add() returns quietly and the next schedule() hands out two rows (recorded as dup_decode_rows in l1-102835/add_invariant.json).\n(2) test_add_refuses_a_finished_sequence -- add, prefill, abort, add again; pytest.raises(RuntimeError). On HEAD this fails the same way and the next schedule() returns [(seq_id,'RUNNING',4)] with a block re-allocated (fin_scheduled_again / fin_blocks_reallocated in add_invariant.json).\n(3) test_double_append_in_requeue_unaccounted_is_unreachable -- asserts the guard makes the two-copies-in-waiting state of _requeue_unaccounted unreachable; passes before and after by construction, and documents why the invariant belongs at the door rather than in each repair path.\n(4) test_add_still_accepts_a_fresh_sequence -- guards against over-refusal: a brand-new Sequence is appended exactly once.",
+ "transcribed": false
+}

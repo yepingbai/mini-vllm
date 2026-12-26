@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "191007",
+  "id": "start-refusal-lock",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/191007/no_gate.json",
+ "base_sha": "b04868d8",
+ "branch": "bench-dev-improved-191007-agent1",
+ "cycle": "191007",
+ "decision": "rejected",
+ "filed": [
+  "start-refusal-lock",
+  "start-refusal-lock-w2",
+  "start-refusal-lock-w3",
+  "start-refusal-lock-w4",
+  "start-refusal-lock-w5",
+  "start-refusal-lock-w6",
+  "start-refusal-lock-w7",
+  "start-refusal-lock-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/191007/proposals.json",
+ "run_id": "191007"
+}

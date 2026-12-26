@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-200137-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T20:00:41+0800",
+  "decision": "timeout",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/200137/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "timeout, no construction (timebox: T+6min reached before any commit). Two lanes measured and refuted. (1) BRANCH_TRIAGE.md's three tables were compared row by row with gates/093001/branch_triage.json: §3.1's 19 run_ids are exactly kind=='fix'; §3.2's 5 are all in the perf bucket (35+5=40); §4's 34 rows are perf minus the 5 tooling rows minus 025005, the branch its prose names as the only unregistered lever (doors empty); all 58 door cells match the JSON doors lists once the non-numeric 'prec' door is read as a door id; §5's 54 clusters / 52 registered / 2 unregistered and the 10 evidence branches all reproduce, and 5+19+13=37 and 35+5+19+13+10=82 close. (2) A cd#N reference-resolution sweep (does every door id cited in docs exist in CLOSED_DOORS.md) could not be finished: that file keys doors in a table rather than headings, so the parse needs its own cycle. Nothing was edited, the branch carries only the bookkeeping commit, and the lock is released.",
+  "perf_index": 1.0,
+  "proposal_id": "",
+  "provenance": null,
+  "reason": "cycle timeout: no proposal survived verification inside the timebox, so nothing was constructed. BRANCH_TRIAGE.md is exact against its own generator JSON in every count, enumeration, door cell and cluster number that could be checked this cycle (listed in notes); the one open lead -- a doc-wide cd#N reference resolution against CLOSED_DOORS.md -- needs a parser for that file's door table and was deferred rather than started on an unverified claim. No inference path touched, perf_index 1.0, no gate run by construction.",
+  "rounds": null,
+  "run_id": "200137",
+  "schema_version": 1,
+  "tl_approval": "NONE",
+  "tl_signoff": "agent1 (TL)"
+}

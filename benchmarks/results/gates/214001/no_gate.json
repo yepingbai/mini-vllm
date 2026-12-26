@@ -1,0 +1,99 @@
+{
+ "cycle": "214001",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-214001-agent1",
+ "base_sha": "ca517251e077c3066c4bebb98fd7a156abd721c5",
+ "approved_proposal": "test-214001",
+ "supplement_proposal": null,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 (per GOV-E1). No timing was run this cycle.",
+ "one_variable": "pin the prefix-index ownership conjunct with a test: recycling a block that still carries a hash now owned by another live block must not delete that live entry",
+ "changed_files": [
+  "tests/test_prefix_index_ownership.py",
+  "benchmarks/results/gates/214001/no_gate.json",
+  "benchmarks/results/gates/214001/pytest.json",
+  "benchmarks/ledger/214001.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat ca51725 -- mini_vllm/ benchmarks/bench_gate.py is empty: the only source change is tests/test_prefix_index_ownership.py (+57), which no gate case imports"
+ ],
+ "reason": "BlockManager._allocate_block retracts a recycled block's prefix-index entry only when that block is still the owner (`self.hash_to_block_id.get(block.hash) == block_id`). Nothing pinned the ownership half of that conjunct: the existing test only pins the retraction direction (after recycling, hash_to_block_id == {}). Two identical prompts admitted in the same prefill batch are allocated distinct blocks before either is hashed, so hash_blocks registers the same hash twice and the last write wins; the earlier block then holds a stale hash whose index entry belongs to the later, live block. Deleting the ownership conjunct survives the whole suite but makes recycling that stale holder delete the live entry (silent loss of prefix reuse, no crash).",
+ "defect_provenance": [
+  "mini_vllm/engine/block_manager.py:81 (the ownership conjunct)",
+  "tests/test_prefix_index_ownership.py::test_recycled_block_retracts_its_prefix_hash covers only the retraction direction",
+  "reachability: Scheduler._schedule admits several waiting seqs into one prefill batch (scheduler.py:71-103); both identical prompts see an empty index (can_allocate == 0) and get distinct blocks, then postprocess hashes both"
+ ],
+ "correctness_evidence": {
+  "bite": "detached worktree at ca51725 with the conjunct removed (`if block.hash != -1:`): the new test fails `assert [None, None] == [2, 3]` at tests/test_prefix_index_ownership.py:133, while the existing tests still pass",
+  "before_after_counts": "mutant + new test: 1 failed, 1 passed; mutant + tests/test_block_manager.py only: 15 passed (the mutant survives all pre-existing tests); clean: 2 passed in tests/test_prefix_index_ownership.py",
+  "unreachable_counterclaim": "refuted: the stale-hash state is reachable on the normal path (two identical prompts in one prefill batch), so this guards a live silent-corruption path, not a hypothetical one",
+  "id_stability": "expected ids are read from the managed sequences' own block tables, never literalised; replaying with 5 permutations of free_block_ids (FIFO, LIFO and 3 shuffles) passes on clean and fails under the mutant"
+ },
+ "test_suite": {
+  "result": "560 passed, 1 warning in 17.20s",
+  "baseline": 559,
+  "new_tests": 1
+ },
+ "proposals": {
+  "ran": 8,
+  "fresh": 8,
+  "lanes": [
+   {
+    "id": "k214",
+    "verdict": "empty",
+    "gist": "scheduling/batching: everything reachable is host-side Python on a 61.95/112.3 ms step; deleting 100% of the host lane is r_b1 1.0038 and r_b8 1.0026, i.e. index 1.0024; closed ceilings elsewhere are 1.0027 (#11), 1.0278 (#1), 1.017-1.030 (#14)"
+   },
+   {
+    "id": "a214",
+    "verdict": "empty",
+    "gist": "attention/KV: SDPA runs at 109% of its KV-streaming read floor and is byte-minimal; the KV lane supremum is 1.0154 (index 1.0051); the only structural lever is the dense mirror, already shipped and measured in-situ at 1.0278 < 1.03"
+   },
+   {
+    "id": "l214",
+    "verdict": "empty",
+    "gist": "linear/head: body is 1.762 GB at 56.6 of 67.3 GB/s; full removal of the remaining slack is 1.0865 single-case (index 1.0280); the admissible single-variable max is still the head panel at 1.0085-1.0147; the only clearing lever is low precision, which is barred"
+   },
+   {
+    "id": "m214",
+    "verdict": "empty",
+    "gist": "allocation: b8 is already served entirely from the dense mirror (mirror rows are identity, no gather); remaining KV bytes are <=3.67 MB/step = 0.15% of the touched footprint (<=1.0015x); the whole allocation lane is >=30x short of the single-case bar"
+   },
+   {
+    "id": "t214",
+    "verdict": "issue",
+    "gist": "NEW DEFECT: seeded sampling never advances its RNG. mini_vllm/layers/sampler.py:91-93 builds a fresh torch.Generator and calls manual_seed(seed) on every call, while the sampler runs once per decode step with the same constant seed from prepare_seeds, so every generated token uses the SAME uniform variate; seed+temperature>0 is a deterministic inverse-CDF map, not sampling. Probe: 64 identical seeded draws on a flat [0.5,0.5] row return exactly 1 distinct token. Not a gate lever (the gate is greedy, seed unused)",
+    "outcome": "deferred to a later cycle; not this round's variable"
+   },
+   {
+    "id": "c214",
+    "verdict": "propose",
+    "gist": "confirmed the ownership conjunct is unpinned AND that removing it survives the full suite (559 passed); refuted one draft assertion shape (a can_allocate-based variant over-fits the 4-block layout) and supplied the corrected relative-id form; confirms reachability through Scheduler._schedule",
+    "outcome": "APPROVED and landed"
+   },
+   {
+    "id": "b214",
+    "verdict": "issue",
+    "gist": "run_gate.py already computes a same-round paired statistic per round but reports only the pooled estimator as the headline; on the repo's own A/A set pooled sd is 2.21pp vs 1.64pp paired (-26%), with up to 2.5pp between the two on identical samples (112001: pooled 0.9996 vs median(rounds) 1.0247). Additive reporting fix only; making the paired statistic the criterion is a human-owned criteria change",
+    "outcome": "deferred"
+   },
+   {
+    "id": "g214",
+    "verdict": "issue",
+    "gist": "NEW DEFECT: scripts/prelease_publish.py:390-395 detects a mutated or staged benchmarks/ledger row and only prints a '!' warning; `touched`/`staged` never feed the failure condition at :448-452, so the publisher exits 0 over rewritten append-only history. Secondary: record_ledger.py:118-123 uses bool() on comparison['passed']/accuracy['passed'], so a string 'false' would be truthy where check_evidence.py B2 demands a real bool. Also confirmed both register errata (door #8 premise, row #5 canonical step) and supplied exact anchors",
+    "outcome": "deferred"
+   }
+  ]
+ },
+ "deferred_findings": [
+  "t214: seeded sampling never advances its RNG (sampler.py:91-93); reproducible with 64 identical seeded draws on a flat row",
+  "g214: prelease_publish fail-open on mutated ledger history; record_ledger bool() coercion",
+  "b214: report the paired per-round aggregate next to the pooled perf_index",
+  "register errata still owed: door #8's 3.45%/<=2.6% premise (measured 1.30 ms SDPA, 6.19 ms block) and row #5's canonical 63.4455 ms b1 step (a214 also flags that door #8's '0.898 vs 1.0927' comparison is the same unit mismatch corrected as DD1-E1 for the b8 case)"
+ ],
+ "main_touched": false,
+ "gate_duration_s": null
+}

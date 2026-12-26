@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "140001-r3-version-cumulative-chain",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "5d9ff3a5",
+ "branch": "bench-dev-improved-140001-r3-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_cumulative_chain.py",
+  "README.md",
+  "benchmarks/results/gates/140001-r3/no_gate.json",
+  "benchmarks/results/gates/140001-r3/proposals_decision.json",
+  "benchmarks/results/gates/140001-r3/pytest.json",
+  ".orchestrator/proposals/140001-r3/",
+  "benchmarks/ledger/140001-r3.json"
+ ],
+ "cycle": "140001-r3",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "the cumulative multiplier is the product of the accepted versions' perf_index, but A13 and A22 only compare it with copies of itself. 11 snapshots read, 11 cumulative(s) recomputed, 0 the product of the versions does not produce.",
+ "one_variable": "one variable: the cumulative a version snapshot publishes must be the product of the per-version perf_index it accumulates. A205 walks benchmarks/results/versions in name order, multiplies each snapshot's own perf_index into a running product and requires that snapshot's cumulative to equal it. A13 compares the cumulative with its copies (trend payload, README prose, ledger card) and A22 with the board's summary, but no arm multiplies the factors, so a rounded, re-based or invented chain reaches every document that repeats it while all of them agree. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "140001-r3-version-cumulative-chain",
+  "filed": [
+   "140001-r3-version-cumulative-chain"
+  ],
+  "record": "benchmarks/results/gates/140001-r3/proposals_decision.json"
+ },
+ "reason": "one variable: the cumulative a version snapshot publishes must be the product of the per-version perf_index it accumulates. A205 walks benchmarks/results/versions in name order, multiplies each snapshot's own perf_index into a running product and requires that snapshot's cumulative to equal it. A13 compares the cumulative with its copies (trend payload, README prose, ledger card) and A22 with the board's summary, but no arm multiplies the factors, so a rounded, re-based or invented chain reaches every document that repeats it while all of them agree. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/140001-r3/pytest.json",
+  "baseline": 3009,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A205 (a snapshot's cumulative must be the product of the versions below it); the rest of the archive is unchanged.",
+  "passed": 3021,
+  "raw": "3021 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_version_cumulative_chain.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

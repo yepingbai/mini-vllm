@@ -1,0 +1,118 @@
+{
+ "schema_version": 2,
+ "kind": "gate",
+ "cycle": "215701",
+ "run_id": "215701",
+ "branch": "bench-dev-improved-215701-agent1",
+ "base_sha": "fd1b9f07df45d268850e1b899970b64aac6967a0",
+ "candidate_sha": "a40026f0f2242035add246e3ddb16d830c419c8f",
+ "base_sha_note": "prerelease was fd1b9f0 (published v010, the artifact commit of 214206) when the gate started and is still fd1b9f0 now; the candidate ran from bench-dev-improved-215701-agent1 at a40026f, dirty=false. main was never touched. Timing: T0 21:57:01, construction commit 22:00:30 = T+3:29 (inside the T+6 stop), gate started 22:01:26 = T+4:25, gate finished 22:05:01 = T+8:00.",
+ "approved_proposal": "c215701",
+ "tl_approval": "APPROVED:c215701",
+ "tl_verdict": ".orchestrator/tl/215701.json",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0609380240182062,
+ "min_perf_index": 1.03,
+ "b8_baseline_tok_s": 76.4838,
+ "b8_tok_s": 74.6833,
+ "b8_basis": "decode_b8 primary_tok_s 76.4838 -> 74.6833 tok/s, ratio 0.9764 against a 0.98 floor, so this case is the one the gate names as a regression. The four round ratios are 0.9637 / 0.9586 / 0.9596 / 0.9809: three rounds agree on a ~4% drop and the fourth recovers to -1.9%, so unlike the earlier half of this pattern it is not explainable as a single bad draw. Decode itself runs at 8 threads both sides -- the widen/restore in prefill_threads only wraps the prefill forward -- so this is not the change's deliberate effect. The candidate's own CV is 2.20% (baseline 2.86%), i.e. the reading is tight around a lower value.",
+ "b1_basis": "decode_b1 primary_tok_s 14.8687 -> 15.1482 tok/s (ratio 1.0188, CV 4.58% / 6.74%, judged on ttft_p50_ms 411.0 -> 379.2 ms). Flat-to-slightly-better, consistent with the same 128-token prompts getting a wider prefill.",
+ "prefill_basis": "prefill_512 ttft 1089.2 -> 907.3 ms, ratio 1.2005 (primary_tok_s 0.9185 -> 1.1021, CV 7.78% / 1.05%). This is the lever working exactly as designed and as measured off-line: the representative prefill GEMM 512x1024 @ 1024x3072 went 6.23 ms at 16 threads to 4.16 ms at 24 (1.49x), and the case responds with a 16.7% ttft cut. The round ratios 1.1878 / 1.1994 / 1.2786 / 1.0663 all point the same way; round 4 is the weak draw.",
+ "one_variable": "How many threads the prefill forward is allowed to use: mini_vllm/platform.py::prefill_threads() used to clamp to `min(16, os.cpu_count())`, i.e. one thread per physical core on a 16c/32t host, and now returns `min(24, logical, physical * 3 // 2)`, half a core's worth of SMT siblings on top of the physical count when there are at least 8 physical cores. The widen/restore pair around the prefill forward is unchanged and still costs 0.50 us per set_num_threads call.",
+ "timed_path_untouched": false,
+ "timed_path_proof": [
+  "This round changes a timed path on purpose (mini_vllm/platform.py) and the comparison was measured rather than skipped: 4 rounds, warm engines, ABBA with two rounds starting candidate-first, run alone on the host, 8 samples per side.",
+  "The prefill win is a thread-count effect with an independent off-line measurement behind it: best/median of the representative GEMM 512x1024 @ 1024x3072 at fp32 was 6.17/6.23 ms at 16 threads, 4.84/4.85 at 20, 4.14/4.16 at 24 (1.49x) and 16.41/18.09 at 32, the oversubscription cliff that the 24 cap stays clear of. The cap is derived, not fitted: physical * 3 // 2.",
+  "Accuracy is unaffected by construction: prefill_threads only chooses how many OpenMP threads a GEMM is split across, every case stays exact 12/12 with token_agreement 1.0 and invalid 0."
+ ],
+ "rounds": [
+  1.0759287812812108,
+  1.0577900806641216,
+  1.0649177742590288,
+  1.0138702844596832
+ ],
+ "round_details": [
+  {
+   "round": 1,
+   "order": "ABBA",
+   "start_order": "baseline-first",
+   "decode_b8": 0.9637352849317924,
+   "decode_b1": 1.0880814373317682,
+   "prefill_512": 1.187767435127116,
+   "perf_index": 1.0759287812812108
+  },
+  {
+   "round": 2,
+   "order": "BAAB",
+   "start_order": "baseline-first",
+   "decode_b8": 0.9585975107747206,
+   "decode_b1": 1.0294464276443425,
+   "prefill_512": 1.1993844741080397,
+   "perf_index": 1.0577900806641216
+  },
+  {
+   "round": 3,
+   "order": "ABBA",
+   "start_order": "candidate-first",
+   "decode_b8": 0.9595738588612417,
+   "decode_b1": 0.9843402078276496,
+   "prefill_512": 1.2785702466839741,
+   "perf_index": 1.0649177742590288
+  },
+  {
+   "round": 4,
+   "order": "BAAB",
+   "start_order": "candidate-first",
+   "decode_b8": 0.9808578680711916,
+   "decode_b1": 0.9964812517024242,
+   "prefill_512": 1.0662817380987426,
+   "perf_index": 1.0138702844596832
+  }
+ ],
+ "failure_reasons": [
+  "decode_b8.baseline.ttft_cv=0.083>0.08",
+  "decode_b8_regressed:0.976"
+ ],
+ "why_not_accepted": "The approved lever worked and cleared the bar on the index -- perf_index 1.06094 > 1.03, rounds 1.076 / 1.058 / 1.065 / 1.014, median 1.0614 > 1.0, accuracy 12/12 exact, 1291 tests green -- but the gate returned passed=false on two counts and the release standard does not let the index alone override them. (1) decode_b8_regressed:0.976 is a floor breach, 0.9764 against the 0.98 floor, and it is not one bad draw: 0.9637 / 0.9586 / 0.9596 / 0.9809. (2) decode_b8.baseline.ttft_cv=0.083 breached the 0.08 noise ceiling on the baseline side, which is a property of the measurement, not of the candidate, but the harness does not re-test on its own -- a CV breach is a hard passed=false and a re-run is a human decision. The likely mechanism for (1) is stated as a hypothesis to test next round, not as a result: raising the process-wide OpenMP team to 24 during the prefill forward leaves 24 spinning workers behind after the restore to 8, and decode_b8 -- eight concurrent 128-token sequences whose decode steps all run at 8 threads -- pays for the contention in its 15 decode steps. Without the decode cost the same draw would read perf_index ~1.09.",
+ "test_suite": {
+  "command": "python -m pytest -q -p no:cacheprovider",
+  "result": "1291 passed, 1 warning in 45.53s",
+  "passed": 1291,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "green": true,
+  "detail": "benchmarks/results/gates/215701/pytest.json",
+  "new_tests": 0
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "a40026f0f2242035add246e3ddb16d830c419c8f"
+ },
+ "main_touched": false,
+ "candidate_changed_files": [
+  "mini_vllm/platform.py",
+  "tests/test_prefill_threads.py"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/215701.json",
+  "benchmarks/results/gates/215701/accuracy.json",
+  "benchmarks/results/gates/215701/baseline_server_p1.log",
+  "benchmarks/results/gates/215701/baseline_server_p2.log",
+  "benchmarks/results/gates/215701/candidate_server_p1.log",
+  "benchmarks/results/gates/215701/candidate_server_p2.log",
+  "benchmarks/results/gates/215701/comparison.json",
+  "benchmarks/results/gates/215701/gate.json",
+  "benchmarks/results/gates/215701/pytest.json",
+  "benchmarks/results/gates/215701/raw.json"
+ ],
+ "ledger_decision": "rejected",
+ "reason": "rejected on the floor, not on the index: perf_index=1.06094 > 1.03 with prefill_512 at ratio 1.2005 (ttft 1089.2 -> 907.3 ms, the lever working as designed), but decode_b8 fell to 0.9764 against its 0.98 floor in three of four rounds and the baseline's decode_b8 ttft CV came in at 8.3% over the 0.08 ceiling. Constructed, green (1291) and exact (12/12); kept on the branch, not merged into prerelease.",
+ "next_lever_hint": "Do not re-file c215701 unchanged. Two things to settle first: (a) reproduce the decode cost in-process -- time a decode-shaped GEMM loop at 8 threads before and after a 24-thread prefill burst -- so the mechanism (spinning leftover workers) is measured instead of assumed; (b) if it reproduces, shrink the widen target to 20 (also 1.29x on the representative GEMM, 4.84 vs 6.23 ms, but 4 fewer spinning workers) or gate the widen on per-request prompt length so the 128-token decode_b8 prompts never widen at all. Both are one-variable variants of the same approved change."
+}

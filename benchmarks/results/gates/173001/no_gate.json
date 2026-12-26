@@ -1,0 +1,120 @@
+{
+  "cycle": "173001",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-173001-agent1",
+  "base_sha": "42a25ee",
+  "approved_proposal": "c171258 (client surface lane, filed in 171001, top of the carry queue): the only auth gate in mini_vllm/server/api_server.py was the request middleware, and it tested `request.url.path.startswith(\"/v1\")`. With `--api-key` set, /v1/models answered 401 while /, /version, /metrics and the framework's /docs, /redoc and /openapi.json answered 200 to a client that sent no Authorization header at all -- the server's own metadata doors, which leak the build, the model name and the traffic pattern, were outside the guard. Measured on base 42a25ee: TestClient(create_app(engine, tokenizer, api_key='s3cret')).get('/version') -> 200.",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable in the HTTP auth gate: which paths the api-key middleware covers. Before, it admitted everything that did not start with /v1 (a prefix convention); after, it covers everything except an explicit PUBLIC_PATHS = frozenset({'/health'}) allow-list, and the request log uses the same predicate instead of its own == '/health' test. _authorize itself, the 401 envelope, create_app's api-key admission checks and every route body are untouched.",
+  "changed_files": [
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server_public_paths.py",
+    "benchmarks/results/gates/173001/no_gate.json",
+    "benchmarks/results/gates/173001/pytest.json",
+    "benchmarks/ledger/173001.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commit ccc8a39 (cherry-picked to prerelease as 11f421c) touches two files: mini_vllm/server/api_server.py (14 added / 2 changed lines: the PUBLIC_PATHS constant, the middleware predicate and the log predicate) and the new tests/test_api_server_public_paths.py.",
+    "api_server.py is the HTTP front end; the gate branch runs once per request and returns the same 401 envelope _unauthorized already built. No engine, sampler, scheduler, model_runner, attention or benchmark code is imported differently, and the gate never runs inside a measured request.",
+    "`git diff 42a25ee HEAD -- benchmarks/golden/ benchmarks/bench_gate.py scripts/run_gate.py` is empty: no golden input, no gate geometry, no threshold and no measurement convention was touched.",
+    "full suite on the patched prerelease tree: 1173 passed, 1 warning in 42.43s -- the base 1162 plus the eleven new cases; the six api_server test files stay green (73 passed)."
+  ],
+  "reason": "A security/correctness landing at the HTTP front door, so the 1.03 bar is not in play and no gate was burned. The defect is a guard that did not guard: (a) a prefix test is not an allow-list -- it protects the paths someone happened to name /v1 and silently exposes every path added later, which is exactly how /version, /metrics and the FastAPI docs endpoints escaped; (b) the operator's intent (`--api-key` set, create_app already refuses an empty or padded key at construction) is defeated by any anonymous GET to /metrics or /openapi.json, so the previous cycle's api-key admission work only covered the door it knew about; (c) /health must stay reachable because the probe that restarts the process cannot carry a bearer token, so the fix has to be an explicit exception rather than 'gate everything'. perf_index is exactly 1.0 because nothing on the timed path changed.",
+  "correctness_evidence": {
+    "bite": "the eleven new cases pin both halves. Refusals: /, /version, /metrics, /openapi.json and /docs must answer 401 with code invalid_api_key when no credential is sent, and must answer 200 once a correct bearer is sent (the gate must hide the route, not break it), with the key never echoed in the body. Controls: /health stays 200 with no header and with a wrong header, /v1/models is still 401/200 as before, and the module's public allow-list is asserted to be exactly frozenset({'/health'}) so widening it is a deliberate edit, not an accident.",
+    "red_first": "`python3 -m pytest tests/test_api_server_public_paths.py -q` with mini_vllm/server/api_server.py reverted to 42a25ee (git stash push -- mini_vllm/server/api_server.py): 6 failed, 5 passed, 1 warning in 1.36s -- the five anonymous-door cases and the allow-list identity; the authenticated-door cases, both health controls and the /v1 regression pin pass on both trees. With the patch: 11 passed in 1.24s.",
+    "positive_control": "tests/test_api_server.py, tests/test_api_server_api_key_admission.py, tests/test_api_server_error_envelope.py, tests/test_api_server_fatal_stream.py and tests/test_api_server_empty_prompt.py stay green: 73 passed across the six api_server files, so the new predicate does not disturb the 401 envelope, the api-key admission refusals, the error envelope or the fatal-stream path.",
+    "adjacent_regression": "full suite on the patched prerelease tree: 1173 passed, 1 warning in 42.43s."
+  },
+  "rule7_note": "T0 17:30:01, T+6 = 17:36:01. The construction commit ccc8a39 was made at 17:32:17 = T+2:16, inside the box, and cherry-picked to prerelease as 11f421c immediately after; the red run (6 failed / 5 passed) preceded the commit. No gate existed to start, so the T+7 gate-start target does not apply. The approved variable is the carried c171258 from the 171001 queue: its behaviour was re-derived in-repo against 42a25ee rather than trusted, and the fix is one constant plus two predicate lines in a single middleware. The eight lanes filed between 17:32:12 and 17:34:38, all after the construction commit, and four of them produced new landable findings (c173334, s173429, r173157, t173148) that were deferred as post-decision; k173001, l173215, m173313 and a173420 are explicit nulls naming what they inspected.",
+  "proposals": [
+    {
+      "id": "c171258",
+      "lane": "client surface (carried from 171001, re-verified this cycle)",
+      "verdict": "ACCEPTED and landed",
+      "gist": "the api-key middleware tested path.startswith('/v1'), so with a key set /, /version, /metrics, /docs, /redoc and /openapi.json served 200 to an anonymous client. Now an explicit PUBLIC_PATHS = frozenset({'/health'}) is the only exception and everything else is gated.",
+      "red_count": 6
+    },
+    {
+      "id": "s173429",
+      "lane": "scheduler / sequence / block_manager",
+      "verdict": "rejected this cycle, queued",
+      "gist": "schedule() sets num_scheduled_tokens before the forward and it is only cleared in postprocess, so a step that never reaches postprocess leaves the seq in `running` with 10 scheduled and 0 cached tokens; the next pass skips it in prefill (which only reads waiting) and steps a 10-token prompt as a 1-token decode with no prompt block ever hashed -- and the sync engine only rolls back add_request. Fix: requeue running seqs with leftover num_scheduled_tokens at the top of _schedule (6 lines, preempt mutations, no new state). Measured: (is_prefill=False, [1]) vs expected (True, [10]).",
+      "red_count": 2
+    },
+    {
+      "id": "c173334",
+      "lane": "client surface (protocol / cli / async_engine / sampling_params)",
+      "verdict": "rejected this cycle, queued",
+      "gist": "async_engine.shutdown() queues a control message and awaits join but never sets self._shutdown (only the worker does, in _drain_control), so a generate() issued in that one-step window passes _raise_if_closed, claims and enqueues, and then either yields a 200-looking empty final output with finish_reason='abort' or is never finished at all (its queue.get() blocks forever). Fix: self._shutdown.set() before the control put.",
+      "red_count": 3
+    },
+    {
+      "id": "r173157",
+      "lane": "release / ledger / publish",
+      "verdict": "rejected this cycle, queued",
+      "gist": "record_ledger.py:349 writes G0_scope = bool(args.tl_approval), so any non-empty string ('no', 'todo', '-') earns the G0 green square and is echoed verbatim into the immutable row, while RELEASE_STANDARD.md:352-355 pairs the receipt with the literal APPROVED:<proposal_id>. Fix: args.tl_approval.startswith('APPROVED:') and bool(args.tl_approval[9:].strip()).",
+      "red_count": 3
+    },
+    {
+      "id": "t173148",
+      "lane": "tooling / evidence arms",
+      "verdict": "rejected this cycle, queued",
+      "gist": "prelease_publish --check never re-derives benchmarks/results/versions/index.json: the only versions arm is unfrozen_bundles(), which sees a missing bundle but not an existing bundle absent from the catalogue, so a snapshot killed between build_bundle and update_index leaves vNNN/manifest.json on disk with a stale index (and a stale `latest`) and --check exits 0. Fix: re-derive the same payload projection update_index() uses and compare, excluding updated_at.",
+      "red_count": 3
+    },
+    {
+      "id": "k173001",
+      "lane": "kernel / sampler",
+      "verdict": "null result, no defect",
+      "gist": "apply_rotary_emb is alias-free on a transposed input and its 4-D path raises loudly with no in-tree caller; SiluAndMul never mutates its input and the odd-width truncation is unreachable behind the 2*I width; embed_head's tie/untie is guarded by loader's data_ptr alias checks, logits_to_keep is already mutation-pinned by test_lm_head_last_token, and vocab padding cannot drop a column; prepare_sample/prepare_bans row counts match both paths.",
+      "red_count": 0
+    },
+    {
+      "id": "l173215",
+      "lane": "loader / config / tokenizer",
+      "verdict": "null result, no defect",
+      "gist": "every seam named in the brief is already guarded at 42a25ee: max_num_batched_tokens is clamped and chunked prefill is e2e-tested at a 5-token budget, dtype strings are parsed with a ValueError for unknowns, num_kvcache_blocks 0 and -1 are the same documented auto-size sentinel, enforce_eager is folded in on both rank 0 and spawned ranks, max_model_len is clamped down and len(prompt) >= it is refused at admission, and loader refuses incomplete packed keys and disagreeing tied aliases. Only stale prose and queued items remain.",
+      "red_count": 0
+    },
+    {
+      "id": "m173313",
+      "lane": "memory / KV cache / threads",
+      "verdict": "null result, no defect",
+      "gist": "the KV tensor's block count is the outer dim so a non-multiple num_kvcache_blocks cannot desynchronise the block size; byte arithmetic is pure Python ints and clamped by the named 'needs at least N blocks' refusal before any allocation; llm_engine builds ModelRunner (which auto-sizes the config) before Scheduler, closing the -1/0 ordering hole. The live SharedMemory name collision and the teardown-after-peer-crash leak are real but both are TP/CUDA-only two-file changes (the name must be agreed with spawned workers) and unreachable on this host.",
+      "red_count": 0
+    },
+    {
+      "id": "a173420",
+      "lane": "attention / model math / dtype",
+      "verdict": "null result, no defect (fifth consecutive)",
+      "gist": "the prefill causal mask is exact for a chunk starting at first_pos and block ids never enter it; a fully-masked SDPA row is unreachable; Attention.scale is dead on the naive backend but bit-identical to SDPA's default so it has zero in-tree delta (the a165253 pattern); qk_norm/head_dim are consistent; tie_word_embeddings is already validated in utils/loader.py.",
+      "red_count": 0
+    }
+  ],
+  "deferred_findings": [
+    "s173429 (2 red, filed this cycle): scheduler.schedule() sets seq.num_scheduled_tokens before the forward and the counter is only cleared in postprocess, so any step that never reaches postprocess strands the seq in `running` (measured 10 scheduled / 0 cached / 3 blocks); the next _schedule skips it in the prefill pass because that pass only reads self.waiting, then decodes it one token at a time with no prompt block ever indexed, and llm_engine.generate only rolls back the add_request loop, so a reused LLM decodes from uninitialized KV. Fix: at the top of _schedule, requeue running seqs with leftover num_scheduled_tokens through the existing preempt mutations (6 lines, no new state, no num_preemptions bump).",
+    "c173334 (3 red, filed this cycle): AsyncLLMEngine.shutdown() queues the control message and awaits join but never sets self._shutdown -- only the worker thread does, in _drain_control -- so a generate() in that window passes _raise_if_closed, claims and enqueues, and is then either finished by _abort_all as a normal-looking empty output with finish_reason='abort' or never finished at all (state.queue.get() blocks forever). Fix: self._shutdown.set() immediately before the control put; the existing landing test only covers the window after shutdown() was awaited.",
+    "r173157 (3 red, filed this cycle): record_ledger.py:349 awards G0_scope for any non-empty --tl-approval string, so 'no', 'todo' or '-' fabricates the G0 green square into an immutable row while docs/RELEASE_STANDARD.md:352-355 and TEAM_PROTOCOL.md:29 require the literal APPROVED:<proposal_id>. Fix: startswith('APPROVED:') plus a non-empty id; check_release_state only tests that the gate keys exist, never their truth, so the fabricated green is exactly what the release assertion certifies.",
+    "t173148 (3 red, filed this cycle): prelease_publish --check never re-derives benchmarks/results/versions/index.json -- the cosmetic `files` list is discarded and unfrozen_bundles() can only see a MISSING bundle -- so a snapshot interrupted between build_bundle() and update_index() leaves vNNN/manifest.json on disk with a stale index and a stale `latest`, --check exits 0 and --commit would publish it. Fix: compare the same payload projection update_index() writes, excluding updated_at.",
+    "t171158 second finding (still recorded, still not landed: fixing it rewrites the committed gate_registry.json / GATE_REGISTRY.md bytes, i.e. more than one variable): record_ledger.reproducibility() (:99-151) validates every present metrics item's CVs but never requires the three gate cases, so a one-case metrics block earns G4=true and gate_registry publishes it as measured_clean.",
+    "m165440 remains REJECTED (debunked twice; do not resurrect without a scheduler-order reproducer). a165253 stays deferred at zero delta (a172124 measured no in-tree mixed-dtype caller).",
+    "Lane health: a is exhausted (five consecutive nulls: a162001, a170218, a171222, a172124, a173420) and its remaining seams are all zero-delta or barred -- retire it or give it a seam outside attention/layernorm/linear/qwen3. k (k173001), l (l173215) and m (m173313) are null again; m reports its only live candidates are TP/CUDA-only two-file changes, so it needs a reachable seam or retirement too. s and c are the productive lanes right now (s173429, c173334).",
+    "carried queue unchanged, in rank order: r171146 (3 red, prelease_publish only pushes inside --commit and inside the else of `if not changed`, so --push alone is a silent no-op), m171200 (3 red, write_shm length word unbounded, peer ranks hang), l172145 (2 red, tokenizer trust_remote_code asymmetry), r172202 (3 red, pushed dashboard cumulative unbound), c172309 (3 red, /health and the stream door test only is_fatal(), so a shut-down engine reports healthy), t172308 (3 red, A11 sample volume unbound), t163002 (3 red, A13 never reads a frozen bundle's own declared file contract), t164002 (3 red, an accepted row may record an unapproved G0 scope; superseded in spirit by r173157, land r173157 first), l165211 (5 red / 4 on base, api_server.py:139-142 blanket except Exception around apply_chat_template serves an injected transcript), l164001 (4 red, Config accepts any non-floating torch.dtype), c163612 (5 red, unserved model name admitted on all five POST doors), c164257 (3 red, chat content-part text 500 + dropped vision parts), c165118 (3 red, ChatMessage.name admitted then dropped), r164332 (3 red, check_release_state never binds a bundle's own perf_index), r165318 (6 red, dashboard summary fields unbound), r163430 (4 red, accepted row's perf_index not bound to its own ratios), r170410 (3 red, _index_from_ratios guards only None), c170331 (2 red, streaming n>1 include_usage drops prompt_tokens when candidate 0 fails), m170256 (2 red, allocate_kv_mirror env knobs parsed with unguarded int()), a163412 (3 red, attention.py:325 clamp_(min=0) wipes -1 sentinels), m164509 (3 red, the engine never sets torch's intra-op thread count; --threads does not exist), m163700 (3 red, dense KV mirror sized from a fixed 300 MiB budget), k163002 (3 red, finalize() strips a trailing U+FFFD), s165423 (3 red, Sequence.__setstate__ misses seq_id/status), s164531 (3 red, unchecked queue membership -- latent), s162001 (3 red, admission reservation granularity, needs protocol ack), c161020 (5 red, --default-max-tokens), t162001 (3 red, invalid_token_ids unread), r162001 (4 red, run_id uniqueness), k160003-r2 (4 red, event-loop tokenizer), c162001 (7 red, seed domain), k162001 (3 red, streamed stop leak below min_tokens), t161020 (2 red, A20 raw.json), r161020 (4 red, remote arm), m162001 (2 red, RLIMIT), m160003-r2 (3 red, prefill_threads vs affinity), meth-160003-r2 (3 red, Z1 id/date), rel-160003-r2 (4 red, versions/index.json), l161020 (2 red, quantised as fp32), l160003-r2 (2 red, skipped keys), s161020 (2 red, preemption counter), m161020/m153001 (3 red, allocate_kv_cache layer count), a160003-r2 (2 red, sentinel read semantics), a161020/a155012 (3 red, Attention.scale dead on naive path; a164147 duplicate), s155012 (2 red), rope_scaling silence (5 red), c155012 (2 red), k155012 (2 red), k165430 (null), t155012 (A18), r155012 (A19), m155012 (cgroup v1), plus tail: mem154122, akv-154122, k153001, s153001, m153001, a153001, meth-153001, l153001, c153001, c154122, k154122, akv-152001, sched-152001, l152001, c152001, mem-152001, samp-152001, k151114, t151114, r151114, s151114, c151114, a151114, l151114."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1173,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/173001/pytest.json",
+    "result": "1173 passed, 1 warning in 42.43s",
+    "note": "full suite on the patched prerelease tree (11f421c): python3 -m pytest tests -q -> 1173 passed, 0 failed. That is the base commit's 1162 plus the eleven new cases in tests/test_api_server_public_paths.py; no existing test needed a fixture change."
+  }
+}

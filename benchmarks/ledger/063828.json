@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "063828",
+  "created_at": "2026-12-11T06:50:45+0800",
+  "branch": "bench-dev-improved-063828-agent1",
+  "proposal_id": "api-307-location-path-relative-20261211-063828",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:api-307-location-path-relative-20261211-063828",
+  "tl_signoff": "SIGNED:063828",
+  "decision": "rejected",
+  "reason": "release-safety record: no perf lane is open",
+  "notes": "trailing-slash 307 Location is now path-only instead of echoing the client Host (Starlette URL(scope) built it from the request host): Host reflection 28/28 -> 0/28 over 53 requests x 13 routes, zero status-code changes, zero non-Location header diffs; +14 lines inside the existing log_requests middleware, cross-origin Location untouched; new tests/test_api_server_redirect_location.py 17 cases (14 fail on the parent commit, 17 pass here), API suite 90 passed; runbook §7.310 added; 8 lane proposals: 1 approved, 6 deferred, 1 refuted (no 1.03 single-variable perf lane: best realizable ratio 1.0901 vs required 1.092727, MDE 1.0423, 766 no_gate cycles since 130001); no gate run, perf_index 1.0 placeholder, B8 78.76 is the v011 candidate",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/063828/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 的 HTTP 头形式修复（trailing-slash 307 的 Location 相对化），未构建可跑门禁的性能变量"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

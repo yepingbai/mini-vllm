@@ -1,0 +1,11 @@
+{
+ "approved": {
+  "cycle": "125001",
+  "id": "gate-artifact-metrics-census",
+  "note": "release-safety census of the metrics-bearing gate artifacts"
+ },
+ "cycle": "125001",
+ "filed": 8,
+ "record": "benchmarks/results/gates/125001/proposals.json",
+ "refuted": 7
+}

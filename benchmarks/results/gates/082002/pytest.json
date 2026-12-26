@@ -1,0 +1,11 @@
+{
+ "baseline": 2636,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 12,
+ "note": "full suite after A173; the 12 new tests cover a record whose suite-artifact pointer names another file.",
+ "passed": 2648,
+ "raw": "2648 passed, 1 warning",
+ "skipped": 0
+}

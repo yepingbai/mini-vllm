@@ -1,0 +1,19 @@
+{
+ "passed": 1060,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1054,
+ "summary": "1060 passed, 1 warning in 39.90s",
+ "raw": "1060 passed, 1 warning in 39.90s",
+ "command": "python3 -m pytest -q",
+ "new_tests": [
+  "tests/test_platform_cgroup.py::test_memory_high_without_memory_max_is_a_ceiling",
+  "tests/test_platform_cgroup.py::test_memory_high_caps_host_wide_memavailable",
+  "tests/test_platform_cgroup.py::test_memory_max_wins_where_it_is_also_present",
+  "tests/test_platform_cgroup.py::test_memory_max_below_memory_high_is_not_inflated",
+  "tests/test_platform_cgroup.py::test_case_e_high_alone_exceeded_is_skipped",
+  "tests/test_platform_cgroup.py::test_case_e_does_not_shadow_an_ancestor_memory_max"
+ ],
+ "note": "Full suite on the patched prerelease tree: 1060 passed, 0 failed, 0 errors -- the base commit's 1054 plus the six new cgroup cases. Red-first: the three red cases alone against the unpatched mini_vllm/platform.py give '3 failed, 14 passed'; after the patch the file is '17 passed in 0.10s'. The other three new cases are positive controls (memory.max wins when present, a lower memory.max is never inflated, and an empty table still raises), so they are green on both trees by design. The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+}

@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "033001",
+  "id": "model-registry-arch-census",
+  "note": "文档记录：架构注册表与 qk-norm 差异，无 perf 变量"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

@@ -1,0 +1,60 @@
+{
+ "run_id": "125922",
+ "agent": "agent1",
+ "base_sha": "fe6e7e735a697878a8aba8d4c660b99ff1123249",
+ "proposals": [
+  {
+   "id": "gate-config-bar-125922",
+   "lane": "read-only-checker",
+   "claim": "an archived gate's own config describes the shape and the bar the engine runs, so a round cannot point at evidence measured under a different gate",
+   "measured": {
+    "archived_comparison_files": 74,
+    "files_recording_a_bar": 65,
+    "files_predating_the_bar_fields": 9,
+    "files_with_a_foreign_case_list": 0,
+    "files_with_a_thread_count_other_than_8": 0,
+    "files_with_prefix_cache_on": 0,
+    "files_with_a_looser_floor_or_bar": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_config_bar.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/gates/*/comparison.json"
+  },
+  {
+   "id": "arm-has-a-citing-test",
+   "lane": "read-only-checker",
+   "claim": "every reader arm is named by at least one test module",
+   "measured": {
+    "arms": 84,
+    "arms_named_by_a_test": 84
+   },
+   "outcome": "rejected",
+   "note": "holds 84 of 84, but the modules already import the arm by name, so a missing arm fails at import; a name in prose is not an assertion and the census would pin a practice, not a fact"
+  },
+  {
+   "id": "doc-line-citations-in-range",
+   "lane": "read-only-checker",
+   "claim": "every docs/*.md citation of the form file.py:NNN points inside the cited file",
+   "measured": {
+    "citations": 1590,
+    "out_of_range": 0
+   },
+   "outcome": "rejected",
+   "note": "clean today, but scripts/check_release_state.py grows by roughly thirty lines every cycle and the runbook cites lines in it, so the arm would redden on the very rounds it exists to protect"
+  },
+  {
+   "id": "gate-scope-count-matches-files",
+   "lane": "read-only-checker",
+   "claim": "a gate's recorded scope size equals the number of entries in its files list",
+   "measured": {
+    "gate_dirs": 1430,
+    "scope_files_recorded_in_tmp": 1430
+   },
+   "outcome": "rejected",
+   "note": "the scope file lives in /tmp and is not on the tree, so the only on-tree copy is the files list itself; the count would be comparing a list with itself"
+  }
+ ]
+}

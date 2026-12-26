@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-215600-agent1",
+ "cycle": "215600",
+ "filed_at": "2026-12-24T21:56:46+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T21:56:46+08:00",
+   "id": "215600-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/proposals_decision.json approved.landed.commit -> base_sha 的祖先关系",
+   "title": "裁决落地的提交必须建在它声称的 base 上",
+   "measured": {
+    "binds": 240,
+    "breaks": 0,
+    "detail": "240 份两侧 sha 都能解析，落地提交都在 base 之后；已有臂只判 comparison.json 的 baseline/candidate 祖先"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T21:56:46+08:00",
+   "id": "215600-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "ledger/*.json accuracy.golden_sha256 -> golden.json 实际字节",
+   "title": "记录钉住的 golden 摘要必须等于档案里的字节",
+   "measured": {
+    "binds": 75,
+    "breaks": 0,
+    "detail": "75 份全部等于当前 golden.json 的 sha，但既有臂 13942 行已在读同一关系"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T21:56:46+08:00",
+   "id": "215600-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "ledger/*.json provenance.gate_script_sha256 -> 当前 scripts/run_gate.py",
+   "title": "记录钉住的门禁脚本摘要必须等于树里的脚本",
+   "measured": {
+    "binds": 65,
+    "breaks": 37,
+    "detail": "65 行里 8 个不同摘要（脚本改过 8 版），拿当前文件比会破 37 行，钉的是当时的 blob 不是今天的文件"
+   }
+  }
+ ]
+}

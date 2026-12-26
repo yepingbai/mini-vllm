@@ -1,0 +1,54 @@
+{
+  "cycle": "073020",
+  "run_id": "073020",
+  "dispatched": 8,
+  "submitted": 8,
+  "filed": [],
+  "approved": null,
+  "dispatched_at": "2026-12-19T07:32:00+08:00",
+  "rule": "read-only lanes only; one JSON proposal each; none may write in the repo (scripts under /tmp/<lane>); TL may approve at most one and only one perf variable may change per round",
+  "lanes": [
+    {
+      "agent": "m1redund",
+      "role": "measurement",
+      "summary": "RETURNED, and it closes the decode step at this granularity: nothing payable remains. b8 step census (torch.profiler, decode-only): aten::mm 654.7 ms / 113 calls dominates, then mul 81.7 / 478, flash-attn 41.4 / 77, index 35.75 / 70, pow 33.3 / 113; nothing outside GEMM is bigger than ~4 ms wall against an 8.6 ms single-case bar. The elementwise budget is fully accounted for by necessary arithmetic (478 muls = 226 from norms + 224 from RoPE + 28 SiLU), so there is no hidden second normalisation or double scale. Two candidates, both refused: (i) hoisting the RoPE cos/sin gather that all 28 layers recompute identically each step is bit-exact and 6 lines, worth <=0.3 ms (index 1.0027); (ii) the per-linear output re-layout copy is 17.7 MB/step = 3.31 ms at b8 and 2.2 MB = 0.94 ms at b1, the one real ceiling left (index ~1.0169), but BOTH bit-exact reformulations that delete it (bmm with a strided out= view, mm with out= slices) measured 1.9-2.6x SLOWER than the copy, so its achievable payoff is zero. Three hypotheses refuted by traffic accounting: no GQA K/V expansion copy, no second lm_head pass, python is 0.209 ms. Nothing filed.",
+      "submitted": true
+    },
+    {
+      "agent": "m2bytes",
+      "role": "arithmetic",
+      "summary": "the head is already a single 622.33 MB pass and FLOP-bound at the roof: 144.7 GFLOP/s at b8 against a 139.2 platform figure (104%), streaming 36.2 of 67-70 GB/s. logits.float() returns self (0 bytes), the nan_to_num copy is 9.72 MB = 0.145 ms, bans fire 0x on the gate path; ONE NEW find -- the panel->row reshape at linear.py:116-119 copies 9.72 MB, index 1.0005, far too small. Blocking buys 0 bytes; bf16 would be 1.0165 and is illegal. Nothing filed."
+    },
+    {
+      "agent": "a3adm",
+      "role": "governance",
+      "summary": "all headline numbers reproduce (0.199/0.398/6-15/11-15/050019 1.02917). TWO corrections: cv-scope-throughput is NOT free -- P(1.03) 0.366 but null false-accept 0.0128->0.0232 (+81%), and P(1.03)/FA stays 21.1 across every max_cv, so it is a sensitivity dial not a discrimination gain; only a two-part amendment (cv-scope + rebar 1.0342) is strict (0.292 at 0.0127). 4-of-4 consistency costs 0.0019 and is a compliance fix (RELEASE_STANDARD:260). Single recommendation: the one-case carve-out (design b), the only amendment that changes the verdict of a real bit-exact result, +0.0004 FA at 1.00. Nothing filed; needs a human."
+    },
+    {
+      "agent": "a4evid",
+      "role": "audit",
+      "summary": "last round's two-commit shape is verdict-sound and shape-unsound: no_gate.json byte-identical, no judgement field moved, but the annex rewrote published artifacts in place (A4E-1), the sentence authorising it was written by the commit it describes (A4E-2, post_hoc_channel_exists false), the immutable ledger row now contradicts the mutable artifact (A4E-3), no_gate.json created_at postdates both commits (A4E-4), and check_evidence PASS on that cycle is silence not validation -- zero arms fired. Nothing filed."
+    },
+    {
+      "agent": "a5guard",
+      "role": "audit",
+      "summary": "12 lifecycle defects, one CRITICAL: TTL expiry is a theft not a refusal -- cycle_guard.py:210-217 renames the stale lock away, rmtree's owner.json, then re-points the shared worktree under the live agent, with no liveness proof (cmd_heartbeat exists at :461-486 and nothing calls it). Base sha never re-checked; release proves ownership not evidence; --check skips versions/index.json, bundle bodies and both stamps, and --check --no-dashboard prints changed: none while disabling the verdict. Nothing filed."
+    },
+    {
+      "agent": "a6stat",
+      "role": "statistics",
+      "summary": "THE ROUND'S HEADLINE: rebuilt decide() and calibrated CV from 73 archived four-round gates instead of assuming it -- the published curve reproduces to three digits (0.0095/0.1031/0.1994/0.2959, ceiling 0.4016, CV-free 0.498 vs documented 0.5001) but corr(loadavg1, max 12-cell CV) = 0.842 and the veto clears 34/34 at load<9 versus 4/20 at load>=12, while the A/A sample ran at load 11-14.5. The 0.398 ceiling is a co-tenancy artifact; the quiet-box number is ~0.50, i.e. what the protocol was designed around. cv-scope buys power at the same FA exchange rate (P/FA 21 everywhere); only consistency changes the slope. Recommendation: run the gate quiet -- no rule change. Nothing filed."
+    },
+    {
+      "agent": "a7docs",
+      "role": "audit",
+      "summary": "48 claims checked in 7.524/7.525, 39 confirmed, 12 wrong, 9 rotten line citations. Measured numbers all reproduce; the prose does not: the 434 s lateness is wall_clock_s (E1), 1355 rows is 1356 (E2), 61 decision-less comparison ARTIFACTS not rows (E3), RELEASE_STANDARD :363/:379 not :368/:383 (E4), the sampler implied index is 1.0052 not 1.0 (E5), D1's 1.0541 is b8 not b1 (E6), the bad pairing sits in two more archived files (E7), design (b) is +0.0004 at 0.0125/0.0429 (E8), the suite is 26.6 min (E9), D4's census is 30 ratios (E10), 479-484 (E11), D2's 7.45 ms (E12). Nothing filed."
+    },
+    {
+      "agent": "a8hist",
+      "role": "archive",
+      "summary": "stacking has never been bent for two measured levers (the 074008 stack was refused at ledger/081008.json); 11 accepts touch 1 file x6, 2 x3, 3 x1, 7 x1; accepted ceiling 1.27760 (031005); 7 sub-bar near misses and zero re-gates; 050019's 0.0008 gap is 1/20 of the null SD, so it is not measurable as worse than 1.03; 'best in archive 1.0226' is not a ledger fact (39 rows sit above it) and 1.02917 is only the best sub-bar miss; 0 of 15 comparison rows after v011 accepted, best 1.03164 = an A/A null. Nothing filed."
+    }
+  ],
+  "note": "All eight lanes returned. The only measuring lane (m1redund) kept its benchmarking to ~110 s of engine time and reports ceilings rather than claiming effects its own A/A null cannot resolve."
+}

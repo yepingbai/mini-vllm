@@ -1,0 +1,61 @@
+{
+  "base_sha": "906844fd0e3509f0a85a8c3ebc46c6f662ef5a40",
+  "branch": "bench-dev-improved-222140-agent1",
+  "changed_files": [
+    "benchmarks/ledger/222140.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/222140/no_gate.json",
+    "benchmarks/results/gates/222140/proposals.json",
+    "benchmarks/results/gates/222140/proposals_decision.json",
+    "benchmarks/results/gates/222140/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_risk.py"
+  ],
+  "cycle": "222140",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "提案 risk 只读臂：风险必须非空单行、无首尾空白，且不得把 title/why/hypothesis 再说一遍",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "risk: a proposal's risk is non-empty single-line text with nothing to trim and never restates its own title, why or hypothesis",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "222140-p5",
+    "filed": [
+      "222140-p1",
+      "222140-p2",
+      "222140-p3",
+      "222140-p4",
+      "222140-p5"
+    ],
+    "record": "benchmarks/results/gates/222140/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a proposal's risk must be its own statement -- 57 proposals state a non-empty single-line risk with nothing to trim and none of them restates the proposal's own title, why or hypothesis) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "提案的 risk 写的是它自己的风险：非空单行、无首尾空白、不与 title/why/hypothesis 重复（57 份 0 破）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/222140/pytest.json",
+    "failed": 0,
+    "files": 463,
+    "passed": 7199
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

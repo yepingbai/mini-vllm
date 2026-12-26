@@ -1,0 +1,13 @@
+{
+ "baseline": 989,
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_api_server_logprobs_echo_rejected.py"
+ ],
+ "note": "989 on base adf205c -> 997. One new module of 8 tests; no existing test touched and no passing test pinned the leniency it removes (grep over tests/*.py finds request-side logprobs/top_logprobs/echo only in the four hardcoded response frames at tests/test_api_server_fatal_stream.py:45-51, which are response fields, not request fields). tests/test_api_server.py:552-612 pin the OTHER direction -- harmless undeclared params such as top_k and min_tokens must keep being accepted -- so _LENIENT was left at extra=\"allow\" and only the three names are declared. Red-first measured on this tree: with mini_vllm/server/{api_server,protocol}.py checked back out to adf205c and the new module left in place, 6 failed / 2 passed in 0.79 s (the 2 that pass are the acceptance pins, T5 falsy spellings and T6 unrelated-unknown-fields, which must pass both before and after). With the fix: 8 passed, full suite 997 passed.",
+ "passed": 997,
+ "raw": "997 passed, 1 warning in 34.85s",
+ "skipped": 0
+}

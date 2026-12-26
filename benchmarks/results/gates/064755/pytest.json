@@ -1,0 +1,25 @@
+{
+  "run_id": "064755",
+  "scope_file": "/tmp/scope064755.txt",
+  "files": 176,
+  "command": "python -m pytest $(cat /tmp/scope064755.txt) -q",
+  "baseline": {
+    "passed": 2565
+  },
+  "predicted": {
+    "passed": 2582
+  },
+  "passed": 2582,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "pre-publish: 2582 passed / 0 failed in 331.80s (log 06:54:01); previous slice (175 files, 2565) plus the new module (+17), matching the prediction exactly. Artifacts, ledger row and runbook section were published before the slice started. Slice landed 10s inside T+6 06:54:11.",
+  "published": {
+    "final_head": "be1b1027b82dbf8d8e5bbf6bf0cd595457e0df0d",
+    "final_tree": "bb95e2e1734e1962c196fe3f4b921ed3444ed062",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-064755-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

@@ -1,0 +1,24 @@
+{
+ "run_id": "234759",
+ "tl": "agent1",
+ "approved": {
+  "id": "234759-reader-baseline-worktree",
+  "landed": {
+   "commit": "02b36691",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_baseline_worktree_is_not_the_candidate_tree.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "234759-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+  },
+  {
+   "id": "234759-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ]
+}

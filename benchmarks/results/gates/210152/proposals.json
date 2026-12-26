@@ -1,0 +1,47 @@
+{
+ "run_id": "210152",
+ "cycle": "210152",
+ "branch": "bench-dev-improved-210152-agent1",
+ "filed_at": "2026-12-23T21:03:59+08:00",
+ "proposals": [
+  {
+   "id": "210152-p1",
+   "lane": "tooling",
+   "title": "raw 文件名写的坐标，必须是文件里那条记录测的那个点",
+   "relation": "each raw trace's filename coordinates (scenario/batch/prompt_len/output_len/threads) -> the same fields in its own summary record",
+   "measured": {
+    "binds": 32,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T21:03:59+08:00"
+  },
+  {
+   "id": "210152-p2",
+   "lane": "tooling",
+   "title": "文档 R=1 的例外清单必须覆盖归档里只跑一次的点",
+   "relation": "stated single-repeat exception list -> scenarios the archive measured once",
+   "measured": {
+    "binds": 2,
+    "breaks": 1
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T21:03:59+08:00"
+  },
+  {
+   "id": "210152-p3",
+   "lane": "tooling",
+   "title": "summary.csv 每行的 out_tok_s 必须能由 n_requests×output_len/wall_s 重算",
+   "relation": "rate column -> its own counts and wall time",
+   "measured": {
+    "binds": 16,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T21:03:59+08:00"
+  }
+ ]
+}

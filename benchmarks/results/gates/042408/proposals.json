@@ -1,0 +1,32 @@
+{
+  "run_id": "042408",
+  "agent": "agent1",
+  "base_sha": "a37498aecbaa05321dd6f7260d33c936fed0fe70",
+  "proposals": [
+    {
+      "id": "042408-reader-version-label",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a version's label must be its rank in the release chain",
+      "why": "versions/index.json is read both by label (versions/v011) and by position (the eleventh release); no arm compares the two, so a hand-edited or back-dated index could name different releases in the two readings",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_index_label_is_its_rank.py"
+      ]
+    },
+    {
+      "id": "042408-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "042408-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

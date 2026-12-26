@@ -1,0 +1,11 @@
+{
+ "baseline": 2949,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 12,
+ "note": "12 new tests for A200 (a record's artifact pointers must resolve in the tree); the rest of the archive is unchanged.",
+ "passed": 2961,
+ "raw": "2961 passed, 1 warning",
+ "skipped": 0
+}

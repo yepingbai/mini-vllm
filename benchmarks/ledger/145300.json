@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-145300-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T14:56:22+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/145300/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety arm: adds A311 (a ledger row's branch must carry the row's own cycle stamp: 733 rows read, 720 name a cycle branch, 1 -- row 102101 -- names bench-dev-improved-100430-agent1), no timed path is touched, perf_index pinned to 1.0",
+  "perf_index": 1.0,
+  "proposal_id": "145300-ledger-branch-stamp",
+  "provenance": null,
+  "reason": "release-safety arm: no inference path is touched, only a new evidence invariant over the ledger is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+  "rounds": null,
+  "run_id": "145300",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:145300-ledger-branch-stamp",
+  "tl_signoff": "agent1 (TL)"
+}

@@ -1,0 +1,39 @@
+{
+ "run_id": "220503",
+ "cycle": "220503",
+ "branch": "bench-dev-improved-220503-agent1",
+ "filed_at": "2026-12-22T22:06:57+08:00",
+ "proposals": [
+  {
+   "id": "220503-p1",
+   "lane": "correctness",
+   "title": "Every gate receipt must read as one JSON object",
+   "why": "every arm that opens a gate directory reads named fields out of one object, and nothing checked that the file it opens is an object at all -- a write cut short leaves evidence whose reader either raises or treats the round as silent",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_receipts_parse_as_objects.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "220503-p2",
+   "lane": "performance",
+   "title": "Batch the attention scores in the prefill path",
+   "why": "one fewer pass over the K cache per layer",
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "220503-p3",
+   "lane": "correctness",
+   "title": "Require the board to restate its own run count",
+   "why": "a tile count that is not restated cannot be audited",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  }
+ ]
+}

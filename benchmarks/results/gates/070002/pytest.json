@@ -1,0 +1,11 @@
+{
+ "cycle": "070002",
+ "branch": "bench-dev-improved-070002-agent1",
+ "base_sha": "62a77cf",
+ "raw": "1295 passed, 1 warning in 47.33s",
+ "passed": 1295,
+ "failed": 0,
+ "baseline_passed": 1295,
+ "note": "dev 分支（自 prerelease 62a77cf 切出，含上轮已发布的 trend/version 产物）全绿。",
+ "source_edit": "none (docs + benchmarks/results only)"
+}

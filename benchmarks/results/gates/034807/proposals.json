@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-034807-agent1",
+ "cycle": "034807",
+ "filed_at": "2026-12-25T03:53:40+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T03:53:40+08:00",
+   "id": "034807-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 1797,
+    "breaks": 0,
+    "detail": "每轮 cycles[].perf_ok 都等于 perf_index 是否越 1.03；既有臂显式把该布尔留给『门禁条款那一侧』，而门禁读的是候选的 perf_index，没人重算它"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "dashboard.json cycles[].perf_ok -> 自身 perf_index 与 1.03 门槛的比较",
+   "title": "看板每轮的 perf_ok 必须就是它自己那个 index 越没越门槛"
+  },
+  {
+   "filed_at": "2026-12-25T03:53:40+08:00",
+   "id": "034807-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 11,
+    "breaks": 0,
+    "detail": "11 个版本的 candidate_sha 都是 8 位十六进制，但只是 sha 的格式约定，无判读价值，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "versions[].candidate_sha -> 8 位十六进制",
+   "title": "版本快照的 candidate_sha 是 8 位短 sha"
+  },
+  {
+   "filed_at": "2026-12-25T03:53:40+08:00",
+   "id": "034807-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 1797,
+    "breaks": 0,
+    "detail": "n 恰好是 1..1797 连号，但连号臂已在车道编号上做过，同族，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "cycles[].n -> 1-based 序号",
+   "title": "看板周期序号连号"
+  }
+ ]
+}

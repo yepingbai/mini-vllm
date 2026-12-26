@@ -1,0 +1,32 @@
+{
+  "run_id": "032253",
+  "agent": "agent1",
+  "base_sha": "abf70cd8edd4cc944557274dd78a1fbf0a4fac51",
+  "proposals": [
+    {
+      "id": "032253-reader-board-stamps",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a board rebuilt at publish must be stamped after the ledger row it summarizes",
+      "why": "dashboard.json, ledger-index.json and gate_registry.json each carry generated_at, and nothing compared that stamp with the rows they summarize",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_regenerated_boards_are_stamped_after_their_rows.py"
+      ]
+    },
+    {
+      "id": "032253-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "decode KV copy elision",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "032253-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "sample warm-up witness",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

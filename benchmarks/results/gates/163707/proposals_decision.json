@@ -1,0 +1,45 @@
+{
+ "run_id": "163707",
+ "cycle": "163707",
+ "branch": "bench-dev-improved-163707-agent1",
+ "base_sha": "85df27e5f6f967e22425309340d4bad0c38660d5",
+ "approved": {
+  "id": "163707-w8-accepted-row-test-evidence",
+  "lane": "w8",
+  "title": "accepted 行必须自带绿的 G1_tests：把「测试绿」从记录字段改成判决条件",
+  "one_variable": "scripts/check_release_state.py 的 accepted 行复核口径：新增 TEST_EVIDENCE_SINCE = \"2026-11-30T17:00:00\" 与 _accepted_without_test_evidence()，边界之后的 accepted 行要求 gates.G1_tests is True；legacy 行按 created_at（不是 run_id）豁免。",
+  "verdict": "PATCH_READY",
+  "reason": "§7.319.K 队列里没有这条，是本轮 w8 新挖出的「读而永不失败」。选它而不是队首 w1：w1 的形状 764 份里 0 命中，w8 的漏洞今天对 11/11 条 accepted 行可达，且合成实验给出判决级证据（G1_tests=false 的 accepted 行在 HEAD 上 ok:true）。TL 亲验：5 passed；邻居 74 passed；真实仓库 ok:true / problems [] / 1149 / 11 / 11 / 2.8371683108159402。"
+ },
+ "approved_id": "163707-w8-accepted-row-test-evidence",
+ "filed": [
+  "163707-w1-prelease-approved-shape",
+  "163707-w2-a17-a19",
+  "163707-w3-d1-text-fidelity",
+  "163707-w4-kv-pad-nan-causal",
+  "163707-w5-greedy-finiteness-design",
+  "163707-w6-frozen-errata",
+  "163707-w7-run-tree-sha-v2",
+  "163707-w8-accepted-row-test-evidence"
+ ],
+ "lane_count": 8,
+ "rejected": {
+  "w1": "潜在形状：764 份 decision 里 0 非对象。守卫正确，队列第 1 位（下一轮）。",
+  "w2": "潜在形状：真实树 0 ERROR/444 WARN 改动前后相同（diff 0 行）。两臂一起落才有可观测差异，队列第 4 位。",
+  "w3": "写端改动半径大于一个只读 verifier；证据最硬但留作下一轮队首（§7.320.K0）。",
+  "w4": "只读调查，无可落变量；推翻上一轮 NaN 结论，已在 §7.320.I 更正，修复并入 K2。",
+  "w5": "成本不可证（b1 perf_index 0.66 / b32 0.858），CPU-only 下不能为正确性付一间不可证的税；并入 K2。",
+  "w6": "建议位形正确（新增 versions/ERRATA.md，扫描面为零）但 9/10/11 是推出来的数字；且 w6 违反只读约定把文件写进了真实仓库（已自行删除）。队列第 3 位。",
+  "w7": "refs_containing 没有判决消费者，契约升级无可观测收益；回填被否。队列第 5 位。"
+ },
+ "lanes": [
+  "w1",
+  "w2",
+  "w3",
+  "w4",
+  "w5",
+  "w6",
+  "w7",
+  "w8"
+ ]
+}

@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "080505-p5",
+    "landed": {
+      "commit": "1a0d9c2b12f970efcffde3d25bb56fce999f85ba",
+      "files": [
+        "benchmarks/ledger/080505.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/080505/no_gate.json",
+        "benchmarks/results/gates/080505/proposals.json",
+        "benchmarks/results/gates/080505/proposals_decision.json",
+        "benchmarks/results/gates/080505/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_paired_spread.py"
+      ]
+    },
+    "title": "配对平均之后的离散度，不能比它平均的那些采样更宽"
+  },
+  "approved_proposal": "080505-p5",
+  "base_sha": "cfeb2e0a47ddc2c0f16fd0e77a01b76b8b1669bd",
+  "branch": "bench-dev-improved-080505-agent1",
+  "cycle": "080505",
+  "decided_at": "2026-12-26T08:07:18+08:00",
+  "filed": [
+    "080505-p1",
+    "080505-p2",
+    "080505-p3",
+    "080505-p4",
+    "080505-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "080505-p1",
+      "reason": "11 份的三次取中离散度宽过采样离散度，两者之间不是界"
+    },
+    {
+      "id": "080505-p2",
+      "reason": "8 份写 viable: false 却没有 abstain_reason（130743/121604）"
+    },
+    {
+      "id": "080505-p3",
+      "reason": "44 组 below_bar 与 perf_index_max 对不上，各 lane 的 bar 口径不统一"
+    },
+    {
+      "id": "080505-p4",
+      "reason": "34 个 cluster 的 n_branches 与自己列的 subjects 条数不同"
+    }
+  ],
+  "run_id": "080505",
+  "tl_approval": "APPROVED:080505-p5",
+  "tl_signoff": "REJECTED"
+}

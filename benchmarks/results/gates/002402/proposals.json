@@ -1,0 +1,58 @@
+{
+ "run_id": "002402",
+ "cycle": "002402",
+ "branch": "bench-dev-improved-002402-agent1",
+ "filed_at": "2026-12-24T00:26:20+08:00",
+ "proposals": [
+  {
+   "id": "002402-p1",
+   "lane": "tooling",
+   "title": "页面解释容量曲线时乘出来的池子，必须是 env.json 记录的那两个因子之积",
+   "relation": "RESULTS.md §7 的 num_kvcache_blocks×block_size=池子，且 B×L_in=池子 -> env.json.extra.kvcache{num_blocks,block_size,tokens_capacity} 与算术",
+   "measured": {
+    "binds": 5,
+    "breaks": 0,
+    "factors": [
+     128,
+     32
+    ],
+    "capacity": 4096,
+    "fill": [
+     8,
+     512,
+     4096
+    ]
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T00:26:20+08:00"
+  },
+  {
+   "id": "002402-p2",
+   "lane": "tooling",
+   "title": "S9 服务层表的两行就是那两条 S9 raw trace 的 e2e 与 tok/s",
+   "relation": "RESULTS.md §8 row -> raw/S9_C*.jsonl summary",
+   "measured": {
+    "binds": 2,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T00:26:20+08:00"
+  },
+  {
+   "id": "002402-p3",
+   "lane": "tooling",
+   "title": "S9 的 L2/L1 吞吐比必须是两个 tok/s 之比的两位取整",
+   "relation": "page ratio 0.97/0.99 -> round(S9 out_tok_s / S2 同批 out_tok_s mean, 2)",
+   "measured": {
+    "binds": 2,
+    "breaks": 1,
+    "detail": "C=1: 12.34/12.785=0.9647 而页面写 0.97；C=8: 51.65/52.033=0.9926 写 0.99"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T00:26:20+08:00"
+  }
+ ]
+}

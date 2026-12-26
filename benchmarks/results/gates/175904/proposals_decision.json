@@ -1,0 +1,36 @@
+{
+ "run_id": "175904",
+ "cycle": "175904",
+ "branch": "bench-dev-improved-175904-agent1",
+ "base_sha": "80f3f6fa2a76f5e7e889986efd203891e69664d8",
+ "filed": [
+  "175904-p1",
+  "175904-p2",
+  "175904-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "175904-p1",
+  "title": "A round may change only the files its approved proposal declared",
+  "landed": {
+   "commit": "5365359f",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_round_changes_only_the_files_its_proposal_declared.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "175904-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+  },
+  {
+   "id": "175904-p3",
+   "reason": "the section number is already bound by the ordering and duplicate-run arms; restating it in prose is a style rule no reader can fail"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:175904-p1",
+ "decided_at": "2026-12-22T18:01:10+08:00"
+}

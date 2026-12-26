@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "run_id": "030308",
+  "created_at": "2026-12-21T03:09:29+0800",
+  "branch": "bench-dev-improved-030308-agent1",
+  "proposal_id": "030308-reader-dashboard-point-sequence",
+  "agent": "agent1",
+  "tl_approval": "030308-reader-dashboard-point-sequence",
+  "tl_signoff": "agent1",
+  "decision": "rejected",
+  "reason": "no perf claim: one read-only reader arm (the trend board's points must be one numbered pass over distinct cycles), timed path untouched",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/030308/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_unread_variable"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "ae17b6396bc8a599be85b14388f169cd119f7d08",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_dashboard_point_sequence_is_numbered_and_unique.py",
+    "benchmarks/results/gates/030308/proposals.json",
+    "benchmarks/results/gates/030308/proposals_decision.json",
+    "benchmarks/results/gates/030308/no_gate.json",
+    "benchmarks/results/gates/030308/pytest.json",
+    "benchmarks/ledger/030308.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "a ninety-fifth reader arm: the trend board's points must be numbered 1..N in order, name each cycle once, and back the summary's cycle and acceptance tallies. No timed file is read or written.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/030308/pytest.json",
+    "command": "python -m pytest -q $(cat /tmp/scope030308.txt)",
+    "passed": 2413,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": {
+      "passed": 2397,
+      "failed": 0
+    }
+  }
+}

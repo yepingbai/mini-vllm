@@ -1,0 +1,73 @@
+{
+ "schema_version": 1,
+ "cycle": "101251",
+ "measured": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "reused the last published B8 median (v011 candidate 78.7643590802359); no gate was run this round",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/101251.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/101251/no_gate.json",
+  "benchmarks/results/gates/101251/proposals.json",
+  "benchmarks/results/gates/101251/proposals_decision.json",
+  "benchmarks/results/gates/101251/pytest.json",
+  "benchmarks/results/gates/101251/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_detokenize_bounds.py"
+ ],
+ "timed_path_intersection": [],
+ "timed_path_check": {
+  "bench_gate_imports": [
+   "__future__",
+   "argparse",
+   "hashlib",
+   "json",
+   "math",
+   "os",
+   "statistics",
+   "subprocess",
+   "sys",
+   "time",
+   "pathlib",
+   "torch",
+   "transformers",
+   "mini_vllm"
+  ],
+  "bench_gate_entry_imports": [
+   "from mini_vllm import LLMEngine, SamplingParams"
+  ],
+  "forbidden_module_occurrences": {
+   "http": 0,
+   "uvicorn": 0,
+   "fastapi": 0,
+   "api_server": 0,
+   "socket": 0,
+   "starlette": 0
+  },
+  "forbidden_module_note": "bench_gate.py 只 import argparse/hashlib/json/math/os/statistics/subprocess/sys/time/pathlib/torch/transformers 与 mini_vllm 的 LLMEngine/SamplingParams；http/uvicorn/fastapi/api_server/socket/starlette 计数全部为 0。",
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "server_package_not_on_timed_path": "本轮改的是 mini_vllm/server/api_server.py。mini_vllm/__init__.py 只 import config/engine.async_engine/engine.llm_engine/llm/sampling_params，不 import server；bench_gate.py 全文不含 'server' 字样（grep 0 命中）且只 import mini_vllm 顶层，所以 server 包在计时路径上不可达。诚实边界：它确实是 mini_vllm/ 下的源码改动，只是不在 LLMEngine 的 import 闭包里；bench_gate.py 的 sha256 与 092332 一致（662ccd3e…6523），计时入口本身一字未动。"
+ },
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：变量是 HTTP 入口的参数校验，不在生成/计时路径上"
+ },
+ "why_no_gate": "本轮是 release-safety 的 HTTP 契约修复（/v1/detokenize 的词表边界校验），没有构建可跑门禁的性能变量；16 条编号性能车道全部关闭"
+}

@@ -1,0 +1,11 @@
+{
+ "baseline": 2997,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 12,
+ "note": "12 new tests for A204 (a snapshot's ratio must be the ratio of its own two numbers); the rest of the archive is unchanged.",
+ "passed": 3009,
+ "raw": "3009 passed, 1 warning",
+ "skipped": 0
+}

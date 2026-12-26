@@ -1,0 +1,122 @@
+{
+  "cycle": "103024",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-103024-agent1",
+  "base_sha": "076a85a",
+  "approved_proposal": "none on the timed path - all 8 falsification lanes returned confirmed/partially_refuted with no admissible lever; the cycle's single approval slot was spent on the pure tooling supplement rel-103024 (A15 in-flight sentinel in scripts/check_evidence.py + 2 pins), per TEAM_PROTOCOL.md:139",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "gate_invoked": false,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "No timing was run this cycle. The only files changed are scripts/check_evidence.py and tests/test_check_evidence_scan_scope.py: mini_vllm/, benchmarks/bench_gate.py and scripts/run_gate.py are byte-identical to prerelease HEAD 076a85a, so the honest expectation is exactly 1.0000 and the quoted B8 is the last measured value on this same runtime tree (095948), not this cycle's measurement.",
+  "one_variable": "none on the timed path - no performance variable was approved. The one approved change is a validator/evidence-plane behaviour (A15 in-flight sentinel) whose diff contains no file the timed path imports, so the one-variable rule is satisfied by there being no timed variable at all rather than by bundling.",
+  "reason": "No approved performance variable. Cycle 103024 was run as a falsification round: each of the 8 lanes attacked one ceiling this archive is currently relying on, so the round could either promote a lever or shrink the map. It shrank it. sched CONFIRMED the host-path bound with a full per-callable census of the real engine in gate geometry: b1 closes at 58.5933 ms with 0.000 ms unaccounted (forward 46.3209 + compute_logits 11.6264 + host 0.5867 + tolist/residual 0.0684), b8 at 101.3149 and prefill_512 at 845.298, and every bucket above 1.5 ms is a forward bucket the census deliberately excludes, so deleting the entire non-forward path is index 1.00557, not 1.03. lin CONFIRMED the LM-head read wall: P4 12.417 -> P8 9.884 ms (1.2563, torch.equal maxdiff 0.0) is 63.0 GB/s, at the same-process torch.sum reference (10.146 ms, 61.3 GB/s), P16/P32 add nothing and GEMV is 3.13x worse, so the panel lever tops out at index 1.0148-1.0159 and the 1.0927 a one-case b1 pass needs would require 88.5 GB/s against a 66.6 GB/s measured wall. mem CONFIRMED the arena at 1.010242 (the +0.736 pp candidate offset is exactly cbrt(1.022312), the b1 A/A leg, so the brief's two correction schemes are algebraically identical) with a most-favourable reading of 1.019088, still inside the <1.02 rule. kv REFUTED the residual DOWN by 24%: 200.7 us/layer is a high-load figure, 162.1 us at the gate's mean L=136.5, so the whole post-mirror b8 surface is 4.54 ms of 99.69 ms and deleting all of it is index 1.0157 (all-delete 1.0212). samp REFUTED its own floor upward but only to 1.0020: deleting the whole argmax, not just the 0.140 ms around it, gives cbrt(1.0060262) = 1.0020, and the epilogue that would recover the remaining 0.223 ms needs a kernel aten::bmm cannot host. meth REFUTED the 1.75 pp input to the false-accept estimate: the matched population (4-round, same engine, 6 gates) has sd 0.900 pp, so P(fresh gate >= 1.03 at 1.0103) is 1.43%, and the gate-worthiness threshold is mu ~ 1.039 (alpha=0.80). corr REFUTED #14's recorded ceiling in the CONSERVATIVE direction: recomputing the same round-3 pair on the gate's own denominators (63.4455 / 99.69 ms) instead of the in-run 61.95 / 112.3 gives 1.094708 -> index 1.03066 raw, above the bar as a raw number but ~1.025 after the +0.736 pp b1 offset, and the archived patch no longer applies because 082254 already shipped its call-site half. The highest surviving admissible ceiling is therefore meth's 1.039 threshold unmet by every lever (max 1.019), and no line was built. Perf_index is 1.0000 with gate_invoked=false: the tree carries no timed-path change at all. The cycle's single approval slot was spent on the tooling supplement rel-103024 proved admissible: the A15 in-flight sentinel in scripts/check_evidence.py plus its two pins. It adds no performance claim and touches no timed code (diff is scripts/ + tests/ only), so it cannot move the index and a gate would only burn 224 s of box time on an unchanged runtime.",
+  "speed_pass_skipped": "deliberate: zero timed-path delta and the best surviving admissible ceiling is 1.019 (mem, most-favourable reading) against a gate-worthiness threshold of mu ~ 1.039, so a gate could only sample noise on an unchanged runtime at ~224 s of box time",
+  "proposals": [
+    {
+      "id": "sched-103024-host-path-census",
+      "lane": "sched",
+      "verdict": "confirmed",
+      "ceiling_index": 1.0056,
+      "why": "Real engine in gate geometry, every callable on engine.step() wrapped: b1 median 58.642 measured 58.5933 decomposed with 0.000 ms unaccounted; deleting the whole non-forward path is cbrt(1.009334*1.006519*1.000888) = 1.00557. The b1 one-case bar needs 5.38 ms, 9.2x this path."
+    },
+    {
+      "id": "kv-103024-quiet-load-residual",
+      "lane": "kv",
+      "verdict": "partially_refuted",
+      "ceiling_index": 1.0157,
+      "why": "Claim mixed a loadavg 8-24 per-layer block (200.7 us) with a quiet-load step. At loadavg 1.32 the same block is 151.9 us (L=128) / 171.1 (L=144), 162.1 at the gate's mean L=136.5; 28x = 4.54 ms of 99.69 ms, cross-checked by rescaling 5.62 ms from the 120.8 ms step it was earned on. Deleting all of it: 1.0157; the claim's 1.0194 was 24% inflated."
+    },
+    {
+      "id": "lin-103024-head-wall",
+      "lane": "lin",
+      "verdict": "confirmed",
+      "ceiling_index": 1.0153,
+      "why": "P4 12.417 -> P8 9.884 ms = 1.2563 bit-exact, P8 at 63.0 GB/s versus same-process torch.sum 61.3 GB/s over the same 0.6223 GB. Rule-compliant conversion gives 1.0148-1.0159 (claim 1.0153). 1.0927 would need 88.5 GB/s against 66.6 GB/s best measured, and even head-at-wall at the most favourable loaded pair is r_b1 1.0904 < 1.0927."
+    },
+    {
+      "id": "mem-103024-arena-bias",
+      "lane": "mem",
+      "verdict": "confirmed",
+      "ceiling_index": 1.0102,
+      "why": "The +0.736 pp offset is cbrt(1.022312), the b1-leg A/A offset, so dividing the index and dividing only b1 are the same computation: 1.010242. Four readings plus a fifth most-favourable one (no correction, prefill pinned at 1.0000) give max 1.019088 - still under the <1.02 rule, so re-gating is the lottery 060012/061009/065006/083006/084008 refused."
+    },
+    {
+      "id": "samp-103024-argmax-ceiling",
+      "lane": "samp",
+      "verdict": "partially_refuted",
+      "ceiling_index": 1.002,
+      "why": "The 1.0013 was a floor, not a ceiling: deleting the whole argmax gives b1 63.2225 / b8 99.777 / pf 875.777 -> cbrt(1.0060262) = 1.0020. The remaining 0.223 ms is the 151936-wide row the bmm materialises; fusing it needs a custom kernel, and the epilogue is not expressible in aten::bmm."
+    },
+    {
+      "id": "meth-103024-matched-null",
+      "lane": "meth",
+      "verdict": "partially_refuted",
+      "ceiling_index": 1.0103,
+      "why": "Recomputed every archived A/A from raw per-round fields: the matched population (4-round, same engine, n=6) has sd 0.900 pp, not the 1.75 pp the 12.97% estimate used. P(fresh gate >= 1.03 at 1.0103) = 1.43% and the gate-worthiness threshold is mu ~ 1.039 at alpha=0.80."
+    },
+    {
+      "id": "corr-103024-ceiling-denominator",
+      "lane": "corr",
+      "verdict": "partially_refuted",
+      "ceiling_index": 1.0307,
+      "why": "The recorded 1.0296 is arithmetically right but divides by the in-run denominators 61.95 / 112.3 ms; on the gate's own 63.4455 / 99.69 ms the same pair is 1.094708 -> 1.03066 raw (1.094734 -> 1.03068 on the 99.7436 tpot). Above the bar raw, ~1.025 after the b1 offset, and unlandable anyway: the archived patch stopped applying when 082254 shipped the call-site half."
+    },
+    {
+      "id": "rel-103024-sentinel-licence",
+      "lane": "rel",
+      "verdict": "partially_refuted",
+      "ceiling_index": null,
+      "why": "The 'must ride a gate that reaches 1.03' precondition exists only in gates/101136/no_gate.json deferred_findings[2]; no doc carries it, and 7 direct single-parent commits put scripts/ or tests/ on prerelease at perf 1.0 (160658, 154905, 153348, 150015, 142609, 140620, 164007). TEAM_PROTOCOL.md:139 explicitly allows 1 main proposal + 1 pure test/tooling supplement. This is the cycle's approved item."
+    }
+  ],
+  "changed_files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_scan_scope.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": "git diff --stat 076a85a: 2 files, 125 insertions(+), 1 deletion(-), both under scripts/ and tests/. No mini_vllm/*, no benchmarks/bench_gate.py, no scripts/run_gate.py. The validator is not imported by the engine or by the gate harness.",
+  "tooling_supplement": {
+    "id": "rel-103024-inflight-sentinel",
+    "licence": "docs/TEAM_PROTOCOL.md:139 - a cycle may approve 1 main proposal + 1 pure test/tooling supplement; precedent: scripts//tests/ landed directly on prerelease at perf_index 1.0 in 160658, 154905, 153348, 150015, 142609, 140620, 164007",
+    "defect": "check_evidence.py judged a gate dir the moment it existed. run_gate.py creates benchmarks/results/gates/<id>/ and writes no_gate.json/gate.json later, so any scan that lands in that window emits a permanent A0/A3 ERROR for a cycle that is still being measured, and the only way out is to hand-edit the archive. The dir also had to be discoverable at all: without a record file it fell to A0-no-evidence or to the 'nothing scanned' branch.",
+    "fix": "in_flight.json is a declaration, honoured only when NO ledger row claims the cycle. Marker + no row -> WARN A15-inflight-skip and the dir is not judged. Marker + a row that names the cycle (run_id or its gate_artifact) -> ERROR A15-inflight-recorded, because a marker left on top of landed evidence would silently excuse the next scan. IN_FLIGHT joins the dir-discovery tuple so a staged dir is seen (and then skipped) instead of vanishing.",
+    "verification": [
+      "git apply --check of the archived diff: clean",
+      "python scripts/check_evidence.py (marker-free, whole archive): RESULT: PASS, byte-identical verdicts to 076a85a",
+      "python scripts/check_evidence.py --since 103024: RESULT: PASS",
+      "staged demo: marker + no row -> WARN A15-inflight-skip, RESULT: PASS; then adding a ledger row for the same cycle -> ERROR A15-inflight-recorded, RESULT: FAIL",
+      "tests: 7 passed in tests/test_check_evidence_scan_scope.py (5 pre-existing + 2 new)"
+    ],
+    "patch_size": "+112/-1 across scripts/check_evidence.py (+52/-1) and tests/test_check_evidence_scan_scope.py (+60/-0)"
+  },
+  "correctness_evidence": {
+    "full_suite": "996 passed, 1 warning in 37.23s (baseline 994 + 2 new A15 pins)",
+    "validator_self_check": "python scripts/check_evidence.py -> RESULT: PASS; python scripts/check_evidence.py --since 103024 -> RESULT: PASS; both run with no in_flight.json anywhere in the archive, so the marker path is not exercised by the real scan",
+    "no_test_weakened": "no existing test edited except the module docstring of the file the pins live in; no skip, no xfail, no assertion relaxed"
+  },
+  "test_suite": {
+    "command": "python -m pytest tests/ -q -p no:cacheprovider",
+    "result": "996 passed, 1 warning in 37.23s",
+    "baseline": 994,
+    "new_tests": [
+      "tests/test_check_evidence_scan_scope.py::test_an_in_flight_marker_skips_a_half_written_dir",
+      "tests/test_check_evidence_scan_scope.py::test_an_in_flight_marker_on_a_recorded_cycle_fails_closed"
+    ],
+    "subsets": [
+      "tests/test_check_evidence_scan_scope.py: 7 passed in 1.23s"
+    ]
+  },
+  "deferred_findings": [
+    "corr-103024: CLOSED_DOORS #14 and ledger 192001 record the decode-dispatch-merge ceiling as 1.0296 computed with the in-run denominators 61.95 / 112.3 ms, but the gate divides by 63.4455 / 99.69 ms; the same pair on the gate's denominators is 1.094708 -> index 1.03066 raw, i.e. ABOVE the bar and de-biased to ~1.025. That row's ceiling is mis-stated by -0.10 pp and should be corrected before any future cycle re-derives the headroom from it.",
+    "meth-103024: the false-accept estimate in gates/231304/no_gate.json (P = 12.97%) is computed on sd 1.746 pp from the n=8 mixed population; the matched population (4-round, same engine, n=6) has sd 0.900 pp, which gives P = 1.43%. The n=8 number should carry the matched-population caveat wherever it is quoted.",
+    "rel-103024: gates/101136/no_gate.json deferred_findings[2] says the sentinel patch 'must ride inside the next cycle that itself reaches perf_index >= 1.03'. No document carries that precondition and 7 direct commits landed scripts//tests/ at perf 1.0. This cycle landed the patch under TEAM_PROTOCOL.md:139; the deferred finding's wording is now stale.",
+    "A15 follow-up: no shipped tool writes in_flight.json yet. The validator now understands it, but run_gate.py / prelease_publish.py should write and delete it around the staging window for the marker to close the hole automatically - that is a separate change on the timed-path-adjacent tooling and was deliberately NOT bundled here (one variable).",
+    "mem-103024: CLOSED_DOORS #9 still records the huge-page weight arena at 1.004 while 231304 measured 1.0177 (1.0103 de-biased). This errata has now been reported in three consecutive cycles (101136, 102416, 103024) and is still unfixed.",
+    "Structural: this is the 4th consecutive cycle with no gate. Every lane's ceiling now sits in 1.0006-1.0307 and the bar needs 1.03 on a tree whose largest single lever is a kernel that does not exist in aten. The cycle contract offers no path to land a sub-threshold measurement as progress; that is a contract question for a human, not a construction target for a cycle."
+  ],
+  "main_touched": false,
+  "defect_provenance": "rel-103024 found the licencing question, not the defect: the A15 sentinel was written and verified in cycle 101136 (dsh_output/cycle-101136/rel/patch/check_evidence_inflight.diff) and then parked because gates/101136/no_gate.json deferred_findings[2] assumed it needed a >=1.03 gate. This cycle attacked that assumption against the five governance docs and 340 first-parent commits, found no such clause, and landed the patch on the TEAM_PROTOCOL.md:139 tooling slot. The window it closes is real: run_gate.py creates the gate dir before the record exists.",
+  "loadavg": null
+}

@@ -1,0 +1,68 @@
+{
+ "schema_version": 1,
+ "cycle": "140945",
+ "agent": "agent1",
+ "phase": "read-only proposal round",
+ "dispatched_in_one_message": true,
+ "lanes": [
+  {
+   "id": "140945-r1",
+   "role": "b8-memory-roofline",
+   "perf_index_upper_bound": 1.0,
+   "title": "b8 decode is a byte wall, not a tuning surface: 35.2 GB/s streaming peak, the b8 GEMM segment already runs at 33 GB/s = 94% of that wall, and the pure-streaming counterfactual 1.502 needs the bytes to disappear - which only bf16/quant does, and that is not bit-exact",
+   "admissible": false
+  },
+  {
+   "id": "140945-r2",
+   "role": "prefill-roofline",
+   "perf_index_upper_bound": 1.0,
+   "title": "Prefill runs at 94-100% of the host's fp32 sgemm peak (451.28 GFLOP; 458.4-468.4 GFLOP/s measured across shapes), so there is no GEMM headroom: r_pre <= 1.0, and even the best archived triple with r_pre = 1.0 gives 1.0294 < 1.0303",
+   "admissible": false
+  },
+  {
+   "id": "140945-r3",
+   "role": "b1-archived-win-audit",
+   "perf_index_upper_bound": 1.0234,
+   "title": "The 1.0674 r_b1 comes from gate 134729's rows==1 panel sweep and was measured with r_b8 = 1.0000; the 1.0324 triple needs the opposite setting of the same knob, which the runbook already ruled to be two variables and therefore forbidden",
+   "admissible": false
+  },
+  {
+   "id": "140945-r4",
+   "role": "exhaustion-meta-proof",
+   "perf_index_upper_bound": 1.0239,
+   "title": "Best archived single-variable index over the whole history is 1.0239; every falsified ceiling is smaller (1.0033 / 1.011 / 1.0071 / 1.0009) and the bar also sits above the A/A drift floor 1.0321 and MDE90 1.0507",
+   "admissible": false
+  },
+  {
+   "id": "140945-r5",
+   "role": "decode-kv-bytes",
+   "perf_index_upper_bound": 1.0,
+   "title": "The KV layout is already byte-tight on the touched path: 8192 B/token/layer with no head padding, block_size 32 dividing the 160-token b8 sequence exactly, one slot written per sequence, and the 1.88 GB pool never touched (293.6 MB used)",
+   "admissible": false
+  },
+  {
+   "id": "140945-r6",
+   "role": "required-vs-available",
+   "perf_index_upper_bound": 1.0,
+   "title": "The bar needs 1.0927 from one case or 1.0453 from two; at rounds=4 a true 1.0453 is certified 81% of the time while a bar-sized 1.0303 is a 0.50 coin flip that even infinite rounds only lift to 0.61",
+   "admissible": false
+  },
+  {
+   "id": "140945-r7",
+   "role": "archived-candidates-identity",
+   "perf_index_upper_bound": 1.02778,
+   "title": "The nearest miss in the archive is 170725 at 1.02778, 0.24% short, and it would need a second orthogonal variable to clear the bar; no accepted row in the archive records a golden_sha256, so bit-exactness is everywhere a 12/12 accuracy claim",
+   "admissible": false
+  },
+  {
+   "id": "140945-r8",
+   "role": "release-state",
+   "perf_index_upper_bound": 1.0,
+   "title": "ledger = registry = dashboard index = 1340, gate_registry and prelease_publish both exit 0, check_evidence PASS with 0 errors, and the A329/A327 branch-tip debts stay open without blocking a record-only landing",
+   "admissible": false
+  }
+ ],
+ "admitted": 0,
+ "approved": null,
+ "note": "Eight lanes, one message, all read-only against de83d446 (the prerelease tip this round started from). Every lane returned NO_ADMISSIBLE, so no proposal id exists to approve and this record deliberately files no proposal: filed in proposals_decision.json names the eight lanes that were dispatched, which is what A18 requires both files to agree on, not an approval."
+}

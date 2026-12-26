@@ -1,0 +1,14 @@
+{
+ "command": "python -m pytest -q tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py",
+ "passed": 89,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "elapsed_s": 195.93,
+ "raw": "89 passed in 195.93s (0:03:15)",
+ "new_tests": [
+  "tests/test_check_evidence_trend_figure.py"
+ ],
+ "baseline": 89,
+ "note": "recorded reading is the third run of the cycle, taken on the final bytes after the A221 patch was reworked from a pure 0.1 px budget to max(0.3 cycles, 0.1 px) and the runbook section was written; the earlier runs were '2 failed, 87 passed in 196.07s' (both failures A6-changed-file-missing on this very file, which the row declared before it existed) and '89 passed in 196.04s'."
+}

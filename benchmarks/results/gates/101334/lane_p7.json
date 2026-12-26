@@ -1,0 +1,18 @@
+{
+ "schema_version": 1,
+ "run_id": "101334",
+ "branch": "bench-dev-improved-101334-agent1",
+ "base_sha": "bf9dcba6aa110e781a4f8fbd76c9440127eece15",
+ "lane": 7,
+ "role": "accuracy-certificates",
+ "proposal_id": "101334-r7",
+ "verdict": "no_admissible_proposal",
+ "tl_decision": "rejected",
+ "hypothesis": "An accuracy certificate records engine_config but no arm reads it, so a certificate could be forged against a different engine configuration.",
+ "evidence": "Lane census: 'engine_config' has 0 readers in scripts/check_evidence.py; 129 archived certificates, 0 of which name the engine; a forged-certificate experiment yields 0 findings today because the limb it would compare is absent from every certificate it would read.",
+ "perf_index_upper_bound": 0,
+ "why": "Rejected: all 129 certificates lack the field, so the arm's population is 0 findings and its only visible effect would be a coverage print. That is a schema proposal for future rows, not a read of this archive's evidence.",
+ "files": [
+  "scripts/check_evidence.py"
+ ]
+}

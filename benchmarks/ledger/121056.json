@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "121056",
+  "created_at": "2026-12-05T12:13:30+0800",
+  "branch": "bench-dev-improved-121056-agent1",
+  "proposal_id": "121056-machine-envelope",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:121056-machine-envelope",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: the three snapshots of the machine must describe one machine. A195 reads benchmarks/results/env.json, benchmarks/results/hw.json and each gate's provenance block, requires env.json's cpus.logical and threads.torch to equal hw.json's logical_cpus and torch_threads, and each gate block's cpu_count/python_version/torch_version to equal env.json's values with its platform beginning 'Linux-<env kernel>-'. A missing document or provenance block is skipped. No threshold, no golden byte and no measurement path changed.",
+  "notes": "61 blocks read, 242 claims compared, 0 the three snapshots disagree on.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/121056/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

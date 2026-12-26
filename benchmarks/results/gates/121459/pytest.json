@@ -1,0 +1,36 @@
+{
+ "passed": 81,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "raw": "81 passed, 1 warning in 2.71s",
+ "summary": "81 passed, 1 warning in 2.71s",
+ "command": "python3 -m pytest -q -p no:cacheprovider tests/test_sampler_vocab_bound.py tests/test_sampler_seed_step.py tests/test_sampler_degenerate_row_fallback.py tests/test_sampler_greedy_nonfinite_logits.py tests/test_sampler_greedy_nonfinite_penalty.py tests/test_min_tokens_pre_draw_ban.py tests/test_token_id_tokenizer_bound.py tests/test_llm_engine_stop_token_id_bounds.py tests/test_sampling.py",
+ "suite": [
+  "tests/test_sampler_vocab_bound.py",
+  "tests/test_sampler_seed_step.py",
+  "tests/test_sampler_degenerate_row_fallback.py",
+  "tests/test_sampler_greedy_nonfinite_logits.py",
+  "tests/test_sampler_greedy_nonfinite_penalty.py",
+  "tests/test_min_tokens_pre_draw_ban.py",
+  "tests/test_token_id_tokenizer_bound.py",
+  "tests/test_llm_engine_stop_token_id_bounds.py",
+  "tests/test_sampling.py"
+ ],
+ "collected_repo_wide": 5313,
+ "red_first": {
+  "base": "eba8de056271ee9a1d605383501bbe83c9b99697",
+  "run": "the new test file copied into the clean base tree and nothing else: `1 failed in 0.21s` -- `TypeError: forward() got an unexpected keyword argument 'vocab_size'`. The red is structural rather than behavioural on purpose: HEAD has no way to express the bound at all, so the behavioural half of the red was established at model scale instead (real tokenizer, real Sampler: a temperature=0.7 draw returned id 151743, `decode` returned the empty string).",
+  "after": "new file on the patched tree: `3 passed in 0.15s`; the nine-file set in `command` above: `81 passed, 1 warning in 2.71s`.",
+  "why_it_mattered": "the prompt path and the stop-id path already refuse ids the tokenizer cannot name (`token_id_upper_bound`), and `llm_engine.add_request` documents the sampler as staying inside the same bound. It did not: the draw ran over the full 151936-wide table, so a non-greedy request could be handed an id that embeds, appends, and decodes to '' -- silently empty output."
+ },
+ "note": "`-p no:cacheprovider` used. The whole suite (~24 minutes on this host) was not run this round; the nine files above cover the sampler, the tokenizer-bound helper, the engine-side stop-id bound that shares it, and the min_tokens ban window. Collected count moved 5310 -> 5313, so both README copies were bumped in the same commit (A119 exact equality on README.md:252).",
+ "published": {
+  "final_head": "c28c37a1af644732464055911cf094b08ac797d8",
+  "final_tree": "a8f946b4c707b315ed7e6e2ccbc2f79edd12c56b",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-121459-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

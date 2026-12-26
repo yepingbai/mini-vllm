@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "224003-r2",
+  "id": "generate-admission-and-stop",
+  "note": "release-safety 记录：generate 批原子性、结果顺序与 stop 三处错位实测"
+ },
+ "filed": [
+  "generate-admission-and-stop",
+  "generate-admission-and-stop-w2",
+  "generate-admission-and-stop-w3",
+  "generate-admission-and-stop-w4",
+  "generate-admission-and-stop-w5",
+  "generate-admission-and-stop-w6",
+  "generate-admission-and-stop-w7",
+  "generate-admission-and-stop-w8"
+ ],
+ "record": "benchmarks/results/gates/224003-r2/proposals.json",
+ "refuted": [
+  "generate-admission-and-stop-w2",
+  "generate-admission-and-stop-w3",
+  "generate-admission-and-stop-w4",
+  "generate-admission-and-stop-w5",
+  "generate-admission-and-stop-w6",
+  "generate-admission-and-stop-w7",
+  "generate-admission-and-stop-w8"
+ ]
+}

@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "055630",
+    "id": "engine-cold-start-ledger",
+    "note": "文档记录：引擎冷启动的四段账与 warmup 的实际形状；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

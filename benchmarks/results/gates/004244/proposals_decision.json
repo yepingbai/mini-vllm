@@ -1,0 +1,43 @@
+{
+ "run_id": "004244",
+ "cycle": "004244",
+ "branch": "bench-dev-improved-004244-agent1",
+ "base_sha": "e7e76af",
+ "lane_count": 1,
+ "filed": [
+  "004244-dashboard-row-number"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "004244-dashboard-row-number",
+  "kind": "release-safety",
+  "single_variable": "whether the first cell of a versions/vNNN/dashboard.html row -- the ordinal the page numbers every cycle with -- is re-derived from the row's 1-based place in the archive order, or trusted because the writer counted it",
+  "why": "A41 binds every other cell of a frozen row: decision, gate index, the three per-case ranges, max CV, accuracy and the reason. The first cell, the number, is read by nothing. It is the row's only claim about *where it sits*: the badge above the table says 'up to round M' and the KPI counts 'merged / total rounds', both derivatives of that numbering. A bundle rendered from a shorter list, or a row pasted in at the wrong place, would renumber the whole page while every other cell still matched its own row.",
+  "tl_approval": "approved as the cycle's single construction; the row's number is the first cell of the page and the only one still read by nothing.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_version_dashboard.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 1,
+   "predicate": "for every <tr id=\"cycle-RUN\"> row: the first numeric cell must equal the row's 1-based place in the archive order (created_at, run_id) -- the order A39, A41 and A42 already share",
+   "archive": "11 bundles, 9969 values compared (9066 before this cycle: one more per row over 903 rows), 9969 matched, 0 unreadable; check_evidence RESULT: PASS, 0 errors, 21 warnings (unchanged)"
+  }
+ },
+ "carried": {
+  "bundle-freeze-mechanism": "A41 can only report: a bundle is frozen at accept time.",
+  "metrics-identity-frozen": "A43 cannot repair a bundle it reports for the same reason.",
+  "artifact-prose-unread": "A42 reads one sentence pattern; other prose in an artifact stays unread.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95; the bootstrap behind 1.903/2.107 is not re-run.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'.",
+  "rowclaim-immutable": "A42 can only WARN: ledger rows are immutable.",
+  "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically still passes.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant.",
+  "empty-reason-rows": "85 of 440 rows carry no reason at all, so the reason arm only proves the page printed nothing."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

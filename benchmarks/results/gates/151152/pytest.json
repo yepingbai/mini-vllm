@@ -1,0 +1,21 @@
+{
+ "schema_version": 1,
+ "run_id": "151152",
+ "created_at": "2026-11-30T15:17:30+08:00",
+ "command": "python -m pytest -q",
+ "passed": 392,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "duration_s": 8.59,
+ "new_tests_this_cycle": [
+  "tests/test_scheduler.py::test_max_num_seqs_counts_resident_running",
+  "tests/test_scheduler.py::test_chunked_prefill_head_is_charged_against_max_num_seqs"
+ ],
+ "baseline_before_this_cycle": 390,
+ "per_file": {
+  "tests/test_scheduler.py": "17 passed (was 15). test_max_num_seqs_counts_resident_running: cap 2, prefill two seqs (max_tokens=2) so both are resident/decoding, then add two more; the next schedule() must return ONLY the two decoding residents and leave both newcomers in waiting, len(running)==2 (pre-fix it admits 2 more and running reaches 4 = 2x cap). Then both residents finish on their length limit and the following schedule() admits exactly the two newcomers as a pure prefill step. test_chunked_prefill_head_is_charged_against_max_num_seqs: cap 1, budget 8, a 12-token prompt is chunked over two calls while a second request waits; the chunked head, though still in waiting, must occupy the single slot, so the second request is not admitted in either call, and on the third call the prefill pass admits nothing and the step decodes the resident instead (pre-fix: is_prefill is True and the waiting request is admitted, since scheduled_seqs is local to the call and restarts at 0). Existing test_max_num_seqs_caps_the_batch still passes: with running empty num_active==0 and the loop is identical to the old len(scheduled_seqs) form, which is the guard against the naive len(running)+len(scheduled_seqs) double-count (that form schedules 1 instead of 2 and fails the test).",
+  "rest of suite": "392 passed in 8.59 s, no other file touched; the two new tests are model-free (pure Scheduler + Sequence, make_config/make_scheduler helpers already in the file)."
+ },
+ "warning": "One StarletteDeprecationWarning from fastapi.testclient (httpx2), pre-existing."
+}

@@ -1,0 +1,34 @@
+{
+ "cycle": "000708",
+ "run_id": "000708",
+ "kind": "no_gate",
+ "reason": "no perf claim: one read-only reader arm (the dashboard's version table must echo the version index), timed path untouched",
+ "decision": "rejected",
+ "perf_index": null,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_dashboard_versions_echo_the_index.py",
+  "benchmarks/results/gates/000708/proposals.json",
+  "benchmarks/results/gates/000708/proposals_decision.json",
+  "benchmarks/results/gates/000708/no_gate.json",
+  "benchmarks/results/gates/000708/pytest.json",
+  "benchmarks/ledger/000708.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 2269,
+  "failed": 0,
+  "artifact": "benchmarks/results/gates/000708/pytest.json"
+ },
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

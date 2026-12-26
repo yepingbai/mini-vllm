@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini-vllm 三个叶子层（rotary_embedding.py 47 行、layernorm.py 56 行、embed_head.py 77 行）的十一条记录（只读探针：head_size=8/vocab=10/hidden=4 的玩具张量直接调函数，不加载 Qwen 权重、不起服务、75 个观测点）：（1）apply_rotary_emb 把非 fp32 输入提升到 fp32 算再降回原 dtype，bf16 相对误差 0.003895（2^-8 量级、只舍入一次），但 int64 输入也被同样处理、值被静默截断而非报错；（2）位置索引三种行为：max_position 与 -100 抛 IndexError，而 -1 静默绕回 max_position-1，与最后一个位置逐位相同；（3）奇数 head_size=7 在 chunk(7,2) 的 4/3 处 RuntimeError，构造函数只断言 rotary_dim==head_size；（4）位置张量形状不校验：2D 位置 (2,2) 配 2 token 会静默广播成 (2,2,2,8)，而 apply_rotary_emb 自身允许单行 cos 广播，正确形状没有唯一约束；（5）cos_sin_cache persistent=False 不进 state_dict，get_rope 用 lru_cache(maxsize=8) 全进程共享同一 module 实例，int/float base 命中同一 key，第 9 组参数淘汰最早的；（6）RMSNorm 的 eps 无下界：eps=0 的零向量全 NaN（0*inf）、eps=-1e-3 给 1.0005 不报错、eps=-2.0 才是 NaN；（7）RMSNorm 输出 dtype 由 weight 决定而非输入：bf16 输入 + fp32 weight → fp32 输出；（8）add_rms_forward 的 bf16 分支把和提升到 fp32、norm 用未舍入的 total、residual 单独舍回 bf16，fp32 x 配 bf16 residual 时 residual 变 fp32；（9）embedding 的 id 校验全交给 F.embedding：id==vocab 与 id==-1 都是 IndexError（负值不绕回）、float id RuntimeError、2D id 静默多一维；（10）weight_loader 把行数查成硬约束（11/9 行都是带解释的 ValueError），但 1D 张量被算成 '40 rows'、列数不查、bf16 源静默转 fp32；（11）ParallelLMHead 的 prefill 只认 cu_seqlens_q[1:]-1：cu_seqlens_q=[0,2] 配 3 行时静默丢最后一行，is_prefill=True 而 cu_seqlens_q=None 直接 TypeError。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "mini-vllm 三个小数值层的 RoPE 索引/广播、RMSNorm 的 eps 与 dtype、embedding 与 LM head 的 id/行数契约（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "layers-rope-norm-embed-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "把 cos_sin_cache 换成 bf16 能省显存并提速",
+    "measured": false,
+    "variable": "精度/带宽",
+    "verdict": "refuted",
+    "id": "rope-cache-bf16-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "给 positions 加上界断言会拖慢 prefill",
+    "measured": false,
+    "variable": "越界校验",
+    "verdict": "refuted",
+    "id": "rope-pos-assert-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "把 pow(2).mean 换成 rsqrt 融合核能省 prefill 时间",
+    "measured": false,
+    "variable": "归一化实现",
+    "verdict": "refuted",
+    "id": "norm-fuse-pow-mean-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "给 eps 加 max(1e-6) 夹取会改变现网数值",
+    "measured": false,
+    "variable": "数值稳定性",
+    "verdict": "refuted",
+    "id": "norm-eps-clamp-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "让 weight_loader 允许更长的词表并 narrow 能兼容更多 checkpoint",
+    "measured": false,
+    "variable": "权重加载",
+    "verdict": "refuted",
+    "id": "embed-loader-narrow-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "用 mask+gather 替代 last_indices 索引更快",
+    "measured": false,
+    "variable": "选行策略",
+    "verdict": "refuted",
+    "id": "lmhead-last-token-mask-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "把 cos/sin 表存成 4D 避免每次 unsqueeze 更快",
+    "measured": false,
+    "variable": "内存布局",
+    "verdict": "refuted",
+    "id": "rope-table-4d-k8"
+  }
+]

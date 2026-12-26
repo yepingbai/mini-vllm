@@ -1,0 +1,52 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-105909-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-26T11:04:28+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gate_artifact": "benchmarks/results/gates/105909/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "抽样次数只读臂：每份 comparison.json 的 config.order 写着 \"ABBA x rounds, two passes\"，所以每一侧被抽 2 x rounds x reps 次，而每个用例侧的 samples 必须就是这个数；74 份归档闸共 444 个用例侧计数，0 破、不需要例外（没有整数 rounds/reps 的不判、没有整数 samples 的不判，order 只当调度读不解析）；同轮否掉 ttft 中位（444 个侧，已有臂覆盖）、config.cases 与 metrics 键（74 份，已有臂覆盖）、depends_on 自指（503 处里 13 行，太少）、change_scope 空表（419 份里 36 份，留空允许）；只读工具轮，无 perf 主张；新增 14 用例",
+  "perf_index": null,
+  "proposal_id": "105909-p5",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "105909",
+  "schema_version": 1,
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "tl_approval": "APPROVED:105909-p5",
+  "tl_signoff": "REJECTED"
+}

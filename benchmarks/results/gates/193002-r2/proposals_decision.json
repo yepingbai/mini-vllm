@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "193002-r2-pytest-log-pass-copy",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "0ec11aec",
+ "branch": "bench-dev-improved-193002-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_pytest_log_pass_copy.py",
+  "README.md",
+  ".orchestrator/proposals/193002-r2/",
+  "benchmarks/results/gates/193002-r2/no_gate.json",
+  "benchmarks/results/gates/193002-r2/proposals_decision.json",
+  "benchmarks/results/gates/193002-r2/pytest.json",
+  "benchmarks/ledger/193002-r2.json"
+ ],
+ "cycle": "193002-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "many gate dirs keep the pytest console log beside pytest.json; no arm in check_evidence.py ever read the log's own final count. 48 logs read, 46 agree, 0 disagree, 2 with no numeric artifact side.",
+ "one_variable": "one variable: a shipped pytest log's last pass count must equal the pytest.json beside it. E1 reconciles the artifact with the row, A231 closes the artifact's delta and A234 its collected total, so the transcript was the one witness in a gate directory no arm re-read; a directory could ship a log ending on a different count than the artifact it sits beside and the two disagree in silence. A236 reads 48 shipped pytest.log/pytest.txt files: 48 name a count, 46 agree and 0 disagree, 2 sit beside no numeric passed and are counted apart, and the arm takes the last count the text names so a rerun inside one log is judged on its final summary. No threshold, no golden byte and no measurement path changed. Chosen over manifest snapshot order (A235, landed last cycle), pytest collected closure (A234), row gate_duration_s (A233), per-step step_ms phases (A186 owns it), the cumulative perf index chain (already read in 138 places), trace out_tok_s (owned, two summaries already outside the band), trace preemptions (no non-zero witness) and dashboard generated_at (one witness).",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "193002-r2-pytest-log-pass-copy",
+  "filed": [
+   "193002-r2-pytest-log-pass-copy"
+  ],
+  "record": "benchmarks/results/gates/193002-r2/proposals_decision.json"
+ },
+ "reason": "no gate may ship a pytest transcript that ends on a different pass count than the artifact beside it. The console log is the primary witness a reader opens to see the run happen; E1 reconciles the artifact's passed with the row's test_suite, A231 closes the artifact's delta and A234 its collected total, but the log itself was re-read by no arm, so a directory could keep a transcript of a run the artifact does not record and both sides stayed green. A236 reads 48 shipped logs: 48 name a pass count, 46 agree with their pytest.json and 0 disagree, 2 sit beside no numeric pass count and are counted apart. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/193002-r2/pytest.json",
+  "baseline": 3394,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A236 (a shipped pytest log must end on the pass count its artifact records); the rest of the archive is unchanged.",
+  "passed": 3408,
+  "raw": "3408 passed, 1 warning"
+ },
+ "timed_path_proof": "no timed path touched: benchmarks/golden/, benchmarks/results/gates/ (except this cycle's own dir) and the engine/benchmark code are unchanged; the diff is check_evidence.py, one test file and README.md.",
+ "timed_path_untouched": true
+}

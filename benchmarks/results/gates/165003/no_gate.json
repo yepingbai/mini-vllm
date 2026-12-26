@@ -1,0 +1,51 @@
+{
+ "run_id": "165003",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-165003-agent1",
+ "base_sha": "ed0417e97102598726e1544440c91698c05cc1a5",
+ "release_commit": "dd77d60",
+ "generated_at": "2026-11-30T17:01:40+08:00",
+ "gate_invoked": false,
+ "decision": "rejected (gate-hardening landing, no gate burned)",
+ "reason": "This cycle closes G4-FLOOR-1, the hole that let the gate certify a run it could not measure: run_gate.py's cv() returns None below two samples, the None was skipped, and a single-sample median still entered perf_index -- seven stalled reps plus one healthy one produced perf_index=1.5815 with failure_reasons=[] and passed=True. The fix adds --min-samples (default 2) and makes both 'too few samples' and 'CV is None' into failure reasons. No gate: this changes scripts/run_gate.py and two test files only. No file under mini_vllm/ is touched, the model, KV layout, scheduler, sampler and kernels are byte-identical to base, and the gate harness (benchmarks/bench_gate.py) is not modified -- a decision-procedure patch is gate-inert by construction, since nothing it changes runs inside the measured region. Loadavg was 143.26 at cycle start: the host never gave a quiet window this cycle, which is itself consistent with the standing methodology alarm below.",
+ "approved": "meth-164007-gate-sample-floor",
+ "supplement": "the two tests in tests/test_gate_min_samples.py ship with the approved change; no separate pure-test supplement was spent this round",
+ "gate_inert_proof": {
+  "claim": "The landing cannot move decode_b1, decode_b8 or prefill_512.",
+  "argument": [
+   "The diff is scripts/run_gate.py, tests/test_gate_min_samples.py, tests/test_gate_finite_guard.py and three doc lines. git diff --stat ed0417e..dd77d60 shows no path under mini_vllm/.",
+   "benchmarks/bench_gate.py is untouched, so the thing that emits tok/s numbers is unchanged; run_gate.py only consumes its output afterwards, in decide().",
+   "The added config key min_samples is written into the run config dict and read only by decide(); it allocates nothing on the inference path and is not imported by any module under mini_vllm/.",
+   "Verified on the landed tip dd77d60: 437 tests collected (docs bumped 435 -> 437), and tests/test_gate_min_samples.py + tests/test_gate_finite_guard.py + tests/test_scheduler.py + tests/test_benchmarks.py give 81 passed in 0.61 s."
+  ],
+  "measured_cost": "Zero in-gate: no measured code path changes."
+ },
+ "defect": {
+  "where": "scripts/run_gate.py: cv() at :113-118, the null-rep skip at :168-171, the single-sample median entering perf_index at :143, and the CV check at :205-207 (line numbers at base ed0417e)",
+  "what": "Four independent leniencies compose into one hole. cv() cannot return a number from one sample and returns None; the rep loop skips a rep whose primary metric is null; the surviving single sample still yields a median that is mixed into perf_index; and the CV verdict only fires when a CV exists, so a None silently satisfies it.",
+  "impact": "Demonstrated, not theorised: feed the gate seven stalled repetitions plus one healthy one and it reports perf_index=1.5815, failure_reasons=[], passed=True. That is a 58% 'speedup' certified from one sample -- the exact failure mode the 1.03 bar exists to prevent, reached without touching the bar.",
+  "repro": "Construct eight reps for decode_b8 where seven have null timings and one has a healthy median; run decide() with the default arguments at base ed0417e. failure_reasons is empty and the verdict passes. With --min-samples 2 (the new default) the same input yields decode_b8.baseline.insufficient_samples=1<2.",
+  "fix": "--min-samples (default 2), recorded in the run config, checked per case side in decide(), plus a _missing reason when primary_tok_s_cv or ttft_cv is None. Sentinel cases (perf_index / b8 sentinels) remain exempt from the sample floor: they are declared residuals, and --sentinel-cases can still re-open a single-sample hole for those cases only. Recorded rather than silently tolerated.",
+  "hard_part": "Deliberately narrow. min_samples is a floor, not a replacement for the CV checks, and it does NOT make a 4-round run certifiable -- it converts 'cannot measure' into a gate failure, which is a truth-telling change, not a power change. Widening min_samples beyond 2 would also require widening record_ledger.CV_FAILURE to keep the ledger's reproducibility() in agreement, which is a separate governance proposal and was not smuggled in here."
+ },
+ "bite": {
+  "method": "Remove the sample-floor and _missing branches from decide() on a copy of the landed tree, keep tests/test_gate_min_samples.py, run the two gate test files; then restore.",
+  "result": "Pre-patch shape: the single-sample side is certified and the null CV is skipped, so both new tests fail on their assertions (the decision is 'pass' where 'fail' is required). Post-patch: 20 passed in 0.05 s across the two gate files; 437 collected on the landed tip."
+ },
+ "ledger_audit": {
+  "claim": "No recorded gate decision changes.",
+  "method": "Scanned all 72 ledger entries; 28 carry gate metrics, i.e. 168 case-side blocks. Every one has an explicit samples field (minimum 6, mostly 8) and a finite CV for both metrics, so the new floor (2) and the new _missing reasons never fire on recorded history.",
+  "independent_check": "record_ledger.reproducibility() already returns False for a present-but-null CV at min_samples=2, so the two implementations now agree instead of disagreeing."
+ },
+ "methodology_alarm": {
+  "headline": "Still unresolved, and unchanged by this landing: at the recorded null spread the 1.03 bar is not certifiable in 4 rounds, or in 12.",
+  "measurement": "Carried forward from the meth-162157 lane: a true A/A (identical sha, clean tree) at n=12 paired ABBA rounds, 24 samples per side, loadavg 9.7-19.8, gives perf_index mean 1.0756 with sd 25.6pp (min 0.779, max 1.585); pooled single draw 1.0523, per-case CV 0.18-0.32, all 12 CV checks failing. Three low-load A/A runs (loadavg 6.5-28) gave n=3 mean 0.9655, sd 3.56pp, biased -3.4%: 0/3 passed.",
+  "implication": "At sd 25.6pp a real 3% effect needs roughly 1143 paired rounds per side, about 35 h at 111 s/round. Today's 4 rounds (8 samples per side) certify only effects of about 36% or more; 12 rounds reach about 21%. This cycle's fix does not move any of that -- it only stops the gate from claiming a measurement it does not have.",
+  "next": "The one on-record perf lever above the bar remains lin-162157's dense contiguous KV mirror (b8 1.1205, CI 1.111-1.130, bit-exact), which is blocked on memory: a bounded mirror with gather fallback is the pending design (lin-165003)."
+ },
+ "deferred": [
+  "min_samples > 2 would need record_ledger.CV_FAILURE widened to stay in agreement; not attempted here (governance proposal required).",
+  "Sentinels stay exempt from the sample floor; --sentinel-cases can still certify on one sample for those two cases only.",
+  "mem-164007 (config sentinel raise), sched-164007 (scheduler arg-order pins), attn-164007 (prefill-window oracle), samp-164007 (detokenizer docstring + stale-bound tests), doc-164007 (README inventory pin) and api-165003 (non-streaming 5xx error envelope) are all bite-verified and queued for the next cycles."
+ ]
+}

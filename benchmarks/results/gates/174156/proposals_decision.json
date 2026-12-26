@@ -1,0 +1,36 @@
+{
+  "run_id": "174156",
+  "cycle": "174156",
+  "branch": "bench-dev-improved-174156-agent1",
+  "base_sha": "c326dbc97b2acf7139b87192985888bb00c53115",
+  "filed": [
+    "174156-p1",
+    "174156-p2",
+    "174156-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "174156-p1",
+    "title": "A decision may only reject proposals it filed, each once",
+    "landed": {
+      "commit": "1507310a",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_decision_rejections_are_filings_of_its_round.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "174156-p2",
+      "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+    },
+    {
+      "id": "174156-p3",
+      "reason": "the sections are searched by number and by cycle id, both of which arms already bind; a prose mention would be a style rule no reader can fail"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:174156-p1",
+  "decided_at": "2026-12-22T17:44:01+08:00"
+}

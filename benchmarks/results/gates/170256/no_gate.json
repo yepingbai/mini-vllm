@@ -1,0 +1,40 @@
+{
+ "run_id": "170256",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-170256-agent1",
+ "base_sha": "ffee1c020ea979783442648ef8de1b0023b39568",
+ "release_commit": "3f420fb",
+ "generated_at": "2026-11-30T17:12:10+08:00",
+ "gate_invoked": false,
+ "decision": "rejected (API error-envelope defect fix, no gate burned)",
+ "reason": "Non-streaming completions and chat leaked Starlette's built-in 500: text/plain 'Internal Server Error' with no error object, while streaming already emitted a typed engine_error event. A single Exception handler now returns {\"error\": {\"message\": \"internal server error\", \"type\": \"server_error\"}} and logs the traceback; error_response gained a type_ parameter so the 4xx bodies it sits next to are unchanged. No gate: the diff is mini_vllm/server/api_server.py plus one new test file and three doc count lines. bench_gate.py builds the model and measures tok/s; it never starts the HTTP server, and AsyncLLMEngine is not imported on its path, so an error-envelope change cannot move decode_b1, decode_b8 or prefill_512. Loadavg was 97.95 at cycle start, which is also why no gate was attempted: per the 165003-late record a 4-round gate above loadavg 60 certifies nothing.",
+ "approved": "api-165003-5xx-envelope",
+ "supplement": "none; the three tests in tests/test_api_server_error_envelope.py ship with the approved change",
+ "gate_inert_proof": {
+  "claim": "The landing cannot move decode_b1, decode_b8 or prefill_512.",
+  "argument": [
+   "git diff --stat ffee1c0..3f420fb is mini_vllm/server/api_server.py, tests/test_api_server_error_envelope.py and three doc lines. Nothing under mini_vllm/layers, models, attention, scheduler, sampling or engine/ is touched.",
+   "benchmarks/bench_gate.py imports LLMEngine and SamplingParams and builds a model directly; it never constructs the FastAPI app, so create_app and both handlers are dead code in a gate process.",
+   "The handler's cost is one dict literal on an error path that a healthy gate run never enters.",
+   "Verified on the landed tip 3f420fb: tests/test_api_server_error_envelope.py + tests/test_api_server.py give 36 passed in 29.84 s."
+  ],
+  "measured_cost": "Zero in-gate: the modified module is not imported by the gate harness."
+ },
+ "defect": {
+  "where": "mini_vllm/server/api_server.py: error handlers inside create_app at :559-578 (line numbers at base ffee1c0)",
+  "what": "create_app registered handlers for ValueError (400), HTTPException (its status) and RequestValidationError (400) but none for Exception. FastAPI therefore fell through to Starlette's ServerErrorMiddleware, whose 500 response is PlainTextResponse('Internal Server Error') with no body structure.",
+  "impact": "A client that branches on error.type -- every OpenAI SDK does -- sees a non-JSON body on exactly the failure it most needs to classify (fatal engine error, e.g. a dead worker thread). Measured at base: status 500, content-type text/plain; charset=utf-8, body 'Internal Server Error', no error key.",
+  "repro": "Build the app over a real AsyncLLMEngine, replace engine.generate with an async generator that raises RuntimeError, POST /v1/completions with raise_server_exceptions=False. At base the response is text/plain; with the patch it is application/json with error.type == server_error.",
+  "fix": "error_response gains type_ (default 'invalid_request_error', so all existing call sites are byte-identical), plus one Exception handler that logs via logger.exception and returns error_response(500, 'internal server error', type_='server_error'). The internal exception text is deliberately not echoed to the client.",
+  "hard_part": "The subtlety is that streaming was already correct and non-streaming was not, so a stream-oriented test pins nothing -- the previous proposal for this lane did exactly that. The other trap is TestClient's default raise_server_exceptions=True, which re-raises the exception and hides the response entirely; the test must opt out to observe the wire format."
+ },
+ "bite": {
+  "method": "Revert only mini_vllm/server/api_server.py on the branch tree, keep tests/test_api_server_error_envelope.py, run it, restore.",
+  "result": "Pre-fix: 2 failed / 1 passed in 4.31 s (content-type is not application/json on both non-streaming endpoints). Post-fix: 3 passed in 3.45 s; the API suite plus the new file is 36 passed in 29.84 s on the landed tip."
+ },
+ "queued_next": [
+  "mem-165003 gpu_memory_utilization range gate (2 lines + 2 tests): the only Config field with zero validation, accepted as 0 / -0.5 / 1.5 / NaN.",
+  "attn-165003: prefix-ownership fuzz found NO correctness hole (69,787 invariant checks, 5/5 mutants killed) but a perf-only single-owner hash index defect -- a duplicate owner's recycle retracts an entry another live block owns, so later identical requests miss the cache. Optional 3-line mitigation, not applied.",
+  "lin-164007 / lin-165003: two bit-exact bounded KV mirror designs (prefill-write 293.6 MB, append-only 285.2 MiB); exactly one must be chosen and gated on a quiet host. decode_b8 is the only case that moves (expected ~1.12, perf_index ~1.04)."
+ ]
+}

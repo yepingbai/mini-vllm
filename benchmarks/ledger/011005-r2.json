@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "011005-r2",
+  "created_at": "2026-12-08T01:12:01+0800",
+  "branch": "bench-dev-improved-011005-r2-agent1",
+  "proposal_id": "proposal-chain-lives-outside-git",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:proposal-chain-lives-outside-git",
+  "tl_signoff": "SIGNED:proposal-chain-lives-outside-git",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: the approval chain the ledger asserts by string (proposal_id, tl_approval, tl_signoff) is corroborated only by .orchestrator/proposals/<run>/, which is gitignored (.gitignore:10) and has never been committed (git log --all -- .orchestrator/proposals is empty). The two directions are asymmetric: all 649 run directories have a ledger row, but 215 of the 864 rows have no proposal directory at all, so an approval record and a filed proposal are different things. The directory layouts are not uniform either: 11 distinct file-set sizes across the 649 run dirs (1 file in 200, 2 in 223, 8 in 123, 9 in 71, 10 in 16, plus a handful at 3-7 and one empty directory), three coexisting naming conventions (w1..w8 lanes, role names such as api-server.json or verification.json, and single letters a/c/k/l/m/r/s/t), and proposals.json is a bare list in 83 directories but a dict in 139. A174 and A176 iterate directories and hardcode a skip for the non-cycle tl directory, so they can judge whether a filing that exists tells the truth but not that a row filed nothing: nothing is iterated where no file exists.",
+  "notes": "docs-only record; no timed path touched",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/011005-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,43 @@
+{
+ "approved": {
+  "id": "043419-p1",
+  "landed": {
+   "commit": "6dbd05f7a46300865239a0a4a5a29d278c165753",
+   "files": [
+    "benchmarks/ledger/043419.json",
+    "benchmarks/results/gates/043419/no_gate.json",
+    "benchmarks/results/gates/043419/proposals.json",
+    "benchmarks/results/gates/043419/proposals_decision.json",
+    "benchmarks/results/gates/043419/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_summary_req_rate.py"
+   ]
+  },
+  "title": "summary 每行的 req/s 必须是它自己的请求数除以自己的墙钟"
+ },
+ "base_sha": "2cfb81fee1bf8a4adb2c833fed1a68bb658a5d09",
+ "branch": "bench-dev-improved-043419-agent1",
+ "cycle": "043419",
+ "decided_at": "2026-12-25T04:36:25+08:00",
+ "filed": [
+  "043419-p1",
+  "043419-p2",
+  "043419-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "043419-p2",
+   "reason": "与批准的关系同族（同一行的速率读数）"
+  },
+  {
+   "id": "043419-p3",
+   "reason": "常量回显，无可判读信息"
+  }
+ ],
+ "run_id": "043419",
+ "tl_approval": "APPROVED:043419-p1",
+ "tl_signoff": "APPROVED"
+}

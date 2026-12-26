@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-113728-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T11:37:28+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/113728/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "§10's record template was never executed against the validator. Run as printed in a /tmp fixture (gates/113000/gate.json plus the ledger row and a pytest.json), it comes back with B1-verdict 'decision=accepted unparseable' (check_evidence.py:269-270 parses only passed/rejected, :279 raises) -- the template told the operator to write the row's verb into the artifact. Changing that one value to `passed` drops the error (5 -> 2 in the same fixture, the remainder being the fixture's own missing comparison.json/accuracy.json, which the new paragraph now names). Doc-only: no engine file, script, test, threshold, golden case or 评测口径 touched, so perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "template-verdict-verb",
+ "provenance": null,
+ "reason": "accepted doc repair, no perf variable: the §10 template's artifact now says `decision: \"passed\"` instead of `\"accepted\"`, and a new paragraph says why -- check_evidence.py:269-270 parses an artifact's decision only for `passed`/`rejected` and :279 raises B1-verdict on anything else, while `accepted` is the ledger row's word (§6.1's own table pairs 行 `accepted` with 产物 `passed`). The evidence is first-hand: the template as printed was replayed through check_evidence in a /tmp fixture and failed with B1-verdict; with the one word changed the same fixture loses that error. The paragraph also says the template is a field shape, not a runnable artifact -- a real gate round still needs comparison.json (A12 wants kind/metrics/perf_index/config/rounds) and accuracy.json (A16). Nothing measured, nothing to measure: the diff touches one markdown section, perf_index stays 1.0",
+ "rounds": null,
+ "run_id": "113728",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:template-verdict-verb",
+ "tl_signoff": "SIGNED:template-verdict-verb"
+}

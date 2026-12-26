@@ -1,0 +1,140 @@
+{
+ "id": "153501-l4",
+ "lane": "two-case-multi-case-lever",
+ "kind": "no_admissible",
+ "hypothesis": "The decode GEMM panel count is selected by weight NUMEL only (linear.py:38-47,50-65), so the single-token LM head at b1 runs the same 4-panel plan the 8-row b8 head needs. Making the panel count a function of rows M (4 panels for rows>1 as shipped, 8-panel plan for rows<=1) is bit-exact by construction and should recover the ~1.33x head slowdown measured at M=1, worth ~5% of the b1 step, while leaving b8 untouched.",
+ "single_variable": "panel count for GEMMs whose weight has numel >= _LARGE_WEIGHT_ELEMS (the LM head, 151936x1024) at rows<=1: shipped 4 -> 8, with the rows>1 (b8) path held at 4 and the whole body held at 8 at both M",
+ "files": [
+  "mini_vllm/layers/linear.py:38-47 (_BMM_PANELS=8, _LARGE_WEIGHT_ELEMS=64_000_000, _BMM_PANELS_LARGE=4)",
+  "mini_vllm/layers/linear.py:50-65 (_panel_plan - numel-only selection; edit point)",
+  "mini_vllm/layers/linear.py:68-127 (_linear, _linear_cache keyed (data_ptr, bias is None) - key must gain rows)",
+  "mini_vllm/layers/embed_head.py (aliases _linear at import; any patch must hit both modules)"
+ ],
+ "expected_effect": {
+  "exact_edit": "_panel_plan(weight, bias, rows) uses _BMM_PANELS_LARGE=4 only when rows > 1 and _BMM_PANELS=8 when rows <= 1 for weights with numel >= threshold; body weights stay at 8 at both M; _linear_cache key becomes (data_ptr, bias is None, rows)",
+  "b1_step_ms": {
+   "p4_head": 84.63,
+   "p8_head": 81.08,
+   "p16_head": 78.02
+  },
+  "b1_paired_ratio_p8_over_p4": 0.9585,
+  "b1_paired_ratio_p16_over_p4": 0.9479,
+  "b1_head_ms": {
+   "p4": 16.29,
+   "p8": 12.23,
+   "p16": 12.06
+  },
+  "b1_head_gbs": {
+   "p4": 38.2,
+   "p8": 50.9,
+   "p16": 51.6
+  },
+  "b8_step_ms": {
+   "p4_head": 163.72,
+   "p8_head": 193.84,
+   "p16_head": 187.18
+  },
+  "b8_paired_ratio_p8_over_p4": 1.1636,
+  "b8_head_ms": {
+   "p4": 28.7,
+   "p8": 55.68,
+   "p16": 51.42
+  },
+  "b8_head_gbs": {
+   "p4": 21.7,
+   "p8": 11.2,
+   "p16": 12.1
+  },
+  "per_case_ms_saved": {
+   "b1": 3.31,
+   "b1_range": [
+    3.3,
+    6.6
+   ],
+   "b1_note": "3.31 ms = 63.4455 x (1 - 0.9479) reference-scaled from the paired in-engine ratio; 6.6 ms is the face-value loaded-box difference",
+   "b8": 0.0,
+   "b8_note": "rows=8 keeps 4 panels; the b8 code path is byte-identical, so the effect is exactly zero, not merely unmeasured"
+  },
+  "two_case_index": {
+   "geomean_reading": 1.0271,
+   "min_reading": 1.0,
+   "bar": 1.0453,
+   "shortfall": "-1.8% to -2.7% below bar; even the optimistic 6.6 ms face-value b1 saving gives sqrt(1.0781*1.0)=1.0383 < 1.0453"
+  }
+ },
+ "risk": "Low technical risk, insufficient payoff: (1) if the rows term is added to _panel_plan but not to the _linear_cache key, the first-call plan is reused across M and b8 would silently inherit the 8-panel head plan, measured 1.80-1.95x slower (b8 step +12-16%) - that is the only real regression mode; (2) at rows<=1, 8 and 16 panels are indistinguishable (12.23 vs 12.06 ms), so 8 is the minimal edit; (3) prefill is untouched (the 0 < rows <= 8 gate); (4) no bit-exactness risk: verified equal at kernel and engine level, no summation order changes; (5) the lever is b1-only by construction and cannot be sold as a two-case win.",
+ "test_plan": "Same-process rotating-policy A/B (switch the head panel policy every decode step inside one greedy generation, so drift and peer load cancel): (a) per-step timing of compute_logits and of the whole step at b1 and b8, 3-way rotation p4/p8/p16, 57 paired steps per arm; (b) whole-step A/B at both shapes over 200-token generations, 3 rounds, 6 policies, logits captured at steps 3/60/150 and compared with torch.equal; (c) greedy token-id equality over the full generations (b1 200 tokens, b8 8x200=1600); (d) kernel-level paired panel sweep on the 5 real weight shapes at M=1 and M=8 with torch.equal per variant. Acceptance bar: bit-exact AND >= 4.595 ms in BOTH cases (b1 ratio >= 1.0781, b8 ratio >= 1.0453) or a single-case path requiring ratio >= 1.0927 in the one case it moves.",
+ "measurements": {
+  "panel_policy_ab": {
+   "method": "in-engine per-step 3-way rotation, real weights, greedy, L=128; 57 paired steps per arm; absolutes inflated 1.3-2.5x by seven-peer contention, ratios are same-process paired",
+   "b1": {
+    "step_ms": {
+     "p4": 84.63,
+     "p8": 81.08,
+     "p16": 78.02
+    },
+    "head_ms": {
+     "p4": 16.29,
+     "p8": 12.23,
+     "p16": 12.06
+    }
+   },
+   "b8": {
+    "step_ms": {
+     "p4": 163.72,
+     "p8": 193.84,
+     "p16": 187.18
+    },
+    "head_ms": {
+     "p4": 28.7,
+     "p8": 55.68,
+     "p16": 51.42
+    }
+   }
+  },
+  "kernel_level_paired": {
+   "head_M1_p4_shipped": "49.157 ms / 12.7 GB/s",
+   "head_M1_p8": "35.639 ms / 17.5 GB/s, r=1.393",
+   "head_M1_p16": "35.279 ms / 17.6 GB/s, r=1.433",
+   "head_M1_p32": "35.795 ms, r=1.420",
+   "head_M1_p2": "64.213 ms, r=0.725",
+   "head_M8_p4_shipped": "77.995 ms / 8.0 GB/s",
+   "head_M8_p2": "79.386 ms, r=1.005",
+   "head_M8_p8": "112.977 ms, r=0.685",
+   "head_M8_p16": "109.698 ms, r=0.748",
+   "head_M8_p32": "106.216 ms, r=0.732",
+   "body_M8_all_shapes": "every panel count 2/4/16/32 within 0.95-1.06 of shipped p8 (qkv 7.654, o 4.565, gate_up 5.790, down 5.308 ms) - flat, no winner",
+   "body_M1": "p16/p32 ~1.01 vs p8 (qkv 0.192 ms/88 GB/s, down 0.110 ms/114 GB/s)"
+  },
+  "bit_exactness": {
+   "kernel": "torch.equal True for every (5 weight shapes) x (M=1, M=8) x (panels 2/4/8/16/32) cell",
+   "engine": "logits torch.equal True at steps 3/60/150 in 18/18 policy x shape checks",
+   "b8_max_abs_diff": 0.0,
+   "preT_mm": "logits bit-exact at b8 (0.0) but NOT equal at b1, so the layout lever is b8-only"
+  },
+  "token_equality": "greedy token ids equal to the shipped stream for all 6 policies: b1 200 tokens x 3 rotating rounds, b8 1600 tokens x 3 rounds; no divergence at any step",
+  "segments_closed": {
+   "elementwise_epilogue": "residual+norm is already one fused pass (layernorm.py:46-58); the remaining candidates (rope chunk/mul/sub/mul/add/cat, silu*up, bias adds) touch <= 24 KB arrays per layer, bounding the whole epilogue at <= 1-2 ms/step at both shapes",
+   "kv_write_b8": "mirror append is 2 index_copy_ per layer on 8 rows x 1024 floats = 32 KB/layer, 0.9 MB/step over 28 layers, ~0.05 ms",
+   "lm_head_gemm_at_M8": "shipped 4 panels is already optimal: p8 1.95x, p16 1.80x slower in-engine",
+   "pre_transposed_mm_route": "bit-exact at b8 but 1.68x SLOWER in paired in-engine A/B (301.69 vs 164.15 ms step) - closed on performance; at b1 not bit-exact at all",
+   "body_panel_sweep": "flat at M=8 (+-5%) and ~1.00-1.01 at M=1"
+  }
+ },
+ "bound": "b1 reference 63.4455 ms sits at 1.19x a byte-identical read of the 2,383,937,536 weight bytes (37.6 GB/s floor, 53.25 ms), so at most ~10.2 ms of the b1 step is removable by anything short of reading fewer bytes; the head is 0.6224 GB of those bytes (26.1%) and its M=1 stall is a 4-of-8-thread streaming loss worth 4.2 ms of head time, of which the measured paired step saving is 3.31 ms. b8 reference 105.95 ms = the same 2.384 GB stream (53.25 ms at floor) plus ~52.7 ms of M=8 compute/activation that does not overlap, i.e. b8 at 22.5 GB/s is compute-limited, not byte-limited; the 4.595 ms needed there is 8.7% of that compute and the entire bit-exact shape/panel/layout space for it is exhausted (panels flat, p4 optimal, preT 1.68x worse). A bit-exact construction therefore has no route to 4.595 ms at b8.",
+ "verdict": "no_admissible",
+ "note": "The panel-count lever is real but one-sided: making the panel count M-dependent is bit-exact at every checkpoint (18/18 logits equal, 200/1600 greedy tokens equal) and saves 3.31 ms at b1 (ratio 1.0550) - below both the 4.595 ms per-case requirement and the 1.0927 single-case threshold - while b8 is unchanged by construction (ratio exactly 1.0000), so the two-case index is 1.0271/1.0000 against a 1.0453 bar. Worth banking as a b1-only lever for a lane allowed to trade one case, not as this lane's answer. Also recorded as closed: 16 panels buys nothing over 8 at M=1 (12.06 vs 12.23 ms, within noise), so the minimal edit is 8. No repo writes were made.",
+ "evidence": [
+  "/tmp/r153501/l4/headswap.py (per-step rotating head panel A/B, both shapes, 57 paired steps per arm)",
+  "/tmp/r153501/l4/kern.json and kern.py (kernel-level paired panel sweep, 5 weights x M in {1,8} x panels {2,4,8,16,32}, torch.equal per cell)",
+  "/tmp/r153501/l4/ab_timing.pt and ab.py (whole-step rotating 6-policy A/B, 3 rounds/shape, 200-token generations, logits at steps 3/60/150)",
+  "/tmp/r153501/l4/pret8.py (pre-transposed mm: equal at b8 with 0.0 max abs diff, 1.68x slower)",
+  "mini_vllm/layers/linear.py:38-47,50-65,68-127",
+  "mini_vllm/layers/layernorm.py:46-58",
+  "mini_vllm/layers/embed_head.py"
+ ],
+ "schema_version": 1,
+ "cycle": "153501",
+ "agent": "agent1",
+ "read_only": true
+}

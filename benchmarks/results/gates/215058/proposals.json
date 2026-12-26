@@ -1,0 +1,42 @@
+{
+  "run_id": "215058",
+  "round": "an artifact could claim a role its own file name does not",
+  "proposals": [
+    {
+      "id": "artifact-kind-names-its-role",
+      "kind": "construction",
+      "title": "an artifact's kind must name the file it is written into",
+      "claim": "a run directory holds three fixed names and each means a role; kind restates the role inside the file, and a reader that dispatches on it has no other way to know a no_gate.json claiming kind: gate is not a gate. Measured: 2666 files across 1377 directories carry one of the three names; 1375 state a kind and every one names its own file.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_artifact_kind.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "run-id-names-its-directory",
+      "kind": "construction",
+      "title": "hold every artifact's run_id to its directory name",
+      "claim": "A record should name the round it belongs to.",
+      "status": "rejected",
+      "reason": "measured 1062 artifacts state a run_id and 50 name a timestamp instead (004224/attempt-1-comparison.json says 20261203-005207, 010008/comparison_attempt1.json says 20261130-011025): the older comparison files key on when they ran, not on the round dir they were filed in. The cycle/run_id binding already covers the four record shapes that owe a round id."
+    },
+    {
+      "id": "signoff-names-its-run",
+      "kind": "construction",
+      "title": "require an artifact's tl_signoff to name its own run id",
+      "claim": "A signoff should say which round it signs.",
+      "status": "rejected",
+      "reason": "measured 839 artifacts carry no signoff and 51 of the 378 signed ones name a slug rather than a run (000007 SIGNED:accuracy-triple-exact-total-passed, 001008 SIGNED:aa-gate-noise-floor-versus-1-03); 942 older ledger rows sign the same way."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+ "passed": 9,
+ "failed": 0,
+ "raw": "9 passed in 0.14s",
+ "summary": "9 passed in 0.14s",
+ "suite": [
+  "tests/test_check_evidence_readme_test_count.py"
+ ],
+ "red_first": {
+  "base": "738d64522eab55ab0b9d9deeda3e153defa3d99a",
+  "run": "Replayed the boundary before trusting it: copied scripts/check_evidence.py, relaxed `if stated < collected:` to `if stated < collected - 1:`, copied the test file beside the patched copy and ran it -> `1 failed, 8 passed`, the failure being `test_the_smallest_understatement_is_still_flagged` with `README.md advertises 2167 个测试, but the suite collects 2168; the page claims tests the tree does not hold`. The shipped tree then runs `9 passed in 0.14s`.",
+  "why_it_mattered": "Both existing understatement cases are off by hundreds, so a mutation that turns the comparison into a tolerance of one still passes them: the arm could have been weakened to `stated < collected - 1` (or to a percentage) and every test would have stayed green while a stale page survived indefinitely. The claim is exact, so the case at a delta of one is the one that holds the line."
+ },
+ "note": "PYTHONDONTWRITEBYTECODE=1, `-p no:cacheprovider`. tests/test_check_evidence_readme_test_count.py is the only file that exercises A119; the README edit changes no code, and the archive scan was run separately as the integration proof.",
+ "published": {
+  "final_head": "7cd6e267857308c0efff42d44d3910755486bb2b",
+  "final_tree": "62061f20250cd1c253c9e76b8c03984e8a1b5c99",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-082530-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

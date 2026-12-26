@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-120043-agent1",
+ "cycle": "120043",
+ "filed_at": "2026-12-24T12:01:48+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T12:01:48+08:00",
+   "id": "120043-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "scripts/check_release_state.py: bad_* = _*_unbound(...) -> (not bad_*, ...)",
+   "title": "臂算出的发现必须是本轮会报出来的发现",
+   "measured": {
+    "binds": 355,
+    "breaks": 0,
+    "detail": "355 个局部量由臂调用填充，全部被报告读取；脚本里没有任何臂把「赋给 bad_*」与「报告里读 bad_*」绑在一起"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T12:01:48+08:00",
+   "id": "120043-p2",
+   "lane": "methodology",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/<run>/pytest.json command -> 同一记录里的 scope_file",
+   "title": "命令必须展开它引用的那份切片文件",
+   "measured": {
+    "binds": 298,
+    "breaks": 2,
+    "detail": "298 对里 296 对命令展开自己的切片，2 个例外(105130/112445)是 not run 句子；该关系已由 `_pytest_command_scope_agreement_unbound`(20214 行)覆盖，重复"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T12:01:48+08:00",
+   "id": "120043-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "docs/CYCLE_RUNBOOK.md 引到的 tests/test_*.py -> 树里真有这个文件",
+   "title": "回放章节引到的测试模块必须存在",
+   "measured": {
+    "binds": 388,
+    "breaks": 20,
+    "detail": "388 个模块里 20 个不在树里——那些是未合入轮次分支上的新模块，判据不成立"
+   }
+  }
+ ]
+}

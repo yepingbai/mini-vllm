@@ -1,0 +1,122 @@
+{
+ "schema_version": 1,
+ "cycle": "040355",
+ "filed_lanes": "[{\"lane\": \"lane1\", \"id\": \"lane1-040355-a20-threads-positive-int\", \"title\": \"A20: a contract thread count must be a positive integer, not merely equal to the row's\", \"filed_at\": \"/data/home/lucasbai/dsh_output/040355/lane1/proposal.json\", \"filed_clock\": \"04:07:02\", \"gate_required\": false, \"verdict\": \"REJECTED_NEEDS_INFO\"}, {\"lane\": \"lane2\", \"id\": \"lane2-040355-a198-command-tail-span\", \"title\": \"A198: scope the flag check to the command tail inside the script's own inline-code span (24 -> 9 findings, WARNINGS 503 -> 488)\", \"filed_at\": \"/data/home/lucasbai/dsh_output/040355/lane2/proposal.json\", \"filed_clock\": \"04:10:11\", \"gate_required\": false, \"verdict\": \"REJECTED_NEEDS_INFO\"}, {\"lane\": \"lane3\", \"id\": \"lane3-040355-a20-threads-numeric-compare\", \"title\": \"A20 compares contract.threads to the row with a bare `!=` while A13 already applies the numeric rule to the identical pair; give A20 the same rule (_a13_float on both sides)\", \"filed_at\": \"/data/home/lucasbai/dsh_output/040355/lane3/proposal.json\", \"filed_clock\": \"04:11:42\", \"gate_required\": false, \"verdict\": \"APPROVED\"}, {\"lane\": \"lane4\", \"id\": \"lane4-040355-keyed-unusable-threads-refusal\", \"title\": \"Refuse to freeze a version bundle whose row states a threads key that _num() cannot parse (no silent literal-8 fallback)\", \"filed_at\": \"/data/home/lucasbai/dsh_output/040355/lane4/proposal.json\", \"filed_clock\": \"04:07:20\", \"gate_required\": false, \"verdict\": \"REJECTED_QUEUED\"}, {\"lane\": \"lane5\", \"id\": \"lane5-040355-linear-roof-ledger\", \"title\": \"No legal variable is left in linear/GEMV/LM-head: b1 needs 97% of a physically-impossible gap, b8 head is above its own GEMM platform. Propose the one in-process probe that closes the lane permanently (read-wall ledger + falsifier).\", \"filed_at\": \"/data/home/lucasbai/dsh_output/040355/lane5/proposal.json\", \"filed_clock\": \"04:08:30\", \"gate_required\": false, \"verdict\": \"REJECTED_MEASUREMENT_ONLY\"}, {\"lane\": \"lane6\", \"id\": \"lane6-040355-sdpa-operand-contiguity-bound\", \"title\": \"Decode SDPA reads a transposed (non-contiguous) K/V view: measure whether the operand-layout copy is inside the 5.11 ms SDPA block, i.e. measure the last unaudited term of the b8 attention budget — as a bound probe, not a perf change\", \"filed_at\": \"/data/home/lucasbai/dsh_output/040355/lane6/proposal.json\", \"filed_clock\": \"04:06:40\", \"gate_required\": false, \"verdict\": \"REJECTED_MEASUREMENT_ONLY\"}, {\"lane\": \"lane7\", \"id\": \"lane7-040355-fixed-overhead-not-a-lever\", \"title\": \"Fixed per-step Python/CPU overhead is 0.034 ms (0.05% of a b1 step); even deleting the whole sampling+sampler tail caps at index 1.004. Propose the no-op-step probe that pre-registers this ceiling instead of a code change.\", \"filed_at\": \"/data/home/lucasbai/dsh_output/040355/lane7/proposal.json\", \"filed_clock\": \"04:08:57\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"lane8\", \"id\": \"lane8-040355-tailclock-close\", \"title\": \"Close the decode host-tail lane with a per-step in-situ tail clock (the removable work is 0.287 ms of a 63.4455 ms b1 step = index 1.0025, not 1.03)\", \"filed_at\": \"/data/home/lucasbai/dsh_output/040355/lane8/proposal.json\", \"filed_clock\": \"04:07:56\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}]",
+ "filed": "[\"lane1\", \"lane2\", \"lane3\", \"lane4\", \"lane5\", \"lane6\", \"lane7\", \"lane8\"]",
+ "lane_count": 8,
+ "not_filed": "[]",
+ "late_filed": "[]",
+ "filed_after_decision": "[]",
+ "approved": "lane3-040355-a20-threads-numeric-compare",
+ "approved_lane": "lane3",
+ "record": "每份提案的完整 JSON 在 /data/home/lucasbai/dsh_output/040355/<lane>/proposal.json；本文件只留 id、单变量与裁决。",
+ "note": "8 个只读 worker 各写 1 份，全部早于裁决（最晚 04:11:42，裁决 04:12:34）；TL 只批 1 个。",
+ "proposals": {
+  "lane1": {
+   "lane": "lane1",
+   "id": "lane1-040355-a20-threads-positive-int",
+   "title": "A20: a contract thread count must be a positive integer, not merely equal to the row's",
+   "single_variable": null,
+   "gate_required": false,
+   "verdict": "REJECTED_NEEDS_INFO",
+   "filed_at": "/data/home/lucasbai/dsh_output/040355/lane1/proposal.json",
+   "filed_clock": "04:07:02",
+   "not_approved_why": "同一处值的补集（读取端正整数守卫，:2386 的 presence 推导式），与 lane3 争夺同一个值 \"8\" 的判定，不能同轮落；而且本轮实测还发现它把 carried 的 GREEN 元组写错了（§7.363.G#3 写的 [1,1,0,0,1] 在结构上不可能，实测补丁后是 [1,0,0,0,1]），并且它会把文本 \"8\" 判成「没有写 threads」——在 lane3 落地后这是错的（\"8\" 可用且等于 8），所以必须收窄成「解析后为非正整数才拒」才能再提。"
+  },
+  "lane2": {
+   "lane": "lane2",
+   "id": "lane2-040355-a198-command-tail-span",
+   "title": "A198: scope the flag check to the command tail inside the script's own inline-code span (24 -> 9 findings, WARNINGS 503 -> 488)",
+   "single_variable": null,
+   "gate_required": false,
+   "verdict": "REJECTED_NEEDS_INFO",
+   "filed_at": "/data/home/lucasbai/dsh_output/040355/lane2/proposal.json",
+   "filed_clock": "04:10:11",
+   "not_approved_why": "它自己推翻了三条 carried 断言（24->9 实际是 24->18；总量是 503->488 不是 504->489；83 条命令位引用不可复现）并量出代价：收紧后 125 行/150 个 flag 只检查 90 行/107 个 flag，28 个相邻 span 里的合法 flag 不再被检查。用 15 条假阳性换 28 条覆盖损失不是净收益，退回重设计谓词。"
+  },
+  "lane3": {
+   "lane": "lane3",
+   "id": "lane3-040355-a20-threads-numeric-compare",
+   "title": "A20 compares contract.threads to the row with a bare `!=` while A13 already applies the numeric rule to the identical pair; give A20 the same rule (_a13_float on both sides)",
+   "single_variable": null,
+   "gate_required": false,
+   "verdict": "APPROVED",
+   "filed_at": "/data/home/lucasbai/dsh_output/040355/lane3/proposal.json",
+   "filed_clock": "04:11:42",
+   "not_approved_why": null
+  },
+  "lane4": {
+   "lane": "lane4",
+   "id": "lane4-040355-keyed-unusable-threads-refusal",
+   "title": "Refuse to freeze a version bundle whose row states a threads key that _num() cannot parse (no silent literal-8 fallback)",
+   "single_variable": null,
+   "gate_required": false,
+   "verdict": "REJECTED_QUEUED",
+   "filed_at": "/data/home/lucasbai/dsh_output/040355/lane4/proposal.json",
+   "filed_clock": "04:07:20",
+   "not_approved_why": "写入端（version_snapshot.py `_freeze_preconditions`）的没收条款，方向对、0/1193 真行受影响、11/11 bundle 不变，但落在发布路径上、且要 30-40 分钟；等读取端这一族（lane3 本轮、lane1 收窄后）排完再轮，避免同一缺陷的两端在同一窗口内互相掩盖。列为下一轮第二顺位。"
+  },
+  "lane5": {
+   "lane": "lane5",
+   "id": "lane5-040355-linear-roof-ledger",
+   "title": "No legal variable is left in linear/GEMV/LM-head: b1 needs 97% of a physically-impossible gap, b8 head is above its own GEMM platform. Propose the one in-process probe that closes the lane permanently (read-wall ledger + falsifier).",
+   "single_variable": null,
+   "gate_required": false,
+   "verdict": "REJECTED_MEASUREMENT_ONLY",
+   "filed_at": "/data/home/lucasbai/dsh_output/040355/lane5/proposal.json",
+   "filed_clock": "04:08:30",
+   "not_approved_why": "自报本 lane 没有合法的单变量可落（b8 linear 已 129.7 GFLOP/s = 93.2% 平台；b1 线性路径 12.5% 的读墙差要拿到 97% 才能过线）。它唯一的产物是同进程量测。注意它算出的删除上界 r_b1=1.0961 -> index 1.0310 刚好在线上方，所以这条 lane 不能被算术关死，只能被量测关死——这是下一轮量测第一顺位。"
+  },
+  "lane6": {
+   "lane": "lane6",
+   "id": "lane6-040355-sdpa-operand-contiguity-bound",
+   "title": "Decode SDPA reads a transposed (non-contiguous) K/V view: measure whether the operand-layout copy is inside the 5.11 ms SDPA block, i.e. measure the last unaudited term of the b8 attention budget — as a bound probe, not a perf change",
+   "single_variable": null,
+   "gate_required": false,
+   "verdict": "REJECTED_MEASUREMENT_ONLY",
+   "filed_at": "/data/home/lucasbai/dsh_output/040355/lane6/proposal.json",
+   "filed_clock": "04:06:40",
+   "not_approved_why": "自报天花板：即使 SDPA 整块免费，两个 decode case 同时取上界也只得 index 1.0263 < 1.03。量测价值真实，但与 lane5/lane7/lane8 的量测重复，本轮不批。"
+  },
+  "lane7": {
+   "lane": "lane7",
+   "id": "lane7-040355-fixed-overhead-not-a-lever",
+   "title": "Fixed per-step Python/CPU overhead is 0.034 ms (0.05% of a b1 step); even deleting the whole sampling+sampler tail caps at index 1.004. Propose the no-op-step probe that pre-registers this ceiling instead of a code change.",
+   "single_variable": null,
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/040355/lane7/proposal.json",
+   "filed_clock": "04:08:57",
+   "not_approved_why": "实测引擎壳只有 0.034 ms/step（0.05%）、可摘尾巴 0.287 ms，index 1.00235，离两 case 门槛差 9.6x/17.2x；CLOSED_DOORS #11 已登记。不再批准重复测量。"
+  },
+  "lane8": {
+   "lane": "lane8",
+   "id": "lane8-040355-tailclock-close",
+   "title": "Close the decode host-tail lane with a per-step in-situ tail clock (the removable work is 0.287 ms of a 63.4455 ms b1 step = index 1.0025, not 1.03)",
+   "single_variable": null,
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/040355/lane8/proposal.json",
+   "filed_clock": "04:07:56",
+   "not_approved_why": "同 lane7 的同一块预算（argmax 0.217 ms 不可摘），index 1.0025，自报 P(过线) ~0.2%。不批。"
+  }
+ },
+ "verdicts": {
+  "lane1-040355-a20-threads-positive-int": "REJECTED_NEEDS_INFO",
+  "lane2-040355-a198-command-tail-span": "REJECTED_NEEDS_INFO",
+  "lane3-040355-a20-threads-numeric-compare": "APPROVED",
+  "lane4-040355-keyed-unusable-threads-refusal": "REJECTED_QUEUED",
+  "lane5-040355-linear-roof-ledger": "REJECTED_MEASUREMENT_ONLY",
+  "lane6-040355-sdpa-operand-contiguity-bound": "REJECTED_MEASUREMENT_ONLY",
+  "lane7-040355-fixed-overhead-not-a-lever": "REJECTED_CLOSED",
+  "lane8-040355-tailclock-close": "REJECTED_CLOSED"
+ },
+ "verdict_vocabulary": {
+  "APPROVED": "本轮唯一施工的变量",
+  "REJECTED_NEEDS_INFO": "提案自身的事实基础有错或与已批准变量争同一个值的判定，须收窄/重测后再提",
+  "REJECTED_QUEUED": "提案成立且可施工，但本轮已批了别的变量（一轮一变量），排进下一轮队列",
+  "REJECTED_MEASUREMENT_ONLY": "本轮只交付度量与`删除上界`算术，不构成可提交的性能变量",
+  "REJECTED_CLOSED": "本轮用算术把自己的假设关死，这条线从候选池划掉"
+ },
+ "verdicts_note": "裁决原文逐条在 proposals_decision.json 的 `verdicts` / `not_approved_ids` / `notes`；本字段只做词表解释，不新增判断。"
+}

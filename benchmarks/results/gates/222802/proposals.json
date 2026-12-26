@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/utils/context.py（81 行）+ mini_vllm/utils/parallel.py（25 行）契约十八条（只读探针：真 Context/真 torch 张量/一个子线程，32 个观测点，不载权重）：（1）Context 是 11 字段 slots=True dataclass：is_prefill/cu_seqlens_q/cu_seqlens_k/max_seqlen_q/max_seqlen_k/slot_mapping/context_lens/block_tables/mirror_index/mirror_rows/decode_memo；（2）默认值：is_prefill False、max_seqlen_* 0、7 个张量字段与 decode_memo 全 None；（3）slots=True 使实例无 __dict__，写未知字段抛 AttributeError: 'Context' object has no attribute 'not_a_field'；（4）Context()==Context() 为 True，Context(is_prefill=True)==Context() 为 False；repr 以 Context(is_prefill=False 开头；（5）get_context() 连续两次是同一对象（可安全缓存引用）；（6）set_context() 永远新建对象：set 后 get 不是旧对象，且旧引用的 is_prefill/cu_seqlens_q/max_seqlen_q 保持 False/None/0；（7）再 set 一次，上一步对象原样保留（is_prefill=True 不变）——隔离靠换对象不靠清字段；（8）set_context 有 10 个参数且没有 decode_memo 形参，memo 无法跨步显式播种；（9）位置参数表：第 7 位 context_lens、第 8 位 block_tables；set_context(True, cu, cu, 5, 6, slots, None, bt, mirror_index=slots) 得 max_seqlen_q 5 / max_seqlen_k 6 / slot_mapping is slots / context_lens None / block_tables is bt / mirror_rows None；（10）set_context(True) 只给位置参时其余字段回到默认；（11）decode_memo：写入后 get 立刻可见；set_context 之后新上下文为 None，旧引用仍持 {'seqlens':[3,4]}；reset_context 后同样；（12）_step_memo 同一步内两次返回同一 dict，跨一次 set_context 返回不同 dict 且旧 dict 内容保留；（13）_step_memo 喂 __slots__=() 的鸭子类型对象时返回新空 dict、每次重算、对象上不挂 decode_memo；（14）调用点普查：set_context ×3 与 reset_context ×2 全在 model_runner.py；get_context 在 model_runner/attention/embed_head 各 1；（15）init_parallel_state 仅 model_runner 一处（建模型之前）；get_tp_rank 在 embed_head/linear 各 1；get_tp_size 在 embed_head 1、linear 4、qwen3 1；（16）parallel 默认 0/1；init(3,8) 得 3/8；init('2',2.9) 得 2/2（int() 强转截断）；再 init(0,1) 得 0/1（无只初始化一次保护）；（17）并行状态非线程局部：子线程读到主线程的 3/8，子线程写 (5,16) 后主线程读到 5/16；模块只有 _TP_RANK/_TP_SIZE 两个全局；（18）parallel.py 不 import torch（保持 CPU 路径无需 torch.distributed 初始化）。（19）本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "context.py 的 Context 形状与「set 换对象」纪律、decode_memo 的步级生命周期、位置参数契约与调用点普查、parallel.py 的进程级 rank/size 与强转行为（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "context-swap-object-discipline-parallel-state"
+  },
+  {
+    "agent": "w2",
+    "claim": "set_context 应原地改字段而不是每步新建对象",
+    "measured": false,
+    "variable": "步间隔离机制",
+    "verdict": "refuted",
+    "id": "context-mutate-in-place-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "reset_context 应逐字段置空旧对象更省分配",
+    "measured": false,
+    "variable": "reset 语义",
+    "verdict": "refuted",
+    "id": "context-clear-fields-on-reset-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "set_context 应开放 decode_memo 形参以便复用缓存",
+    "measured": false,
+    "variable": "memo 播种",
+    "verdict": "refuted",
+    "id": "context-add-memo-param-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "Context 应放进 threading.local 更安全",
+    "measured": false,
+    "variable": "全局可见性",
+    "verdict": "refuted",
+    "id": "context-thread-local-state-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "init_parallel_state 应拒绝第二次调用",
+    "measured": false,
+    "variable": "并行状态初始化",
+    "verdict": "refuted",
+    "id": "parallel-init-once-guard-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "init_parallel_state 的 float 应四舍五入而不是截断",
+    "measured": false,
+    "variable": "int() 强转",
+    "verdict": "refuted",
+    "id": "parallel-round-coercion-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "Context 应允许挂额外属性方便调试",
+    "measured": false,
+    "variable": "slots 约束",
+    "verdict": "refuted",
+    "id": "context-allow-unknown-fields-k7"
+  }
+]

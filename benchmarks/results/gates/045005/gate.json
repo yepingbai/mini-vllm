@@ -1,0 +1,174 @@
+{
+ "accuracy": {
+  "artifact": "benchmarks/results/gates/045005/accuracy.json",
+  "exact": 12,
+  "invalid_token_ids": 0,
+  "token_agreement": 1.0,
+  "total": 12
+ },
+ "approved_proposal": "api-045005",
+ "b8_baseline_tok_s": 81.2579,
+ "b8_ratio": 1.0096,
+ "b8_tok_s": 82.034,
+ "base_sha": "6efab73",
+ "branch": "bench-dev-improved-045005-agent1",
+ "changed_files": [
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_unknown_model.py",
+  "benchmarks/ledger/045005.json",
+  "benchmarks/results/gates/045005/gate.json",
+  "benchmarks/results/gates/045005/comparison.json",
+  "benchmarks/results/gates/045005/accuracy.json",
+  "benchmarks/results/gates/045005/pytest.json"
+ ],
+ "cycle": "045005",
+ "decision": "rejected",
+ "defect_evidence": {
+  "before_after": "before: POST /v1/tokenize {\"model\":\"gpt-4o\",\"prompt\":\"w1 w2\"} -> 200 {\"count\":2,\"tokens\":[9707,1879]}; after: 404 {\"error\":{\"message\":\"model 'gpt-4o' not found\",\"type\":\"invalid_request_error\"}}, byte-identical to GET /v1/models/gpt-4o.",
+  "bite": "real uvicorn on a copy of base 6efab73, 10 spellings x 5 POST doors: 25/50 accepted, exactly 5/10 on each door. /v1/tokenize returned {\"count\":2,\"tokens\":[9707,1879]} for {\"model\":\"gpt-4o\",\"prompt\":\"w1\"} and /v1/detokenize returned text for {\"tokens\":[1,2]}; both never read body.model at all. /v1/completions and /v1/chat/completions generated from the served weights and echoed the bogus name in a 200, including the SSE frames of stream:true. In the same second GET /v1/models/gpt-4o returned 404 with the envelope this fix now reuses.",
+  "cost": "two tuple comparisons on the accept path, 0.12 us on a miss (the whole refusal) versus 63.54 ms of generation the server would otherwise do for a name it does not serve.",
+  "positive_control": "all four accepted spellings still work on completions/tokenize/detokenize -- served name, engine.model_path, 'default', and an absent or empty model field (both generation handlers use `body.model or served_model_name`, so truthiness rather than `is None` preserves that fallback) -- and 54/54 pre-existing server tests pass unchanged.",
+  "red_first": "11 failed / 13 passed with the implementation checked back out; 24 passed with it."
+ },
+ "defect_provenance": [
+  "mini_vllm/server/api_server.py:346 (base) create_completion -- body.model echoed and used, never validated",
+  "mini_vllm/server/api_server.py:520 (base) create_chat_completion -- same",
+  "mini_vllm/server/api_server.py:330 (base) tokenize -- body.model never read at all",
+  "mini_vllm/server/api_server.py:342 (base) detokenize -- body.model never read at all",
+  "mini_vllm/server/api_server.py:292 (base) get_model -- the only door that did validate, proving the inconsistency was not intended"
+ ],
+ "deferred_findings": [
+  "The release policy question is now the top of the repository: five approved correctness fixes sit on branches because they cannot produce a perf_index (api 035026, smp 010139 + 044045, rel 042613, rel 035026, and now api 045005). Today's row is the clearest case yet -- 25/50 doors return the wrong model's output on prerelease, the fix is correct, and the merger has no way to read it.",
+  "mem-045005 is fully built and verified (2 files, ~28 lines, 995 passed on a copy, no existing test at risk) and is the best next variable: Config accepts num_kvcache_blocks=10,000,000 and dies at SIGKILL after promising 1220.7 GiB against 42.7 GiB available.",
+  "rel-045005: the published board's four KPIs come from a rejected row while PERF_TREND uses the accepted one; fd93808's constants need 39/150/200/111 and land with zero drift.",
+  "ver-045005: the trend.json forgery still PASSes; the patch needs one expected-error list updated.",
+  "gem-045005: the head is 27.5% of the step but no safe lever exists; this lane should be considered closed until someone is willing to write a packed streaming GEMV."
+ ],
+ "failure_reasons": [
+  "perf_index=0.995<1.03",
+  "rounds_not_consistent:1.006,1.004,0.967,0.989"
+ ],
+ "kind": "gate",
+ "main_touched": false,
+ "one_variable": "one nested _check_model_name(name) in create_app, called as the first statement of the five POST handler sites and reused by get_model, so 'is this model name served here?' has one predicate and one 404 envelope across metadata and every request body",
+ "passed": false,
+ "per_case": {
+  "decode_b1": {
+   "baseline": 16.3995,
+   "candidate": 16.0922,
+   "ratio": 0.9813
+  },
+  "decode_b8": {
+   "baseline": 81.2579,
+   "candidate": 82.034,
+   "ratio": 1.0096
+  },
+  "prefill_512": {
+   "baseline": 0.7642,
+   "candidate": 0.7593,
+   "ratio": 0.9936
+  }
+ },
+ "perf_index": 0.994729,
+ "proposals": [
+  {
+   "gist": "one nested _check_model_name at five handler sites; 25/50 -> 0/50; envelope shared with GET /v1/models; 54/54 existing tests untouched",
+   "id": "api-045005",
+   "lane": "api",
+   "proposal_path": "dsh_output/cycle-045005/api/proposal.json",
+   "verdict": "approved"
+  },
+  {
+   "gist": "Config-time bound on num_kvcache_blocks against available_memory_bytes() (config.py:104, ~28 lines, 2 files); built and verified on a copy: 995 passed / 0 failed vs 989 baseline, no existing test at risk. Best next cycle's variable.",
+   "id": "mem-045005",
+   "lane": "memory",
+   "proposal_path": "dsh_output/cycle-045005/mem/proposal.json",
+   "verdict": "deferred"
+  },
+  {
+   "gist": "fd93808's measured-evidence predicate needs only constants refreshed (39/150/200/111) and applies to 6efab73 with zero drift; separately, make_dashboard.latest_measured:301 publishes its four headline KPIs from a REJECTED row (#188/231304, perf_index 1.0177) while PERF_TREND publishes 79.24 from accepted 172002 -- prototyped fix reconciles them, no test pins the old numbers.",
+   "id": "rel-045005",
+   "lane": "release-engineering",
+   "proposal_path": "dsh_output/cycle-045005/rel/proposal.json",
+   "verdict": "deferred"
+  },
+  {
+   "gist": "forged versions/v008/trend.json (1.0436 -> 1.99) + deleted README still exit 0/PASS; the _a15_aux patch is byte-intact and measured (2 errors on the forgery, 0 on pristine) but needs one assertion list updated in tests/test_check_evidence_ledger.py:704.",
+   "id": "ver-045005",
+   "lane": "verifier",
+   "proposal_path": "dsh_output/cycle-045005/ver/proposal.json",
+   "verdict": "deferred"
+  },
+  {
+   "gist": "the LM head is decisive, not marginal: 16.85 ms median = 27.5% of the step at 36.9 GB/s, 1.34x the 12.59 ms threshold -- but every candidate lever measured worse (bf16 47.45 ms and non-identical argmax, fp16 33.41, other thread counts 19.5-30.0); the 2.3x gap is a weight-packing/kernel project, not a one-file patch.",
+   "id": "gem-045005",
+   "lane": "linear",
+   "proposal_path": "dsh_output/cycle-045005/gem/proposal.json",
+   "verdict": "no_lever"
+  },
+  {
+   "gist": "300-stream differential fuzz: the only divergence is the min_tokens-veto shape already fixed on branch 044045; every other candidate is correct and pinned by a passing test.",
+   "id": "smp-045005",
+   "lane": "sampling",
+   "proposal_path": "dsh_output/cycle-045005/smp/proposal.json",
+   "verdict": "no_lever"
+  },
+  {
+   "gist": "chunked prefill unreachable at gate geometry (admission caps prompts at 2047), no preemption livelock, no block leak; 600 randomized runs across 5 one-knob variants, 0 violations.",
+   "id": "sched-045005",
+   "lane": "scheduler",
+   "proposal_path": "dsh_output/cycle-045005/sched/proposal.json",
+   "verdict": "no_lever"
+  },
+  {
+   "gist": "value-exact gather at block boundaries over 500 randomized trials including -1 padding and mid-block starts; block ids only come from the refcounted free list, so the 256-block aliasing worry is impossible by construction.",
+   "id": "kv-045005",
+   "lane": "attention-kv",
+   "proposal_path": "dsh_output/cycle-045005/kv/proposal.json",
+   "verdict": "no_lever"
+  }
+ ],
+ "reason": "The server accepted a model name it does not serve on every door that takes one: 25/50 probes accepted across 10 spellings x 5 POST doors, exactly 5/10 on each, while GET /v1/models/<name> 404s. tokenize and detokenize never read body.model, so {\"model\":\"gpt-4o\",\"prompt\":\"w1\"} returned the served tokenizer's ids; completions and chat generated from the served weights and echoed the bogus name in a 200, including the SSE frames of stream:true. A client that routes or load-balances on `model` cannot detect this from a 200, so a typo silently answers with the wrong model. One predicate at five handler sites fixes it: 0/50 accepted after, refusal body byte-identical to the metadata endpoint's, 54/54 pre-existing server tests unchanged, 24 new tests (11 failed / 13 passed before).",
+ "rounds": [
+  {
+   "order": "ABBA",
+   "perf_index": 1.0057,
+   "round": 1,
+   "start_order": "baseline-first"
+  },
+  {
+   "order": "BAAB",
+   "perf_index": 1.0038,
+   "round": 2,
+   "start_order": "baseline-first"
+  },
+  {
+   "order": "ABBA",
+   "perf_index": 0.9671,
+   "round": 3,
+   "start_order": "candidate-first"
+  },
+  {
+   "order": "BAAB",
+   "perf_index": 0.9888,
+   "round": 4,
+   "start_order": "candidate-first"
+  }
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/045005/pytest.json",
+  "baseline": 989,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "errors": 0,
+  "failed": 0,
+  "passed": 1013,
+  "skipped": 0
+ },
+ "timed_path_proof": [
+  "git diff --stat 6efab73..HEAD  # mini_vllm/server/api_server.py, tests/test_api_server_unknown_model.py only",
+  "grep -rn 'api_server' benchmarks/  # benchmarks/bench_gate.py drives the engine directly and never imports the server",
+  "the gate measured it anyway rather than assuming: perf_index 0.9947 (b8 1.0096, b1 0.9813, prefill 0.9936)"
+ ],
+ "timed_path_untouched": true,
+ "why_rejected": "the bar is a 3% perf_index and this change is gate-neutral by construction: it adds two tuple comparisons per request on a path the benchmark never exercises. The measured 0.9947 lies inside the host's 0.97-1.03 null band, and the four ABBA rounds were not even self-consistent (1.006, 1.004, 0.967, 0.989) -- rounds 3 and 4, both candidate-first, read 0.967 and 0.989, which is a drift artefact, not a cost. Accuracy is 12/12 exact and the full suite passes, so the change is correct; it simply cannot produce the only number the merger reads."
+}

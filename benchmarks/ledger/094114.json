@@ -1,0 +1,77 @@
+{
+ "schema_version": 1,
+ "run_id": "094114",
+ "created_at": "2026-12-20T09:42:29+0800",
+ "branch": "bench-dev-improved-094114-agent1",
+ "proposal_id": "registry-entry-reading-094114",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:registry-entry-reading-094114",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+ "notes": "thirty-sixth reader arm reads each gate_registry entry's own two readings back against its ledger row: metrics shape (93 measured / 11 empty / 1353 null, 0 mismatches) and recorded_g4 against the row's G4_reproducibility tick (0 mismatches), 1457 entries against 1457 rows. Suite 1563 tests (+14).",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/094114/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "perf route exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+  "reader arm only: no timed path is read or written, so no gate is due"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "9e6c1c0346a35227a087cc04a849bd118770712c",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_registry_reading.py",
+  "benchmarks/results/gates/094114/proposals.json",
+  "benchmarks/results/gates/094114/proposals_decision.json",
+  "benchmarks/results/gates/094114/no_gate.json",
+  "benchmarks/results/gates/094114/pytest.json",
+  "benchmarks/ledger/094114.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/094114/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope094114.txt)",
+  "passed": 1563,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": {
+   "passed": 1549,
+   "failed": 0
+  }
+ },
+ "one_variable": "a thirty-sixth reader arm: a registry entry's metrics and G4 reading must be its row's. No timed file is read or written."
+}

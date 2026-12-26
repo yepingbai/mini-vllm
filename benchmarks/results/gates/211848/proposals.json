@@ -1,0 +1,50 @@
+{
+  "run_id": "211848",
+  "round": "a row could repeat suite counts its own artifact contradicts",
+  "proposals": [
+    {
+      "id": "row-suite-artifact",
+      "kind": "construction",
+      "title": "a row's suite counts must be its artifact's",
+      "claim": "test_suite names the round's pytest.json and repeats its numbers; nothing compared them, so a row could claim a clean suite while its artifact recorded four failures. Measured: 47 rows cite a suite artifact, every citation resolves, and all 47 repeat the five counts exactly.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_row_suite_artifact.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "approval-names-its-proposal",
+      "kind": "construction",
+      "title": "hold the artifact's tl_approval to the decision's approved id",
+      "claim": "APPROVED:<id> in the artifact should name the id the decision approved.",
+      "status": "rejected",
+      "reason": "measured 454 artifacts judged and 6 contradict their decision (171700, 175249, 181154, 232002-r4, 233311, 234002-r2 -- a stale decision file beside a newer artifact); grandfathering six real contradictions would be a lie, and the round's budget is better spent on a binding with none."
+    },
+    {
+      "id": "candidate-differs-from-baseline",
+      "kind": "construction",
+      "title": "require the candidate sha to differ from the baseline sha",
+      "claim": "A comparison against itself measures nothing.",
+      "status": "rejected",
+      "reason": "measured 107 rows carry both blocks and 30 state the same sha by design -- a no_gate round compares nothing, and its baseline and candidate name the same commit on purpose."
+    },
+    {
+      "id": "correctness-evidence-shape",
+      "kind": "construction",
+      "title": "require correctness_evidence to carry a suite verdict",
+      "claim": "Every round should say what proved it.",
+      "status": "rejected",
+      "reason": "measured 272 artifacts: 233 mappings with free-form keys (bite, before_after, red_first, ...), 20 lists, 19 strings; there is no field to bind, and a shape rule would judge 272 rounds for not sharing one author's vocabulary."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

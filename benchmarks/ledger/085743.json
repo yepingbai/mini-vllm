@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "run_id": "085743",
+  "created_at": "2026-12-13T09:34:16+0800",
+  "branch": "bench-dev-improved-085743-agent1",
+  "proposal_id": "laneG-085743-a198-span-owner-msg",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:laneG-085743-a198-span-owner-msg",
+  "tl_signoff": "APPROVED:laneG-085743-a198-span-owner-msg",
+  "decision": "rejected",
+  "reason": "",
+  "notes": "",
+  "kind": "no_gate",
+  "config": {
+    "device": "cpu",
+    "dtype": "float32",
+    "threads": 8,
+    "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "note": "本轮没有跑任何计时用例；这四格是门禁契约的机器口径，不是本轮的实测条件。"
+  },
+  "provenance": {
+    "kind": "unavailable",
+    "why": "comparison carries config but no provenance object; no gate invocation was recorded to copy argv/script digest from"
+  },
+  "rounds": 0,
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/085743/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_timed_path_change: builds only scripts/check_evidence.py A198 WARN text + tests/test_check_evidence_doc_cli_flags.py; intersection with both timed tuples is empty (timed_path_proof)",
+    "perf_index placeholder 1.0: a no_gate round measures nothing, so the bar cannot be met by construction"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

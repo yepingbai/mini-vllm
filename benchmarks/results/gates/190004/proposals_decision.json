@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "190004-row-gate-duration",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "5c37813a",
+ "branch": "bench-dev-improved-190004-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_row_gate_duration.py",
+  "README.md",
+  ".orchestrator/proposals/190004/",
+  "benchmarks/results/gates/190004/no_gate.json",
+  "benchmarks/results/gates/190004/proposals_decision.json",
+  "benchmarks/results/gates/190004/pytest.json",
+  "benchmarks/ledger/190004.json"
+ ],
+ "cycle": "190004",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "every gate writes duration_s into its comparison artifact and the row copies it into gate_duration_s; no arm in check_evidence.py ever named that field on the row side. 99 rows carry a wall, 58 resolve to an artifact that froze one, all 58 agree today, 41 cite an artifact that records none.",
+ "one_variable": "one variable: no row may publish a gate_duration_s its cited artifact did not freeze. duration_s was read for the artifact side (an arm checks the accuracy pass against the wall the gate recorded) but the row's copy was named nowhere -- A223 binds the row's perf_index to the artifact and A12 its accuracy block, so a row could publish a wall its own witness does not hold and every page reporting how long a gate took would inherit it while the two sides disagreed silently. A233 reads 99 rows: 58 resolve to an artifact that froze duration_s and all 58 agree (abs_tol 1e-9), 41 cite an artifact that records none. No threshold, no golden byte and no measurement path changed. Chosen over accepted-row tree state (A232, landed last cycle), shipped pytest.json delta (A231), rounds perf_index closure (A230), summary.csv vs traces (universes never met, 20 vs 34), manifest accuracy string (4 of 11 snapshots), gate verdict booleans (a copy of reasons already read) and round order alternation (interleaving arm).",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "190004-row-gate-duration",
+  "filed": [
+   "190004-row-gate-duration"
+  ],
+  "record": "benchmarks/results/gates/190004/proposals_decision.json"
+ },
+ "reason": "no ledger row may publish a gate wall its own witness does not hold. A gate freezes how long it ran as duration_s in its comparison artifact, and the row it produces copies that number into gate_duration_s; A223 binds the row's perf_index to the artifact and A12 its accuracy block, but gate_duration_s was named nowhere in check_evidence.py, so the wall the row publishes for itself was re-read by no arm. 99 rows carry a wall, 58 resolve to an artifact that froze duration_s, all 58 agree today and 41 cite an artifact that records none; a non-numeric wall, a missing artifact and an absolute citation are counted apart. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/190004/pytest.json",
+  "baseline": 3352,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A233 (a row's gate_duration_s must be the wall its artifact froze); the rest of the archive is unchanged.",
+  "passed": 3366,
+  "raw": "3366 passed, 1 warning"
+ },
+ "timed_path_proof": "no timed path touched: benchmarks/golden/, benchmarks/results/gates/ (except this cycle's own dir) and the engine/benchmark code are unchanged; the diff is check_evidence.py, one test file and README.md.",
+ "timed_path_untouched": true
+}

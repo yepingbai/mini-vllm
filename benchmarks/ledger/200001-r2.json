@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "200001-r2",
+  "created_at": "2026-12-05T20:05:37+0800",
+  "branch": "bench-dev-improved-200001-r2-agent1",
+  "proposal_id": "200001-r2-pytest-raw-copy",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:200001-r2-pytest-raw-copy",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "a shipped pytest artifact may not keep a summary line its own passed field contradicts. Each pytest.json states the run twice -- as the numeric passed field and as the console raw line; A48 compares that number with the ledger row, A236 the console log file beside the artifact and A237 the quoted line inside a no-gate record, so the summary line inside the artifact itself was re-read by no arm. A239 reads 597 shipped pytest artifacts: 354 name a pass count, 354 agree, 0 disagree, 243 too thin. No threshold, no golden byte and no measurement path changed.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/200001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

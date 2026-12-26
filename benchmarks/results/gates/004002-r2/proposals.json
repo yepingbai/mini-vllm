@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "只读清点 30 份 gate.json 的键面",
+  "id": "gate-json-prose-era",
+  "measured": "65 个不同顶层键，14 个全勤，单份 24–36 键（中位 27）",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.177",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "哪些键在 no_gate 里消失",
+  "id": "gate-json-prose-era-w2",
+  "measured": "28 个键只在这 30 份里出现，含 why_not_accepted/b1_basis/errata/cycle_notes",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.177",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "散文字段的体量",
+  "id": "gate-json-prose-era-w3",
+  "measured": "8 个字段合计 49794 字符，占 30 份 273852 字符的 18.2%",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.177",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "gate.json 与 comparison.json 的 perf_index 是否一致",
+  "id": "gate-json-prose-era-w4",
+  "measured": "30/30 差 <5e-7；045005 是 6 位小数舍入",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.177",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "decision/passed 与 comparison.passed 是否一致",
+  "id": "gate-json-prose-era-w5",
+  "measured": "30/30 一致：28 rejected、2 passed（082254/091641 = v009/v010）",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.177",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "手写 b8_tok_s 是否抄自同一批样本",
+  "id": "gate-json-prose-era-w6",
+  "measured": "13 份全部与 candidate primary_tok_s 相对差 <1e-4（最大 6e-07）",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.177",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "no_gate 的 perf_index 是什么值",
+  "id": "gate-json-prose-era-w7",
+  "measured": "866 份 1.0、9 份 null、23 份缺键、2 份 0.99999 级",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.177",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "30 份里的通过率",
+  "id": "gate-json-prose-era-w8",
+  "measured": "2/30 = 6.7%，通过的两份正好是 v009/v010 的来源",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.177",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

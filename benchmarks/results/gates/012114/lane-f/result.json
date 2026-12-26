@@ -1,0 +1,116 @@
+{
+  "id": "p-012114-lane-f",
+  "hypothesis": "No code variable: this lane prices the decision. Recomputed from the archived A/A evidence only (gates/aa_calibration/summary.json plus the 8-row extended set in the runbook), a 4-round gate at today's thresholds (perf_index>=1.03 AND median(round perf_index)>1.0 AND case floors 0.98/0.98/0.95 AND per-cell CV<=0.08) has its 50% point at a true index of 1.079 as currently run, and its 80% point does not exist at all, because the CV guard alone rejects 46.7% of zero-effect draws. The 1.03 bar is not a decision threshold, it is 1.26 sd inside the null band.",
+  "single_variable": null,
+  "files": [],
+  "expected_effect": {
+    "kind": "decision envelope (probability table); no code, no timed byte, nothing to gate",
+    "inputs": {
+      "same_sha_4": [0.9695, 1.0074, 1.0189, 1.0290],
+      "same_sha_4_mean": 1.0062,
+      "extended_8_mean_sd_pp": [1.0080, 1.75],
+      "extended_8": [0.9695, 1.0037, 1.0074, 1.0076, 1.0129, 1.0146, 1.0189, 1.0290],
+      "per_case_null_mean_sd_pp": {
+        "decode_b1": [1.0221, 0.92],
+        "decode_b8": [0.9936, 5.07],
+        "prefill_512": [1.0002, 0.44]
+      },
+      "index_mean_from_per_case_means": 1.0052,
+      "within_run_per_round_log_sd_pp": {
+        "decode_b1": 1.22,
+        "decode_b8": 4.09,
+        "prefill_512": 1.51,
+        "index": 1.68
+      },
+      "implied_total_index_sd_pp": 1.88,
+      "empirical_total_index_sd_pp": 1.75,
+      "note": "the 1.88 pp structural figure (run-level per-case bias 0.92/5.07/0.44 pp + within-run rounds) brackets the 8-row empirical 1.75 pp; the headline numbers use 1.88 pp and are therefore ~7% conservative on power, i.e. MDEs are if anything slightly lower in reality"
+    },
+    "null_band": {
+      "observed_envelope": [0.9694, 1.0290],
+      "centre": 1.0080,
+      "sd_pp": 1.75,
+      "one_sided_95pct": 1.0368,
+      "one_sided_99pct": 1.0487,
+      "bar_1_03_position": "1.26 sample sd above the null centre, i.e. INSIDE the band; 0/8 extended draws reached it",
+      "reading": "an index must beat ~1.037 to be distinguishable from no-change at 5%, ~1.049 at 1%"
+    },
+    "mde_4round": {
+      "p50_instrument_only": 1.0301,
+      "p80_instrument_only": 1.0474,
+      "p50_as_shipped_default_cv": 1.0794,
+      "p80_as_shipped_default_cv": null,
+      "p50_as_shipped_sentinel_scoped": 1.0435,
+      "p80_as_shipped_sentinel_scoped": null,
+      "why_p80_is_null": "the CV guard clears only 8/15 = 0.533 (0.667 if the two untouched cases are declared sentinel at max_cv 0.20). P(pass) can therefore never exceed ~0.53 (or ~0.67) no matter how large the true effect is, so 80% power is unreachable at 4 rounds under the shipped rule."
+    },
+    "table": [
+      {"true_index": 1.0052, "meaning": "A/A no change", "p_instrument_only": 0.0992, "p_as_shipped_default": 0.0533, "p_as_shipped_sentinel": null},
+      {"true_index": 1.0300, "p_instrument_only": 0.5020, "p_as_shipped_default": 0.2678, "p_as_shipped_sentinel": 0.3345},
+      {"true_index": 1.0450, "p_instrument_only": 0.7724, "p_as_shipped_default": 0.4127, "p_as_shipped_sentinel": 0.5165},
+      {"true_index": 1.0560, "p_instrument_only": 0.8693, "p_as_shipped_default": 0.4653, "p_as_shipped_sentinel": 0.5811},
+      {"true_index": 1.0700, "p_instrument_only": 0.9175, "p_as_shipped_default": 0.4881, "p_as_shipped_sentinel": 0.6102}
+    ],
+    "cv_guard": {
+      "false_reject_rate": 0.4667,
+      "draws": "7 / 15 archived zero-effect A/A draws",
+      "binomial_95ci": [0.248, 0.699],
+      "trigger_cells": "5/15 on decode_b1, 1/15 on decode_b8, 1/15 on prefill_512; 4 of the 7 fired on the BASELINE arm (the unpatched prerelease checkout), so no candidate can avoid them",
+      "clear_rate_default": 0.5333,
+      "clear_rate_if_untouched_cases_are_sentinel": 0.6667,
+      "corroboration": "the two newest measured rows add 2/2 (225740 fired 3 cells, 2 of them baseline-side; 191509 fired 2 b8 cells) => 9/17 = 0.529 if non-A/A rows are pooled, which is why the honest A/A census stays 7/15",
+      "consequence": "the guard, not the bar, is the binding constraint: it multiplies every pass probability by ~0.53 and is the reason MDE80 does not exist"
+    },
+    "stacking_two_cases_at_1_045": {
+      "true_index": 1.0351,
+      "p_as_shipped_default": 0.3213,
+      "p_as_shipped_sentinel": 0.4027,
+      "single_leg_with_same_index": {"case": "decode_b1", "ratio_needed": 1.0920, "p_as_shipped_default": 0.3006, "p_as_shipped_sentinel": 0.3764},
+      "verdict": "stacking two +4.5% legs buys index 1.0351 and P(pass) 0.32 - still a losing bet. It does not change the burn rule: at fixed index the two legs are worth +2 pp over the index-equivalent single leg (the second leg buys floor clearance, not precision), while the index requirement itself is unchanged.",
+      "per_case_burden_at_burn_line_1_079": {"one_case": 1.2381, "two_cases_each": 1.1127, "three_cases_each": 1.0738}
+    },
+    "burn_rule": {
+      "definition": "burn a 4-round gate only if P(certify) > 0.5, i.e. the run is more likely than not to return a releasable measurement rather than a wasted one",
+      "burn_threshold_default_policy": 1.0794,
+      "burn_threshold_sentinel_scoped": 1.0435,
+      "sentinel_worth_pp": 3.6,
+      "note_vs_previous_artifacts": "000158's ledger quotes 1.038 and the earlier lane-F table quotes 1.056; both are instrument-only numbers that apply the CV guard as a footnote. 1.038 reproduces as the ~50% instrument point minus a smaller sd (my instrument-only p50 is 1.0301); once the 46.7% CV tax is priced in, the honest line is 1.079 default / 1.044 sentinel-scoped."
+    }
+  },
+  "risk": "1) The 0.533 CV multiplier assumes independence between CV breach and index; the archive already shows they are mildly positively correlated (a bad window lowers the index and raises CV), so every as-shipped probability here is an upper bound and the burn line a lower bound. 2) Per-case null sds rest on n=4 draws (sd-of-sd ~36%), which is why the model is anchored on the two independent index-level estimates (1.75 pp empirical / 1.88 pp structural) rather than on the per-case numbers alone. 3) The 1.079 line is the default-policy number; if the TL routinely grants sentinel for the two untouched cases, the operative line is 1.044 and this JSON must be read with that key, not the headline. 4) Nothing here re-opens the bar: changing min_perf_index or max_cv is a change of evaluation instrument and needs its own proposal. 5) No gate was run for this lane and none of these numbers is a measurement of any candidate.",
+  "test_plan": "No gate, no pytest suite, no repo writes. Reproduce with: PYTHONDONTWRITEBYTECODE=1 python3 dsh_output/012114/lane-f/mc.py (Monte Carlo of the shipped decide() rule over the archived per-case null in gates/aa_calibration/summary.json; 300k trials/cell, seed 1/7/11/23). Cross-checks already done read-only: (a) instrument-only P(pass|1.03)=0.502 vs the archived 0.501 in 065005/gate_resolution.json and 1.0292 vs my 1.0301 at 50%; (b) index-only null clear 0.058 modelled vs 1/15 observed (111224 cleared 1.03 with a 1.0205 round median and was killed only by a baseline b1 ttft_cv=0.090); (c) CV census cells re-read from comparison.json for gate_aa4/111224/113627/122008/123009/125002/130001 and matching the 7/15 table exactly. Any future cycle that changes min_perf_index, max_cv or the sentinel policy must re-run this file, not quote it.",
+  "null_band": {
+    "observed_envelope": [0.9694, 1.0290],
+    "n_same_sha": 4,
+    "extended_n": 8,
+    "centre": 1.0080,
+    "sd_pp": 1.75,
+    "one_sided_95pct": 1.0368,
+    "one_sided_99pct": 1.0487,
+    "bar_1_03_inside_band": true,
+    "bar_z_above_centre": 1.26
+  },
+  "mde50": 1.0301,
+  "mde80": 1.0474,
+  "pass_probability": {
+    "basis": "true index = mean of the measured perf_index (includes the archived +0.5 to +0.8% harness bias); 4 rounds, floors, consistency rule, CV guard",
+    "1.03": {"instrument_only": 0.5020, "as_shipped_default_cv": 0.2678, "as_shipped_sentinel_scoped": 0.3345},
+    "1.045": {"instrument_only": 0.7724, "as_shipped_default_cv": 0.4127, "as_shipped_sentinel_scoped": 0.5165},
+    "1.056": {"instrument_only": 0.8693, "as_shipped_default_cv": 0.4653, "as_shipped_sentinel_scoped": 0.5811},
+    "1.07": {"instrument_only": 0.9175, "as_shipped_default_cv": 0.4881, "as_shipped_sentinel_scoped": 0.6102},
+    "1.0052_no_change": {"instrument_only": 0.0992, "as_shipped_default_cv": 0.0533}
+  },
+  "burn_threshold": 1.0794,
+  "verdict": "The gate as currently run cannot certify a single-variable win at any plausible effect size. Instrument-only, a 4-round gate needs 1.0301 for a coin flip and 1.0474 for 80% power, which already sits above every measured lever in the project (best 1.0228, most 1.003-1.015). As shipped, the per-cell CV guard false-rejects 46.7% of zero-effect draws (7/15, 4 of them on the unpatched baseline arm), capping P(pass) at 0.533 and pushing the coin-flip point to 1.0794 - and 1.0794 is 3.9 sd above the null centre, needs +23.8% on one case or +7.4% on all three, and no archived lever is within 5.6 pp of it. Declaring the two provably untouched cases sentinel (max_cv 0.20) is the only lever that pays: it lifts the cap to 0.667 and drops the burn line to 1.0435, which is still 2.1 pp above the best measured ceiling (1.0228). Archive check: the newest three gate dirs are 000158 (no_gate), 225740 (gate, rejected, perf_index 0.9952, three CV breaches) and 215217 (no_gate); the newest five ledger rows are 000158 / 225740 / 215217 / 203837 / 191509, of which 191509 is a measured 0.9714. No new A/A draw exists since 000158, so neither the null envelope nor the burn line moved - the two measured rows just add null-band rejections. The registry does hold exactly 31 measured-unstable rows (tests/test_gate_registry.py literal 31, committed summary measured_unstable 31 of 90 measured / 1214 entries, invariant violations []).",
+  "_archive_check": {
+    "newest_three_gate_dirs": [
+      {"cycle": "000158", "kind": "no_gate", "note": "docs+tests only, perf_index sentinel 1.0 = not measured"},
+      {"cycle": "225740", "kind": "gate_comparison", "perf_index": 0.9952, "passed": false, "failure_reasons": ["decode_b8.baseline.ttft_cv=0.089>0.08", "decode_b1.baseline.ttft_cv=0.083>0.08", "decode_b1.candidate.ttft_cv=0.082>0.08", "perf_index=0.995<1.03", "rounds_not_consistent:1.000,1.031,0.981,0.971"]},
+      {"cycle": "215217", "kind": "no_gate", "note": "approved variable withdrawn at verification"}
+    ],
+    "newest_five_ledger_rows": ["000158", "225740", "215217", "203837", "191509"],
+    "did_it_change_the_picture": false,
+    "why": "no same-sha A/A draw was added after 000158; 225740 (0.9952) and 191509 (0.9714) are inside the 0.9694-1.0290 envelope and both add CV breaches, which moves the CV false-reject point estimate up (9/17 = 0.529 if pooled) but leaves the 7/15 A/A census, the null band and the burn line where they are",
+    "registry_measured_unstable": {"rows": 31, "entries": 1214, "measured_entries": 90, "measured_clean": 59, "invariant_violations": [], "source": "benchmarks/results/gate_registry.json summary + tests/test_gate_registry.py MEASURED_UNSTABLE literal"}
+  }
+}
