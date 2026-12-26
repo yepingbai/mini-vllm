@@ -14128,6 +14128,61 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_cell_files_as_many_first_token_timings_as_it_counts_samples_unbound(root) -> list[str]:
+    """A comparison cell must file one first-token timing per sample it counts.
+
+    ``gates/<run>/comparison.json`` states, per case and side, ``samples`` -- how
+    many repetitions the cell took -- and ``ttft_values`` -- the time to first
+    token of each repetition.  The ledger arm that reads ``samples`` counts it
+    against ``primary_tok_s_values`` in a ledger row, and the arms that read
+    ``ttft_values`` judge its median and CV; none reads how many readings the cell
+    files.  So a cell can count eight samples beside three timings and still
+    publish a median the archive accepts: the median over three readings stands
+    under a name that says eight.
+
+    Measured: 444 archived cells across 74 comparisons, and every cell counts
+    eight samples beside eight ``ttft_values`` -- 0 breaks.
+
+    Not judged: a file whose ``metrics`` is not an object, a case block or a side
+    cell that is not an object, a ``samples`` that is not an integer (or is a
+    bool), and a ``ttft_values`` that is not a non-empty list -- silence is not a
+    short series.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        run = path.parent.name
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            for side in sorted(block):
+                stat = block[side]
+                if not isinstance(stat, dict):
+                    continue
+                samples = stat.get("samples")
+                if not isinstance(samples, int) or isinstance(samples, bool):
+                    continue
+                values = stat.get("ttft_values")
+                if not isinstance(values, list) or not values:
+                    continue
+                if len(values) == samples:
+                    continue
+                bad.append(
+                    f"comparison.json: {run} {case}.{side} counts {samples} samples "
+                    f"beside {len(values)} first-token readings"
+                )
+    return bad
+
+
 def _decode_rate_word(states: list[bool]) -> str:
     """Name the decode-rate statements a cell or a handful of cells make."""
     return ", ".join(sorted("a rate" if state else "nothing" for state in states))
@@ -29463,6 +29518,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_cell_files_as_many_first_token_timings_as_it_counts_samples = _a_cell_files_as_many_first_token_timings_as_it_counts_samples_unbound(root)
     bad_a_case_states_its_decode_rate_the_way_its_siblings_do = _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root)
     bad_a_raw_record_reads_the_cells_every_other_record_reads = _a_raw_record_reads_the_cells_every_other_record_reads_unbound(root)
     bad_a_raw_case_is_read_as_often_in_every_record = _a_raw_case_is_read_as_often_in_every_record_unbound(root)
@@ -30441,6 +30497,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_cell_files_as_many_first_token_timings_as_it_counts_samples,
+         "a comparison cell files a different number of first-token timings than samples: "
+         + "; ".join(bad_a_cell_files_as_many_first_token_timings_as_it_counts_samples)),
         (not bad_a_case_states_its_decode_rate_the_way_its_siblings_do,
          "a comparison case states its decode rate unlike its siblings: "
          + "; ".join(bad_a_case_states_its_decode_rate_the_way_its_siblings_do)),
