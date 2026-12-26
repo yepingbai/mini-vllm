@@ -61596,3 +61596,32 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.334 141002-r2 —— 提案上的钟点，就是它落款那一刻：70 条提案 0 破
+
+- 取锁 14:10:02，分支 `bench-dev-improved-141002-r2-agent1`，基线 `783559e05`。
+- 探测（只读）：每条登记的提案都把**同一个时刻写了两遍**——`filed_clock` 是给人扫列的
+  `HH:MM:SS`，`filed_at` 是给机器排序的 ISO 时间戳。读 `filed_clock` 的那条臂只核两件事：
+  形状是不是钟点、以及它不早于本轮开轮的时刻；**没有一条把这两半并起来看**，
+  于是一条提案可以在人读的那列写 `09:15:00`、旁边却落款 `13:40:02`，两句话都照样通过。
+- 先否掉四条同轮提案（**本轮重新实测**）：`no_gate.test_suite.passed` 与 `pytest.json.passed`
+  相同（1419 份里 **5 份**不等）；`test_suite.files` 与报告相同（257 份 0 破，已有臂按
+  `files`/`passed`/`failed` 逐字段比对）；决策 `decided_at` 不早于各提案 `filed_at`
+  （176 份 0 破，已有 `_decision_is_taken_after_the_proposals_were_filed_unbound` 覆盖）；
+  台账 `gate_artifact` 在档案里（1764 行里 **2 行**指向 `/tmp/gate*`，早已记在
+  `GATE_ARTIFACT_GRANDFATHERED` 里）。
+- 剩下这一条：**70 条归档提案两半都写着，逐条比对全一致**，0 破。缺任一半的不判、
+  `filed_at` 解析不出来的不判；`121123` 那轮的提案是开轮时盖章、十六秒后才落款，
+  记在 `PROPOSAL_CLOCK_STAMP_GRANDFATHERED` 里搁置（已发布的轮次，读成破只会让档案为一
+  条没人能改的记录变红）。
+- 新臂 `_a_proposal_clock_is_the_time_it_stamped_unbound`（插在
+  `_no_decision_rejects_one_proposal_twice_unbound` 之前，接线紧随
+  `bad_no_decision_rejects_one_proposal_twice`，消息紧随其元组之前）。
+- 判读口径：逐份 `benchmarks/results/gates/*/proposals.json`，把 `filed_clock` 与
+  `filed_at` 解析出的时分秒逐条比对，不等就报出该轮、那条提案的编号与两半各自的时间。
+- 实测：70 条提案 0 破（搁置那一轮之后），publish 之后重跑仍 0 破。
+- 新增用例 15 个全绿（`tests/test_check_release_state_proposal_clock_stamp.py`；先确认该路径不存在）。
+- 施工提交 `76ab6772d`（T+2m43s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
