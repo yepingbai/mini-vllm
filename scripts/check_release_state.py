@@ -14054,6 +14054,70 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_study_that_draws_more_does_not_cost_less_unbound(root) -> list[str]:
+    """Buying more draws cannot make the study cheaper.
+
+    The design-frontier records price a study: ``draws``, how many gate draws the
+    study simulates, and ``cost_s``, what running them is estimated to cost.  A
+    study that draws more samples does strictly more work than the one beside it,
+    so its price cannot come out lower -- there is no discount for volume in a
+    measurement.  Two records whose price rises as their draw count falls have
+    been priced by different rules, or one of the two counts is not the one the
+    price was computed from, and every later comparison of the two prices now
+    ranks the cheaper study above the dearer one.
+
+    Read one statement per pair of records in the same document: if one states
+    fewer draws than the other, its ``cost_s`` must not be the larger.
+
+    Measured: 9 documents carry 160 priced records that state both numbers, and
+    every one of the 10240 ordered pairs with unequal draws agrees with the
+    ordering -- 0 breaks.
+
+    Not judged: a record that states one number without the other, either number
+    not being a number, two records with the same draw count (a price may differ
+    for reasons this line does not know), and every other field the same records
+    carry -- ``bar`` and ``pool`` in particular, which the price may also depend
+    on and which this line does not read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        records: list[tuple[int, float]] = []
+        stack: list = [doc]
+        while stack:
+            current = stack.pop()
+            if isinstance(current, dict):
+                draws = current.get("draws")
+                cost = current.get("cost_s")
+                if (
+                    isinstance(draws, int)
+                    and not isinstance(draws, bool)
+                    and isinstance(cost, (int, float))
+                    and not isinstance(cost, bool)
+                ):
+                    records.append((draws, float(cost)))
+                stack.extend(current.values())
+            elif isinstance(current, list):
+                stack.extend(current)
+        for i, (draws_i, cost_i) in enumerate(records):
+            for draws_j, cost_j in records[i + 1:]:
+                if draws_i < draws_j and cost_i > cost_j + 1e-9:
+                    bad.append(
+                        f"{label}: {draws_i!r} draws cost {cost_i!r} but {draws_j!r} draws cost {cost_j!r}"
+                    )
+                elif draws_j < draws_i and cost_j > cost_i + 1e-9:
+                    bad.append(
+                        f"{label}: {draws_j!r} draws cost {cost_j!r} but {draws_i!r} draws cost {cost_i!r}"
+                    )
+    return bad
+
+
 def _the_unlanded_commits_are_within_the_commits_ahead_unbound(root) -> list[str]:
     """The commits a branch has not landed are some of the ones it leads by.
 
@@ -27997,6 +28061,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_study_that_draws_more_does_not_cost_less = _a_study_that_draws_more_does_not_cost_less_unbound(root)
     bad_the_unlanded_commits_are_within_the_commits_ahead = _the_unlanded_commits_are_within_the_commits_ahead_unbound(root)
     bad_the_paired_spread_is_not_wider_than_the_samples = _the_paired_spread_is_not_wider_than_the_samples_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
@@ -28949,6 +29014,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_study_that_draws_more_does_not_cost_less,
+         "a study with more draws is priced below one with fewer: "
+         + "; ".join(bad_a_study_that_draws_more_does_not_cost_less)),
         (not bad_the_unlanded_commits_are_within_the_commits_ahead,
          "an unlanded commit count is outside the commits ahead: "
          + "; ".join(bad_the_unlanded_commits_are_within_the_commits_ahead)),
