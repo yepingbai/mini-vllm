@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-154813-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-26T15:50:19+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/154813/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "准确率块归属仓的只读臂：gates/<run>/comparison.json 的 accuracy.repo 必须是同文件 candidate.repo，72 份两边都写仓路径的逐份比对 0 破（缺边/非字符串/空白不判）；同轮否掉 rounds 条数对 config.rounds（74 破 0，已有臂）、准确率块 git_commit/git_branch 对 candidate（72 破 0，已有 _gate_commit_identity 覆盖）、accuracy.started_at 不早于 created_at（72 破 0，已有臂）、按目录名排序的落款单调（台账 820 处、门禁 20 处倒序）；只读工具轮，无 perf 主张；新增 15 用例",
+ "perf_index": null,
+ "proposal_id": "154813-p5",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "154813",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:154813-p5",
+ "tl_signoff": "REJECTED"
+}
