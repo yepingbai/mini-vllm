@@ -61347,3 +61347,28 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.324 080505 —— 配对平均之后的离散度，不能比它平均的那些采样更宽
+
+- 取锁 08:05:05，分支 `bench-dev-improved-080505-agent1`，基线 `cfeb2e0a4`。
+- 探测（只读）：离散度记录里有两个数——`sample_sd` 是单次跑次的离散度，`pair_sd` 是把这些跑次两两平均之后的离散度。
+  平均是抹平，每一对的值都落在它那两个之间，所以配对之后不可能比原来的采样散得更开；哪份记录里配对更宽，
+  就不是测到了更吵的配对，而是把一个和旁边那批采样不同总体算出来的离散度发了出去。
+  **此前没有任何臂读过这两个键**（先 `grep '"pair_sd"'` 确认 0 引用）。
+- 先否掉四条同轮提案（**本轮重新实测**）：`med3_sd ≤ sample_sd`（348 份里 **11 份**宽过采样离散度，两者之间不是界）；
+  `viable: false` 必须带 `abstain_reason`（72 份里 **8 份**没带，`130743`/`121604`）；
+  `below_bar == (perf_index_max < 1.03)`（222 组里 **44 组**对不上）；`branch_triage.json` 里 cluster 的
+  `n_branches` 等于它自己列的 `subjects` 条数（54 个里 **34 个**对不上）。
+- 剩下这一条：**348 份记录同时写了这两个离散度，没有一份的配对离散度宽过采样离散度**，0 破、
+  **不需要任何例外集合**。只写一个的不判；不是数值的不判；`med3_sd` 本臂不读。
+- 新臂 `_the_paired_spread_is_not_wider_than_the_samples_unbound`（插在
+  `_the_low_run_count_is_within_the_runs_it_counts_unbound` 之前，接线紧随
+  `bad_the_low_run_count_is_within_the_runs_it_counts`，消息紧随其元组之后）。
+- 判读口径：逐个文档深度遍历——同一格里数值 `sample_sd` 与 `pair_sd` 都在时，`pair_sd` 不得大于 `sample_sd`
+  （留 `1e-12` 容差，否则按“配对更宽”报出两个值）；任一格不是数值（含布尔）跳过；文档不是对象时不判。
+- 实测：348 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_paired_spread.py`；先确认该路径不存在）。
+- 施工提交 `1a0d9c2b1`（T+2m05s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
