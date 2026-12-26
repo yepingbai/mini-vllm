@@ -1,0 +1,82 @@
+{
+ "branch": "bench-dev-improved-172026-agent1",
+ "cycle": "172026",
+ "filed_at": "2026-12-26T17:25:12+08:00",
+ "proposals": [
+  {
+   "binds": 20,
+   "breaks": 20,
+   "detail": "本轮实测 20 份 tl_signoff 与 decision 都写的决策单，20 份都对不上（老 schema 的词表不是这两个词），立不住",
+   "filed_at": "2026-12-26T17:25:12+08:00",
+   "filed_clock": "17:25:12",
+   "id": "172026-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词",
+   "rel": "proposals_decision.json 的 tl_signoff -> decision",
+   "title": "TL 的落款与裁定同词",
+   "why": "两边说的是同一个结论。"
+  },
+  {
+   "binds": 813,
+   "breaks": 738,
+   "detail": "本轮实测 813 行台账 reason 与 failure_reasons[0]，738 行不同（reason 是折叠过的类别，列表是原文），立不住",
+   "filed_at": "2026-12-26T17:25:12+08:00",
+   "filed_clock": "17:25:12",
+   "id": "172026-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "813 行里 738 行不同，reason 是折叠过的类别",
+   "rel": "ledger 的 reason -> failure_reasons[0]",
+   "title": "台账的 reason 是失败原因里的第一条",
+   "why": "一条理由就是列表的头一条。"
+  },
+  {
+   "binds": 65,
+   "breaks": 63,
+   "detail": "本轮实测 65 份带 --out 的命令，63 份把记录写到 /tmp/gate<id> 之类的临时路径，不是本轮的 gates/<id>/ 目录，立不住",
+   "filed_at": "2026-12-26T17:25:12+08:00",
+   "filed_clock": "17:25:12",
+   "id": "172026-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "65 份里 63 份写到 /tmp 临时路径，档案是 publish 搬进来的",
+   "rel": "provenance.argv 的 --out -> 所在 gates/<run_id>/ 目录",
+   "title": "门禁的命令把自己的记录写进自己的档案目录",
+   "why": "记录就该是那条命令写下的文件。"
+  },
+  {
+   "binds": 444,
+   "breaks": 444,
+   "detail": "本轮实测 444 个存档的用例侧，published primary_tok_s 没一个是同侧 primary_tok_s_values 的均值（差在小数点后二三位），它是中位数，立不住；中位数那条 444 侧 0 破但已有臂在读",
+   "filed_at": "2026-12-26T17:25:12+08:00",
+   "filed_clock": "17:25:12",
+   "id": "172026-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "444 侧里 444 侧都不等于均值，它发布的是中位数",
+   "rel": "metrics.<case>.<side>.primary_tok_s -> 同侧 primary_tok_s_values 的均值",
+   "title": "发布的吞吐是它自己那串读数的均值",
+   "why": "一串读数的中心就该是它们的平均。"
+  },
+  {
+   "binds": 65,
+   "breaks": 0,
+   "detail": "本轮实测 65 份存档门禁写着字符串 config.golden：64 份写的是跑这一趟的那个 clone 的绝对路径、文件都在，1 份写的是树内相对路径 benchmarks/golden/golden.json、树里也有，0 破；没有 config、没有 golden 键、或值不是非空字符串的不判",
+   "expected_effect": "这一臂立起来之后，门禁记下的评分文件必须是这台机器上打得开的文件（相对路径必须在档案树内），指向一个不存在的金标集合的 12/12 会在提交前被拦下来。",
+   "filed_at": "2026-12-26T17:25:12+08:00",
+   "filed_clock": "17:25:12",
+   "id": "172026-p5",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "rel": "comparison.config.golden -> 树里/本机上这个文件",
+   "title": "门禁点名的金标集合得打开得开：65 门 0 破",
+   "why": "门禁的命令行把金标集合的路径记在 config.golden 里，accuracy 的 12/12 就是拿这个文件的期望答案算的。旁边的臂只把 accuracy.golden_sha256 对 benchmarks/golden/golden.json 的字节比，却没人解析命令真正点名的那个路径，所以一个门禁可以指着后来被改名、被删掉、或压根不在档案里的评分文件说自己的 12/12。"
+  }
+ ]
+}

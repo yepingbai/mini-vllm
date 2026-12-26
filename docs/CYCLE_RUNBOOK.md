@@ -61740,3 +61740,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   缺 `provenance`/`config`、任一侧不是整数（布尔不是数）的不判。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.340 门禁点名的金标集合得打开得开（172026，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（20 份 **20 破**，老 schema 的词表不是这两个词）；
+  台账 `reason` 对 `failure_reasons[0]`（813 行 **738 破**，`reason` 是折叠过的类别）；
+  `provenance.argv` 的 `--out` 落在本轮 `gates/<id>/` 目录（65 份 **63 破**，多数写到 `/tmp/gate<id>`）；
+  发布的 `primary_tok_s` 是同侧 `primary_tok_s_values` 的均值（444 侧 **444 破**，它发布的是中位数，差在小数点后二三位）。
+- 剩下这一条：**`config.golden` 点名的评分文件得打得开**。65 份写着字符串 `config.golden` 的存档门禁里，
+  64 份写的是跑那一趟的 clone 的绝对路径、文件都在，1 份写树内相对路径 `benchmarks/golden/golden.json`、树里有，0 破。
+  相对路径必须在档案树内，绝对路径只问文件在不在；没有 `config`、没有 `golden` 键、不是非空字符串的不判。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
