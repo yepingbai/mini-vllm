@@ -61707,3 +61707,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.338 样本数对读数条数（161802，只读）
+
+- 这一轮先否掉五条（**本轮重新实测**）：`tl_signoff` 对 `decision`（20 份 **20 破**，老 schema 的词表不是这两个词）；
+  台账 `reason` 对 `failure_reasons[0]`（813 行 **738 破**，`reason` 是折叠过的类别）；
+  `lane_count` 对提案里不同 lane 的个数（246 轮 **167 破**，它数的是提交编号）；
+  `no_gate.changed_files` 对 `decision.landed.files`（562 轮 **440 破**，老轮没有 `landed` 块）；
+  `baseline.passed` 不大于 `passed`（dict 形态 403 份 0 破，但另有 680 份把 `baseline` 写成整数、其中 **7 份**套件缩了）。
+- 剩下这一条：**444 个存档的用例侧都正好存了 `samples` 说的那么多条读数**，两条列表各比一次，
+  0 破、不需要任何例外。没有整数 `samples` 的、列表缺一条或不是列表的不判。
+- 新臂 `_a_case_files_the_readings_it_says_it_took_unbound`（插在
+  `_the_accuracy_beside_a_gate_names_the_repo_it_timed_unbound` 之前，接线紧随
+  `bad_the_accuracy_beside_a_gate_names_the_repo_it_timed`，消息紧随其元组之前）。
+- 判读口径：逐份 `comparison.json` 的 `metrics`，每个用例每一侧读 `samples`，再比
+  `primary_tok_s_values` 与 `ttft_values` 的长度；不等就报出该用例、该侧、状态值和实际条数。
+- 实测：444 侧 0 破，publish 之后重跑仍 0 破。
+- 新增用例 15 个全绿（`tests/test_check_release_state_case_samples.py`；先确认该路径不存在）。
+- 施工提交 `d041fc1bf`（T+1m51s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
