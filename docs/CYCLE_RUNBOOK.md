@@ -61861,3 +61861,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   没有一条读**同一份档案里用例之间字段是否齐整**：少写金标的用例从比对里掉了出去，档案照样按它报总数。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.350 原始读数里一个用例在每份档案里读一样多次（225531，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（20 份 **20 破**）；
+  台账 `reason` 对 `failure_reasons[0]`（921 行 **833 破**）；
+  `provenance.argv` 的 `--out` 的父目录就是本轮 `gates/<id>/`（65 份 **62 破**——档案是 publish 搬进来的）；
+  决策的 `filed` 列表就是同目录 `proposals.json` 的 id 顺序（263 份 **8 破**）。
+- 剩下这一条：**一个用例在每份 `raw.json` 里读一样多次**。70 份 `raw.json` 共 420 个用例侧格，
+  `decode_b1`、`decode_b8`、prefill 在每份档案里都读 8 次，420 格 **0 破**。
+  现成的平衡臂读的是**同一份档案里各格之间**的次数（`_a_raw_record_reads_every_case_the_same_number_of_times`），
+  没有一条读**同一个用例跨档案的次数**：某轮只读 3 次也照样和读 8 次的轮次并排比中位数。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
