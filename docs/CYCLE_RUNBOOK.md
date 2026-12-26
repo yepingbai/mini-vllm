@@ -61798,3 +61798,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   72 趟 **0 破**。现成的时长臂只读 comparison 里嵌的那份精度块，独立件自报的数字没人读。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.345 原始读数里每个用例侧读一样多次（200457，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（20 份 **20 破**）；
+  台账 `reason` 对 `failure_reasons[0]`（916 行 **833 破**）；
+  `provenance.argv` 的 `--out` 落在本轮 `gates/<id>/` 目录（65 份 **34 破**）；
+  `primary_tok_s` 等于同侧 `primary_tok_s_values` 的均值（444 侧 **444 破**——存档发的是中位数）。
+- 剩下这一条：**一份 raw 读数里每个用例侧读一样多次**。70 份 `raw.json` 共 420 个用例侧格、3360 条读数，
+  每格都是 8 条，70 份 **0 破**。现成的臂都是逐格读的（自己的 tokens 除自己的墙钟、用某格样本重算该格中位数），
+  没有一条读跨格的设计，少读几格的档案照样发中位数。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
