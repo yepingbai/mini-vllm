@@ -14128,6 +14128,66 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_gate_round_states_the_fields_its_siblings_state_unbound(root) -> list[str]:
+    """A gate round must state the fields the other rounds state.
+
+    ``gates/<run>/comparison.json`` files one entry per round of the gate, and
+    each entry states how that round was scheduled and what it measured.  The
+    arms that read a round read the values it files -- its ``order`` and
+    ``start_order``, the case ratios it fed the headline -- and none reads which
+    fields a round states at all.  So a round that drops ``perf_index`` or
+    ``start_order`` still archives as an ordinary entry, and the round beside it
+    is read as if the missing field were simply a value nobody needed.
+
+    Measured: 296 archived round entries across 74 comparisons, and every entry
+    states the same seven fields -- 0 breaks.
+
+    Not judged: a file whose ``rounds`` is not a list, an entry that is not an
+    object, and an entry with no fields at all -- silence is not a missing
+    field.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    seen: dict[frozenset[str], list[str]] = {}
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        rounds = doc.get("rounds")
+        if not isinstance(rounds, list):
+            continue
+        run = path.parent.name
+        for index, entry in enumerate(rounds):
+            if not isinstance(entry, dict):
+                continue
+            fields = frozenset(entry)
+            if not fields:
+                continue
+            seen.setdefault(fields, []).append(f"{run}#{index + 1}")
+    if len(seen) <= 1:
+        return bad
+    common = max(seen, key=lambda fields: len(seen[fields]))
+    for fields in sorted(seen, key=lambda fields: -len(seen[fields])):
+        if fields == common:
+            continue
+        missing = sorted(common - fields)
+        extra = sorted(fields - common)
+        parts = []
+        if missing:
+            parts.append("without " + ", ".join(missing))
+        if extra:
+            parts.append("with " + ", ".join(extra))
+        entries = seen[fields]
+        bad.append(
+            f"comparison.json: {len(entries)} round(s) ({', '.join(entries[:3])}) "
+            f"state {len(fields)} fields, {' and '.join(parts)}, where "
+            f"{len(seen[common])} rounds state {len(common)}"
+        )
+    return bad
+
+
 def _a_cell_files_as_many_first_token_timings_as_it_counts_samples_unbound(root) -> list[str]:
     """A comparison cell must file one first-token timing per sample it counts.
 
@@ -29518,6 +29578,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_gate_round_states_the_fields_its_siblings_state = _a_gate_round_states_the_fields_its_siblings_state_unbound(root)
     bad_a_cell_files_as_many_first_token_timings_as_it_counts_samples = _a_cell_files_as_many_first_token_timings_as_it_counts_samples_unbound(root)
     bad_a_case_states_its_decode_rate_the_way_its_siblings_do = _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root)
     bad_a_raw_record_reads_the_cells_every_other_record_reads = _a_raw_record_reads_the_cells_every_other_record_reads_unbound(root)
@@ -30497,6 +30558,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_gate_round_states_the_fields_its_siblings_state,
+         "a gate round states fields the other rounds do not: "
+         + "; ".join(bad_a_gate_round_states_the_fields_its_siblings_state)),
         (not bad_a_cell_files_as_many_first_token_timings_as_it_counts_samples,
          "a comparison cell files a different number of first-token timings than samples: "
          + "; ".join(bad_a_cell_files_as_many_first_token_timings_as_it_counts_samples)),
