@@ -14128,6 +14128,78 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_raw_side_measures_the_cases_the_comparison_states_unbound(root) -> list[str]:
+    """A raw side must hold a cell for every case the comparison published.
+
+    ``gates/<run>/comparison.json`` names the cases the gate measured in
+    ``metrics``; ``raw.json`` beside it files the repetitions of those same cases
+    under each side.  The arms that read the trace judge how many records a cell
+    holds, which cells every record reads, and that a cell measures one workload;
+    the arm that ties the two files counts a cell's records against the
+    comparison's ``samples`` -- and skips a cell the trace does not hold.  So a
+    trace can measure two of the three published cases: the missing case's
+    comparison numbers have no repetition under them, and every arm that reads
+    the trace alone stays green.
+
+    Read one identity per side of every archived trace: the cases under
+    ``raw.json.<side>`` are exactly the keys under ``metrics``.  Both directions
+    are reported, naming the cases the trace does not measure and the ones nobody
+    published.
+
+    Measured: 70 archived traces file 140 sides, and every side holds exactly the
+    three cases its comparison states -- 0 breaks.
+
+    Not judged: a comparison without a ``metrics`` mapping, a trace without a
+    side mapping, and a trace side with no cell at all (an empty document is not
+    a trace that dropped a case).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/raw.json")):
+        try:
+            raw = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(raw, dict):
+            continue
+        comparison = path.parent / "comparison.json"
+        if not comparison.is_file():
+            continue
+        try:
+            doc = load(comparison)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        published = set(str(case) for case in metrics)
+        run = path.parent.name
+        for side in ("baseline", "candidate"):
+            cells = raw.get(side)
+            if not isinstance(cells, dict) or not cells:
+                continue
+            measured = set(str(case) for case in cells)
+            if measured == published:
+                continue
+            missing = sorted(published - measured)
+            extra = sorted(measured - published)
+            parts = []
+            if missing:
+                parts.append("no cell for " + ", ".join(missing))
+            if extra:
+                parts.append("a cell for " + ", ".join(extra))
+            bad.append(
+                f"raw.json: {run}.{side} measures {len(measured)} case(s), "
+                f"where the comparison states {len(published)}"
+                + (f"; {' and '.join(parts)}" if parts else "")
+            )
+    return bad
+
+
 def _a_raw_file_measures_both_sides_unbound(root) -> list[str]:
     """A gate's raw trace must hold both sides it compared.
 
@@ -29932,6 +30004,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_raw_side_measures_the_cases_the_comparison_states = _a_raw_side_measures_the_cases_the_comparison_states_unbound(root)
     bad_a_raw_file_measures_both_sides = _a_raw_file_measures_both_sides_unbound(root)
     bad_a_gate_files_its_cases_in_the_order_it_configured_them = _a_gate_files_its_cases_in_the_order_it_configured_them_unbound(root)
     bad_a_case_measures_both_sides_the_same_number_of_times = _a_case_measures_both_sides_the_same_number_of_times_unbound(root)
@@ -30918,6 +30991,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_raw_side_measures_the_cases_the_comparison_states,
+         "a raw side measures a different case set than its comparison states: "
+         + "; ".join(bad_a_raw_side_measures_the_cases_the_comparison_states)),
         (not bad_a_raw_file_measures_both_sides,
          "a raw trace files a side set other than both sides: "
          + "; ".join(bad_a_raw_file_measures_both_sides)),
