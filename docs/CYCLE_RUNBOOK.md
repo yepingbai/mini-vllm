@@ -61786,3 +61786,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   每份都只出现一次，132 份 **0 破**；`exact/total` 只数条数、token 流的臂只逐条比对，重复落盘没人读。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.344 精度件的自报时长得装得进它那趟门禁（192906，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（20 份 **20 破**）；
+  台账 `reason` 对 `failure_reasons[0]`（915 行 **833 破**）；
+  `provenance.argv` 的 `--out` 落在本轮 `gates/<id>/` 目录（65 份 **34 破**）；
+  `primary_tok_s` 等于同侧 `primary_tok_s_values` 的均值（444 侧 **444 破**——存档发的是中位数）。
+- 剩下这一条：**精度件自报的那趟时长得装进它所在的门禁**。72 趟门禁里两处时长都在，
+  `accuracy.json` 的 `duration_s` 只占 `comparison.json` 的 4.8%~6.2%（最紧的 075232 是 12.45 秒 / 200.76 秒），
+  72 趟 **0 破**。现成的时长臂只读 comparison 里嵌的那份精度块，独立件自报的数字没人读。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。

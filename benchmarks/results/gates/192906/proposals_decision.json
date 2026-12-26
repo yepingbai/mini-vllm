@@ -1,0 +1,56 @@
+{
+ "approved": {
+  "id": "192906-p5",
+  "landed": {
+   "commit": "15da0ee6fceb3dcde60ceba0b02b00c84a8bcfee",
+   "files": [
+    "benchmarks/ledger/192906.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/192906/no_gate.json",
+    "benchmarks/results/gates/192906/proposals.json",
+    "benchmarks/results/gates/192906/proposals_decision.json",
+    "benchmarks/results/gates/192906/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_accuracy_artifact_fits_gate.py"
+   ]
+  },
+  "title": "精度件的自报时长得装得进它那趟门禁：72 趟 0 破"
+ },
+ "approved_proposal": "192906-p5",
+ "base_sha": "74632300a862e57a85cfeb43535e1bd9a317dee1",
+ "branch": "bench-dev-improved-192906-agent1",
+ "cycle": "192906",
+ "decided_at": "2026-12-26T19:34:40+08:00",
+ "filed": [
+  "192906-p1",
+  "192906-p2",
+  "192906-p3",
+  "192906-p4",
+  "192906-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "192906-p1",
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词"
+  },
+  {
+   "id": "192906-p2",
+   "reason": "915 行里 833 行不同，reason 是折叠过的类别"
+  },
+  {
+   "id": "192906-p3",
+   "reason": "65 份里 34 份写到别处，档案是 publish 搬进来的"
+  },
+  {
+   "id": "192906-p4",
+   "reason": "444 侧里 444 侧都不等于均值，存档发的是中位数"
+  }
+ ],
+ "run_id": "192906",
+ "tl_approval": "APPROVED:192906-p5",
+ "tl_signoff": "REJECTED"
+}
