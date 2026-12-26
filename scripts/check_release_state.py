@@ -14065,6 +14065,52 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _the_workers_a_gate_asks_for_fit_the_box_it_states_unbound(root) -> list[str]:
+    """A gate cannot ask for more worker threads than the box it stamps has CPUs.
+
+    ``config.threads`` is how many worker threads the timed path was told to run,
+    and ``provenance.cpu_count`` is the machine the record says it measured on.
+    The envelope arm reads ``cpu_count`` only as a positive whole number, and the
+    config arms pin the thread count the contract allows, but nothing compared
+    the two halves of the same record: a gate could state eight workers on a box
+    that reports four logical CPUs and publish a tok/s nobody can reproduce on
+    the machine it names.
+
+    Measured: 65 archived comparisons record both numbers and all 65 keep the
+    thread count at or under the CPU count -- every one asks for 8 workers on a
+    32-CPU box -- so the relation holds with a wide margin rather than by a hair.
+
+    Not judged: a comparison with no provenance or no config, and either side
+    where the number is absent, is a boolean, or is not a whole number -- silence
+    is not a violation.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        provenance = doc.get("provenance")
+        config = doc.get("config")
+        if not isinstance(provenance, dict) or not isinstance(config, dict):
+            continue
+        threads = config.get("threads")
+        cpus = provenance.get("cpu_count")
+        if isinstance(threads, bool) or isinstance(cpus, bool):
+            continue
+        if not isinstance(threads, int) or not isinstance(cpus, int):
+            continue
+        if threads <= cpus:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/comparison.json asks for {threads} worker "
+            f"threads on a box its provenance reports with {cpus} CPUs"
+        )
+    return bad
+
+
 def _a_case_files_the_readings_it_says_it_took_unbound(root) -> list[str]:
     """A case must file as many readings as it says it took.
 
@@ -28674,6 +28720,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_the_workers_a_gate_asks_for_fit_the_box_it_states = _the_workers_a_gate_asks_for_fit_the_box_it_states_unbound(root)
     bad_a_case_files_the_readings_it_says_it_took = _a_case_files_the_readings_it_says_it_took_unbound(root)
     bad_the_accuracy_beside_a_gate_names_the_repo_it_timed = _the_accuracy_beside_a_gate_names_the_repo_it_timed_unbound(root)
     bad_a_receipt_is_assembled_after_the_decision_it_files = _a_receipt_is_assembled_after_the_decision_it_files_unbound(root)
@@ -29638,6 +29685,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_the_workers_a_gate_asks_for_fit_the_box_it_states,
+         "a gate asks for more workers than the box it stamps has CPUs: "
+         + "; ".join(bad_the_workers_a_gate_asks_for_fit_the_box_it_states)),
         (not bad_a_case_files_the_readings_it_says_it_took,
          "a case states a sample count its own readings do not fill: "
          + "; ".join(bad_a_case_files_the_readings_it_says_it_took)),
