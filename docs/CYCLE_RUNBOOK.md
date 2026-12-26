@@ -61974,3 +61974,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   这份门禁就再也复现不出来。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.358 74 份门禁的 222 个 case 两侧取样数相等（040017，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（330 份 **330 破**）；
+  台账 `reason` 对 `failure_reasons[0]`（929 行 **833 破**）；
+  `provenance.argv` 的 `--out` 的父目录就是本轮 `gates/<id>/`（65 份 **63 破**——档案是 publish 搬进来的）；
+  决策的 `filed` 列表就是同目录 `proposals.json` 的 id 顺序（271 份 **8 破**）。
+- 剩下这一条：**同一个 case 两侧的取样次数相等**。74 份门禁的 222 个 `metrics.<case>` 块，
+  `baseline.samples` 与 `candidate.samples` 都相等（都是 8），**0 破**。
+  现成的臂读 `samples` 时，读的是**它和本侧读数个数、本侧 CV、`config.min_samples`**的关系，
+  没有一条把**两侧的计数**对起来：一侧取 8 次、另一侧取 3 次，比值就是把一个 8 次读数的中位数
+  摆在一个 3 次读数的中位数旁边，两侧 CV 不在同一基准上，而只读单侧的臂全绿。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。

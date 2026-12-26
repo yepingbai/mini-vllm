@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-27T03:44:26+0800",
+ "generated_at": "2026-12-27T04:17:52+0800",
  "git": {
-  "branch": "bench-dev-improved-032610-agent1",
-  "head_sha": "0c7819d7",
-  "head_subject": "check_release_state: a comparison case must measure both sides"
+  "branch": "bench-dev-improved-040017-agent1",
+  "head_sha": "2e8698b6",
+  "head_subject": "check_release_state: a case must sample both sides equally"
  },
  "summary": {
-  "cycles": 1883,
+  "cycles": 1884,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22607,6 +22607,18 @@
    "n": 1883,
    "run_id": "032610",
    "created_at": "2026-12-27T03:42:21+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1884,
+   "run_id": "040017",
+   "created_at": "2026-12-27T04:15:47+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
