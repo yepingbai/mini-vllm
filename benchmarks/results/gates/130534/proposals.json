@@ -1,0 +1,88 @@
+{
+ "branch": "bench-dev-improved-130534-agent1",
+ "cycle": "130534",
+ "filed_at": "2026-12-26T13:08:08+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-26T13:08:08+08:00",
+   "filed_clock": "13:08:08",
+   "id": "130534-p1",
+   "lane": "probe",
+   "measured": {
+    "binds": 1856,
+    "breaks": 126,
+    "detail": "本轮实测 1856 份 no_gate.json：126 份的 changed_files 不列它自己，自我登记不成不变式"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/<run>/no_gate.json 的 changed_files -> 它自己那份文件的路径",
+   "title": "no_gate 的 changed_files 列它自己",
+   "why": "收据说这一轮动了哪些文件，里面若没有收据自己，读者就分不清它算不算这一轮的产物。"
+  },
+  {
+   "filed_at": "2026-12-26T13:08:08+08:00",
+   "filed_clock": "13:08:08",
+   "id": "130534-p2",
+   "lane": "probe",
+   "measured": {
+    "binds": 287,
+    "breaks": 27,
+    "detail": "本轮实测 287 份 decision：27 份 filed 并不比 rejected 多一个（早期轮次 8 报 8 拒），算术不成不变式"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "proposals_decision.json 的 filed -> rejected 加 approved",
+   "title": "filed 比 rejected 多一个",
+   "why": "登记了几条、否了几条、批了一条，这三件事在一张单子上必须对得上。"
+  },
+  {
+   "filed_at": "2026-12-26T13:08:08+08:00",
+   "filed_clock": "13:08:08",
+   "id": "130534-p3",
+   "lane": "probe",
+   "measured": {
+    "binds": 1756,
+    "breaks": 71,
+    "detail": "本轮实测 1756 行台账的 kind 与产物名：71 行的 kind 是 gate_comparison，取值不只有两种，关系否掉"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "benchmarks/ledger/<run>.json 的 kind -> gates/<run>/ 下的 JSON 名",
+   "title": "台账行的 kind 与产物名对应",
+   "why": "行里说是哪类轮次，就该配那一类产物；名字与类别对不上，按类别索引的读者会拿错文件。"
+  },
+  {
+   "filed_at": "2026-12-26T13:08:08+08:00",
+   "filed_clock": "13:08:08",
+   "id": "130534-p4",
+   "lane": "probe",
+   "measured": {
+    "binds": 124,
+    "breaks": 49,
+    "detail": "本轮实测 124 行 G2_accuracy 为真：49 行的 accuracy.mode 仍是空，门禁真值不保证精度块有人填"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "ledger gates.G2_accuracy -> accuracy.mode",
+   "title": "G2_accuracy 为真时精度块有 mode",
+   "why": "门禁说这轮判过精度，精度块里就该写清是怎么判的。"
+  },
+  {
+   "expected_effect": "这一臂立起来之后，统计方块里的均值必须落在自己印出的端点之间，写歪中心的方块会在提交前被拦下来。",
+   "filed_at": "2026-12-26T13:08:08+08:00",
+   "filed_clock": "13:08:08",
+   "id": "130534-p5",
+   "lane": "probe",
+   "measured": {
+    "binds": 22,
+    "breaks": 0,
+    "detail": "22 个统计方块（校准信封、估计量对照、逐用例空分布）三个数齐全，个个把均值放在自己的端之间，0 破、不需要例外；缺任一键的不判、不是数值的不判（布尔不算）、旁边的离散度本臂不读"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "benchmarks/results 下任何写着 mean / min / max 的统计方块 -> min <= mean <= max",
+   "title": "写出来的均值，落在它自己那两个端之间",
+   "why": "档案把统计量写成小方块：mean 摆在 min、max 旁边，有时还有一个离散度。均值就是那两个端所夹住的那批值的中心，所以无论分布多偏、样本多小，它都不可能低于自己的最小值、也不可能高于自己的最大值。均值落在端点之外的方块，不是量到了奇怪的分布，而是发了三个不可能同属一批样本的数；把离散度按这个中心摊开的读者，会把整段范围挪到错的地方。此前 mean 这个键在本文件里没有任何引用。"
+  }
+ ]
+}
