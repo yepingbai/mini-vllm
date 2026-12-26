@@ -7,8 +7,8 @@
   "passed": 57,
   "published": {
     "contract": "run-tree-sha/1",
-    "final_head": "a8f584fb5392f6df0e113f5dba4e4f598840a370",
-    "final_tree": "0f15f46252a7371b38606c9f7107d2c0f892bda5",
+    "final_head": "366741a6f3a1c13074127e5b8d182532b69ffeca",
+    "final_tree": "717dea0898c3726b2a6841b15d806991dbe93195",
     "refs_containing": [
       "refs/heads/bench-dev-improved-121123-agent1",
       "refs/heads/prerelease",
@@ -16,7 +16,7 @@
     ]
   },
   "recorded_at": "2026-12-26T12:16:33+08:00",
-  "scope": "six checker modules re-run after the round's own artifacts landed",
+  "scope": "tests/test_check_release_state_ledger_run_id.py, tests/test_check_evidence_scan_scope.py, tests/test_gate_tooling.py, tests/test_ledger_integrity.py, tests/test_chain_note_count.py and tests/test_bench_trend_throughput_key.py -- the six checker modules re-run after the round's own artifacts landed",
   "skipped": 0,
   "suite_size": 57
 }

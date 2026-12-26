@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-26T12:16:38+0800",
+ "generated_at": "2026-12-26T12:53:04+0800",
  "git": {
   "branch": "bench-dev-improved-121123-agent1",
-  "head_sha": "a8f584fb",
-  "head_subject": "merge(113352): ledger run-id read-only arm (no perf claim)"
+  "head_sha": "366741a6",
+  "head_subject": "bench(121123): timeout round -- five candidate relations refuted, no arm armed"
  },
  "summary": {
   "cycles": 1857,
