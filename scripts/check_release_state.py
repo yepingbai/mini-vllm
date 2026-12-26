@@ -14065,6 +14065,69 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_raw_sample_carries_the_fields_its_cell_carries_unbound(root) -> list[str]:
+    """A raw sample must be written as whole as its cell's siblings are.
+
+    ``gates/<run>/raw.json`` files one object per repetition, each carrying that
+    repetition's tokens, wall clock, derived rates and tail latencies.  The arms
+    read a sample field by field -- a rate here, a count there -- and each stays
+    silent when its own field is absent, because silence is not a lie.  Nothing
+    read a sample's fields against its siblings', so a repetition written without
+    a ``peak_rss_mb`` (or any other column) sits in the same cell as whole ones,
+    and the cell publishes a median over samples that were not all measured alike.
+
+    Measured: 70 archived raw records hold 420 case-side cells and 3360 samples,
+    and every sample in the archive carries the same twelve fields -- 0 breaks.
+
+    Not judged: a file, side or case that is not shaped as expected, an empty
+    cell, a sample that is not an object, and a cell whose samples carry no
+    fields at all -- silence is not a truncated reading.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/raw.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for side in sorted(doc):
+            block = doc.get(side)
+            if not isinstance(block, dict):
+                continue
+            for case in sorted(block):
+                samples = block[case]
+                if not isinstance(samples, list) or not samples:
+                    continue
+                shapes: dict[tuple[str, ...], int] = {}
+                for sample in samples:
+                    if not isinstance(sample, dict):
+                        continue
+                    shape = tuple(sorted(sample))
+                    shapes[shape] = shapes.get(shape, 0) + 1
+                if len(shapes) <= 1:
+                    continue
+                common = max(shapes, key=lambda shape: shapes[shape])
+                readings = []
+                for shape in sorted(shapes, key=lambda shape: (-shapes[shape], len(shape))):
+                    missing = sorted(set(common) - set(shape))
+                    extra = sorted(set(shape) - set(common))
+                    parts = []
+                    if missing:
+                        parts.append("without " + ", ".join(missing))
+                    if extra:
+                        parts.append("with " + ", ".join(extra))
+                    readings.append(
+                        f"{shapes[shape]} sample(s) {' and '.join(parts)}"
+                    )
+                bad.append(
+                    f"gates/{path.parent.name}/raw.json: {side}.{case} writes its "
+                    f"samples with different fields ({'; '.join(readings)}), so the "
+                    f"cell publishes a median over readings taken different ways"
+                )
+    return bad
+
+
 def _a_raw_case_name_carries_one_workload_in_every_record_unbound(root) -> list[str]:
     """A case name must mean the same workload in every raw record.
 
@@ -29161,6 +29224,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_raw_sample_carries_the_fields_its_cell_carries = _a_raw_sample_carries_the_fields_its_cell_carries_unbound(root)
     bad_a_raw_case_name_carries_one_workload_in_every_record = _a_raw_case_name_carries_one_workload_in_every_record_unbound(root)
     bad_a_raw_cell_measures_one_workload_in_every_repetition = _a_raw_cell_measures_one_workload_in_every_repetition_unbound(root)
     bad_a_raw_record_reads_every_case_the_same_number_of_times = _a_raw_record_reads_every_case_the_same_number_of_times_unbound(root)
@@ -30134,6 +30198,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_raw_sample_carries_the_fields_its_cell_carries,
+         "a raw cell writes its samples with different fields: "
+         + "; ".join(bad_a_raw_sample_carries_the_fields_its_cell_carries)),
         (not bad_a_raw_case_name_carries_one_workload_in_every_record,
          "a raw case name measures a different workload in some records: "
          + "; ".join(bad_a_raw_case_name_carries_one_workload_in_every_record)),
