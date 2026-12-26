@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-26T20:21:00+0800",
+ "generated_at": "2026-12-26T20:54:09+0800",
  "git": {
-  "branch": "bench-dev-improved-200457-agent1",
-  "head_sha": "210f85f5",
-  "head_subject": "check_release_state: a raw record reads every cell the same number of times"
+  "branch": "bench-dev-improved-203850-agent1",
+  "head_sha": "600aead9",
+  "head_subject": "check_release_state: a raw cell measures one workload in every repetition"
  },
  "summary": {
-  "cycles": 1871,
+  "cycles": 1872,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22463,6 +22463,18 @@
    "n": 1871,
    "run_id": "200457",
    "created_at": "2026-12-26T20:08:20+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1872,
+   "run_id": "203850",
+   "created_at": "2026-12-26T20:41:30+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

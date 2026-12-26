@@ -61810,3 +61810,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   没有一条读跨格的设计，少读几格的档案照样发中位数。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.346 原始读数里同一格每次都出一样多 token（203850，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（20 份 **20 破**）；
+  台账 `reason` 对 `failure_reasons[0]`（917 行 **833 破**）；
+  `provenance.argv` 的 `--out` 落在本轮 `gates/<id>/` 目录（65 份 **34 破**）；
+  `primary_tok_s` 等于同侧 `primary_tok_s_values` 的均值（444 侧 **444 破**——存档发的是中位数）。
+- 剩下这一条：**同一格里每次重复都出一样多的 token**。70 份 `raw.json` 共 420 个用例侧格，
+  `decode_b1` 格都是 1、prefill 格都是 16、`decode_b8` 格都是 128，420 格 **0 破**。
+  现成的臂都是逐样本读的（自己的 tokens 除自己的墙钟、出词数与 itl 配对），没有一条读同格几次重复之间的一致性。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
