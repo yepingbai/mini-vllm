@@ -1,0 +1,82 @@
+{
+ "branch": "bench-dev-improved-200457-agent1",
+ "cycle": "200457",
+ "filed_at": "2026-12-26T20:08:20+08:00",
+ "proposals": [
+  {
+   "binds": 20,
+   "breaks": 20,
+   "detail": "本轮实测 20 份 tl_signoff 与 decision 都写的决策单，20 份都对不上，立不住",
+   "filed_at": "2026-12-26T20:08:20+08:00",
+   "filed_clock": "20:08:20",
+   "id": "200457-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词",
+   "rel": "proposals_decision.json 的 tl_signoff -> decision",
+   "title": "TL 的落款与裁定同词",
+   "why": "两边说的是同一个结论。"
+  },
+  {
+   "binds": 916,
+   "breaks": 833,
+   "detail": "本轮实测 916 行台账 reason 与 failure_reasons[0]，833 行不同，立不住",
+   "filed_at": "2026-12-26T20:08:20+08:00",
+   "filed_clock": "20:08:20",
+   "id": "200457-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "916 行里 833 行不同，reason 是折叠过的类别",
+   "rel": "ledger 的 reason -> failure_reasons[0]",
+   "title": "台账的 reason 是失败原因里的第一条",
+   "why": "一条理由就是列表的头一条。"
+  },
+  {
+   "binds": 65,
+   "breaks": 34,
+   "detail": "本轮实测 65 份带 --out 的命令，34 份把记录写到 /tmp/gate<id> 之类的临时路径，立不住",
+   "filed_at": "2026-12-26T20:08:20+08:00",
+   "filed_clock": "20:08:20",
+   "id": "200457-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "65 份里 34 份写到别处，档案是 publish 搬进来的",
+   "rel": "provenance.argv 的 --out -> 所在 gates/<run_id>/ 目录",
+   "title": "门禁的命令把自己的记录写进自己的档案目录",
+   "why": "记录就该是那条命令写下的文件。"
+  },
+  {
+   "binds": 444,
+   "breaks": 444,
+   "detail": "本轮实测 444 个存档的用例侧，primary_tok_s 与同侧 primary_tok_s_values 的均值 444 侧 444 侧不等，立不住：存档发的是那串读数的中位数，不是均值",
+   "filed_at": "2026-12-26T20:08:20+08:00",
+   "filed_clock": "20:08:20",
+   "id": "200457-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "444 侧里 444 侧都不等于均值，存档发的是中位数",
+   "rel": "metrics.<case>.<side>.primary_tok_s -> mean(primary_tok_s_values)",
+   "title": "primary_tok_s 是它那串读数的平均",
+   "why": "一个汇总数就是下面那些读数的均值。"
+  },
+  {
+   "binds": 70,
+   "breaks": 0,
+   "detail": "本轮实测 70 份 raw.json 共 420 个用例侧格、3360 条读数：每份里所有格都是同一读数——每格 8 条，70 份 70 份都平衡，0 破；非对象文件/侧、样本不是列表（含空列表）、没有格的文件都不判",
+   "expected_effect": "这一臂立起来之后，一趟门禁的每个用例侧都得读一样多次，少读几格的档案会在提交前被拦下来，中位数也不会带着不同读数次数的散布进比较。",
+   "filed_at": "2026-12-26T20:08:20+08:00",
+   "filed_clock": "20:08:20",
+   "id": "200457-p5",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "rel": "gates/<id>/raw.json 里 baseline|<case> 与 candidate|<case> 的样本条数是否相等",
+   "title": "原始读数里每个用例侧读一样多次：70 份 420 格 0 破",
+   "why": "raw.json 是门禁在任何中位数之前写下的逐次读数，按 side 和 case 分格存。现成的臂都是逐格读的：拿一个样本自己的 tokens 除自己的墙钟，或者用某格的样本重算该格的中位数与 CV。没有一条读“跨格的设计”——于是一趟只测了三次的用例可以和测了八次的用例并排发中位数，而对比读起来仍像一次配平过的实验，读数少的那格把更宽的散布带进同一次比较。"
+  }
+ ]
+}
