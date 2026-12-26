@@ -62002,3 +62002,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   所有把配置与归档按列并排的页面都会把一格的数字印在邻居的名下，而每个值单独看都对。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.360 70 份 raw.json 的顶层两侧齐备（051451，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（332 份 **332 破**）；
+  台账 `reason` 对 `failure_reasons[0]`（931 行 **833 破**）；
+  `provenance.argv` 的 `--out` 的父目录就是本轮 `gates/<id>/`（65 份 **63 破**——档案是 publish 搬进来的）；
+  决策的 `filed` 列表就是同目录 `proposals.json` 的 id 顺序（273 份 **8 破**）。
+- 剩下这一条：**原始轨迹的两侧齐备**。70 份 `gates/<run>/raw.json` 的顶层键都恰好是
+  `baseline` 与 `candidate`（不多不少），**0 破**。
+  现成的臂读轨迹时是在文件内按它要的那一侧往下走、缺一侧就跳过，没有一条读**这份文件到底有哪几侧**：
+  只留了候选的轨迹照样过检，比较档案里每个由重复读数支撑的数字下面都没有基线读数，
+  这份门禁就再也无法用它自己交付的证据复推出来。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
