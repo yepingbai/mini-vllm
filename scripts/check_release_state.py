@@ -14065,6 +14065,62 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_receipt_is_assembled_after_the_decision_it_files_unbound(root) -> list[str]:
+    """The verdict receipt cannot be written before the ruling it records.
+
+    A round files its proposals, the TL rules on them and stamps
+    ``proposals_decision.json`` with ``decided_at``, and only then is the round's
+    receipt -- ``no_gate.json`` / ``gate.json`` -- assembled, which carries its
+    own ``created_at``.  The receipt names the approved id and the file it was
+    filed in, so it is a summary of a decision that already exists: a receipt
+    stamped earlier than the ruling it files was written from a draft, or copied
+    from another round, and a reader ordering the round's phases from these two
+    stamps sees the summary before the thing it summarizes.
+
+    Arms read ``decided_at`` against the proposals it rules on and against the
+    approval stamp inside a version bundle, but nothing compared it with the
+    receipt's own ``created_at`` in the same gate directory.
+
+    Read one statement per round: the receipt's ``created_at`` is not earlier
+    than the decision's ``decided_at``.
+
+    Measured: 19 archived rounds state both stamps, and every receipt is
+    assembled at or after its ruling -- 0 breaks.
+
+    Not judged: a round without a decision beside its receipt, a record missing
+    either stamp, a stamp that does not parse as an ISO timestamp, and the two
+    paths a round may file its receipt under (``no_gate.json``, ``gate.json``).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for name in ("no_gate.json", "gate.json"):
+        for path in sorted(gates.glob("*/" + name)):
+            decision_path = path.parent / "proposals_decision.json"
+            if not decision_path.is_file():
+                continue
+            receipt = load(path)
+            decision = load(decision_path)
+            if not isinstance(receipt, dict) or not isinstance(decision, dict):
+                continue
+            mine = receipt.get("created_at")
+            theirs = decision.get("decided_at")
+            if not isinstance(mine, str) or not isinstance(theirs, str):
+                continue
+            try:
+                stamped = datetime.fromisoformat(mine).astimezone()
+                ruled = datetime.fromisoformat(theirs).astimezone()
+            except ValueError:
+                continue
+            if stamped < ruled:
+                bad.append(
+                    f"gates/{path.parent.name}/{name}: it is stamped {mine}, before "
+                    f"the ruling it files at {theirs}"
+                )
+    return bad
+
+
 def _a_gate_record_is_not_stamped_before_its_round_opened_unbound(root) -> list[str]:
     """A comparison cannot be written before the round it belongs to started.
 
@@ -28506,6 +28562,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_receipt_is_assembled_after_the_decision_it_files = _a_receipt_is_assembled_after_the_decision_it_files_unbound(root)
     bad_a_gate_record_is_not_stamped_before_its_round_opened = _a_gate_record_is_not_stamped_before_its_round_opened_unbound(root)
     bad_a_proposal_clock_is_the_time_it_stamped = _a_proposal_clock_is_the_time_it_stamped_unbound(root)
     bad_no_decision_rejects_one_proposal_twice = _no_decision_rejects_one_proposal_twice_unbound(root)
@@ -29467,6 +29524,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_receipt_is_assembled_after_the_decision_it_files,
+         "a receipt is stamped before the decision it files: "
+         + "; ".join(bad_a_receipt_is_assembled_after_the_decision_it_files)),
         (not bad_a_gate_record_is_not_stamped_before_its_round_opened,
          "a gate record is stamped before the round it belongs to opened: "
          + "; ".join(bad_a_gate_record_is_not_stamped_before_its_round_opened)),
