@@ -61887,3 +61887,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   没有一条读**读的是哪几个格**：某轮漏掉 prefill 那格、或只量了一侧，照样进档案和别家并排。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.352 比较档案里 444 格的 decode_tok_s 说法一致（000258，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（20 份 **20 破**）；
+  台账 `reason` 对 `failure_reasons[0]`（922 行 **833 破**）；
+  `provenance.argv` 的 `--out` 的父目录就是本轮 `gates/<id>/`（65 份 **62 破**——档案是 publish 搬进来的）；
+  决策的 `filed` 列表就是同目录 `proposals.json` 的 id 顺序（264 份 **8 破**）。
+- 剩下这一条：**同一个用例的 `decode_tok_s` 说法一致**。74 份 `comparison.json` 共 444 个
+  `case.side` 格，其中 148 格是 `prefill_512` 一律写 `null`（这一格只出一枚 token，没有解码段），
+  296 格解码用例一律写一个速率，**0 破**。
+  现成的臂都是拿 `decode_tok_s` 去和另一个数比（`out_tok_s` 不超过它、台账回读、与 `itl` 互算），
+  没有一条读**这一格到底有没有写速率**：prefill 那格写上个速率、或解码那格写成 `null`，照样进档案。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
