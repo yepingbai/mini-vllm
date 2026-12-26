@@ -14065,6 +14065,61 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _the_golden_set_a_gate_names_is_a_file_in_the_tree_unbound(root) -> list[str]:
+    """A gate's recorded command must name a golden set the tree still holds.
+
+    ``config.golden`` is the path the gate was told to score against -- the file
+    whose expected outputs the 12/12 counts.  The arm beside this one holds the
+    ``accuracy.golden_sha256`` digest to ``benchmarks/golden/golden.json``, but
+    nothing resolved the path the config actually asked for: a gate could name a
+    scoring file that was later renamed, deleted, or that lives outside the
+    archive, and its 12/12 would cite answers nobody can open.
+
+    Measured: 65 archived comparisons record a string ``config.golden``; 64 name
+    the absolute path of the clone that ran and the file is there, one names the
+    relative ``benchmarks/golden/golden.json`` and the tree holds it -- 0 breaks.
+    An absolute path is the clone's own path, so this arm asks only that the file
+    it names exists; a relative path must stay inside the archive.
+
+    Not judged: a comparison with no config or no ``golden`` key (older records
+    predate the field, and an absence is not a citation), and a value that is not
+    a non-empty string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    base = Path(root)
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        if not isinstance(config, dict):
+            continue
+        named = config.get("golden")
+        if not isinstance(named, str) or not named.strip():
+            continue
+        label = f"gates/{path.parent.name}/comparison.json"
+        raw = named.strip()
+        norm = os.path.normpath(raw).replace(os.sep, "/")
+        if os.path.isabs(raw):
+            if not Path(raw).is_file():
+                bad.append(
+                    f"{label} scores against the golden set {raw!r}, which is not a file "
+                    f"on this host"
+                )
+            continue
+        if norm.startswith("../"):
+            bad.append(f"{label} scores against the golden set {raw!r} outside the tree")
+            continue
+        if not (base / norm).is_file():
+            bad.append(
+                f"{label} scores against the golden set {norm!r}, which is not a file in the tree"
+            )
+    return bad
+
+
 def _the_workers_a_gate_asks_for_fit_the_box_it_states_unbound(root) -> list[str]:
     """A gate cannot ask for more worker threads than the box it stamps has CPUs.
 
@@ -28720,6 +28775,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_the_golden_set_a_gate_names_is_a_file_in_the_tree = _the_golden_set_a_gate_names_is_a_file_in_the_tree_unbound(root)
     bad_the_workers_a_gate_asks_for_fit_the_box_it_states = _the_workers_a_gate_asks_for_fit_the_box_it_states_unbound(root)
     bad_a_case_files_the_readings_it_says_it_took = _a_case_files_the_readings_it_says_it_took_unbound(root)
     bad_the_accuracy_beside_a_gate_names_the_repo_it_timed = _the_accuracy_beside_a_gate_names_the_repo_it_timed_unbound(root)
@@ -29685,6 +29741,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_the_golden_set_a_gate_names_is_a_file_in_the_tree,
+         "a gate names a golden set the tree does not hold: "
+         + "; ".join(bad_the_golden_set_a_gate_names_is_a_file_in_the_tree)),
         (not bad_the_workers_a_gate_asks_for_fit_the_box_it_states,
          "a gate asks for more workers than the box it stamps has CPUs: "
          + "; ".join(bad_the_workers_a_gate_asks_for_fit_the_box_it_states)),
