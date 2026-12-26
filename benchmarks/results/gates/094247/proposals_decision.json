@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "094247-p5",
+    "landed": {
+      "commit": "0b41a1f9e2568e3b67cf2d48bbdb854af7d13339",
+      "files": [
+        "benchmarks/ledger/094247.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/094247/no_gate.json",
+        "benchmarks/results/gates/094247/proposals.json",
+        "benchmarks/results/gates/094247/proposals_decision.json",
+        "benchmarks/results/gates/094247/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_ranking_rank.py"
+      ]
+    },
+    "title": "一张排行榜里，两行不能占同一个名次"
+  },
+  "approved_proposal": "094247-p5",
+  "base_sha": "02ed9c7425c8b79f8855f8ef18f22fb294d6da8e",
+  "branch": "bench-dev-improved-094247-agent1",
+  "cycle": "094247",
+  "decided_at": "2026-12-26T09:45:45+08:00",
+  "filed": [
+    "094247-p1",
+    "094247-p2",
+    "094247-p3",
+    "094247-p4",
+    "094247-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "094247-p1",
+      "reason": "149 行把领先的提交全部记成未落地，等号不成不变式"
+    },
+    {
+      "id": "094247-p2",
+      "reason": "7 个自报置信度低于 0.8（0.42、0.62），没有下限"
+    },
+    {
+      "id": "094247-p3",
+      "reason": "63 行带 id 的提案没有 single_variable，留空是允许的"
+    },
+    {
+      "id": "094247-p4",
+      "reason": "285 处 red_first 没有写出 tests/ 路径"
+    }
+  ],
+  "run_id": "094247",
+  "tl_approval": "APPROVED:094247-p5",
+  "tl_signoff": "REJECTED"
+}

@@ -14054,6 +14054,58 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _no_two_rows_in_one_ranking_hold_the_same_rank_unbound(root) -> list[str]:
+    """Two rows cannot occupy the same place in one ranking.
+
+    A ranking table states, on each row, the ``rank`` the row came out at.  A
+    rank is a position, and one position holds one row: two rows written with
+    the same number are not a tie the table meant to report, they are a table
+    that has lost the distinction it was built to carry.  The reader that takes
+    the rank as the order now places two rows at one spot and cannot say which
+    of them the table put first.
+
+    Read one statement per document: the rank values it states are all distinct.
+
+    Measured: 48 documents state a rank and none of them repeats a number inside
+    its own table -- 351 rank values, 0 duplicated documents.
+
+    Not judged: a rank that is not a whole number, a document that states no
+    rank at all, and the fact that a document's ranks need not be contiguous or
+    start at one -- one archived table begins at 2, which is an order, not a
+    mis-set counter, so this line does not read the lowest rank.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        ranks: list[int] = []
+        stack: list = [doc]
+        while stack:
+            current = stack.pop()
+            if isinstance(current, dict):
+                rank = current.get("rank")
+                if isinstance(rank, int) and not isinstance(rank, bool):
+                    ranks.append(rank)
+                stack.extend(current.values())
+            elif isinstance(current, list):
+                stack.extend(current)
+        if len(set(ranks)) != len(ranks):
+            seen: dict[int, int] = {}
+            for rank in ranks:
+                seen[rank] = seen.get(rank, 0) + 1
+            for rank in sorted(seen):
+                if seen[rank] > 1:
+                    bad.append(
+                        f"{label}: rank {rank!r} is held by {seen[rank]} rows"
+                    )
+    return bad
+
+
 def _a_study_that_draws_more_does_not_cost_less_unbound(root) -> list[str]:
     """Buying more draws cannot make the study cheaper.
 
@@ -28061,6 +28113,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_no_two_rows_in_one_ranking_hold_the_same_rank = _no_two_rows_in_one_ranking_hold_the_same_rank_unbound(root)
     bad_a_study_that_draws_more_does_not_cost_less = _a_study_that_draws_more_does_not_cost_less_unbound(root)
     bad_the_unlanded_commits_are_within_the_commits_ahead = _the_unlanded_commits_are_within_the_commits_ahead_unbound(root)
     bad_the_paired_spread_is_not_wider_than_the_samples = _the_paired_spread_is_not_wider_than_the_samples_unbound(root)
@@ -29014,6 +29067,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_no_two_rows_in_one_ranking_hold_the_same_rank,
+         "two rows in one ranking hold the same rank: "
+         + "; ".join(bad_no_two_rows_in_one_ranking_hold_the_same_rank)),
         (not bad_a_study_that_draws_more_does_not_cost_less,
          "a study with more draws is priced below one with fewer: "
          + "; ".join(bad_a_study_that_draws_more_does_not_cost_less)),
