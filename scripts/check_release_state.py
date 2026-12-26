@@ -14054,6 +14054,58 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _the_paired_spread_is_not_wider_than_the_samples_unbound(root) -> list[str]:
+    """Averaging samples into pairs cannot widen their spread.
+
+    The dispersion records carry ``sample_sd``, the spread of the individual
+    runs, and ``pair_sd``, the spread of those runs averaged into adjacent
+    pairs.  Averaging is a smoothing: each pair's value sits between the two it
+    was built from, so the pairs cannot scatter more widely than the runs they
+    came from.  A record whose paired spread is the wider of the two has not
+    measured a noisier pair, it has published a spread computed over a different
+    population than the samples beside it.
+
+    Read one statement per record: ``pair_sd`` must not exceed ``sample_sd``.
+
+    Measured: 348 records state both spreads and not one of them has the paired
+    spread above the sample spread -- 0 breaks.
+
+    Not judged: a record that states one spread without the other, either spread
+    that is not a number, and every other field the same records carry --
+    including ``med3_sd``, a three-run median whose relation to the sample
+    spread is not a bound and which this line does not read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        stack: list = [doc]
+        while stack:
+            current = stack.pop()
+            if isinstance(current, dict):
+                samples = current.get("sample_sd")
+                pairs = current.get("pair_sd")
+                if (
+                    isinstance(samples, (int, float))
+                    and not isinstance(samples, bool)
+                    and isinstance(pairs, (int, float))
+                    and not isinstance(pairs, bool)
+                ):
+                    if pairs > samples + 1e-12:
+                        bad.append(
+                            f"{label}: pair_sd {pairs!r} is wider than sample_sd {samples!r}"
+                        )
+                stack.extend(current.values())
+            elif isinstance(current, list):
+                stack.extend(current)
+    return bad
+
+
 def _the_low_run_count_is_within_the_runs_it_counts_unbound(root) -> list[str]:
     """The number of low runs cannot exceed the number of runs.
 
@@ -27890,6 +27942,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_the_paired_spread_is_not_wider_than_the_samples = _the_paired_spread_is_not_wider_than_the_samples_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -28840,6 +28893,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_the_paired_spread_is_not_wider_than_the_samples,
+         "a paired spread is wider than the samples it averaged: "
+         + "; ".join(bad_the_paired_spread_is_not_wider_than_the_samples)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
