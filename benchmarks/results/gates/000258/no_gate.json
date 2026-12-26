@@ -1,0 +1,61 @@
+{
+ "base_sha": "467fa7a6178ebe0d02484864d559a7cf94d07977",
+ "branch": "bench-dev-improved-000258-agent1",
+ "changed_files": [
+  "benchmarks/ledger/000258.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/000258/no_gate.json",
+  "benchmarks/results/gates/000258/proposals.json",
+  "benchmarks/results/gates/000258/proposals_decision.json",
+  "benchmarks/results/gates/000258/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_decode_rate_statements.py"
+ ],
+ "cycle": "000258",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "比较档案里每个用例的 decode_tok_s 说法一致",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a comparison case must state its decode rate the way its siblings do: every case.side cell filed in gates/<run>/comparison.json must either state a decode rate or state none, so a run whose prefill case files a rate -- or whose decode case files null -- cannot have its rate lined up against cells of the case that never measured a decode phase -- the existing arms compare decode_tok_s to another number, and none reads whether the case states one at all",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "000258-p5",
+  "filed": [
+   "000258-p1",
+   "000258-p2",
+   "000258-p3",
+   "000258-p4",
+   "000258-p5"
+  ],
+  "record": "benchmarks/results/gates/000258/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (a comparison case states its decode rate the way its siblings do -- 444 cells, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "比较档案里 444 格的 decode_tok_s 说法一致：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/000258/pytest.json",
+  "failed": 0,
+  "files": 508,
+  "passed": 7829
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
