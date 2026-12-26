@@ -14065,6 +14065,68 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _the_gate_script_digest_is_the_script_its_tree_holds_unbound(root) -> list[str]:
+    """The digest a gate stamps for its own script must be that script's bytes.
+
+    ``provenance.gate_script_sha256`` is the record's account of which
+    ``scripts/run_gate.py`` produced it, and ``candidate.sha`` is the tree it
+    timed.  The envelope arm reads the digest only as 64 lowercase hex
+    characters, so a gate could stamp the digest of one script while timing a
+    tree that holds another -- the record then names a measurement path nobody
+    can reproduce from the commit beside it.
+
+    Measured: 65 archived comparisons name both a candidate commit and a digest,
+    every commit is in this repository, and all 65 digests are the bytes of
+    ``scripts/run_gate.py`` at that commit -- 0 breaks.
+
+    Not judged: a comparison with no candidate or no provenance, a digest that is
+    not a string, and a commit this clone does not hold (a shallow or pruned
+    archive cannot answer, and silence is not disagreement).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    digest_cache: dict[str, str | None] = {}
+
+    def blob_digest(commit: str) -> str | None:
+        if commit not in digest_cache:
+            try:
+                proc = subprocess.run(
+                    ["git", "-C", str(root), "show", f"{commit}:scripts/run_gate.py"],
+                    capture_output=True,
+                )
+            except OSError:
+                proc = None
+            if proc is None or proc.returncode != 0:
+                digest_cache[commit] = None
+            else:
+                digest_cache[commit] = hashlib.sha256(proc.stdout).hexdigest()
+        return digest_cache[commit]
+
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        provenance = doc.get("provenance")
+        candidate = doc.get("candidate")
+        if not isinstance(provenance, dict) or not isinstance(candidate, dict):
+            continue
+        recorded = provenance.get("gate_script_sha256")
+        commit = candidate.get("sha")
+        if not isinstance(recorded, str) or not isinstance(commit, str) or not commit:
+            continue
+        actual = blob_digest(commit)
+        if actual is None or actual == recorded:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/comparison.json stamps gate_script_sha256 "
+            f"{recorded[:12]}..., but scripts/run_gate.py at {commit[:12]} hashes to "
+            f"{actual[:12]}..."
+        )
+    return bad
+
+
 def _the_golden_set_a_gate_names_is_a_file_in_the_tree_unbound(root) -> list[str]:
     """A gate's recorded command must name a golden set the tree still holds.
 
@@ -28775,6 +28837,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_the_gate_script_digest_is_the_script_its_tree_holds = _the_gate_script_digest_is_the_script_its_tree_holds_unbound(root)
     bad_the_golden_set_a_gate_names_is_a_file_in_the_tree = _the_golden_set_a_gate_names_is_a_file_in_the_tree_unbound(root)
     bad_the_workers_a_gate_asks_for_fit_the_box_it_states = _the_workers_a_gate_asks_for_fit_the_box_it_states_unbound(root)
     bad_a_case_files_the_readings_it_says_it_took = _a_case_files_the_readings_it_says_it_took_unbound(root)
@@ -29741,6 +29804,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_the_gate_script_digest_is_the_script_its_tree_holds,
+         "a gate stamps a script digest its own commit does not hold: "
+         + "; ".join(bad_the_gate_script_digest_is_the_script_its_tree_holds)),
         (not bad_the_golden_set_a_gate_names_is_a_file_in_the_tree,
          "a gate names a golden set the tree does not hold: "
          + "; ".join(bad_the_golden_set_a_gate_names_is_a_file_in_the_tree)),
