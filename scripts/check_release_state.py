@@ -14065,6 +14065,56 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _the_accuracy_beside_a_gate_names_the_repo_it_timed_unbound(root) -> list[str]:
+    """A gate's 12/12 must be scored in the clone whose rounds it timed.
+
+    ``comparison.json`` names the tree twice: ``candidate.repo`` for the clone the
+    timed rounds ran in, and ``accuracy.repo`` for the clone the scoring pass ran
+    in.  The arms that read the accuracy block judge its commit, its branch, its
+    weights, its cases and its arithmetic, and the arms that read ``repo`` use the
+    candidate's copy to place the baseline worktree inside the archive -- none
+    compares the two clones with each other.  So a gate whose scoring pass ran out
+    of a second checkout, with its own golden set and its own import path, still
+    reads as a certification of the tree the ratios describe.
+
+    Read one relation per archived gate: ``accuracy.repo`` is ``candidate.repo``.
+    The comparison is of the recorded text after stripping, so a path spelled two
+    ways is reported rather than resolved -- the archive is written by one script.
+
+    Measured: 72 archived gates state both clones and all 72 name the same one,
+    0 disagreements.
+
+    Not judged: a gate with no accuracy block, and either side that is absent,
+    null, or not a string -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        accuracy = doc.get("accuracy")
+        candidate = doc.get("candidate")
+        if not isinstance(accuracy, dict) or not isinstance(candidate, dict):
+            continue
+        scored = accuracy.get("repo")
+        timed = candidate.get("repo")
+        if not isinstance(scored, str) or not scored.strip():
+            continue
+        if not isinstance(timed, str) or not timed.strip():
+            continue
+        if scored.strip() == timed.strip():
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/comparison.json: its accuracy block was "
+            f"scored in {scored.strip()!r}, but the rounds it certifies were timed "
+            f"in {timed.strip()!r}"
+        )
+    return bad
+
+
 def _a_receipt_is_assembled_after_the_decision_it_files_unbound(root) -> list[str]:
     """The verdict receipt cannot be written before the ruling it records.
 
@@ -28562,6 +28612,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_the_accuracy_beside_a_gate_names_the_repo_it_timed = _the_accuracy_beside_a_gate_names_the_repo_it_timed_unbound(root)
     bad_a_receipt_is_assembled_after_the_decision_it_files = _a_receipt_is_assembled_after_the_decision_it_files_unbound(root)
     bad_a_gate_record_is_not_stamped_before_its_round_opened = _a_gate_record_is_not_stamped_before_its_round_opened_unbound(root)
     bad_a_proposal_clock_is_the_time_it_stamped = _a_proposal_clock_is_the_time_it_stamped_unbound(root)
@@ -29524,6 +29575,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_the_accuracy_beside_a_gate_names_the_repo_it_timed,
+         "an accuracy block was scored in another clone than the rounds it certifies: "
+         + "; ".join(bad_the_accuracy_beside_a_gate_names_the_repo_it_timed)),
         (not bad_a_receipt_is_assembled_after_the_decision_it_files,
          "a receipt is stamped before the decision it files: "
          + "; ".join(bad_a_receipt_is_assembled_after_the_decision_it_files)),
