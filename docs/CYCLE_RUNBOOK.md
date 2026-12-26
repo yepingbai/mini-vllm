@@ -61421,3 +61421,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.327 094247 —— 一张排行榜里，两行不能占同一个名次
+
+- 取锁 09:42:47，分支 `bench-dev-improved-094247-agent1`，基线 `02ed9c742`。
+- 探测（只读）：排行榜在每一行写着它排到的名次 `rank`。名次是一个位置，一个位置只放一行；两行写成同一个数字，
+  不是表格想报告的并列，而是表格丢掉了它本来要承载的区分——把名次当顺序读的人会把两行放在同一个位置上，
+  再也说不出表格把哪一行排在前面。**此前没有任何臂读过这个键**（先 `grep '"rank"'` 确认 0 引用）。
+- 先否掉四条同轮提案（**本轮重新实测**）：名次必须从 1 起且连续（48 份写 `rank` 的文档里 **1 份**从 2 起，`121851`，
+  关系是顺序不是计数器）；`unlanded_commits == ahead`（438 行里 **149 行**不等）；
+  `confidence ≥ 0.8`（16 个数值里 **7 个**低于 0.8）；带 `id` 的提案必须写 `single_variable`（1311 行里 **63 行**留空）。
+- 剩下这一条：**48 份文档写了 `rank`，没有一份在自己的表里重复过同一个数字**（351 个名次，0 份重复），0 破、
+  不需要任何例外集合。不是整数的不判（布尔不算）；不写名次的不判；名次不要求从 1 起或连续，本臂不读最小值。
+- 新臂 `_no_two_rows_in_one_ranking_hold_the_same_rank_unbound`（插在
+  `_a_study_that_draws_more_does_not_cost_less_unbound` 之前，接线紧随
+  `bad_a_study_that_draws_more_does_not_cost_less`，消息紧随其元组之后）。
+- 判读口径：逐份文档深度遍历收集整数 `rank`，去重后条数与原条数不等就报出重复的名次与持有它的行数。
+- 实测：48 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_ranking_rank.py`；先确认该路径不存在）。
+- 施工提交 `0b41a1f9e`（T+2m49s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
