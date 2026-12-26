@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-051451-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-27T05:30:26+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/051451/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "门禁的原始轨迹两侧齐备的只读臂：raw.json 的顶层键必须恰好是 baseline 与 candidate 两侧（70 份轨迹两侧齐备，0 破；文件不可解析、非映射、里面没有任何一侧形状的键都不判）；同轮否掉 tl_signoff 对 decision（332 破 332）、台账 reason 对 failure_reasons[0]（931 破 833）、argv 的 --out 父目录是本轮 gates/<id>/（65 破 63）、决策 filed 与 proposals 的 id 顺序（273 破 8）；",
+ "perf_index": null,
+ "proposal_id": "051451-p5",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "051451",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:051451-p5",
+ "tl_signoff": "REJECTED"
+}

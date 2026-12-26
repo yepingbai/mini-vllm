@@ -1,0 +1,61 @@
+{
+ "base_sha": "3d5191734537df43160f7d96400c9ec9687219ed",
+ "branch": "bench-dev-improved-051451-agent1",
+ "changed_files": [
+  "benchmarks/ledger/051451.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/051451/no_gate.json",
+  "benchmarks/results/gates/051451/proposals.json",
+  "benchmarks/results/gates/051451/proposals_decision.json",
+  "benchmarks/results/gates/051451/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_raw_both_sides.py"
+ ],
+ "cycle": "051451",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "门禁的原始轨迹两侧齐备",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a gate's raw trace must hold both sides it compared: the top-level keys of gates/<run>/raw.json must be exactly baseline and candidate, so a trace that archived only the candidate still reads clean -- every number in the comparison defended by a repetition has no baseline repetition under it, and the gate cannot be re-derived from the evidence it shipped",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "051451-p5",
+  "filed": [
+   "051451-p1",
+   "051451-p2",
+   "051451-p3",
+   "051451-p4",
+   "051451-p5"
+  ],
+  "record": "benchmarks/results/gates/051451/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (a raw trace files both sides it compared -- 70 traces, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "70 份 raw.json 的顶层两侧齐备：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/051451/pytest.json",
+  "failed": 0,
+  "files": 516,
+  "passed": 7949
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
