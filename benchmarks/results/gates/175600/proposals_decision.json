@@ -1,0 +1,56 @@
+{
+ "approved": {
+  "id": "175600-p5",
+  "landed": {
+   "commit": "129295a5dc0195f1aa078f84e276bc5918d75e9b",
+   "files": [
+    "benchmarks/ledger/175600.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/175600/no_gate.json",
+    "benchmarks/results/gates/175600/proposals.json",
+    "benchmarks/results/gates/175600/proposals_decision.json",
+    "benchmarks/results/gates/175600/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_script_digest.py"
+   ]
+  },
+  "title": "门禁给自己的脚本盖的章得是那棵树里的那个脚本：65 门 0 破"
+ },
+ "approved_proposal": "175600-p5",
+ "base_sha": "651139216b48eb172bb5913038e13f9befa6deb4",
+ "branch": "bench-dev-improved-175600-agent1",
+ "cycle": "175600",
+ "decided_at": "2026-12-26T17:58:45+08:00",
+ "filed": [
+  "175600-p1",
+  "175600-p2",
+  "175600-p3",
+  "175600-p4",
+  "175600-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "175600-p1",
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词"
+  },
+  {
+   "id": "175600-p2",
+   "reason": "813 行里 738 行不同，reason 是折叠过的类别"
+  },
+  {
+   "id": "175600-p3",
+   "reason": "65 份里 63 份写到 /tmp 临时路径，档案是 publish 搬进来的"
+  },
+  {
+   "id": "175600-p4",
+   "reason": "444 侧里 444 侧都不等于均值，它发布的是中位数"
+  }
+ ],
+ "run_id": "175600",
+ "tl_approval": "APPROVED:175600-p5",
+ "tl_signoff": "REJECTED"
+}

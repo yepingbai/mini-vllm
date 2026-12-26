@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-26T17:33:22+0800",
+ "generated_at": "2026-12-26T18:06:55+0800",
  "git": {
-  "branch": "bench-dev-improved-172026-agent1",
-  "head_sha": "b9efc293",
-  "head_subject": "check_release_state: a gate's golden set is a file that exists"
+  "branch": "bench-dev-improved-175600-agent1",
+  "head_sha": "129295a5",
+  "head_subject": "check_release_state: a gate's script digest is its own commit's script"
  },
  "summary": {
-  "cycles": 1866,
+  "cycles": 1867,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22403,6 +22403,18 @@
    "n": 1866,
    "run_id": "172026",
    "created_at": "2026-12-26T17:25:12+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1867,
+   "run_id": "175600",
+   "created_at": "2026-12-26T17:58:45+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

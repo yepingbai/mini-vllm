@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-175600-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-26T17:58:45+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/175600/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "脚本摘要对自身提交的只读臂：provenance.gate_script_sha256 必须等于 candidate.sha 处的 scripts/run_gate.py 的 sha256，65 份同时写两个值的门禁逐份比 0 破（9 份缺 candidate/摘要的跳过；提交在本 clone 里没有的不判）；同轮否掉 tl_signoff 对 decision（20 破 20）、台账 reason 对 failure_reasons[0]（813 破 738）、argv 的 --out 落在本轮 gates/<id>/ 目录（65 破 63）、published primary_tok_s 是同侧读数的均值（444 侧 444 破，发布的是中位数）；只读工具轮，无 perf 主张；新增 15 用例",
+ "perf_index": null,
+ "proposal_id": "175600-p5",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "175600",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:175600-p5",
+ "tl_signoff": "REJECTED"
+}
