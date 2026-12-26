@@ -61625,3 +61625,33 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.335 144238 —— 门禁记录不会早于它那一轮开轮：74 份对照 0 破
+
+- 取锁 14:42:38，分支 `bench-dev-improved-144238-agent1`，基线 `b178105ee`。
+- 探测（只读）：每个门禁目录都按**开轮那一刻**命名（`gates/144238/comparison.json` 就是
+  14:42:38 取锁那一轮的对照），而记录里又写着 `created_at`——对照是什么时候攒出来的。
+  对照要等两侧都量完才写，所以它的落款**不可能早于这一轮的开轮**：落款比目录名还早的记录，
+  是从别轮抄来的、或者目录被改过名，而所有按时间排序的趋势板都会因此读错顺序。
+  已有臂把台账行的落款对过它那一轮、把实时页对过它自己那一分钟，**没有一条把门禁记录本身
+  和它所在目录的名字比过**。
+- 先否掉四条同轮提案（**本轮重新实测**）：`pytest.json` 的 `passed+failed` 等于 `suite_size`
+  （553 份 0 破，已有 `_pytest_suite_size_is_the_counts_it_reports_unbound` 覆盖）；
+  `measured.binds` 不小于 `breaks`（647 条 0 破，已有臂按 `binds>0` 且
+  `0<=breaks<=binds` 覆盖）；`rejected` 条数不多于 `filed`（291 份里 **7 份**否决比登记还多，
+  算术不成不变式）；台账 `created_at` 落在自己那一轮里（1653 行里 **10 行**落款早于开轮，
+  已有 `_ledger_created_at_falls_inside_its_round_unbound` 覆盖）。
+- 剩下这一条：**74 份归档对照有落款，逐份按本轮所在时区折算，个个落在自己那一轮开轮之后**，
+  0 破、不需要任何例外。目录名不是六位数字的不判、没有 `created_at` 的不判、
+  写不成 ISO 时间戳的不判。
+- 新臂 `_a_gate_record_is_not_stamped_before_its_round_opened_unbound`（插在
+  `_a_proposal_clock_is_the_time_it_stamped_unbound` 之前，接线紧随
+  `bad_a_proposal_clock_is_the_time_it_stamped`，消息紧随其元组之前）。
+- 判读口径：逐份 `benchmarks/results/gates/<六位时钟>/comparison.json`，把 `created_at`
+  折到本地时区，与目录名里的 `HHMMSS` 比，早于开轮就报出该目录与落款。
+- 实测：74 份对照 0 破，publish 之后重跑仍 0 破。
+- 新增用例 15 个全绿（`tests/test_check_release_state_gate_record_open.py`；先确认该路径不存在）。
+- 施工提交 `18e00f6ed`（T+1m20s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

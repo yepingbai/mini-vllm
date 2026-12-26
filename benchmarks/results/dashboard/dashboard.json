@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-26T14:21:10+0800",
+ "generated_at": "2026-12-26T14:53:40+0800",
  "git": {
-  "branch": "bench-dev-improved-141002-r2-agent1",
-  "head_sha": "76ab6772",
-  "head_subject": "wip(checker): a proposal's clock is the time it stamped (read-only arm)"
+  "branch": "bench-dev-improved-144238-agent1",
+  "head_sha": "18e00f6e",
+  "head_subject": "wip(checker): a gate record is not stamped before its round opened (read-only arm)"
  },
  "summary": {
-  "cycles": 1860,
+  "cycles": 1861,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22331,6 +22331,18 @@
    "n": 1860,
    "run_id": "141002-r2",
    "created_at": "2026-12-26T14:13:00+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1861,
+   "run_id": "144238",
+   "created_at": "2026-12-26T14:45:34+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

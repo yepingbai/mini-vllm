@@ -1,0 +1,88 @@
+{
+  "branch": "bench-dev-improved-144238-agent1",
+  "cycle": "144238",
+  "filed_at": "2026-12-26T14:45:27+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-26T14:45:27+08:00",
+      "filed_clock": "14:45:27",
+      "id": "144238-p1",
+      "lane": "probe",
+      "measured": {
+        "binds": 553,
+        "breaks": 0,
+        "detail": "本轮实测 553 份 pytest.json 的 passed+failed 与 suite_size：0 破，但已有 _pytest_suite_size_is_the_counts_it_reports_unbound 覆盖，不重复立臂"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "pytest.json 的 passed/failed -> suite_size",
+      "title": "复跑记录的通过数加失败数是它自己的规模",
+      "why": "同一份报告里的三个数该自洽。"
+    },
+    {
+      "filed_at": "2026-12-26T14:45:27+08:00",
+      "filed_clock": "14:45:27",
+      "id": "144238-p2",
+      "lane": "probe",
+      "measured": {
+        "binds": 647,
+        "breaks": 0,
+        "detail": "本轮实测 647 条提案的 measured.binds 与 breaks：0 破（breaks 从不超过 binds），但已有臂按 binds>0 且 0<=breaks<=binds 覆盖"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals.json 的 measured.binds -> measured.breaks",
+      "title": "一次比对破的不会比它摆在一起的记录多",
+      "why": "看过多少条才可能破多少条。"
+    },
+    {
+      "filed_at": "2026-12-26T14:45:27+08:00",
+      "filed_clock": "14:45:27",
+      "id": "144238-p3",
+      "lane": "probe",
+      "measured": {
+        "binds": 291,
+        "breaks": 7,
+        "detail": "本轮实测 291 份决策的 rejected 条数与 filed 条数：7 份否决比登记还多（早期轮次一条登记七条否决），算术不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals_decision.json 的 rejected -> filed",
+      "title": "否掉的不会比登记的多",
+      "why": "先登记才谈得上否。"
+    },
+    {
+      "filed_at": "2026-12-26T14:45:27+08:00",
+      "filed_clock": "14:45:27",
+      "id": "144238-p4",
+      "lane": "probe",
+      "measured": {
+        "binds": 1653,
+        "breaks": 10,
+        "detail": "本轮实测 1653 行台账的 created_at 与本轮开轮钟点：10 行落款早于开轮（补记的行），已有 _ledger_created_at_falls_inside_its_round_unbound 覆盖"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "benchmarks/ledger/<run>.json 的 created_at -> 目录名 HHMMSS",
+      "title": "台账的落款落在它自己那一轮里",
+      "why": "行是在那一轮里写的。"
+    },
+    {
+      "expected_effect": "这一臂立起来之后，门禁记录的落款不能早于它自己那一轮的开轮，抄错落款或改错目录名会在提交前被拦下来。",
+      "filed_at": "2026-12-26T14:45:27+08:00",
+      "filed_clock": "14:45:27",
+      "id": "144238-p5",
+      "lane": "probe",
+      "measured": {
+        "binds": 74,
+        "breaks": 0,
+        "detail": "74 份归档对照有落款，逐份按本轮所在时区折算，个个落在自己那一轮开轮之后，0 破；目录名不是六位数字的不判、没有 created_at 的不判、写不成 ISO 时间戳的不判"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "benchmarks/results/gates/<HHMMSS>/comparison.json 的 created_at -> 不早于目录名里的 HHMMSS",
+      "title": "门禁记录不会早于它那一轮开轮",
+      "why": "每个门禁目录都按开轮那一刻命名（gates/144238/comparison.json 就是 14:42:38 取锁那一轮的对照），里面的记录又写着 created_at——对照是什么时候攒出来的。对照要等两侧都量完才写，所以它的落款不可能早于这一轮的开轮：落款比目录名还早的记录，是从别轮抄来的，或者目录被改过名，而所有按时间排序的趋势板都会因此读错顺序。已有臂把台账行的落款对过它那一轮、把实时页对过它自己那一分钟，没有一条把门禁记录本身和它所在目录的名字比过。"
+    }
+  ]
+}
