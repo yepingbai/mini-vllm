@@ -1,0 +1,61 @@
+{
+ "base_sha": "c68cdb58d44b6804221e6b9b264d27581a6d70e1",
+ "branch": "bench-dev-improved-003505-agent1",
+ "changed_files": [
+  "benchmarks/ledger/003505.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/003505/no_gate.json",
+  "benchmarks/results/gates/003505/proposals.json",
+  "benchmarks/results/gates/003505/proposals_decision.json",
+  "benchmarks/results/gates/003505/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_ttft_series_length.py"
+ ],
+ "cycle": "003505",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "比较档案里每格的 ttft 读数条数与 samples 一致",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a comparison cell must file one first-token timing per sample it counts: the ttft_values it writes in gates/<run>/comparison.json must hold exactly the samples repetitions it states, so a cell that counts eight samples beside three timings -- and publishes the median of three under a name that says eight -- cannot pass the archive -- the ledger arm counts samples against primary_tok_s_values, and the arms that read ttft_values judge its median and CV, so none reads how many readings the cell files",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "003505-p5",
+  "filed": [
+   "003505-p1",
+   "003505-p2",
+   "003505-p3",
+   "003505-p4",
+   "003505-p5"
+  ],
+  "record": "benchmarks/results/gates/003505/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (a comparison cell files one first-token timing per sample it counts -- 444 cells, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "比较档案里 444 格的 ttft 读数条数等于 samples：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/003505/pytest.json",
+  "failed": 0,
+  "files": 509,
+  "passed": 7844
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

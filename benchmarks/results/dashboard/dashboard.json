@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-27T00:20:52+0800",
+ "generated_at": "2026-12-27T00:49:59+0800",
  "git": {
-  "branch": "bench-dev-improved-000258-agent1",
-  "head_sha": "629ad81a",
-  "head_subject": "check: a comparison case states its decode rate the way its siblings do (000258)"
+  "branch": "bench-dev-improved-003505-agent1",
+  "head_sha": "89ccefec",
+  "head_subject": "check: a comparison cell files one first-token timing per sample it counts (003505)"
  },
  "summary": {
-  "cycles": 1878,
+  "cycles": 1879,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22547,6 +22547,18 @@
    "n": 1878,
    "run_id": "000258",
    "created_at": "2026-12-27T00:20:46+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1879,
+   "run_id": "003505",
+   "created_at": "2026-12-27T00:49:48+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
