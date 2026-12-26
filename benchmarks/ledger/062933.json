@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-062933-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-27T06:45:31+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/062933/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "提案破数不超过绑定数的只读臂：proposals.json 里每条同时带 binds 与 breaks 的提案，breaks 必须不大于 binds（115 份提案全对，0 破；缺计数、计数非整数或非映射的提案都不判）；同轮否掉比较档案两侧 sha 相等（74 份 16 份相同）、filed_at 对 decided_at（261 对 37 对差几秒）、new_tests 对 passed 减 baseline.passed（192 份全对但已有臂）、lane_count 对 filed 条数（573 份全对但已有臂）；",
+ "perf_index": null,
+ "proposal_id": "062933-p5",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "062933",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:062933-p5",
+ "tl_signoff": "REJECTED"
+}
