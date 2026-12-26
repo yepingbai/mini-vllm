@@ -61988,3 +61988,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   摆在一个 3 次读数的中位数旁边，两侧 CV 不在同一基准上，而只读单侧的臂全绿。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.359 74 份门禁的 case 键序等于 config.cases（043838，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（331 份 **331 破**）；
+  台账 `reason` 对 `failure_reasons[0]`（930 行 **833 破**）；
+  `provenance.argv` 的 `--out` 的父目录就是本轮 `gates/<id>/`（65 份 **63 破**——档案是 publish 搬进来的）；
+  决策的 `filed` 列表就是同目录 `proposals.json` 的 id 顺序（272 份 **8 破**）。
+- 剩下这一条：**归档的 case 顺序就是配置的顺序**。74 份门禁 `metrics` 的键序与 `config.cases`
+  逐一相同（都是 `decode_b1, decode_b8, prefill_512`），**0 破**。
+  现成的臂把两半当**集合**比（配了没量、量了没配都会被它抓住），读块的臂按**文件里的键序**走，
+  没有一条读**两半是不是同一个顺序**：把 `decode_b8` 与 `decode_b1` 对调归档，
+  所有把配置与归档按列并排的页面都会把一格的数字印在邻居的名下，而每个值单独看都对。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
