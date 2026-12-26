@@ -14054,6 +14054,71 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+PROPOSAL_CLOCK_STAMP_GRANDFATHERED = frozenset({"121123"})
+"""One round filed its clock and its timestamp a quarter-minute apart.
+
+``121123`` was the timeout round: the proposals were stamped when the round
+opened, and their ``filed_at`` was written when the file was assembled sixteen
+seconds later, so the two halves of the same statement disagree.  The finding is
+real and stays advisory: the round is already published, so reading it as a
+breach would fail the archive for a record nobody can now edit.
+"""
+
+
+def _a_proposal_clock_is_the_time_it_stamped_unbound(root) -> list[str]:
+    """A proposal states the clock twice; the two must read the same.
+
+    Each filed proposal carries ``filed_clock``, a bare ``HH:MM:SS`` string, and
+    ``filed_at``, an ISO timestamp -- the same moment written twice, once for
+    the reader scanning a column and once for the machine ordering the file.  No
+    arm compared the halves: the one arm that reads ``filed_clock`` checks its
+    shape and that it is not earlier than the round's own clock, so a proposal
+    can say ``09:15:00`` in the human column and stamp ``13:40:02`` beside it,
+    and both statements pass.
+
+    Read one statement per proposal: the time-of-day in ``filed_at`` equals
+    ``filed_clock``.
+
+    Measured: 70 archived proposals state both halves and agree -- 0 breaks --
+    after the round registered in ``PROPOSAL_CLOCK_STAMP_GRANDFATHERED`` is set
+    aside, whose four proposals were stamped when the round opened and filed
+    sixteen seconds later.
+
+    Not judged: a proposal missing either half, a ``filed_at`` that does not
+    parse as an ISO timestamp, and rounds in the grandfathered set above.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        if path.parent.name in PROPOSAL_CLOCK_STAMP_GRANDFATHERED:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        filed = doc.get("proposals")
+        if not isinstance(filed, list):
+            continue
+        for item in filed:
+            if not isinstance(item, dict):
+                continue
+            clock = item.get("filed_clock")
+            stamped = item.get("filed_at")
+            if not isinstance(clock, str) or not isinstance(stamped, str):
+                continue
+            try:
+                moment = datetime.fromisoformat(stamped)
+            except ValueError:
+                continue
+            if clock != moment.strftime("%H:%M:%S"):
+                bad.append(
+                    f"gates/{path.parent.name}/proposals.json: {item.get('id')!r} "
+                    f"says filed_clock {clock} but stamps {stamped}"
+                )
+    return bad
+
+
 def _no_decision_rejects_one_proposal_twice_unbound(root) -> list[str]:
     """A decision cannot reject the same proposal twice.
 
@@ -28387,6 +28452,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_proposal_clock_is_the_time_it_stamped = _a_proposal_clock_is_the_time_it_stamped_unbound(root)
     bad_no_decision_rejects_one_proposal_twice = _no_decision_rejects_one_proposal_twice_unbound(root)
     bad_a_stated_mean_is_bracketed_by_its_own_extremes = _a_stated_mean_is_bracketed_by_its_own_extremes_unbound(root)
     bad_a_ledger_row_is_filed_under_the_run_it_names = _a_ledger_row_is_filed_under_the_run_it_names_unbound(root)
@@ -29346,6 +29412,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_proposal_clock_is_the_time_it_stamped,
+         "a proposal's clock disagrees with the time it stamped: "
+         + "; ".join(bad_a_proposal_clock_is_the_time_it_stamped)),
         (not bad_no_decision_rejects_one_proposal_twice,
          "a decision rejects one proposal more than once: "
          + "; ".join(bad_no_decision_rejects_one_proposal_twice)),
