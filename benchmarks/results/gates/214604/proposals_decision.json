@@ -1,0 +1,55 @@
+{
+ "approved": {
+  "id": "214604-p5",
+  "landed": {
+   "commit": "3c35b96a001e2752c592139ffcfcc385558eeb8c",
+   "files": [
+    "benchmarks/ledger/214604.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/214604/no_gate.json",
+    "benchmarks/results/gates/214604/proposals.json",
+    "benchmarks/results/gates/214604/proposals_decision.json",
+    "benchmarks/results/gates/214604/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_sample_fields.py"
+   ]
+  },
+  "title": "原始读数里一条样本的字段和它同格的一样全：3360 条 0 破"
+ },
+ "approved_proposal": "214604-p5",
+ "base_sha": "6979fccc424d75c17f2001175d1053c1b5519714",
+ "branch": "bench-dev-improved-214604-agent1",
+ "cycle": "214604",
+ "decided_at": "2026-12-26T21:59:11+08:00",
+ "filed": [
+  "214604-p1",
+  "214604-p2",
+  "214604-p3",
+  "214604-p4",
+  "214604-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "214604-p1",
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词"
+  },
+  {
+   "id": "214604-p2",
+   "reason": "919 行里 833 行不同，reason 是折叠过的类别"
+  },
+  {
+   "id": "214604-p3",
+   "reason": "65 份里 62 份写到名为 gate<id> 的临时目录，档案是 publish 搬进来的"
+  },
+  {
+   "id": "214604-p4",
+   "reason": "261 份里 8 份的列表顺序与提案文件不同，filed 是裁定时的登记序"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
