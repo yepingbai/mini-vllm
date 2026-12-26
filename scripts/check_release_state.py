@@ -14065,6 +14065,73 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_raw_case_name_carries_one_workload_in_every_record_unbound(root) -> list[str]:
+    """A case name must mean the same workload in every raw record.
+
+    ``gates/<run>/raw.json`` names its cells after the work they measure --
+    ``decode_b1``, ``decode_b8``, ``prefill_512``.  The arms that read a cell
+    judge it on its own: its repetitions against each other, its readings against
+    its siblings.  Nothing read a case name across records, so one run can
+    measure a longer generation under a name every other run measures shorter,
+    and the two still sit in one column of the trend: the name says which
+    experiment was run, and a name that changes length between runs measures a
+    different experiment.
+
+    Measured: 70 archived raw records hold 420 case-side cells, and each of the
+    three names holds one output length in every record that uses it -- 16 tokens
+    in the ``decode_b1`` cells, 128 in ``decode_b8``, 1 in the prefill cell -- 0
+    breaks.
+
+    Not judged: a file, side or case that is not shaped as expected, a sample
+    whose ``out_tokens`` is absent or not a number (a boolean is not a count), a
+    cell with no readable count, and a name carried by a single record -- a name
+    that has only ever meant one thing states no disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    seen: dict[str, dict[float, list[str]]] = {}
+    for path in sorted(gates.glob("*/raw.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        run = path.parent.name
+        for side in sorted(doc):
+            block = doc.get(side)
+            if not isinstance(block, dict):
+                continue
+            for case in sorted(block):
+                samples = block[case]
+                if not isinstance(samples, list) or not samples:
+                    continue
+                counts = set()
+                for sample in samples:
+                    if not isinstance(sample, dict):
+                        continue
+                    produced = sample.get("out_tokens")
+                    if isinstance(produced, bool) or not isinstance(produced, (int, float)):
+                        continue
+                    counts.add(produced)
+                if len(counts) != 1:
+                    continue
+                counts_by_run = seen.setdefault(case, {})
+                counts_by_run.setdefault(counts.pop(), []).append(f"{run}/{side}")
+    for case in sorted(seen):
+        counts_by_run = seen[case]
+        if len(counts_by_run) <= 1:
+            continue
+        reading = ", ".join(
+            f"{count} tokens in {len(runs)} cells ({runs[0]})"
+            for count, runs in sorted(counts_by_run.items())
+        )
+        bad.append(
+            f"raw.json: the case {case} measures different workloads across "
+            f"records ({reading}), so one name does not name one experiment"
+        )
+    return bad
+
+
 def _a_raw_cell_measures_one_workload_in_every_repetition_unbound(root) -> list[str]:
     """Every repetition in a raw cell must emit the same number of tokens.
 
@@ -29094,6 +29161,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_raw_case_name_carries_one_workload_in_every_record = _a_raw_case_name_carries_one_workload_in_every_record_unbound(root)
     bad_a_raw_cell_measures_one_workload_in_every_repetition = _a_raw_cell_measures_one_workload_in_every_repetition_unbound(root)
     bad_a_raw_record_reads_every_case_the_same_number_of_times = _a_raw_record_reads_every_case_the_same_number_of_times_unbound(root)
     bad_an_accuracy_artifact_fits_the_gate_it_timed = _an_accuracy_artifact_fits_the_gate_it_timed_unbound(root)
@@ -30066,6 +30134,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_raw_case_name_carries_one_workload_in_every_record,
+         "a raw case name measures a different workload in some records: "
+         + "; ".join(bad_a_raw_case_name_carries_one_workload_in_every_record)),
         (not bad_a_raw_cell_measures_one_workload_in_every_repetition,
          "a raw cell mixes output lengths across its repetitions: "
          + "; ".join(bad_a_raw_cell_measures_one_workload_in_every_repetition)),
