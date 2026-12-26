@@ -1,0 +1,55 @@
+{
+ "approved": {
+  "id": "233127-p5",
+  "landed": {
+   "commit": "3ca54b61b04ab30b1bd3186bcd62918e202a78e7",
+   "files": [
+    "benchmarks/ledger/233127.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/233127/no_gate.json",
+    "benchmarks/results/gates/233127/proposals.json",
+    "benchmarks/results/gates/233127/proposals_decision.json",
+    "benchmarks/results/gates/233127/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_cell_sets.py"
+   ]
+  },
+  "title": "原始读数里每份档案都读同样那 6 个格：70 份 0 破"
+ },
+ "approved_proposal": "233127-p5",
+ "base_sha": "626659a5589dc26b60d4edfd51adda9e6f78d9b7",
+ "branch": "bench-dev-improved-233127-agent1",
+ "cycle": "233127",
+ "decided_at": "2026-12-26T23:44:53+08:00",
+ "filed": [
+  "233127-p1",
+  "233127-p2",
+  "233127-p3",
+  "233127-p4",
+  "233127-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "233127-p1",
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词"
+  },
+  {
+   "id": "233127-p2",
+   "reason": "922 行里 833 行不同，reason 是折叠过的类别"
+  },
+  {
+   "id": "233127-p3",
+   "reason": "65 份里 62 份写到名为 gate<id> 的临时目录，档案是 publish 搬进来的"
+  },
+  {
+   "id": "233127-p4",
+   "reason": "264 份里 8 份的列表顺序与提案文件不同，filed 是裁定时的登记序"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
