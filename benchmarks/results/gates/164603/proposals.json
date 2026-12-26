@@ -1,0 +1,82 @@
+{
+ "branch": "bench-dev-improved-164603-agent1",
+ "cycle": "164603",
+ "filed_at": "2026-12-26T16:49:35+08:00",
+ "proposals": [
+  {
+   "binds": 20,
+   "breaks": 20,
+   "detail": "本轮实测 20 份 tl_signoff 与 decision 都写的决策单，20 份都对不上（老 schema 的词表不是这两个词），立不住",
+   "filed_at": "2026-12-26T16:49:35+08:00",
+   "filed_clock": "16:49:35",
+   "id": "164603-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词",
+   "rel": "proposals_decision.json 的 tl_signoff -> decision",
+   "title": "TL 的落款与裁定同词",
+   "why": "两边说的是同一个结论。"
+  },
+  {
+   "binds": 813,
+   "breaks": 738,
+   "detail": "本轮实测 813 行台账 reason 与 failure_reasons[0]，738 行不同（reason 是折叠过的类别，列表是原文），立不住",
+   "filed_at": "2026-12-26T16:49:35+08:00",
+   "filed_clock": "16:49:35",
+   "id": "164603-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "813 行里 738 行不同，reason 是折叠过的类别",
+   "rel": "ledger 的 reason -> failure_reasons[0]",
+   "title": "台账的 reason 是失败原因里的第一条",
+   "why": "一条理由就是列表的头一条。"
+  },
+  {
+   "binds": 246,
+   "breaks": 167,
+   "detail": "本轮实测 246 轮 lane_count 对提案里不同 lane 的个数，167 轮不等（lane_count 数的是提交编号），立不住",
+   "filed_at": "2026-12-26T16:49:35+08:00",
+   "filed_clock": "16:49:35",
+   "id": "164603-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "246 轮里 167 轮不等，lane_count 数的是提交编号",
+   "rel": "decision 的 lane_count -> proposals 里不同 lane 的个数",
+   "title": "lane_count 是去重后的 lane 个数",
+   "why": "lane 数就是提交的通道数。"
+  },
+  {
+   "binds": 65,
+   "breaks": 63,
+   "detail": "本轮实测 65 份带 --out 的命令，63 份把记录写到 /tmp/gate<id> 之类的临时路径，不是本轮的 gates/<id>/ 目录，立不住",
+   "filed_at": "2026-12-26T16:49:35+08:00",
+   "filed_clock": "16:49:35",
+   "id": "164603-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "65 份里 63 份写到 /tmp 临时路径，档案是 publish 搬进来的",
+   "rel": "provenance.argv 的 --out -> 所在 gates/<run_id>/ 目录",
+   "title": "门禁的命令把自己的记录写进自己的档案目录",
+   "why": "记录就该是那条命令写下的文件。"
+  },
+  {
+   "binds": 65,
+   "breaks": 0,
+   "detail": "本轮实测 65 份同时写着两个数的存档门禁逐份比，65 份都把工人数压在核数以内（都是 32 核上要 8 个工人），0 破、不需要任何例外；缺 provenance/config、任一侧不是整数（布尔不是数）的不判",
+   "expected_effect": "这一臂立起来之后，记录里要的工人数不能超过它自己写的核数，一台从没同时开过这么多工人的机器不能再借核数虚报吞吐。",
+   "filed_at": "2026-12-26T16:49:35+08:00",
+   "filed_clock": "16:49:35",
+   "id": "164603-p5",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "rel": "comparison.config.threads -> 同份 provenance.cpu_count",
+   "title": "要几个工人就得有几核：65 门 0 破",
+   "why": "门禁在 provenance 里写着它量的是哪台机器、几个核，又在 config 里写着这次让几个工人跑。核数是那台机器给的，工人是这一趟要的，要的工人不能比机器有的核还多，否则报出来的速率是在一个它说没有的机器上量出来的。"
+  }
+ ]
+}
