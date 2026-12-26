@@ -14054,6 +14054,61 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _the_unlanded_commits_are_within_the_commits_ahead_unbound(root) -> list[str]:
+    """The commits a branch has not landed are some of the ones it leads by.
+
+    The branch inventory states, for each branch it lists, how many commits the
+    branch is ``ahead`` of its base by and how many of those it still carries
+    ``unlanded_commits``.  The unlanded ones are drawn from the ahead ones: all
+    the work a branch is holding back is a subset of the commits that put it in
+    front of the base, so the part cannot outgrow the whole.  A row whose
+    unlanded count runs past its lead has put two different counts in one row,
+    and the reader that treats the count as work still owed now reads a debt
+    larger than the branch's entire surplus.
+
+    Read one statement per row: ``0 <= unlanded_commits <= ahead``.
+
+    Measured: 438 rows state both counts and none of them holds back more than it
+    is ahead by -- 0 breaks -- and the 520 rows that state an unlanded count
+    never report a negative one.
+
+    Not judged: a row that states one count without the other, either count that
+    is not a whole number, and every other field the same rows carry --
+    ``unlanded_files`` in particular, a file tally whose relation to a commit
+    count depends on how many files each commit touched and is not a bound this
+    line reads.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        stack: list = [doc]
+        while stack:
+            current = stack.pop()
+            if isinstance(current, dict):
+                unlanded = current.get("unlanded_commits")
+                ahead = current.get("ahead")
+                if (
+                    isinstance(unlanded, int)
+                    and not isinstance(unlanded, bool)
+                    and isinstance(ahead, int)
+                    and not isinstance(ahead, bool)
+                ):
+                    if unlanded < 0 or unlanded > ahead:
+                        bad.append(
+                            f"{label}: unlanded_commits {unlanded!r} is outside the {ahead!r} commits ahead"
+                        )
+                stack.extend(current.values())
+            elif isinstance(current, list):
+                stack.extend(current)
+    return bad
+
+
 def _the_paired_spread_is_not_wider_than_the_samples_unbound(root) -> list[str]:
     """Averaging samples into pairs cannot widen their spread.
 
@@ -27942,6 +27997,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_the_unlanded_commits_are_within_the_commits_ahead = _the_unlanded_commits_are_within_the_commits_ahead_unbound(root)
     bad_the_paired_spread_is_not_wider_than_the_samples = _the_paired_spread_is_not_wider_than_the_samples_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
@@ -28893,6 +28949,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_the_unlanded_commits_are_within_the_commits_ahead,
+         "an unlanded commit count is outside the commits ahead: "
+         + "; ".join(bad_the_unlanded_commits_are_within_the_commits_ahead)),
         (not bad_the_paired_spread_is_not_wider_than_the_samples,
          "a paired spread is wider than the samples it averaged: "
          + "; ".join(bad_the_paired_spread_is_not_wider_than_the_samples)),

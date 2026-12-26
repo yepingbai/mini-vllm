@@ -61372,3 +61372,28 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.325 083716 —— 一支还没落地的提交，不能多过它领先的那几支
+
+- 取锁 08:37:16，分支 `bench-dev-improved-083716-agent1`，基线 `3e7c7c913`。
+- 探测（只读）：分支台账给每支分支同时写了 `ahead`（领先基准的提交数）与 `unlanded_commits`（还压着没落地的提交数）。
+  压着的那几支是从领先的那几支里挑出来的子集，所以压着的不可能多过领先的；哪一行多过去了，就不是量到了更长的欠账，
+  而是把两个不同口径的计数放进了同一行，读的人会把欠账读成比整支分支的盈余还大。
+  **此前没有任何臂读过这个键**（先 `grep '"unlanded_commits"'` 确认 0 引用）。
+- 先否掉四条同轮提案（**本轮重新实测**）：`unlanded_commits == ahead`（438 行里 **149 行**把领先的提交全部记成未落地，
+  大多数行只压着一两支，等号不成不变式）；`confidence ≥ 0.8`（16 个数值里 **7 个**低于 0.8，0.42/0.62 等，自报置信度没有下限）；
+  带 `id` 的提案必须写 `single_variable`（1311 行里 **63 行**留空，留空是允许的）；
+  `red_first` 必须写出 `tests/` 路径（484 处里 **285 处**没写，红测描述不要求点路径）。
+- 剩下这一条：**438 行同时写了这两个计数，没有一行的未落地提交数多过它的领先数，0 破、不需要任何例外集合**；
+  520 行写了未落地数的行也一个负数都没有。只写一个的不判；不是整数的不判（布尔也不算）；`unlanded_files` 本臂不读。
+- 新臂 `_the_unlanded_commits_are_within_the_commits_ahead_unbound`（插在
+  `_the_paired_spread_is_not_wider_than_the_samples_unbound` 之前，接线紧随
+  `bad_the_paired_spread_is_not_wider_than_the_samples`，消息紧随其元组之后）。
+- 判读口径：逐个文档深度遍历——同一行整数 `unlanded_commits` 与整数 `ahead` 都在时，`0 <= unlanded_commits <= ahead`；
+  违反就报出两个值；任一格不是整数（含布尔、字符串）跳过；文档不是对象时不判。
+- 实测：438 行 0 破，publish 之后重跑仍 0 破。
+- 新增用例 14 个全绿（`tests/test_check_release_state_unlanded_commits.py`；先确认该路径不存在）。
+- 施工提交 `2b1a96fcb`（T+2m45s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
