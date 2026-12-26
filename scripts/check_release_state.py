@@ -14065,6 +14065,60 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_gate_record_is_not_stamped_before_its_round_opened_unbound(root) -> list[str]:
+    """A comparison cannot be written before the round it belongs to started.
+
+    Every gate directory is named for the clock the round opened at --
+    ``gates/144238/comparison.json`` is the comparison of the round that took the
+    lock at 14:42:38 -- and the record inside carries ``created_at``, the moment
+    the comparison was assembled.  The record is written after both sides have
+    been measured, so its stamp can never precede the round's own opening: a
+    record dated earlier than the round it sits under was copied from another
+    round, or its directory was renamed, and either way the ordering every trend
+    board reads is wrong.  Arms read the ledger row's stamp against its round and
+    the live page's stamp against its minute, but nothing compared the gate
+    record itself with the clock its own directory names.
+
+    Read one statement per record: the ``created_at`` time-of-day, read in the
+    zone the round ran in, is not earlier than the ``HHMMSS`` in the directory
+    name.
+
+    Measured: 74 archived comparisons state a stamp, and every one falls at or
+    after its round's opening clock -- 0 breaks.
+
+    Not judged: a directory whose name is not a six-digit clock, a record with no
+    ``created_at``, a stamp that does not parse as an ISO timestamp.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        raw = path.parent.name
+        if len(raw) != 6 or not raw.isdigit():
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        stamped = doc.get("created_at")
+        if not isinstance(stamped, str):
+            continue
+        try:
+            moment = datetime.fromisoformat(stamped)
+        except ValueError:
+            continue
+        local = moment.astimezone()
+        opened = local.replace(
+            hour=int(raw[0:2]), minute=int(raw[2:4]), second=int(raw[4:6]), microsecond=0
+        )
+        if local < opened:
+            bad.append(
+                f"gates/{raw}/comparison.json: it is stamped {stamped}, before the "
+                f"clock its own directory names"
+            )
+    return bad
+
+
 def _a_proposal_clock_is_the_time_it_stamped_unbound(root) -> list[str]:
     """A proposal states the clock twice; the two must read the same.
 
@@ -28452,6 +28506,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_gate_record_is_not_stamped_before_its_round_opened = _a_gate_record_is_not_stamped_before_its_round_opened_unbound(root)
     bad_a_proposal_clock_is_the_time_it_stamped = _a_proposal_clock_is_the_time_it_stamped_unbound(root)
     bad_no_decision_rejects_one_proposal_twice = _no_decision_rejects_one_proposal_twice_unbound(root)
     bad_a_stated_mean_is_bracketed_by_its_own_extremes = _a_stated_mean_is_bracketed_by_its_own_extremes_unbound(root)
@@ -29412,6 +29467,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_gate_record_is_not_stamped_before_its_round_opened,
+         "a gate record is stamped before the round it belongs to opened: "
+         + "; ".join(bad_a_gate_record_is_not_stamped_before_its_round_opened)),
         (not bad_a_proposal_clock_is_the_time_it_stamped,
          "a proposal's clock disagrees with the time it stamped: "
          + "; ".join(bad_a_proposal_clock_is_the_time_it_stamped)),
