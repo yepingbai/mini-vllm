@@ -14065,6 +14065,53 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _an_accuracy_artifact_files_each_case_id_once_unbound(root) -> list[str]:
+    """An accuracy artifact must not file two case records under one id.
+
+    ``accuracy.json`` lists one record per golden case, each carrying the case's
+    ``id`` beside its token lists.  The arms that read the artifact count its
+    records and recompute its totals from them, so a file that names the same case
+    twice counts one prompt twice: the 12/12 looks broader than the sweep that
+    produced it, and a reader joining records by id silently drops or doubles one.
+
+    Read one relation per artifact: the ``id`` of each case record, where it is a
+    string, must appear once.
+
+    Measured: 132 archived accuracy artifacts file a non-empty ``cases`` list, and
+    every one of them names each case once -- 0 breaks.
+
+    Not judged: an artifact with no ``cases`` list or an empty one, a case that is
+    not an object, a record whose ``id`` is absent or not a string (the older
+    artifacts number their cases differently), and a file that does not load.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/accuracy.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        cases = doc.get("cases")
+        if not isinstance(cases, list) or not cases:
+            continue
+        seen: dict[str, int] = {}
+        for case in cases:
+            if not isinstance(case, dict):
+                continue
+            name = case.get("id")
+            if not isinstance(name, str):
+                continue
+            seen[name] = seen.get(name, 0) + 1
+        for name, count in seen.items():
+            if count > 1:
+                bad.append(
+                    f"gates/{path.parent.name}/accuracy.json files the case {name!r} "
+                    f"{count} times, so its totals count one prompt {count} times"
+                )
+    return bad
+
+
 def _a_gate_that_reports_accuracy_carries_its_own_artifact_unbound(root) -> list[str]:
     """A gate that reports accuracy must carry the accuracy artifact beside it.
 
@@ -28887,6 +28934,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_an_accuracy_artifact_files_each_case_id_once = _an_accuracy_artifact_files_each_case_id_once_unbound(root)
     bad_a_gate_that_reports_accuracy_carries_its_own_artifact = _a_gate_that_reports_accuracy_carries_its_own_artifact_unbound(root)
     bad_the_gate_script_digest_is_the_script_its_tree_holds = _the_gate_script_digest_is_the_script_its_tree_holds_unbound(root)
     bad_the_golden_set_a_gate_names_is_a_file_in_the_tree = _the_golden_set_a_gate_names_is_a_file_in_the_tree_unbound(root)
@@ -29855,6 +29903,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_an_accuracy_artifact_files_each_case_id_once,
+         "an accuracy artifact files one case under one id more than once: "
+         + "; ".join(bad_an_accuracy_artifact_files_each_case_id_once)),
         (not bad_a_gate_that_reports_accuracy_carries_its_own_artifact,
          "a gate reports accuracy without the artifact that backs it: "
          + "; ".join(bad_a_gate_that_reports_accuracy_carries_its_own_artifact)),
