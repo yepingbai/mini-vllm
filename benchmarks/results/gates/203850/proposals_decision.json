@@ -1,0 +1,56 @@
+{
+ "approved": {
+  "id": "203850-p5",
+  "landed": {
+   "commit": "600aead95d5103b2d4daf30e674aee83b8837eb8",
+   "files": [
+    "benchmarks/ledger/203850.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/203850/no_gate.json",
+    "benchmarks/results/gates/203850/proposals.json",
+    "benchmarks/results/gates/203850/proposals_decision.json",
+    "benchmarks/results/gates/203850/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_cell_workload.py"
+   ]
+  },
+  "title": "原始读数里同一格每次都出一样多 token：420 格 0 破"
+ },
+ "approved_proposal": "203850-p5",
+ "base_sha": "a3f9a9aeec5e6657c40908dee03934223101151e",
+ "branch": "bench-dev-improved-203850-agent1",
+ "cycle": "203850",
+ "decided_at": "2026-12-26T20:41:30+08:00",
+ "filed": [
+  "203850-p1",
+  "203850-p2",
+  "203850-p3",
+  "203850-p4",
+  "203850-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "203850-p1",
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词"
+  },
+  {
+   "id": "203850-p2",
+   "reason": "916 行里 833 行不同，reason 是折叠过的类别"
+  },
+  {
+   "id": "203850-p3",
+   "reason": "65 份里 34 份写到别处，档案是 publish 搬进来的"
+  },
+  {
+   "id": "203850-p4",
+   "reason": "444 侧里 444 侧都不等于均值，存档发的是中位数"
+  }
+ ],
+ "run_id": "203850",
+ "tl_approval": "APPROVED:203850-p5",
+ "tl_signoff": "REJECTED"
+}
