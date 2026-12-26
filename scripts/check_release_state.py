@@ -14128,6 +14128,63 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_proposal_cannot_break_more_records_than_it_binds_unbound(root) -> list[str]:
+    """A proposal cannot flag more archived records than its rule binds.
+
+    ``gates/<run>/proposals.json`` files each lane's candidate with two counts:
+    ``binds``, the archived records the rule was read against, and ``breaks``,
+    the ones it reds.  The arms that read a proposal judge its id, its clock
+    stamp, and the decision that rules on it; none of them reads the two counts
+    beside it.  So a lane can report a rule that flagged 900 records after
+    binding 300, and the reviewer who reads the census has no arm saying the
+    flags came from outside the bound set.
+
+    Read one relation per proposal: ``breaks`` is at most ``binds``.  A flag is
+    one of the records the rule was read against, so a census that reds more
+    than it bound is describing records its rule never saw.
+
+    Measured: 115 archived proposals state both counts, and every one of them
+    reds no more records than it binds -- 0 breaks.
+
+    Not judged: a proposal without ``proposals`` or without either count, a
+    count that is not an integer (a boolean is not a count), and a proposal with
+    no id to name it by.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        items = doc.get("proposals")
+        if not isinstance(items, list):
+            continue
+        run = path.parent.name
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            binds = item.get("binds")
+            breaks = item.get("breaks")
+            if not (isinstance(binds, int) and not isinstance(binds, bool)):
+                continue
+            if not (isinstance(breaks, int) and not isinstance(breaks, bool)):
+                continue
+            if breaks <= binds:
+                continue
+            pid = item.get("id")
+            label = pid if isinstance(pid, str) else "?"
+            bad.append(
+                f"gates/{run}/proposals.json: {label} reds {breaks} record(s) "
+                f"after binding {binds}"
+            )
+    return bad
+
+
 def _a_raw_side_measures_the_cases_the_comparison_states_unbound(root) -> list[str]:
     """A raw side must hold a cell for every case the comparison published.
 
@@ -30004,6 +30061,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_proposal_cannot_break_more_records_than_it_binds = _a_proposal_cannot_break_more_records_than_it_binds_unbound(root)
     bad_a_raw_side_measures_the_cases_the_comparison_states = _a_raw_side_measures_the_cases_the_comparison_states_unbound(root)
     bad_a_raw_file_measures_both_sides = _a_raw_file_measures_both_sides_unbound(root)
     bad_a_gate_files_its_cases_in_the_order_it_configured_them = _a_gate_files_its_cases_in_the_order_it_configured_them_unbound(root)
@@ -30991,6 +31049,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_proposal_cannot_break_more_records_than_it_binds,
+         "a proposal reds more records than it binds: "
+         + "; ".join(bad_a_proposal_cannot_break_more_records_than_it_binds)),
         (not bad_a_raw_side_measures_the_cases_the_comparison_states,
          "a raw side measures a different case set than its comparison states: "
          + "; ".join(bad_a_raw_side_measures_the_cases_the_comparison_states)),
