@@ -14054,6 +14054,56 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_ledger_row_is_filed_under_the_run_it_names_unbound(root) -> list[str]:
+    """A row's own ``run_id`` must be the run its file is filed under.
+
+    ``benchmarks/ledger/<run>.json`` is resolved by its file name: every arm that
+    walks the archive takes the stem as the run id and reads the row beside it.
+    The rows write that same run down again as ``run_id`` -- all 1855 archived
+    rows carry it -- and ``_ledger_row_cycle_names_its_own_run_unbound`` reads
+    only the newer ``cycle`` copy, which 251 rows state.  So the field every row
+    has was never compared to the name it is filed under: a row copied from
+    another round, or a file renamed to end a cycle, can state one run in its
+    body while living under another round's name, and every by-stem reader still
+    resolves it.
+
+    Read one relation per row: ``run_id`` must denote the stem of the file that
+    holds it.  The comparison is by value, so an integer and a string that spell
+    the same run agree.
+
+    Measured: 1855 archived rows state ``run_id``, and every one of them names
+    the run its file is filed under -- 0 breaks.
+
+    Not judged: a row with no ``run_id`` or a null one, a value that is a
+    boolean or a container, an empty or blank string, and a file whose stem is
+    not six digits (the archive's own naming is another arm's concern).
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        if len(path.stem) != 6 or not path.stem.isdigit():
+            continue
+        try:
+            row = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        stated = row.get("run_id")
+        if isinstance(stated, bool) or not isinstance(stated, (str, int)):
+            continue
+        if isinstance(stated, str) and not stated.strip():
+            continue
+        if str(stated).strip() != path.stem:
+            bad.append(
+                f"{path.stem}: the row states run_id {stated!r}, which is not "
+                f"the run its file is filed under"
+            )
+    return bad
+
+
 def _each_side_is_drawn_twice_per_round_it_ran_unbound(root) -> list[str]:
     """A gate's sample count follows from the schedule it records.
 
@@ -28224,6 +28274,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_ledger_row_is_filed_under_the_run_it_names = _a_ledger_row_is_filed_under_the_run_it_names_unbound(root)
     bad_each_side_is_drawn_twice_per_round_it_ran = _each_side_is_drawn_twice_per_round_it_ran_unbound(root)
     bad_a_three_run_spread_is_not_negative = _a_three_run_spread_is_not_negative_unbound(root)
     bad_no_two_rows_in_one_ranking_hold_the_same_rank = _no_two_rows_in_one_ranking_hold_the_same_rank_unbound(root)
@@ -29180,6 +29231,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_ledger_row_is_filed_under_the_run_it_names,
+         "a ledger row is filed under a run it does not name: "
+         + "; ".join(bad_a_ledger_row_is_filed_under_the_run_it_names)),
         (not bad_each_side_is_drawn_twice_per_round_it_ran,
          "a case side is not drawn twice per round it ran: "
          + "; ".join(bad_each_side_is_drawn_twice_per_round_it_ran)),

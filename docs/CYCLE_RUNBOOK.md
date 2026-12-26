@@ -61494,3 +61494,30 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.330 113352 —— 一份台账行，就是它文件名写的那一轮
+
+- 取锁 11:33:52，分支 `bench-dev-improved-113352-agent1`，基线 `9a5eb2e38`。
+- 探测（只读）：`benchmarks/ledger/<run>.json` 是按文件名解析的——每个走档案的臂都拿 stem 当轮次 id，
+  再去读行里的字段。行里把这个轮次又写了一遍，就是 `run_id`，**1855 行归档行全都有它**；而已有的
+  `_ledger_row_cycle_names_its_own_run_unbound` 只读新近才写的 `cycle` 那一份（只有 251 行写了）。
+  于是每一行都带的那个字段，从来没跟它所在文件的名字比过：一份从别的轮次抄来的行、或者一个被改名去
+  收尾的文件，可以在正文里写一轮、却挂在另一轮的名字底下，而所有按 stem 解析的读者照样把它认下来。
+- 先否掉四条同轮提案（**本轮重新实测**）：`quote` 逐字出现在 `CYCLE_RUNBOOK.md` 里（126 处里
+  **117 处**是代码片段，不成不变式）；`site` 写成 `path:line`（只有 **8 处**，其中 **7 处**含范围或
+  函数名）；台账 `gates` 方阵七键签名统一（1819 行同一个签名，但 `GATES` 常量已在行校验里强制，
+  不重复立臂）；`rounds` 表长度等于 `config.rounds`（74 份 0 破，已有
+  `_gate_round_count_is_its_own_round_records_unbound` 覆盖）。
+- 剩下这一条：**1855 行都写了 `run_id`，逐行都和它文件名的 stem 相同**，0 破、不需要任何例外集合。
+  不写的不判、null 不判、布尔与容器不判、空串不判；stem 不是六位数字的不判（命名本身是别的臂的事）。
+- 新臂 `_a_ledger_row_is_filed_under_the_run_it_names_unbound`（插在
+  `_each_side_is_drawn_twice_per_round_it_ran_unbound` 之前，接线紧随
+  `bad_each_side_is_drawn_twice_per_round_it_ran`，消息紧随其元组之后）。
+- 判读口径：逐份 `benchmarks/ledger/*.json`，把行内 `run_id`（按值比较，整数与同名的字符串一致）
+  与文件 stem 比对，不等就报出该文件、行里写的值与「不是它所在那一轮」。
+- 实测：1855 行 0 破，publish 之后重跑仍 0 破。
+- 新增用例 14 个全绿（`tests/test_check_release_state_ledger_run_id.py`；先确认该路径不存在）。
+- 施工提交 `89a535475`（T+2m56s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
