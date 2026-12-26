@@ -1,0 +1,61 @@
+{
+  "base_sha": "3e7c7c9136c9b3f7097d99e64e295382b2e80c46",
+  "branch": "bench-dev-improved-083716-agent1",
+  "changed_files": [
+    "benchmarks/ledger/083716.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/083716/no_gate.json",
+    "benchmarks/results/gates/083716/proposals.json",
+    "benchmarks/results/gates/083716/proposals_decision.json",
+    "benchmarks/results/gates/083716/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_unlanded_commits.py"
+  ],
+  "cycle": "083716",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "未落地提交只读臂：压着的提交是领先提交的子集",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "subset bound: a branch inventory row's unlanded_commits, the commits it still holds back, does not exceed its ahead count, the commits that put it in front of the base",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "083716-p5",
+    "filed": [
+      "083716-p1",
+      "083716-p2",
+      "083716-p3",
+      "083716-p4",
+      "083716-p5"
+    ],
+    "record": "benchmarks/results/gates/083716/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a branch row's unlanded commit count must not exceed the commits it is ahead by -- 438 rows state both and none overruns, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "一支还没落地的提交，不能多过它领先的那几支：438 行 0 破",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/083716/pytest.json",
+    "failed": 0,
+    "files": 482,
+    "passed": 7448
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
