@@ -14065,6 +14065,61 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_raw_cell_measures_one_workload_in_every_repetition_unbound(root) -> list[str]:
+    """Every repetition in a raw cell must emit the same number of tokens.
+
+    ``gates/<run>/raw.json`` keeps one sample per repetition under each side and
+    case.  The arms that read a sample divide its tokens by its wall time and
+    pair an interval with a token count -- each sample on its own.  Nothing read
+    a cell's repetitions against each other, so one repetition can stop one token
+    short (or run long) and still sit in the same cell: the median the gate
+    publishes then mixes a different workload into a column that claims one.
+
+    Measured: 70 archived raw records hold 420 cells and every cell is constant
+    in ``out_tokens`` -- 1 in the ``decode_b1`` cells, 16 in the prefill cells,
+    128 in ``decode_b8`` -- 0 breaks.
+
+    Not judged: a file, side or case that is not shaped as a list of objects, a
+    sample whose ``out_tokens`` is absent or not a number (a boolean is not a
+    count), and a cell with no readable count at all -- silence is not a mix.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/raw.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for side in sorted(doc):
+            block = doc.get(side)
+            if not isinstance(block, dict):
+                continue
+            for case in sorted(block):
+                samples = block[case]
+                if not isinstance(samples, list) or not samples:
+                    continue
+                counts = []
+                for sample in samples:
+                    if not isinstance(sample, dict):
+                        continue
+                    produced = sample.get("out_tokens")
+                    if isinstance(produced, bool) or not isinstance(produced, (int, float)):
+                        continue
+                    counts.append(produced)
+                if not counts:
+                    continue
+                sizes = sorted(set(counts))
+                if len(sizes) <= 1:
+                    continue
+                bad.append(
+                    f"gates/{path.parent.name}/raw.json: {side}.{case} measures "
+                    f"repetitions that emitted {', '.join(str(v) for v in sizes)} "
+                    f"tokens, so one cell publishes more than one workload"
+                )
+    return bad
+
+
 def _a_raw_record_reads_every_case_the_same_number_of_times_unbound(root) -> list[str]:
     """A raw record must take the same number of readings in every cell.
 
@@ -29039,6 +29094,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_raw_cell_measures_one_workload_in_every_repetition = _a_raw_cell_measures_one_workload_in_every_repetition_unbound(root)
     bad_a_raw_record_reads_every_case_the_same_number_of_times = _a_raw_record_reads_every_case_the_same_number_of_times_unbound(root)
     bad_an_accuracy_artifact_fits_the_gate_it_timed = _an_accuracy_artifact_fits_the_gate_it_timed_unbound(root)
     bad_an_accuracy_artifact_files_each_case_id_once = _an_accuracy_artifact_files_each_case_id_once_unbound(root)
@@ -30010,6 +30066,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_raw_cell_measures_one_workload_in_every_repetition,
+         "a raw cell mixes output lengths across its repetitions: "
+         + "; ".join(bad_a_raw_cell_measures_one_workload_in_every_repetition)),
         (not bad_a_raw_record_reads_every_case_the_same_number_of_times,
          "a raw record reads its case-side cells unevenly: "
          + "; ".join(bad_a_raw_record_reads_every_case_the_same_number_of_times)),
