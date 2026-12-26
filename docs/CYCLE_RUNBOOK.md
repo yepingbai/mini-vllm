@@ -61567,3 +61567,32 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.333 133734 —— 同一份决策，不会把一条提案否两次：531 份决策单 0 破
+
+- 取锁 13:37:34，分支 `bench-dev-improved-133734-agent1`，基线 `e9720de48`。
+- 探测（只读）：决策单的 `rejected` 是这一轮否掉的东西，每条写一个编号、说清为什么没取。
+  一条提案只存在一次、只被裁定一次，**顶多被否一次**——名单里同一个编号出现两回，
+  要么丢了一条否、要么把一条否记成了两条。旁边的臂问的是「否掉的是不是本轮登记的」
+  「批准的那个编号有没有混进否决里」，**没有一条把这张单子当集合读过**：
+  一份把 `p3` 否了两次、却仍登记五条的决策单，可以逐条通过上面每一臂。
+- 先否掉四条同轮提案（**本轮重新实测**）：`no_gate.test_suite.passed` 与 `pytest.json.passed`
+  相同（1419 份里 **5 份**不等）；台账 `gate_artifact` 的父目录是 `run_id`
+  （1763 行里 **5 行**指向 `/tmp/gate*` 或别轮目录）；`approved.id` 与 `approved_proposal`
+  相同（98 份 0 破，但 `no_gate` 一侧写的是散文句子，只对一半档案成立）；`lane_count`
+  等于 `filed` 条数（544 份 0 破，但已有 `_decision_lane_count_counts_its_filed_ids_unbound`
+  覆盖，不重复立臂）。
+- 剩下这一条：**531 份归档决策单逐份比对，没有一个编号在 `rejected` 里出现两次**，
+  0 破、不需要任何例外集合。没有 `rejected` 的不判、不是字典的条目不判、
+  编号不是非空字符串的不判、每条旁边的理由本臂不读。
+- 新臂 `_no_decision_rejects_one_proposal_twice_unbound`（插在
+  `_a_stated_mean_is_bracketed_by_its_own_extremes_unbound` 之前，接线紧随
+  `bad_a_stated_mean_is_bracketed_by_its_own_extremes`，消息紧随其元组之前）。
+- 判读口径：逐份 `benchmarks/results/gates/*/proposals_decision.json`，把 `rejected[].id`
+  当集合读，重复即报出该轮与那个被否两次的编号。
+- 实测：531 份决策单 0 破，publish 之后重跑仍 0 破。
+- 新增用例 15 个全绿（`tests/test_check_release_state_reject_twice.py`；先确认该路径不存在）。
+- 施工提交 `e8684f7d1`（T+2m42s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
