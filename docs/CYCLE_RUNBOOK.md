@@ -61822,3 +61822,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   现成的臂都是逐样本读的（自己的 tokens 除自己的墙钟、出词数与 itl 配对），没有一条读同格几次重复之间的一致性。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.347 原始读数的用例名在所有档案里量同一种活（211208，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（20 份 **20 破**）；
+  台账 `reason` 对 `failure_reasons[0]`（918 行 **833 破**）；
+  `provenance.argv` 的 `--out` 的父目录就是本轮 `gates/<id>/`（65 份 **62 破**——档案是 publish 搬进来的）；
+  决策的 `filed` 列表就是同目录 `proposals.json` 的 id 顺序（260 份 **8 破**）。
+- 剩下这一条：**用例名在每份 `raw.json` 里量同一种活**。70 份 `raw.json` 共 420 个用例侧格，
+  `decode_b1` 格处处 16、prefill 格处处 1、`decode_b8` 格处处 128，420 格 **0 破**。
+  现成的臂都是逐格、逐份读的（同格几次重复之间、同一份里各格读的次数），没有一条读**同一个名字跨档案**：
+  一份档案把 `decode_b8` 量成 129 个 token，也照样和别家的 128 排进同一列。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
