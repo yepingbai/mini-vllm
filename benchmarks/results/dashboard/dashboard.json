@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-26T15:26:10+0800",
+ "generated_at": "2026-12-26T16:00:26+0800",
  "git": {
-  "branch": "bench-dev-improved-151513-agent1",
-  "head_sha": "6c8b1cc4",
-  "head_subject": "wip(checker): a receipt is assembled after the decision it files (read-only arm)"
+  "branch": "bench-dev-improved-154813-agent1",
+  "head_sha": "c7d79151",
+  "head_subject": "wip(checker): an accuracy block names the clone its rounds were timed in (read-only arm)"
  },
  "summary": {
-  "cycles": 1862,
+  "cycles": 1863,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22355,6 +22355,18 @@
    "n": 1862,
    "run_id": "151513",
    "created_at": "2026-12-26T15:17:57+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1863,
+   "run_id": "154813",
+   "created_at": "2026-12-26T15:50:19+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

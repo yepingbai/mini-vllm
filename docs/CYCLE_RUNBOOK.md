@@ -61685,3 +61685,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.337 准确率块的归属仓（154813，只读）
+
+- 这一轮否掉的候选都先实测了一遍（**本轮重新测**）：`comparison.json` 的 `rounds` 条数对
+  `config.rounds`（74 份 0 破，已有 `_gate_round_count_is_its_own_round_records_unbound`）；
+  准确率块的 `git_commit` / `git_branch` 对 `candidate.sha` / `candidate.branch`
+  （72 份 0 破，已有 `_gate_commit_identity_unbound`）；`accuracy.started_at` 不早于
+  `created_at`（72 份 0 破，已有 `_gate_accuracy_pass_begins_after_the_timing_it_judges_unbound`）；
+  按目录名排序落款是否单调（台账 **820** 处、门禁 **20** 处倒序，跨了不同的模拟日期，立不住）。
+- 剩下这一条：**72 份带准确率块的 comparison.json 两个仓写成同一个**，逐份比字符串，
+  0 破、不需要任何例外。缺任一边、不是字符串、或是空白的不判。
+- 新臂 `_the_accuracy_beside_a_gate_names_the_repo_it_timed_unbound`（插在
+  `_a_receipt_is_assembled_after_the_decision_it_files_unbound` 之前，接线紧随
+  `bad_a_receipt_is_assembled_after_the_decision_it_files`，消息紧随其元组之前）。
+- 判读口径：逐份 `comparison.json`，把 `accuracy.repo` 与 `candidate.repo` 去掉首尾空白比文本；
+  两边不一致就报出这个轮次目录和两个路径（路径写法的差异照文本报，不做归一）。
+- 实测：72 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 15 个全绿（`tests/test_check_release_state_accuracy_repo.py`；先确认该路径不存在）。
+- 施工提交 `c7d791512`（T+1m45s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
