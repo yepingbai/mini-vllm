@@ -14065,6 +14065,58 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_raw_case_is_read_as_often_in_every_record_unbound(root) -> list[str]:
+    """A raw record must take as many readings of a case as every other record.
+
+    ``gates/<run>/raw.json`` files one object per repetition under each side and
+    case.  ``_a_raw_record_reads_every_case_the_same_number_of_times_unbound``
+    reads those counts inside one record -- a run that measured one case three
+    times and another eight times is unbalanced.  Nothing read a case's count
+    across records, so a run can take three readings of ``decode_b8`` where every
+    other run takes eight and still publish a median under a name the trend lines
+    up against records that took eight: a comparison across runs is only a
+    comparison if the runs measured the same number of times.
+
+    Measured: 70 archived raw records hold 420 case-side cells, and each of the
+    three cases is read eight times in every record that reads it -- 0 breaks.
+
+    Not judged: a file, side or case that is not shaped as expected, and an empty
+    cell (which states no reading either way) -- silence is not a short count.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    seen: dict[str, dict[int, list[str]]] = {}
+    for path in sorted(gates.glob("*/raw.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        run = path.parent.name
+        for side in sorted(doc):
+            block = doc.get(side)
+            if not isinstance(block, dict):
+                continue
+            for case in sorted(block):
+                samples = block[case]
+                if not isinstance(samples, list) or not samples:
+                    continue
+                seen.setdefault(case, {}).setdefault(len(samples), []).append(f"{run}/{side}")
+    for case in sorted(seen):
+        readings = seen[case]
+        if len(readings) <= 1:
+            continue
+        listing = ", ".join(
+            f"{count} readings in {len(cells)} cells ({cells[0]})"
+            for count, cells in sorted(readings.items())
+        )
+        bad.append(
+            f"raw.json: the case {case} is read a different number of times in "
+            f"different records ({listing}), so the runs are not measured alike"
+        )
+    return bad
+
+
 def _an_accuracy_case_carries_the_fields_its_siblings_carry_unbound(root) -> list[str]:
     """An accuracy case must be written as whole as the cases beside it.
 
@@ -29281,6 +29333,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_raw_case_is_read_as_often_in_every_record = _a_raw_case_is_read_as_often_in_every_record_unbound(root)
     bad_an_accuracy_case_carries_the_fields_its_siblings_carry = _an_accuracy_case_carries_the_fields_its_siblings_carry_unbound(root)
     bad_a_raw_sample_carries_the_fields_its_cell_carries = _a_raw_sample_carries_the_fields_its_cell_carries_unbound(root)
     bad_a_raw_case_name_carries_one_workload_in_every_record = _a_raw_case_name_carries_one_workload_in_every_record_unbound(root)
@@ -30256,6 +30309,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_raw_case_is_read_as_often_in_every_record,
+         "a raw case is read a different number of times in different records: "
+         + "; ".join(bad_a_raw_case_is_read_as_often_in_every_record)),
         (not bad_an_accuracy_case_carries_the_fields_its_siblings_carry,
          "an accuracy artifact writes its cases with different fields: "
          + "; ".join(bad_an_accuracy_case_carries_the_fields_its_siblings_carry)),
