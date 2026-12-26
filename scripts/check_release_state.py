@@ -14128,6 +14128,66 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_gate_round_reports_every_case_the_gate_measured_unbound(root) -> list[str]:
+    """A gate round must report the cases the gate measured.
+
+    ``gates/<run>/comparison.json`` files its measurements under ``metrics`` --
+    one block per case -- and, beside them, one entry per round under ``rounds``,
+    each holding that round's ratio for every case it ran.  The arm that reads a
+    round's fields reads which keys an entry carries, and the arms that read the
+    ratios read the values under the keys they expect; none compares the case
+    names a round reports with the cases the gate actually measured.  So a round
+    that reports only the decode cases still archives as an ordinary entry, and a
+    reader totalling its rounds gets a ratio that quietly omits a case the round
+    beside it measured.
+
+    Measured: 74 archived gates hold 296 round entries, and every entry reports
+    exactly the cases ``metrics`` holds -- 0 breaks.
+
+    Not judged: a file whose ``metrics`` is not a non-empty object or whose
+    ``rounds`` is not a list, an entry that is not an object, and an entry that
+    states no case at all -- silence is not a missing case.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    scheduling = {"round", "order", "start_order", "perf_index"}
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict) or not metrics:
+            continue
+        rounds = doc.get("rounds")
+        if not isinstance(rounds, list):
+            continue
+        measured = sorted(metrics)
+        run = path.parent.name
+        for index, entry in enumerate(rounds):
+            if not isinstance(entry, dict):
+                continue
+            stated = sorted(set(entry) - scheduling)
+            if not stated:
+                continue
+            if stated == measured:
+                continue
+            missing = [case for case in measured if case not in stated]
+            extra = [case for case in stated if case not in measured]
+            parts = []
+            if missing:
+                parts.append("without " + ", ".join(missing))
+            if extra:
+                parts.append("with " + ", ".join(extra))
+            bad.append(
+                f"comparison.json: {run} round {index + 1} reports "
+                f"{len(stated)} case(s), {' and '.join(parts)}, where the gate "
+                f"measured {len(measured)}"
+            )
+    return bad
+
+
 def _a_gate_round_states_the_fields_its_siblings_state_unbound(root) -> list[str]:
     """A gate round must state the fields the other rounds state.
 
@@ -29578,6 +29638,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_gate_round_reports_every_case_the_gate_measured = _a_gate_round_reports_every_case_the_gate_measured_unbound(root)
     bad_a_gate_round_states_the_fields_its_siblings_state = _a_gate_round_states_the_fields_its_siblings_state_unbound(root)
     bad_a_cell_files_as_many_first_token_timings_as_it_counts_samples = _a_cell_files_as_many_first_token_timings_as_it_counts_samples_unbound(root)
     bad_a_case_states_its_decode_rate_the_way_its_siblings_do = _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root)
@@ -30558,6 +30619,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_gate_round_reports_every_case_the_gate_measured,
+         "a gate round reports cases the gate did not measure: "
+         + "; ".join(bad_a_gate_round_reports_every_case_the_gate_measured)),
         (not bad_a_gate_round_states_the_fields_its_siblings_state,
          "a gate round states fields the other rounds do not: "
          + "; ".join(bad_a_gate_round_states_the_fields_its_siblings_state)),

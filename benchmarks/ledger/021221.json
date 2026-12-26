@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-021221-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-27T02:28:17+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/021221/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "比较档案里每轮都报出门禁量过的用例的只读臂：每条 rounds 条目去掉四个排期键后的用例集合必须等于 metrics 的用例集合（296 条条目都对上 3 个用例，0 破；metrics 非对象或为空、rounds 非列表、条目非对象、一个用例都不报的条目都不判）；同轮否掉 tl_signoff 对 decision（20 破 20）、台账 reason 对 failure_reasons[0]（919 破 833）、argv 的 --out 父目录是本轮 gates/<id>/（65 破 62）、决策 filed 与 proposals 的 id 顺序（264 破 8）；只读工具轮，无 perf 主张；新增 15 用例",
+ "perf_index": null,
+ "proposal_id": "021221-p5",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "021221",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:021221-p5",
+ "tl_signoff": "REJECTED"
+}

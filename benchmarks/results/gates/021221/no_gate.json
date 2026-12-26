@@ -1,0 +1,61 @@
+{
+ "base_sha": "8da8d6ad36522280700dc3daeb8b4b9de23ac9f8",
+ "branch": "bench-dev-improved-021221-agent1",
+ "changed_files": [
+  "benchmarks/ledger/021221.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/021221/no_gate.json",
+  "benchmarks/results/gates/021221/proposals.json",
+  "benchmarks/results/gates/021221/proposals_decision.json",
+  "benchmarks/results/gates/021221/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_round_cases.py"
+ ],
+ "cycle": "021221",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "比较档案里每一轮都报出门禁量过的用例",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a gate round must report every case the gate measured: the entries filed under rounds in gates/<run>/comparison.json must each name exactly the cases metrics holds, so a round that reports only the decode cases still archives as an ordinary entry and a reader totalling its rounds gets a ratio that quietly omits a case the round beside it measured -- the arm that reads a round's fields reads which keys an entry carries, not whether they are the measured cases",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "021221-p5",
+  "filed": [
+   "021221-p1",
+   "021221-p2",
+   "021221-p3",
+   "021221-p4",
+   "021221-p5"
+  ],
+  "record": "benchmarks/results/gates/021221/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (a gate round reports every case the gate measured -- 296 rounds, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "比较档案里 296 轮都报出门禁量过的 3 个用例：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/021221/pytest.json",
+  "failed": 0,
+  "files": 511,
+  "passed": 7874
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

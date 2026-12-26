@@ -61929,3 +61929,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   照样作为普通条目进档案，旁边的轮次被读得像是那个字段本来就不需要。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.355 比较档案里 296 轮都报出门禁量过的 3 个用例（021221，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（20 份 **20 破**）；
+  台账 `reason` 对 `failure_reasons[0]`（922 行 **833 破**）；
+  `provenance.argv` 的 `--out` 的父目录就是本轮 `gates/<id>/`（65 份 **62 破**——档案是 publish 搬进来的）；
+  决策的 `filed` 列表就是同目录 `proposals.json` 的 id 顺序（264 份 **8 破**）。
+- 剩下这一条：**每一轮都报出门禁量过的用例**。74 份 `comparison.json` 的 `rounds` 共 296 条条目，
+  把每条里排期用的四个键（`round`、`order`、`start_order`、`perf_index`）去掉后，剩下的用例集合
+  每条都等于 `metrics` 的用例集合（3 个），**0 破**。
+  现成的臂读的是某一轮里**某个字段的值**（2×2 排期、四轮定义、比值与 headline），
+  上一轮读的是**一轮写了哪些键**，没有一条把**轮次报的用例名**和**门禁实际量过的用例**对上：
+  某轮只报解码用例，照样作为普通条目进档案，汇总它的人拿到的比值静悄悄少一个用例。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
