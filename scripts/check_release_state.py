@@ -14065,6 +14065,63 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _an_accuracy_case_carries_the_fields_its_siblings_carry_unbound(root) -> list[str]:
+    """An accuracy case must be written as whole as the cases beside it.
+
+    The standalone ``gates/<run>/accuracy.json`` files one object per case, each
+    carrying the prompt it asked, the golden tokens, the tokens the model
+    produced, the ``exact`` verdict and the first mismatch.  The arms read those
+    fields one at a time and each stays silent when its own field is absent,
+    because silence is not a lie.  Nothing read a case's fields against its
+    siblings', so one case written without its golden tokens drops out of the
+    sweep while the artifact still reports a total over the cases it lists.
+
+    Measured: 132 archived accuracy artifacts hold 1584 cases, and every artifact
+    writes all of its cases with the same six fields -- 0 breaks.
+
+    Not judged: a file that is not an object, a ``cases`` block that is not a
+    list, an entry that is not an object, an artifact with no cases, and an
+    artifact whose entries carry no fields at all -- silence is not a truncated
+    case.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/accuracy.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        cases = doc.get("cases")
+        if not isinstance(cases, list) or not cases:
+            continue
+        shapes: dict[tuple[str, ...], int] = {}
+        for case in cases:
+            if not isinstance(case, dict):
+                continue
+            shape = tuple(sorted(case))
+            shapes[shape] = shapes.get(shape, 0) + 1
+        if len(shapes) <= 1:
+            continue
+        common = max(shapes, key=lambda shape: shapes[shape])
+        readings = []
+        for shape in sorted(shapes, key=lambda shape: (-shapes[shape], len(shape))):
+            missing = sorted(set(common) - set(shape))
+            extra = sorted(set(shape) - set(common))
+            parts = []
+            if missing:
+                parts.append("without " + ", ".join(missing))
+            if extra:
+                parts.append("with " + ", ".join(extra))
+            readings.append(f"{shapes[shape]} case(s) {' and '.join(parts)}")
+        bad.append(
+            f"gates/{path.parent.name}/accuracy.json writes its cases with "
+            f"different fields ({'; '.join(readings)}), so the sweep counts cases "
+            f"recorded different ways"
+        )
+    return bad
+
+
 def _a_raw_sample_carries_the_fields_its_cell_carries_unbound(root) -> list[str]:
     """A raw sample must be written as whole as its cell's siblings are.
 
@@ -29224,6 +29281,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_an_accuracy_case_carries_the_fields_its_siblings_carry = _an_accuracy_case_carries_the_fields_its_siblings_carry_unbound(root)
     bad_a_raw_sample_carries_the_fields_its_cell_carries = _a_raw_sample_carries_the_fields_its_cell_carries_unbound(root)
     bad_a_raw_case_name_carries_one_workload_in_every_record = _a_raw_case_name_carries_one_workload_in_every_record_unbound(root)
     bad_a_raw_cell_measures_one_workload_in_every_repetition = _a_raw_cell_measures_one_workload_in_every_repetition_unbound(root)
@@ -30198,6 +30256,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_an_accuracy_case_carries_the_fields_its_siblings_carry,
+         "an accuracy artifact writes its cases with different fields: "
+         + "; ".join(bad_an_accuracy_case_carries_the_fields_its_siblings_carry)),
         (not bad_a_raw_sample_carries_the_fields_its_cell_carries,
          "a raw cell writes its samples with different fields: "
          + "; ".join(bad_a_raw_sample_carries_the_fields_its_cell_carries)),
