@@ -14065,6 +14065,68 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_case_files_the_readings_it_says_it_took_unbound(root) -> list[str]:
+    """A case must file as many readings as it says it took.
+
+    ``metrics.<case>.<side>`` states its sample count in ``samples`` and then
+    files the readings themselves in ``primary_tok_s_values`` and
+    ``ttft_values``.  The arms that read those lists judge what they say -- the
+    published rate against their middle, the spread against their mean, the count
+    against ``config.min_samples`` -- and not one of them checks that the count
+    equals the number of readings beside it.  So a case can publish
+    ``samples: 8`` over three archived readings: the median and the CV are then
+    computed over three numbers while the record claims the confidence of eight,
+    and every arm that reads either half stays green.
+
+    Read two count relations per archived side, each only where both halves are
+    present: ``samples`` is the length of ``primary_tok_s_values`` and the length
+    of ``ttft_values``.  Both lists are read because a side can archive one and
+    pad the other.
+
+    Measured: 444 archived case sides (74 gates x 3 cases x 2 sides) state an
+    integer ``samples`` beside both lists, and every one files exactly that many
+    readings -- 0 disagreements, both relations.
+
+    Not judged: a side without an integer ``samples`` (the older schema that
+    states no count), and a list that is absent or not a list -- silence is not
+    disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    lists = ("primary_tok_s_values", "ttft_values")
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        for case, sides in sorted(metrics.items()):
+            if not isinstance(sides, dict):
+                continue
+            for side, block in sorted(sides.items()):
+                if not isinstance(block, dict):
+                    continue
+                stated = block.get("samples")
+                if isinstance(stated, bool) or not isinstance(stated, int):
+                    continue
+                for field in lists:
+                    readings = block.get(field)
+                    if not isinstance(readings, list):
+                        continue
+                    if len(readings) == stated:
+                        continue
+                    bad.append(
+                        f"{name} case {case!r} side {side!r}: it states samples="
+                        f"{stated}, but files {len(readings)} reading(s) in "
+                        f"{field}"
+                    )
+    return bad
+
+
 def _the_accuracy_beside_a_gate_names_the_repo_it_timed_unbound(root) -> list[str]:
     """A gate's 12/12 must be scored in the clone whose rounds it timed.
 
@@ -28612,6 +28674,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_case_files_the_readings_it_says_it_took = _a_case_files_the_readings_it_says_it_took_unbound(root)
     bad_the_accuracy_beside_a_gate_names_the_repo_it_timed = _the_accuracy_beside_a_gate_names_the_repo_it_timed_unbound(root)
     bad_a_receipt_is_assembled_after_the_decision_it_files = _a_receipt_is_assembled_after_the_decision_it_files_unbound(root)
     bad_a_gate_record_is_not_stamped_before_its_round_opened = _a_gate_record_is_not_stamped_before_its_round_opened_unbound(root)
@@ -29575,6 +29638,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_case_files_the_readings_it_says_it_took,
+         "a case states a sample count its own readings do not fill: "
+         + "; ".join(bad_a_case_files_the_readings_it_says_it_took)),
         (not bad_the_accuracy_beside_a_gate_names_the_repo_it_timed,
          "an accuracy block was scored in another clone than the rounds it certifies: "
          + "; ".join(bad_the_accuracy_beside_a_gate_names_the_repo_it_timed)),
