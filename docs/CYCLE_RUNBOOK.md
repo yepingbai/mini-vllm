@@ -61764,3 +61764,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   缺 `candidate`/`provenance`、摘要不是字符串、提交在本 clone 里没有的不判。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.342 报精度的门禁得带着它自己的精度件（182428，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`tl_signoff` 对 `decision`（20 份 **20 破**）；
+  台账 `reason` 对 `failure_reasons[0]`（813 行 **738 破**）；
+  `provenance.argv` 的 `--out` 落在本轮 `gates/<id>/` 目录（65 份 **63 破**，多数写到 `/tmp/gate<id>`）；
+  每侧读数条数等于 `config.reps`（444 侧 **444 破**——`reps` 都写 1、每侧却存 8 条，那 8 条是四轮各两侧）。
+- 剩下这一条：**两份精度记录得一起在**。74 个带 `comparison.json` 的门禁目录里，72 个嵌块与 `accuracy.json`
+  都在、2 个都没有；反方向（有件而 comparison 不报）也是 0 破。内容臂遇到缺一份的都跳过，所以这条配对没人读。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
