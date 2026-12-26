@@ -61655,3 +61655,33 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.336 151513 —— 收据不会早于它归档的那份裁定：19 轮 0 破
+
+- 取锁 15:15:12，分支 `bench-dev-improved-151513-agent1`，基线 `31a0328d7`。
+- 探测（只读）：一轮先登记提案，TL 裁定并把结果盖进 `proposals_decision.json` 的 `decided_at`，
+  **之后**才攒出这一轮的收据（`no_gate.json` / `gate.json`），收据自己带 `created_at`。
+  收据里写着批准的编号和它归到哪个文件，所以它是一份**已经存在**的裁定的摘要：
+  落款比裁定还早的收据，是照着草稿写的、或者从别轮抄来的，而按这两个落款给一轮排阶段的读者，
+  会把摘要排在它摘要的东西之前。已有臂把 `decided_at` 对过它裁定的那些提案、
+  也把版本包里的批准落款对过 `decided_at`，**没有一条把它和同一门禁目录里收据自己的
+  `created_at` 比过**。
+- 先否掉四条同轮提案（**本轮重新实测**）：`pytest.json.recorded_at` 不早于开轮
+  （只有 40 份写了这个落款，0 破，样本太薄）；复跑落款在最后一条提案之后（37 份，同样太薄）；
+  `no_gate.created_at` 不早于开轮（76 份里 **234634** 一份落款早于开轮，需要例外集合）；
+  台账 `created_at` 落在自己那一轮里（1653 行里 **10 行**落款早于开轮，
+  已有 `_ledger_created_at_falls_inside_its_round_unbound` 覆盖）。
+- 剩下这一条：**19 轮归档同时写着两个落款，逐轮按瞬间比对，收据都在裁定之后攒出**，
+  0 破、不需要任何例外。没有旁边那份决策单的不判、缺任一个落款的不判、
+  写不成 ISO 时间戳的不判；两种收据名（`no_gate.json`、`gate.json`）都读。
+- 新臂 `_a_receipt_is_assembled_after_the_decision_it_files_unbound`（插在
+  `_a_gate_record_is_not_stamped_before_its_round_opened_unbound` 之前，接线紧随
+  `bad_a_gate_record_is_not_stamped_before_its_round_opened`，消息紧随其元组之前）。
+- 判读口径：逐份 `no_gate.json` / `gate.json`，把 `created_at` 与同目录决策单的 `decided_at`
+  折到瞬间比，早于裁定就报出该收据与两个落款。
+- 实测：19 轮 0 破，publish 之后重跑仍 0 破。
+- 新增用例 15 个全绿（`tests/test_check_release_state_receipt_after_decision.py`；先确认该路径不存在）。
+- 施工提交 `6c8b1cc4e`（T+1m13s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
