@@ -14065,6 +14065,58 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_raw_record_reads_every_case_the_same_number_of_times_unbound(root) -> list[str]:
+    """A raw record must take the same number of readings in every cell.
+
+    ``gates/<run>/raw.json`` keeps one object per repetition, per side, per case.
+    The arms that read it divide a sample by its own wall time and rebuild the
+    medians from the samples a cell holds -- each cell on its own.  Nothing read
+    the design across cells, so a run can take three readings of one case and
+    eight of the others and still publish medians the archive accepts: the case
+    measured fewer times carries a wider spread into a comparison that reads as
+    one balanced experiment.
+
+    Measured: 70 archived raw records hold 420 case-side cells, 3360 repetitions
+    in all, and every record reads all of its cells the same number of times --
+    8 apiece, 0 breaks.
+
+    Not judged: a file that is not an object, a side that is not an object, a
+    case whose samples are not a list (including an empty one, which states no
+    reading either way), and a record with no cells at all -- silence is not an
+    imbalance.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/raw.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        counts: dict[str, int] = {}
+        for side in sorted(doc):
+            cases = doc.get(side)
+            if not isinstance(cases, dict):
+                continue
+            for case in sorted(cases):
+                samples = cases[case]
+                if not isinstance(samples, list) or not samples:
+                    continue
+                counts[f"{side}.{case}"] = len(samples)
+        if not counts:
+            continue
+        sizes = sorted(set(counts.values()))
+        if len(sizes) <= 1:
+            continue
+        reading = ", ".join(f"{cell}={count}" for cell, count in sorted(counts.items()))
+        bad.append(
+            f"gates/{path.parent.name}/raw.json reads its cells unevenly "
+            f"({reading}): a cell measured {sizes[0]} times and another "
+            f"{sizes[-1]} times do not publish one comparison"
+        )
+    return bad
+
+
 def _an_accuracy_artifact_fits_the_gate_it_timed_unbound(root) -> list[str]:
     """An accuracy artifact's own clock must fit inside the gate that owns it.
 
@@ -28987,6 +29039,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_raw_record_reads_every_case_the_same_number_of_times = _a_raw_record_reads_every_case_the_same_number_of_times_unbound(root)
     bad_an_accuracy_artifact_fits_the_gate_it_timed = _an_accuracy_artifact_fits_the_gate_it_timed_unbound(root)
     bad_an_accuracy_artifact_files_each_case_id_once = _an_accuracy_artifact_files_each_case_id_once_unbound(root)
     bad_a_gate_that_reports_accuracy_carries_its_own_artifact = _a_gate_that_reports_accuracy_carries_its_own_artifact_unbound(root)
@@ -29957,6 +30010,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_raw_record_reads_every_case_the_same_number_of_times,
+         "a raw record reads its case-side cells unevenly: "
+         + "; ".join(bad_a_raw_record_reads_every_case_the_same_number_of_times)),
         (not bad_an_accuracy_artifact_fits_the_gate_it_timed,
          "an accuracy artifact's pass is longer than the gate that owns it: "
          + "; ".join(bad_an_accuracy_artifact_fits_the_gate_it_timed)),
