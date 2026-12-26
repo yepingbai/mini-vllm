@@ -14128,6 +14128,63 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_gate_files_its_cases_in_the_order_it_configured_them_unbound(root) -> list[str]:
+    """A gate must file its case blocks in the order it configured the cases.
+
+    ``gates/<run>/comparison.json`` names the ``cases`` it asked the harness for
+    in ``config``, then files one ``metrics`` block per measured case.  The arm
+    that reads both halves compares the two as sets -- it catches a case that was
+    measured but not configured, or configured but never measured -- and the arms
+    that read the blocks start from the keys in the order the file holds them.  No
+    arm reads that the two halves are in the same order, so a gate can file
+    ``decode_b8`` where ``config.cases`` says ``decode_b1``: every page that lays
+    the configured cases beside the published blocks column by column then prints
+    the block's numbers under its neighbour's name, and each value reads fine on
+    its own.
+
+    Read one order relation per gate, only where both halves name exactly the same
+    cases: the sequence of keys under ``metrics`` equals ``config.cases``.
+
+    Measured: 74 archived gates configure three cases and file the three blocks in
+    that order -- 0 disagreements.
+
+    Not judged: a gate with no ``metrics`` mapping or no ``config``, a
+    ``config.cases`` that is not a non-empty list of names, a ``metrics`` key that
+    is not a case name, and two halves that name different sets of cases (the arm
+    beside this one reads membership).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        filed = doc.get("metrics")
+        if not isinstance(config, dict) or not isinstance(filed, dict):
+            continue
+        configured = config.get("cases")
+        if (not isinstance(configured, list) or not configured
+                or not all(isinstance(name, str) and name for name in configured)):
+            continue
+        measured = [str(case) for case in filed]
+        if set(measured) != set(configured):
+            continue
+        if measured == list(configured):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        bad.append(
+            f"{name} files its cases in {measured}, but configured "
+            f"{list(configured)}"
+        )
+    return bad
+
+
 def _a_case_measures_both_sides_the_same_number_of_times_unbound(root) -> list[str]:
     """A case must take as many samples on one side as on the other.
 
@@ -29822,6 +29879,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_gate_files_its_cases_in_the_order_it_configured_them = _a_gate_files_its_cases_in_the_order_it_configured_them_unbound(root)
     bad_a_case_measures_both_sides_the_same_number_of_times = _a_case_measures_both_sides_the_same_number_of_times_unbound(root)
     bad_a_case_block_measures_both_sides = _a_case_block_measures_both_sides_unbound(root)
     bad_a_gates_trace_files_the_repetitions_its_comparison_counts = _a_gates_trace_files_the_repetitions_its_comparison_counts_unbound(root)
@@ -30806,6 +30864,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_gate_files_its_cases_in_the_order_it_configured_them,
+         "a comparison files its case blocks in an order its config does not name: "
+         + "; ".join(bad_a_gate_files_its_cases_in_the_order_it_configured_them)),
         (not bad_a_case_measures_both_sides_the_same_number_of_times,
          "a comparison case takes a different number of samples on each side: "
          + "; ".join(bad_a_case_measures_both_sides_the_same_number_of_times)),
