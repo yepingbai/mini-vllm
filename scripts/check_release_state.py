@@ -14128,6 +14128,63 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_gate_archived_as_many_rounds_as_its_config_declares_unbound(root) -> list[str]:
+    """A gate must archive as many rounds as its own config declares.
+
+    ``gates/<run>/comparison.json`` states the repetition plan twice: ``config``
+    carries the ``rounds`` the run was told to take, and the ``rounds`` list
+    archives what came back from each of them.  Every arm that reads the
+    comparison reads the metrics, the ratios, the perf index and the accuracy
+    block; none compares the plan with the archive, so a record can declare four
+    rounds and file two and still pass: the median it publishes is then a median
+    over a sample the record never states, and the "four rounds" the standard
+    asks for is a number in the config rather than the number of readings behind
+    the headline.
+
+    Read one relation per record: a record whose config states a round count
+    archives exactly that many rounds.  A plan the archive does not fill is a
+    claim the readings do not support.
+
+    Measured: 74 archived gates state both a config round count and a rounds
+    list, and every one of them archives exactly the rounds it declared -- 0
+    breaks.
+
+    Not judged: a record without either side, a config that is not an object, a
+    declared count that is not an integer (a boolean is not a count), and a
+    ``rounds`` that is not a list.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        if not isinstance(config, dict):
+            continue
+        declared = config.get("rounds")
+        if not isinstance(declared, int) or isinstance(declared, bool):
+            continue
+        rounds = doc.get("rounds")
+        if not isinstance(rounds, list):
+            continue
+        if len(rounds) == declared:
+            continue
+        run = doc.get("run_id")
+        label = run if isinstance(run, str) else path.parent.name
+        bad.append(
+            f"gates/{label}/comparison.json: the config declares {declared} round(s) "
+            f"but the record archives {len(rounds)}, so its median rests on readings "
+            "it never filed"
+        )
+    return bad
+
+
 def _a_filed_proposal_titles_the_rule_it_prices_unbound(root) -> list[str]:
     """A filed proposal must title the rule it prices.
 
@@ -30512,6 +30569,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_gate_archived_as_many_rounds_as_its_config_declares = _a_gate_archived_as_many_rounds_as_its_config_declares_unbound(root)
     bad_a_filed_proposal_titles_the_rule_it_prices = _a_filed_proposal_titles_the_rule_it_prices_unbound(root)
     bad_a_pytest_slice_reported_no_skipped_tests = _a_pytest_slice_reported_no_skipped_tests_unbound(root)
     bad_a_proposal_binds_at_least_one_archived_record = _a_proposal_binds_at_least_one_archived_record_unbound(root)
@@ -31508,6 +31566,10 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_gate_archived_as_many_rounds_as_its_config_declares,
+         "a gate archives fewer rounds than its own config declares, so its median "
+         "rests on readings it never filed: "
+         + "; ".join(bad_a_gate_archived_as_many_rounds_as_its_config_declares)),
         (not bad_a_filed_proposal_titles_the_rule_it_prices,
          "a filed proposal carries an empty title, so the rule it priced has no "
          "name for its decision to copy: "
