@@ -17210,6 +17210,51 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_file_states_the_single_variable_it_would_move_unbound(root) -> list[str]:
+    """A lane file that names its single variable must name it in words.
+
+    A read-only lane files ``lane_p<N>.json`` with ``hypothesis``, ``role`` and
+    ``single_variable``: the one thing that lane proposes to change this round.
+    The protocol allows one variable per round, and the decision approves at most
+    one proposal, so ``single_variable`` is where a lane declares what it would
+    move before anyone measures it.  The arms that read lane files read the
+    hypothesis, the role, the test plan and the verdict; ``single_variable`` is
+    read by no arm at all, so a lane can file the field empty and the round's
+    "one variable" claim is copyable -- the decision quotes the proposal id and
+    nothing in the filing says which variable that id would move.
+
+    Read one statement per lane file: a file that states ``single_variable``
+    states it with something in it.
+
+    Measured: 436 archived lane files state a single variable, and every one of
+    them has words in it -- 0 breaks.
+
+    Not judged: a lane file without ``single_variable`` and one whose value is
+    not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        variable = doc.get("single_variable")
+        if not isinstance(variable, str):
+            continue
+        if variable.strip():
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/{path.name}: states an empty single_variable, "
+            "so the one variable it would move is named nowhere"
+        )
+    return bad
+
+
 def _each_lane_file_states_its_own_role_unbound(root) -> list[str]:
     """A lane file says which lane it speaks for.
 
@@ -30781,6 +30826,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_file_states_the_single_variable_it_would_move = _a_lane_file_states_the_single_variable_it_would_move_unbound(root)
     bad_each_lane_file_states_its_own_role = _each_lane_file_states_its_own_role_unbound(root)
     bad_a_proof_that_says_untouched_names_nothing_on_the_path = _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
@@ -31770,6 +31816,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_file_states_the_single_variable_it_would_move,
+         "a lane file names an empty single_variable, so the one variable it would "
+         "move is named nowhere: "
+         + "; ".join(bad_a_lane_file_states_the_single_variable_it_would_move)),
         (not bad_each_lane_file_states_its_own_role,
          "a lane file states a role that says nothing or needs trimming: "
          + "; ".join(bad_each_lane_file_states_its_own_role)),
