@@ -62365,3 +62365,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `estimated_minutes`。于是别的 clone 里的 sha、或者一个错字，都能当成"我读的那棵树"。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.388 7 份 transcription_note 全都先点了名（222541，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`accuracy_risk` 该按 `none/low/medium/high` 起头
+  （30 份 **5 破**）；`admissible` 该是 JSON 布尔（37 份 **1 破**，080544 那份把一个对象连 `why`
+  一起写在字段里）；`filed_reason` 该以 `NOT FILED` 起头（7 份 **1 破**，那份写的是 `Read-only lane ...`）。
+- 剩下这一条：**转录要说明这是谁的转述**。7 份带 `transcription_note` 的归档（都是 TL 把
+  lane 的原稿摘成一条记录）全部以 `TL digest` 起头，**0 破**。
+- 为什么现有的臂看不住：读 lane 文件的臂看 `note`、`notes`、`question`、`evidence`、
+  `hypothesis`、`role`、`test_plan`、`verdict`、`ceiling_basis`、`rollback`、
+  `perf_index_upper_bound`、`change_scope`、`estimated_minutes`、`repo_head`，
+  `transcription_note` 一次都没被读过。于是 TL 的一段摘录可以只写正文、不写它是摘录：
+  读者（和下一个 TL）分不清这是 lane 自己说的，还是 TL 转述的。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
