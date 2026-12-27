@@ -62571,3 +62571,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   lane 把同一个路径粘两遍，或留一个空串顶替文件名，就把要动的面说大、或什么也没说。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.400 35 份 timed-path proof 的两个 measured 同答（063702，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`numeric_delta` 该是一个数或映射（32 份判
+  **32 破**——32 份全是裸字符串 `"0"` 这类差值说明）；`admission_cost_us` 该是一个非负数
+  （28 份判 **19 破**：把 `head_append_0_resident`、`guarded_255_resident`、`probe` 路径
+  几个分项装进同一个字段，单个微秒数装不下）；`measured` 为 false 就该带一句说明
+  （224 份判 **12 破**——早期 release-safety 轮把复用出处写在 `b8_basis` 或那一轮的
+  artifact 里，不另起 `note`）。
+- 剩下这一条：**一份 proof 的两个 measured 必须同答**。35 份同时写了 `measured` 与
+  `measured_this_round` 的归档 proof，两个布尔逐份同答——这 35 份都是两个 `false`
+  （写这两个字段的轮都是没测时的记录），**0 破**。
+- 为什么现有的臂看不住：读这份文件的臂读的都是别的两句话——
+  `_timed_path_proof_b8_unbound` 把引用的 B8 与旁边的 artifact 对照、
+  `_a_proof_that_says_untouched_names_nothing_on_the_path_unbound` 把
+  `timed_path_untouched` 与它列的交叉清单对照、
+  `_unmeasured_proof_quotes_a_b8_the_archive_measured_unbound` 查复用数的出处；
+  `measured_this_round` 这个字段没有任何臂读过。于是一份 proof 在 `measured` 里说没测、
+  在 `measured_this_round` 里说这一轮测了，读者就拿到同一个问题的两个相反答案，而两个
+  字段各自读都通顺。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。

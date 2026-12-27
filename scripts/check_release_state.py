@@ -17210,6 +17210,53 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_proof_that_measured_this_round_says_it_measured_unbound(root) -> list[str]:
+    """A proof that measured this round says the path was measured.
+
+    ``timed_path_proof.json`` makes two statements about the same question:
+    ``measured``, whether the timed path was timed at all, and
+    ``measured_this_round``, whether the figure it quotes was taken now.  35
+    archived proofs state both, and every one of the 35 tells the same story --
+    0 breaks.  The arms that read this file judge the B8 the proof quotes
+    against the artifact beside it and against the ledger, and the claim
+    ``timed_path_untouched`` against the intersection it names; nothing reads
+    ``measured_this_round`` at all.  A proof that says ``measured: false`` in
+    one field and ``measured_this_round: true`` in the next leaves a reader with
+    two opposite answers to the same question, and both read fine alone.
+
+    Read one relation per proof: where ``measured`` and ``measured_this_round``
+    are both booleans they must carry the same answer.
+
+    Measured: 35 archived proofs state both fields, and all 35 agree -- 0
+    breaks.
+
+    Not judged: a proof that states one field without the other, and either
+    field written as something other than a boolean.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/timed_path_proof.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        measured = doc.get("measured")
+        this_round = doc.get("measured_this_round")
+        if not isinstance(measured, bool) or not isinstance(this_round, bool):
+            continue
+        if measured != this_round:
+            bad.append(
+                f"gates/{path.parent.name}/{path.name}: states measured={measured} "
+                f"beside measured_this_round={this_round}, two answers to whether "
+                "the path was timed"
+            )
+    return bad
+
+
 def _a_lane_s_ceiling_states_its_bound_its_bar_and_its_basis_unbound(root) -> list[str]:
     """A lane that records a ceiling records the bound, the bar and the basis.
 
@@ -32035,6 +32082,7 @@ def main() -> int:
     bad_a_lane_file_states_the_single_variable_it_would_move = _a_lane_file_states_the_single_variable_it_would_move_unbound(root)
     bad_each_lane_file_states_its_own_role = _each_lane_file_states_its_own_role_unbound(root)
     bad_a_proof_that_says_untouched_names_nothing_on_the_path = _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root)
+    bad_a_proof_that_measured_this_round_says_it_measured = _a_proof_that_measured_this_round_says_it_measured_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
@@ -33124,6 +33172,9 @@ def main() -> int:
         (not bad_a_proof_that_says_untouched_names_nothing_on_the_path,
          "a timed-path proof contradicts the intersection it names: "
          + "; ".join(bad_a_proof_that_says_untouched_names_nothing_on_the_path)),
+        (not bad_a_proof_that_measured_this_round_says_it_measured,
+         "a timed-path proof gives two answers to whether the path was timed: "
+         + "; ".join(bad_a_proof_that_measured_this_round_says_it_measured)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),

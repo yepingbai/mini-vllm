@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-28T06:10:59+0800",
+ "generated_at": "2026-12-28T06:56:52+0800",
  "git": {
-  "branch": "bench-dev-improved-055158-agent1",
-  "head_sha": "6ca5aa70",
-  "head_subject": "check: a lane names each of its files once"
+  "branch": "bench-dev-improved-063702-agent1",
+  "head_sha": "71888705",
+  "head_subject": "check: a proof's two measured flags agree"
  },
  "summary": {
-  "cycles": 1925,
+  "cycles": 1926,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23111,6 +23111,18 @@
    "n": 1925,
    "run_id": "055158",
    "created_at": "2026-12-28T06:10:55+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1926,
+   "run_id": "063702",
+   "created_at": "2026-12-28T06:56:49+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
