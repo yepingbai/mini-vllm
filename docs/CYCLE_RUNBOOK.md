@@ -62112,3 +62112,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   这个数不是数出来的，下游却拿它当计数乘除。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.368 143 份提案的绑定数都大于零（101530，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：声称 `timed_path_untouched=true` 的 `no_gate.json` 不该在 `changed_files` 里列 `mini_vllm/` 下的文件（62 份 **5 破**）；
+  `kind=no_gate` 的台账行不会把 `gates.G2_accuracy` 记成 true（1727 行 **33 破**）；
+  `itl_p50_ms` 短于同一样本的 `tpot_p50_ms`（2240 对 **890 破**）。
+- 剩下这一条：**每份提案都真的绑到了记录**。143 份 `proposals.json` 的 `binds` 全为正，**0 破**。
+  读这一对数的臂只问「破的不超过绑的」（`_a_proposal_cannot_break_more_records_than_it_binds_unbound`），
+  所以一份 `binds=0, breaks=0` 的提案照样过：它的普查写着「0 破」，可那条规则一条记录都没被量过，
+  读零的人手里没有一条臂说这个集合是**空的**。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
