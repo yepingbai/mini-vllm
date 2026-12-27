@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-155937-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-27T16:14:08+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/155937/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "lane 文件 below_bar 必须是 JSON 布尔的只读臂：带该字段的归档必须是 true/false（88 份全对，0 破；不写该字段不判）；同轮否掉 lane 文件 id 尾号对文件名（504 份 376 破）、台账 notes 非空（1902 行 641 破）、pytest 的 new_tests 为正（462 份 59 破）；另有两条语义关系实测立不住未采用：below_bar 为真却成为该轮批准提案（88 份 6 破）、confidence 前缀等级（68 份 1 破）；",
+ "perf_index": null,
+ "proposal_id": "155937-p4",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "155937",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:155937-p4",
+ "tl_signoff": "REJECTED"
+}
