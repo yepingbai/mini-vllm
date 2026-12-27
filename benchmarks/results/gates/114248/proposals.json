@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-114248-agent1",
+ "cycle": "114248",
+ "filed_at": "2026-12-27T11:57:29+08:00",
+ "proposals": [
+  {
+   "binds": 1895,
+   "breaks": 18,
+   "detail": "本轮实测 1895 行台账的 branch 与自己轮次的前缀，18 行不是自己那一轮的开发分支，立不住",
+   "filed_at": "2026-12-27T11:57:29+08:00",
+   "filed_clock": "11:57:29",
+   "id": "114248-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1895 行里 18 行的 branch 不带自己轮次的前缀：台账行记的分支不是这一轮开的那条",
+   "rel": "ledger 的 run_id -> 同行 branch 的前缀",
+   "title": "台账行记的分支该是自己那一轮的",
+   "why": "分支是回查施工的唯一把手。"
+  },
+  {
+   "binds": 1895,
+   "breaks": 641,
+   "detail": "本轮实测 1895 行台账的 notes，641 行为空，立不住",
+   "filed_at": "2026-12-27T11:57:29+08:00",
+   "filed_clock": "11:57:29",
+   "id": "114248-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1895 行里 641 行的 notes 是空的：记账并不要求每行都写备注",
+   "rel": "ledger 的 notes -> 非空",
+   "title": "台账行不必都写备注",
+   "why": "老行的 notes 只是后加的说明。"
+  },
+  {
+   "binds": 455,
+   "breaks": 59,
+   "detail": "本轮实测 455 份 pytest 记录的 new_tests，59 份为零，立不住",
+   "filed_at": "2026-12-27T11:57:29+08:00",
+   "filed_clock": "11:57:29",
+   "id": "114248-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "455 份里 59 份的 new_tests 是零：有的轮次只改工具不改用例",
+   "rel": "pytest.json 的 new_tests -> 大于零",
+   "title": "每轮都添了新用例",
+   "why": "不是每轮都动测试。"
+  },
+  {
+   "binds": 1707,
+   "breaks": 0,
+   "detail": "本轮实测 1707 份提案的 title，全部非空，0 破",
+   "filed_at": "2026-12-27T11:57:29+08:00",
+   "filed_clock": "11:57:29",
+   "id": "114248-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1707 份提案的 title 全非空，0 破",
+   "rel": "proposals.json 的 title -> 去空白后非空",
+   "title": "1707 份提案都写了自己的标题：0 破",
+   "why": "标题是这条规则跨三个文件唯一的名字。"
+  }
+ ]
+}

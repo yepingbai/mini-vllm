@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-27T11:18:50+0800",
+ "generated_at": "2026-12-27T11:57:33+0800",
  "git": {
-  "branch": "bench-dev-improved-104820-agent1",
-  "head_sha": "12c434a7",
-  "head_subject": "bench: arm a pytest record's skipped count against zero"
+  "branch": "bench-dev-improved-114248-agent1",
+  "head_sha": "a27588fe",
+  "head_subject": "bench: arm a filed proposal's title against emptiness"
  },
  "summary": {
-  "cycles": 1895,
+  "cycles": 1896,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22751,6 +22751,18 @@
    "n": 1895,
    "run_id": "104820",
    "created_at": "2026-12-27T11:18:45+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1896,
+   "run_id": "114248",
+   "created_at": "2026-12-27T11:57:29+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
