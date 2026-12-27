@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-28T01:43:49+0800",
+ "generated_at": "2026-12-28T02:27:18+0800",
  "git": {
-  "branch": "bench-dev-improved-012432-agent1",
-  "head_sha": "e1c15f11",
-  "head_subject": "check: a lane id names one filing in the archive"
+  "branch": "bench-dev-improved-020430-agent1",
+  "head_sha": "ff279712",
+  "head_subject": "check: a lane binds to a proposal its round filed"
  },
  "summary": {
-  "cycles": 1919,
+  "cycles": 1920,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23039,6 +23039,18 @@
    "n": 1919,
    "run_id": "012432",
    "created_at": "2026-12-28T01:43:45+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1920,
+   "run_id": "020430",
+   "created_at": "2026-12-28T02:27:13+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
