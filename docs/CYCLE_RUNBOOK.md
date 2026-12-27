@@ -62423,3 +62423,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   旧轮拷进来、或门禁目录改过名之后，路上的号和一个文件里的号可以各说各的，无人对账。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.392 59 份 lane 自报的分支全都对得上本轮（004459，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`admissible` 判 false 就该写理由
+  （18 份 false 里 **12 破**，只打旗标不留理由）；`measurements` 该是纯数表
+  （251 份字典 **184 破**，混着说明文字、布尔和嵌套字典）；`files` 该是仓库路径表
+  （437 份里 **204 破**，写着 `model_runner.py:62-63 (MIRROR_MAX_LEN_DEFAULT=160)` 这类散文）。
+- 剩下这一条：**lane 自报的线和它这一轮的线是同一条**。59 份带 `branch` 的归档 lane
+  文件，全部等于同目录里本轮自己记的分支，**0 破**。
+- 为什么现有的臂看不住：`_filing_branch_names_the_round_that_filed_it_unbound` 只看
+  `proposals.json` 的分支名指不指本轮（形状），`_artifact_branch_unbound` 只看 artifact
+  的分支名（同样是形状），两条都不读 `lane_*.json`。于是从邻轮工作树折进来的一份
+  filing 可以自报另一条线，目录和文件各说各的，无人对账。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。

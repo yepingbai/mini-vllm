@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-004459-agent1",
+ "cycle": "004459",
+ "filed_at": "2026-12-28T01:04:00+08:00",
+ "proposals": [
+  {
+   "binds": 18,
+   "breaks": 12,
+   "detail": "本轮实测 18 份 admissible 为 false 的 lane 记录，12 份没写任何理由，立不住",
+   "filed_at": "2026-12-28T01:04:00+08:00",
+   "filed_clock": "01:04:00",
+   "id": "004459-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "18 份里 12 份只把 admissible 打 false，没给 filed_reason/why：不可受理不一定留理由",
+   "rel": "lane 文件的 admissible=false -> 必有理由",
+   "title": "判了不可受理就该写理由",
+   "why": "老轮的 lane 只报数，裁的理由在 TL 那边。"
+  },
+  {
+   "binds": 251,
+   "breaks": 184,
+   "detail": "本轮实测 251 份 measurements 字典，184 份混着字符串、布尔或嵌套结构，立不住",
+   "filed_at": "2026-12-28T01:04:00+08:00",
+   "filed_clock": "01:04:00",
+   "id": "004459-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "251 份里 184 份的 measurements 混着说明文字和嵌套字典：读数不是一张纯数表",
+   "rel": "lane 文件的 measurements 值 -> 全是数字",
+   "title": "measurements 该是一张纯数表",
+   "why": "lane 常把口径和单位一起写在同一个字典里。"
+  },
+  {
+   "binds": 437,
+   "breaks": 204,
+   "detail": "本轮实测 437 份 files 列表，204 份里写着带行号或说明的散文，不是仓库路径，立不住",
+   "filed_at": "2026-12-28T01:04:00+08:00",
+   "filed_clock": "01:04:00",
+   "id": "004459-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "437 份里 204 份的 files 是 `model_runner.py:62-63 (MIRROR_MAX_LEN_DEFAULT=160)` 这类带行号和说明的散文：清单不是路径表",
+   "rel": "lane 文件的 files -> 全是仓库相对路径",
+   "title": "files 该是一张纯路径表",
+   "why": "lane 顺手把锚点和旧值写在同一个字段里。"
+  },
+  {
+   "binds": 59,
+   "breaks": 0,
+   "detail": "本轮实测 59 份自报 branch 的 lane 记录，全部等于同目录里本轮自己记的分支，0 破",
+   "filed_at": "2026-12-28T01:04:00+08:00",
+   "filed_clock": "01:04:00",
+   "id": "004459-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "59 份自报分支的 lane 全部对得上本轮自己记的分支，0 破：一条 lane 文件从邻轮工作树折进来之后，它自报的线和目录里的轮次可以各说各的，而没人对过这两处",
+   "rel": "lane 文件的 branch -> 同目录里本轮 proposals/decision/artifact 的 branch",
+   "title": "59 份 lane 自报的分支全都对得上本轮：0 破",
+   "why": "`_filing_branch_names_the_round_that_filed_it_unbound` 只读 proposals.json 的分支名是否指本轮，`_artifact_branch_unbound` 只读 artifact 的分支名，没有一条臂把 lane 文件的分支和它这一轮自己的分支对起来。"
+  }
+ ]
+}
