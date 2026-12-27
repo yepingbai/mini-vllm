@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-27T08:01:06+0800",
+ "generated_at": "2026-12-27T08:36:20+0800",
  "git": {
-  "branch": "bench-dev-improved-074321-agent1",
-  "head_sha": "4648947e",
-  "head_subject": "checker: a raw sample measures a positive clock"
+  "branch": "bench-dev-improved-081958-agent1",
+  "head_sha": "24cbf43e",
+  "head_subject": "checker: a gate's primary series reads a positive rate per repetition"
  },
  "summary": {
-  "cycles": 1890,
+  "cycles": 1891,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22691,6 +22691,18 @@
    "n": 1890,
    "run_id": "074321",
    "created_at": "2026-12-27T07:58:58+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1891,
+   "run_id": "081958",
+   "created_at": "2026-12-27T08:34:10+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

@@ -62071,3 +62071,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   它的速率与时延列原样留在轨迹里，读的人只会以为那是一次极快的运行。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.365 444 个案例块的 3552 个主速率读数都为正（081958，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`pytest.json` 的 `published.refs_containing` 里列着自己这一轮的分支（556 份 **57 破**）；
+  决策的 `approved.landed.files` 就是 `changed_files`（587 份 **439 破**）；
+  台账的 `G0_scope` 与 `not main_touched` 互补（1853 行 **116 破**）；
+  `ttft_p99_ms` 塞进 `wall_s*1000`（3360 个全对，但差值**恒为 0**，量的是 9870 行已有的 e2e 对 wall 的恒等式）。
+- 剩下这一条：**门禁主速率序列里每一次重复都量到了速率**。444 个案例块共 3552 个
+  `primary_tok_s_values` 读数，全为正，**0 破**。
+  读这个序列的臂是**拿序列自己重算**中位数与 CV（`_gate_primary_tok_s_is_the_middle_of_its_own_series_unbound`），
+  所以一个**零读数**（被跳过的重复留下的形状）照样能得出自洽的中位数与 CV，把中位数和建在它上面的
+  三档比值一起拖下去，却没有一条臂说序列里的数得是个**速率**。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
