@@ -14128,6 +14128,66 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_raw_sample_generated_a_whole_number_of_tokens_unbound(root) -> list[str]:
+    """A repetition in a raw trace must report a whole number of tokens.
+
+    ``gates/<run>/raw.json`` archives, per repetition, ``out_tokens`` -- the
+    count of tokens the request emitted -- and every rate and latency in the
+    trace is derived from it: ``out_tok_s`` divides it by the clock, the
+    interval arm reads it to decide whether a gap between tokens exists, and
+    the per-token latencies are quotiented out of it.  All of them treat the
+    field as a count.  Nothing says it holds one.
+
+    A fractional count is the shape a rate, a mean or a scaled figure takes
+    when it is filed where a token count belongs: the request cannot emit a
+    third of a token, so the number was not produced by counting, and every
+    reader multiplies or divides a quantity that was never a count.
+
+    Read one relation per sample: ``out_tokens`` is a whole number.  A number
+    whose fractional part is not zero is not a count of tokens.
+
+    Measured: 3360 archived samples state a token count, and all 3360 of them
+    are whole numbers -- 0 breaks.
+
+    Not judged: a sample without ``out_tokens`` and a count that is not a
+    number (a boolean is not a count).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/raw.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        name = f"gates/{path.parent.name}/raw.json"
+        for side in sorted(doc):
+            block = doc[side]
+            if not isinstance(block, dict):
+                continue
+            for case in sorted(block):
+                samples = block[case]
+                if not isinstance(samples, list):
+                    continue
+                for index, sample in enumerate(samples):
+                    if not isinstance(sample, dict):
+                        continue
+                    count = sample.get("out_tokens")
+                    if not isinstance(count, (int, float)) or isinstance(count, bool):
+                        continue
+                    if float(count).is_integer():
+                        continue
+                    bad.append(
+                        f"{name} {side}.{case}[{index}]: it generated "
+                        f"{count!r} tokens, so the sample files a count that is "
+                        "not a whole number"
+                    )
+    return bad
+
+
 def _a_raw_sample_generated_a_positive_token_count_unbound(root) -> list[str]:
     """A repetition in a raw trace must have generated at least one token.
 
@@ -30296,6 +30356,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_raw_sample_generated_a_whole_number_of_tokens = _a_raw_sample_generated_a_whole_number_of_tokens_unbound(root)
     bad_a_raw_sample_generated_a_positive_token_count = _a_raw_sample_generated_a_positive_token_count_unbound(root)
     bad_a_gate_series_repetition_measured_a_positive_rate = _a_gate_series_repetition_measured_a_positive_rate_unbound(root)
     bad_a_raw_sample_measures_a_positive_clock = _a_raw_sample_measures_a_positive_clock_unbound(root)
@@ -31288,6 +31349,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_raw_sample_generated_a_whole_number_of_tokens,
+         "a raw trace files a sample whose token count is not whole: "
+         + "; ".join(bad_a_raw_sample_generated_a_whole_number_of_tokens)),
         (not bad_a_raw_sample_generated_a_positive_token_count,
          "a raw trace files a sample that generated no tokens: "
          + "; ".join(bad_a_raw_sample_generated_a_positive_token_count)),

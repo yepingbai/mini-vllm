@@ -1,0 +1,60 @@
+{
+ "base_sha": "aed826c9933f6e10cde07f7c8b8b4547242625ac",
+ "branch": "bench-dev-improved-094134-agent1",
+ "changed_files": [
+  "benchmarks/ledger/094134.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/094134/no_gate.json",
+  "benchmarks/results/gates/094134/proposals.json",
+  "benchmarks/results/gates/094134/proposals_decision.json",
+  "benchmarks/results/gates/094134/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_raw_whole_tokens.py"
+ ],
+ "cycle": "094134",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "轨迹样本的 token 数是整数",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "every repetition in a raw trace must report a whole number of tokens: each sample's out_tokens must hold no fractional part, so a rate or a mean filed where a count belongs cannot pass as one",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "094134-p4",
+  "filed": [
+   "094134-p1",
+   "094134-p2",
+   "094134-p3",
+   "094134-p4"
+  ],
+  "record": "benchmarks/results/gates/094134/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (a raw sample's token count is a whole number -- 3360 samples, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "3360 个轨迹样本的 token 数都是整数：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/094134/pytest.json",
+  "failed": 0,
+  "files": 523,
+  "passed": 8054
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
