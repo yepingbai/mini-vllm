@@ -62282,3 +62282,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   读者想拿这个上界跟 1.03 比，只能自己从文本里猜数。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.382 30 份 change_scope 全都点了东西（185411，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `id` 尾号该等于文件名里的 `pN`（504 份 **376 破**）；
+  台账行的 `notes` 非空（1907 行 **641 破**）；`pytest.json` 的 `new_tests` 为正（741 份 **59 破**）。
+- 剩下这一条：**写了改动范围就得真的点到东西**。30 份带 `change_scope` 的归档里，
+  16 份是一句话（"none (read-only probe)"）、14 份是列表，**0 份是空容器**。
+- 为什么现有的臂看不住：`change_scope` 在 checker 里一次都没被读过（`grep` 零命中）。
+  读 lane 文件的臂看 `hypothesis`、`role`、`test_plan`、`verdict`、`evidence`、`ceiling_basis`、
+  `rollback`、`perf_index_upper_bound`，决策又只拷 id 和计数。于是 `"change_scope": []`
+  或 `""` 也能过：这轮改动的大小成了记录里没有的东西。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
