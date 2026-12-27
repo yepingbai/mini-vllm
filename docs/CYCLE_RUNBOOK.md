@@ -62158,3 +62158,13 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   而「四轮」只是配置里的一个数，不是头条背后的读数个数。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.372 437 份切片都没有低于自己写的基线（124926，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `id` 尾号该等于文件名里的 `pN`（504 份 **376 破**）；
+  台账行的 `notes` 非空（1897 行 **641 破**）；`pytest.json` 的 `new_tests` 为正（457 份 **59 破**）。
+- 剩下这一条：**每份切片都跑过了自己写的基线**。437 份 `pytest.json` 的 `passed` 都不低于 `baseline.passed`，**0 破**。
+  读这两份计数的臂只读 `new_tests` 再拿基线去减，所以一份不带 `new_tests` 的记录（437 份里有 235 份）
+  这两对数没有任何臂读过：`passed` 掉到基线以下也照样并排躺着，没人问它是不是把这段切片跑小了。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
