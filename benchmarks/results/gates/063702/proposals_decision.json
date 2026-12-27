@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "063702-p4",
+  "landed": {
+   "commit": "718887050832ea6de92e5632a2a51da69f4634a4",
+   "files": [
+    "benchmarks/ledger/063702.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/063702/no_gate.json",
+    "benchmarks/results/gates/063702/proposals.json",
+    "benchmarks/results/gates/063702/proposals_decision.json",
+    "benchmarks/results/gates/063702/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proof_measured_flags.py"
+   ]
+  },
+  "title": "35 份 timed-path proof 的两个 measured 同答：0 破"
+ },
+ "approved_proposal": "063702-p4",
+ "base_sha": "40a217835b67ea69371d20ef83fe370d1a9513ff",
+ "branch": "bench-dev-improved-063702-agent1",
+ "cycle": "063702",
+ "decided_at": "2026-12-28T06:56:49+08:00",
+ "filed": [
+  "063702-p1",
+  "063702-p2",
+  "063702-p3",
+  "063702-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "063702-p1",
+   "reason": "32 份的 numeric_delta 都是\"变了多少\"的一句话（多为 `\"0\"`）：这一栏记的是人读的差值说明，不是一个能加减的字段，按\"必须是数或映射\"判会把 32 份全判破"
+  },
+  {
+   "id": "063702-p2",
+   "reason": "28 份里 19 份把准入成本拆成几个分项记（head_append、guarded、probe 路径）：这一栏是\"准入花了多少\"的证据袋，不是单个微秒数，按\"必须是一个非负数\"判会判破 19 份"
+  },
+  {
+   "id": "063702-p3",
+   "reason": "224 份里 12 份的 measured 是 false 却没写 note：早期的 release-safety 轮只留 b8_tok_s 一个数，复用的出处写在别处（如 b8_basis 或那一轮的 artifact），不另起 note"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

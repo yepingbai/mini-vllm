@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-063702-agent1",
+ "cycle": "063702",
+ "filed_at": "2026-12-28T06:56:49+08:00",
+ "proposals": [
+  {
+   "binds": 32,
+   "breaks": 32,
+   "detail": "本轮实测 32 份写了 numeric_delta 的 timed-path proof，32 份全是裸字符串（`\"0\"`、`\"0\"`、`\"0\"`…），没有一份是数或映射，立不住",
+   "filed_at": "2026-12-28T06:56:49+08:00",
+   "filed_clock": "06:56:49",
+   "id": "063702-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "32 份的 numeric_delta 都是\"变了多少\"的一句话（多为 `\"0\"`）：这一栏记的是人读的差值说明，不是一个能加减的字段，按\"必须是数或映射\"判会把 32 份全判破",
+   "rel": "timed-path proof 的 numeric_delta -> 是数或映射",
+   "title": "numeric_delta 该是一个数或映射",
+   "why": "这一栏写的是差值说明，多数轮写字符串 `\"0\"`。"
+  },
+  {
+   "binds": 28,
+   "breaks": 19,
+   "detail": "本轮实测 28 份写了 admission_cost_us 的 proof，19 份不是单个非负数，而是把几个实测分项装在一起（如 `{'head_append_0_resident': 0.24, 'guarded_255_resident': [5.8, 10.6], 'probe': …}`）",
+   "filed_at": "2026-12-28T06:56:49+08:00",
+   "filed_clock": "06:56:49",
+   "id": "063702-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "28 份里 19 份把准入成本拆成几个分项记（head_append、guarded、probe 路径）：这一栏是\"准入花了多少\"的证据袋，不是单个微秒数，按\"必须是一个非负数\"判会判破 19 份",
+   "rel": "timed-path proof 的 admission_cost_us -> 是一个非负数",
+   "title": "admission_cost_us 该是一个非负数",
+   "why": "分项测量把几个数装进同一个字段，单个数字装不下。"
+  },
+  {
+   "binds": 224,
+   "breaks": 12,
+   "detail": "本轮实测 224 份 measured 为 false 的 proof，12 份没有一句 note 说明这个数是从哪儿复用的，立不住",
+   "filed_at": "2026-12-28T06:56:49+08:00",
+   "filed_clock": "06:56:49",
+   "id": "063702-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "224 份里 12 份的 measured 是 false 却没写 note：早期的 release-safety 轮只留 b8_tok_s 一个数，复用的出处写在别处（如 b8_basis 或那一轮的 artifact），不另起 note",
+   "rel": "timed-path proof 的 measured=false -> 带一句 note",
+   "title": "measured 为 false 就该带一句说明",
+   "why": "复用出处有一半的轮写在别的字段里。"
+  },
+  {
+   "binds": 35,
+   "breaks": 0,
+   "detail": "本轮实测 35 份同时写了 measured 与 measured_this_round 的 proof，两个布尔逐份同答（这 35 份都是两个 false——写两个字段的轮都是没测时的记录），0 破",
+   "filed_at": "2026-12-28T06:56:49+08:00",
+   "filed_clock": "06:56:49",
+   "id": "063702-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "35 份同时写这两个字段的 proof 同答，0 破：一份 proof 在 `measured` 里说没测、在 `measured_this_round` 里说这一轮测了，读者就拿到同一个问题的两个相反答案，而两个字段各自读都通顺",
+   "rel": "timed-path proof 的 measured 与 measured_this_round（两个布尔）-> 同答",
+   "title": "35 份 timed-path proof 的两个 measured 同答：0 破",
+   "why": "读这份文件的臂读的都是别的两句话：`_timed_path_proof_b8_unbound` 把引用的 B8 与旁边的 artifact 对照、`_a_proof_that_says_untouched_names_nothing_on_the_path_unbound` 把 `timed_path_untouched` 与它列的交叉清单对照，`_unmeasured_proof_quotes_a_b8_the_archive_measured_unbound` 查复用数的出处；`measured_this_round` 这个字段没有任何臂读过。"
+  }
+ ]
+}
