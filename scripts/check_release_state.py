@@ -17210,6 +17210,68 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_names_the_branch_the_round_filed_on_unbound(root) -> list[str]:
+    """A lane that names a branch names the branch its round filed on.
+
+    A read-only lane files inside a round's gate directory, and some filings
+    stamp ``branch`` beside the work: 59 archived filings carry it.  The branch
+    arms read the round's own ``proposals.json`` against the receipt, and the
+    artifact arm reads an artifact's branch against its directory, but no arm
+    compared a lane filing's branch to the branch the round itself states.  A
+    lane folded in from another line -- a filing lifted from a neighbour round's
+    worktree -- still reads fine, because its own directory never contradicts a
+    stamp nobody compares.
+
+    Read one relation per filing: where ``branch`` is text with a word in it,
+    the round's own record in the same directory must state the same branch.
+
+    Measured: 59 archived lane filings state a branch, all 59 match the branch
+    the round beside them filed on -- 0 breaks.
+
+    Not judged: a filing that states no branch, a blank value, a value that is
+    not text, and a round whose own record states no branch.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        named = doc.get("branch")
+        if not isinstance(named, str) or not named.strip():
+            continue
+        folder = path.parent
+        stated = None
+        for name in ("proposals.json", "proposals_decision.json", "no_gate.json", "gate.json"):
+            sibling = folder / name
+            if not sibling.is_file():
+                continue
+            try:
+                record = load(sibling)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(record, dict):
+                continue
+            value = record.get("branch")
+            if isinstance(value, str) and value.strip():
+                stated = value.strip()
+                break
+        if stated is None:
+            continue
+        if named.strip() != stated:
+            bad.append(
+                f"gates/{folder.name}/{path.name}: names branch {named.strip()!r} while "
+                f"the round beside it filed on {stated!r}, so the filing and its round "
+                "name two lines"
+            )
+    return bad
+
+
 def _a_lane_files_under_the_round_that_holds_it_unbound(root) -> list[str]:
     """A lane filing that states its run states the round it was filed in.
 
@@ -31521,6 +31583,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_names_the_branch_the_round_filed_on = _a_lane_names_the_branch_the_round_filed_on_unbound(root)
     bad_a_lane_files_under_the_round_that_holds_it = _a_lane_files_under_the_round_that_holds_it_unbound(root)
     bad_a_lane_s_transcription_note_says_it_was_transcribed = _a_lane_s_transcription_note_says_it_was_transcribed_unbound(root)
     bad_a_lane_s_task_is_one_line_of_work = _a_lane_s_task_is_one_line_of_work_unbound(root)
@@ -32526,6 +32589,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_names_the_branch_the_round_filed_on,
+         "a lane filing names a branch the round beside it did not file on, "
+         "so the filing and its round name two lines: "
+         + "; ".join(bad_a_lane_names_the_branch_the_round_filed_on)),
         (not bad_a_lane_files_under_the_round_that_holds_it,
          "a lane filing states a run id that is not the round whose gate "
          "directory holds it, so the file and its path name two rounds: "
