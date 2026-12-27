@@ -62180,3 +62180,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   就从所有这些臂底下走过去了，而这轮的 `12/12` 照印不误，没人说它比的东西换了口径。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.374 167 份提案的 detail 都写着自己数的口径（135521，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `id` 尾号该等于文件名里的 `pN`（504 份 **376 破**）；
+  台账行的 `notes` 非空（1899 行 **641 破**）；`pytest.json` 的 `new_tests` 为正（459 份 **59 破**）。
+- 剩下这一条：**提案的 `detail` 写着自己数的口径**。167 份带 `detail` 的提案全都有字，**0 破**。
+- 为什么现有的臂看不住：读提案的臂看的是 `id`、`lane`、`title`、`rel` 和 `binds`/`breaks` 两个数——
+  `detail` 这个词在 checker 里一次都没出现过。于是两个整数可以只身进决策和台账：数的是什么范围、
+  哪批记录、几轮，只有 `detail` 那句记着，它空掉的时候 `0 破` 照样被抄进决策和 runbook 标题。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
