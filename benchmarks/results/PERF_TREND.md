@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1894**
+- accepted / 总轮次：**11 / 1895**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1991,6 +1991,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1892 | `085517` | 2026-12-27T09:16:31 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim |
 | 1893 | `094134` | 2026-12-27T09:56:33 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim |
 | 1894 | `101530` | 2026-12-27T10:30:45 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim |
+| 1895 | `104820` | 2026-12-27T11:18:45 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim |
 
 ## 读图规则
 
