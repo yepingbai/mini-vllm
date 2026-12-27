@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-012432-agent1",
+ "cycle": "012432",
+ "filed_at": "2026-12-28T01:43:45+08:00",
+ "proposals": [
+  {
+   "binds": 18,
+   "breaks": 12,
+   "detail": "本轮实测 18 份 admissible 为 false 的 lane 记录，12 份没写任何理由，立不住",
+   "filed_at": "2026-12-28T01:43:45+08:00",
+   "filed_clock": "01:43:45",
+   "id": "012432-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "18 份里 12 份只把 admissible 打 false，没给 filed_reason/why：不可受理不一定留理由",
+   "rel": "lane 文件的 admissible=false -> 必有理由",
+   "title": "判了不可受理就该写理由",
+   "why": "老轮的 lane 只报数，裁的理由在 TL 那边。"
+  },
+  {
+   "binds": 251,
+   "breaks": 184,
+   "detail": "本轮实测 251 份 measurements 字典，184 份混着字符串、布尔或嵌套结构，立不住",
+   "filed_at": "2026-12-28T01:43:45+08:00",
+   "filed_clock": "01:43:45",
+   "id": "012432-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "251 份里 184 份的 measurements 混着说明文字和嵌套字典：读数不是一张纯数表",
+   "rel": "lane 文件的 measurements 值 -> 全是数字",
+   "title": "measurements 该是一张纯数表",
+   "why": "lane 常把口径和单位一起写在同一个字典里。"
+  },
+  {
+   "binds": 437,
+   "breaks": 172,
+   "detail": "本轮实测 437 份 files 列表，172 份里写着带行号或说明的散文，立不住",
+   "filed_at": "2026-12-28T01:43:45+08:00",
+   "filed_clock": "01:43:45",
+   "id": "012432-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "437 份里 172 份的 files 是 `mini_vllm/layers/linear.py:34-90` 这类带行号的锚点：清单本来就兼作行号引用",
+   "rel": "lane 文件的 files -> 全是纯仓库路径",
+   "title": "files 该是一张纯路径表",
+   "why": "lane 顺手把锚点和行号写在同一个字段里，这是档里的惯例。"
+  },
+  {
+   "binds": 504,
+   "breaks": 0,
+   "detail": "本轮实测 504 份自报 id 的 lane 记录，全档两两不重，0 破",
+   "filed_at": "2026-12-28T01:43:45+08:00",
+   "filed_clock": "01:43:45",
+   "id": "012432-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "504 份自报 id 的 lane 全档两两不重，0 破：一份 lane 文件被拷到下一轮、或者同一轮把用过的 id 再报一次，就会有一个名字顶着两份主张，而没人查过 lane 的 id",
+   "rel": "lane 文件的 id -> 全档唯一",
+   "title": "504 份 lane 自报的 id 两两不重：0 破",
+   "why": "`_proposal_ids_unique_unbound` 只查一份 proposals.json 内部的 id，docstring 里明说不判跨记录的 id；lane 文件自己写的 id 没有任何臂读。"
+  }
+ ]
+}
