@@ -14296,26 +14296,25 @@ def _a_gate_archived_as_many_rounds_as_its_config_declares_unbound(root) -> list
     return bad
 
 
-def _a_filed_proposal_names_the_lane_that_filed_it_unbound(root) -> list[str]:
-    """A filed proposal must name the lane that filed it.
+def _a_filed_proposal_states_the_relation_it_prices_unbound(root) -> list[str]:
+    """A filed proposal must state the relation it prices.
 
-    ``gates/<run>/proposals.json`` files eight read-only lanes as one
-    ``proposals`` list, and each item carries ``lane``: which of the lanes
-    reported this candidate.  The decision copies the ids, the ledger copies the
-    approved id, and the lane files beside it are named ``lane_p1.json`` .. so
-    the ``lane`` word in the proposal is the only place a reader learns which
-    lane the rule came from.  The arms that read proposals read the id, the
-    title, the detail, the relation and the counts; not one of them reads
-    ``lane``, so an item can file an empty lane and the round still shows eight
-    lanes of work while nothing in the filing says whose it was.
+    ``gates/<run>/proposals.json`` files each candidate with ``id``, ``lane``,
+    ``title``, ``detail`` and ``rel``: the one line that names what is being
+    compared -- "x -> y".  ``binds`` and ``breaks`` only say how many records
+    fell on each side; ``rel`` is the only place that says of what.  The arms
+    that read proposals read the id, the lane, the title, the detail and the
+    counts, and the why of a proposal is read for repetition; ``rel`` is read
+    by no arm, so a proposal can file an empty relation and the round still
+    prices a census whose subject is named nowhere.
 
-    Read one relation per proposal: a proposal that states ``lane`` states a
-    lane with something in it.
+    Read one relation per proposal: a proposal that states ``rel`` states a
+    relation with something in it.
 
-    Measured: 2012 archived proposals state a lane, and every one of them has
-    words in it -- 0 breaks.
+    Measured: 171 archived proposals state a relation, and every one of them
+    has words in it -- 0 breaks.
 
-    Not judged: a proposal without ``lane`` and a lane that is not a string.
+    Not judged: a proposal without ``rel`` and a relation that is not a string.
     """
     bad: list[str] = []
     gates = Path(root) / "benchmarks" / "results" / "gates"
@@ -14335,16 +14334,16 @@ def _a_filed_proposal_names_the_lane_that_filed_it_unbound(root) -> list[str]:
         for item in items:
             if not isinstance(item, dict):
                 continue
-            lane = item.get("lane")
-            if not isinstance(lane, str):
+            rel = item.get("rel")
+            if not isinstance(rel, str):
                 continue
-            if lane.strip():
+            if rel.strip():
                 continue
             pid = item.get("id")
             label = pid if isinstance(pid, str) else "?"
             bad.append(
-                f"gates/{run}/proposals.json: {label} files an empty lane, so the "
-                "rule it prices has no lane to be placed by"
+                f"gates/{run}/proposals.json: {label} files an empty relation, so the "
+                "census it prices does not say what was compared"
             )
     return bad
 
@@ -30791,7 +30790,7 @@ def main() -> int:
     bad_a_gate_accuracy_states_the_mode_it_scored = _a_gate_accuracy_states_the_mode_it_scored_unbound(root)
     bad_a_pytest_run_passed_at_least_the_baseline_it_names = _a_pytest_run_passed_at_least_the_baseline_it_names_unbound(root)
     bad_a_gate_archived_as_many_rounds_as_its_config_declares = _a_gate_archived_as_many_rounds_as_its_config_declares_unbound(root)
-    bad_a_filed_proposal_names_the_lane_that_filed_it = _a_filed_proposal_names_the_lane_that_filed_it_unbound(root)
+    bad_a_filed_proposal_states_the_relation_it_prices = _a_filed_proposal_states_the_relation_it_prices_unbound(root)
     bad_a_filed_proposal_details_the_census_it_prices = _a_filed_proposal_details_the_census_it_prices_unbound(root)
     bad_a_filed_proposal_titles_the_rule_it_prices = _a_filed_proposal_titles_the_rule_it_prices_unbound(root)
     bad_a_pytest_slice_reported_no_skipped_tests = _a_pytest_slice_reported_no_skipped_tests_unbound(root)
@@ -31801,10 +31800,10 @@ def main() -> int:
          "a gate archives fewer rounds than its own config declares, so its median "
          "rests on readings it never filed: "
          + "; ".join(bad_a_gate_archived_as_many_rounds_as_its_config_declares)),
-        (not bad_a_filed_proposal_names_the_lane_that_filed_it,
-         "a filed proposal carries an empty lane, so the rule it prices cannot be "
-         "placed on the lane that reported it: "
-         + "; ".join(bad_a_filed_proposal_names_the_lane_that_filed_it)),
+        (not bad_a_filed_proposal_states_the_relation_it_prices,
+         "a filed proposal carries an empty relation, so the census it prices does "
+         "not say what was compared: "
+         + "; ".join(bad_a_filed_proposal_states_the_relation_it_prices)),
         (not bad_a_filed_proposal_details_the_census_it_prices,
          "a filed proposal carries an empty detail, so the census it prices is "
          "two counts with no scope for its decision to copy: "
