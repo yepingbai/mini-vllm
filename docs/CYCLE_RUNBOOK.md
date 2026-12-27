@@ -62216,3 +62216,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   决策里"只动一个变量"这句话就没有一份文件说出动的是哪一个。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.377 88 份 below_bar 全都是布尔（155937，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `id` 尾号该等于文件名里的 `pN`（504 份 **376 破**）；
+  台账行的 `notes` 非空（1902 行 **641 破**）；`pytest.json` 的 `new_tests` 为正（462 份 **59 破**）。
+- 剩下这一条：**`below_bar` 是 JSON 布尔**。88 份带该字段的归档全是 `true`/`false`，**0 破**。
+- 为什么现有的臂看不住：`below_bar` 在 checker 里只在一句 docstring 里被提到（"不判"），
+  读 lane 文件的臂看 `hypothesis`、`role`、`test_plan`、`verdict` 和 `single_variable`。
+  于是这条"这轮的候选没到线"的旗标可以从没被读过：写成 `"false"` 时任何按真假读它的读者
+  都读到真，文件说的和读到的是相反的。另外本轮也试过两条更像"语义"的关系，实测都立不住：
+  `below_bar` 为真的 lane 不可能是该轮被批准的那一条（88 份里 **6 破**），
+  `confidence` 必须以 high/medium/low 开头（68 份里 **1 破**），都没用。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
