@@ -17270,6 +17270,59 @@ def _a_lane_s_ceiling_states_its_bound_its_bar_and_its_basis_unbound(root) -> li
     return bad
 
 
+def _a_lane_names_each_of_its_files_once_unbound(root) -> list[str]:
+    """A lane that names the files it would touch names each of them once.
+
+    A read-only lane lists the files its proposal would move.  501 archived
+    filings name that list as a list of strings, and every one of them writes
+    each path once with no blank entry among them -- 0 breaks.  The arm that
+    reads this list judges what each entry looks like (a bare path, not a line
+    range and not a glob), and that reading is the one the archive refuted: 172
+    of 437 filings name a range, a directory or a wildcard.  No arm reads the
+    list's multiplicity, so a filing that pastes the same path twice -- or
+    leaves an empty string where a filename should be -- overstates the surface
+    it would move, or names nothing at all, and nothing notices.
+
+    Read one list per filing: where ``files`` is a list and every entry is
+    text, no path may appear twice after trimming, and no entry may be blank.
+
+    Measured: 501 archived lane filings name their files as a list of strings,
+    and all 501 name each path once with no blank entry -- 0 breaks.
+
+    Not judged: a filing with no ``files``, a ``files`` that is not a list, and
+    a list that holds anything but strings.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        named = doc.get("files")
+        if not isinstance(named, list):
+            continue
+        if not all(isinstance(entry, str) for entry in named):
+            continue
+        where = f"gates/{path.parent.name}/{path.name}"
+        seen: set[str] = set()
+        for entry in named:
+            name = entry.strip()
+            if not name:
+                bad.append(f"{where}: names a file with an empty entry")
+                continue
+            if name in seen:
+                bad.append(f"{where}: names {name!r} twice, so the surface it "
+                           "would move is overstated")
+                continue
+            seen.add(name)
+    return bad
+
+
 def _a_lane_s_proposal_names_the_round_that_holds_it_unbound(root) -> list[str]:
     """The proposal a lane carries has to name the round that holds it.
 
@@ -31957,6 +32010,7 @@ def main() -> int:
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
     bad_a_lane_s_ceiling_states_its_bound_its_bar_and_its_basis = _a_lane_s_ceiling_states_its_bound_its_bar_and_its_basis_unbound(root)
+    bad_a_lane_names_each_of_its_files_once = _a_lane_names_each_of_its_files_once_unbound(root)
     bad_a_lane_s_proposal_names_the_round_that_holds_it = _a_lane_s_proposal_names_the_round_that_holds_it_unbound(root)
     bad_a_lane_stamps_the_schema_version_its_round_states = _a_lane_stamps_the_schema_version_its_round_states_unbound(root)
     bad_a_lane_files_against_the_base_its_round_states = _a_lane_files_against_the_base_its_round_states_unbound(root)
@@ -32972,6 +33026,10 @@ def main() -> int:
          "a lane records a ceiling without the bound, the bar or the basis it is "
          "judged by, so the estimate cannot be placed against the bar: "
          + "; ".join(bad_a_lane_s_ceiling_states_its_bound_its_bar_and_its_basis)),
+        (not bad_a_lane_names_each_of_its_files_once,
+         "a lane names a file twice or names a file with no name, so the "
+         "surface its proposal would move is overstated or empty: "
+         + "; ".join(bad_a_lane_names_each_of_its_files_once)),
         (not bad_a_lane_s_proposal_names_the_round_that_holds_it,
          "a lane carries a proposal id that names no round it sits in, so a "
          "reader who follows the id lands in a round that never wrote it: "
