@@ -17210,6 +17210,48 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_states_the_question_it_asks_unbound(root) -> list[str]:
+    """A lane that states a question states it in words.
+
+    A read-only lane ends by asking what it cannot settle alone, and 35 archived
+    filings name ``question``: "Is 8 the right panel count for the body
+    projection shapes at ...", "What is the exact minimal diff for a rows-aware
+    panel plan".  No line in this checker reads the field, so a lane can file
+    ``"question": ""`` -- or a line of blanks -- and still be read as a lane that
+    left its open question on the record.
+
+    Read one relation per filing: where ``question`` is present it must be text
+    with a word in it and nothing to trim.
+
+    Measured: 35 archived filings state a question, all of them in words -- 0
+    breaks.
+
+    Not judged: a filing without ``question`` and a question that is not text.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        if "question" not in doc:
+            continue
+        question = doc.get("question")
+        if not isinstance(question, str):
+            continue
+        where = f"gates/{path.parent.name}/{path.name}"
+        if not question.strip():
+            bad.append(f"{where}: files a question that asks nothing, so the one thing the lane could not settle is unnamed")
+        elif question != question.strip():
+            bad.append(f"{where}: files a question with whitespace to trim, so what it asks is padded")
+    return bad
+
+
 def _a_lane_quotes_a_positive_estimate_unbound(root) -> list[str]:
     """A lane that quotes an estimate quotes a positive number of minutes.
 
@@ -31142,6 +31184,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_states_the_question_it_asks = _a_lane_states_the_question_it_asks_unbound(root)
     bad_a_lane_quotes_a_positive_estimate = _a_lane_quotes_a_positive_estimate_unbound(root)
     bad_a_lane_states_the_scope_of_its_change = _a_lane_states_the_scope_of_its_change_unbound(root)
     bad_a_lane_states_its_upper_bound_as_a_number = _a_lane_states_its_upper_bound_as_a_number_unbound(root)
@@ -32139,6 +32182,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_states_the_question_it_asks,
+         "a lane files a question that asks nothing, so what it left unsettled "
+         "is not on the record: "
+         + "; ".join(bad_a_lane_states_the_question_it_asks)),
         (not bad_a_lane_quotes_a_positive_estimate,
          "a lane quotes an estimate that gives its work no time, so the budget "
          "its decision copies is not a duration: "
