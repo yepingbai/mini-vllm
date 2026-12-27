@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "050633-p4",
+  "landed": {
+   "commit": "0e35180b6b8d1489b48875c3c5751f6b1833bd3d",
+   "files": [
+    "benchmarks/ledger/050633.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/050633/no_gate.json",
+    "benchmarks/results/gates/050633/proposals.json",
+    "benchmarks/results/gates/050633/proposals_decision.json",
+    "benchmarks/results/gates/050633/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_lane_ceiling_parts.py"
+   ]
+  },
+  "title": "23 份 lane 记的天花板三件都在：0 破"
+ },
+ "approved_proposal": "050633-p4",
+ "base_sha": "35565c9acd8d46574e547e9802ddac1ac42a24be",
+ "branch": "bench-dev-improved-050633-agent1",
+ "cycle": "050633",
+ "decided_at": "2026-12-28T05:27:36+08:00",
+ "filed": [
+  "050633-p1",
+  "050633-p2",
+  "050633-p3",
+  "050633-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "050633-p1",
+   "reason": "264 份里 8 份的 id 是轮内自起的 r 标签（050019 的 `050019-l1p16` 一路到 `050019-l8plan`）：lane 文件先落盘、提案号后归拢，两边各自成号，按\"必须在 proposals.json 里报过\"判就会把一份真 filing 当孤儿"
+  },
+  {
+   "id": "050633-p2",
+   "reason": "33 份里 26 份的 transcribed 是 true 却没写转录说明：早年的 lane 用 transcribed 表示这份记录是从别处抄进来的，抄没抄由文件名和 role 说明，不另起一栏"
+  },
+  {
+   "id": "050633-p3",
+   "reason": "32 份里 28 份与那一轮的 tl_approval 不同字：一轮只批一份、其余退回，lane 的 tl_decision 记的是自己这份的处置，轮的 tl_approval 记的是被批的那一份，两个字段答的不是同一个问题"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
