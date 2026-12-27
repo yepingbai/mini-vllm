@@ -62350,3 +62350,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   清单可以是空的，其中一条可以只是空白。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.387 6 份 repo_head 全都指向本仓库能打开的 commit（215206，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `id` 尾号该等于文件名里的 `pN`
+  （504 份带 `id` 的 **376 破**）；台账行的 `notes` 非空（1912 行 **641 破**）；
+  `pytest.json` 的 `new_tests` 为正（746 份写了该字段的 **59 破**）。
+- 剩下这一条：**钉了 tree 就得钉在本仓库有的 commit 上**。6 份带 `repo_head` 的归档
+  （2 份 40 位 sha、4 份 8 位缩写，指同一个 commit）全部能用 `git rev-parse --verify` 打开，**0 破**。
+- 为什么现有的臂看不住：decision 的 landed commit、comparison 的 baseline/candidate、
+  ledger 的 `base_sha`、publish stamp 上的对象名都有臂去开，lane 自己钉的 `repo_head` 一次都没被开过。
+  读 lane 文件的臂看的是 `note`、`notes`、`question`、`evidence`、`hypothesis`、`role`、
+  `test_plan`、`verdict`、`ceiling_basis`、`rollback`、`perf_index_upper_bound`、`change_scope`、
+  `estimated_minutes`。于是别的 clone 里的 sha、或者一个错字，都能当成"我读的那棵树"。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
