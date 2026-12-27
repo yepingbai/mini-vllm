@@ -62058,3 +62058,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   对整请求：一次重复可以声称每 token 比整请求还久，读任一侧的臂全绿。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.364 3360 个轨迹样本的时钟都为正（074321，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`pytest.json` 的 `published.refs_containing` 里列着自己这一轮的分支（556 份 **57 破**——合并后只列 `prerelease`）；
+  决策的 `approved.landed.files` 就是 `no_gate.json` 的 `changed_files`（587 份 **439 破**——落地清单不含 publish 刷新的看板）；
+  决策的 `approved.title` 就是手册标题（97 份 **73 破**）；
+  `baseline[i].out_tokens` 对 `candidate[i].out_tokens`（1680 对全对，但 15040 行的臂已在全部记录间按用例名对齐输出长度）。
+- 剩下这一条：**轨迹里每个样本的 `wall_s` 都是正的**。3360 个带时钟的样本全为正，**0 破**。
+  现成的臂读 `wall_s` 时都只把它当**守卫**——重算 `out_tok_s` 的臂只在它大于零时相除，
+  把 p99 塞进时钟的臂遇到非正时钟就跳过——所以一个**零秒的重复**不会被任何臂判到，
+  它的速率与时延列原样留在轨迹里，读的人只会以为那是一次极快的运行。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
