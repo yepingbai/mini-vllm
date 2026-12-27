@@ -14128,6 +14128,54 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_pytest_slice_reported_no_skipped_tests_unbound(root) -> list[str]:
+    """A pytest record cited as the round's slice must not have skipped a test.
+
+    ``gates/<run>/pytest.json`` states what came back from the slice: ``passed``
+    and ``failed``, and on the newer records the ``skipped`` and ``errors``
+    counts as well.  The arms that read this record add the counts up against
+    ``suite_size``, subtract the baseline from the run, echo the raw summary and
+    check the published tree; every one of them treats ``passed`` as the slice,
+    and none reads ``skipped``, so a record can cite a green line while quietly
+    dropping cases the suite never ran: the sum still balances (the size counts
+    the skipped cases too), ``failed`` is still zero, and the round advertises a
+    slice narrower than the one its own record describes.
+
+    Read one relation per record: ``skipped`` is zero.  A skipped case is a test
+    that never executed, so a record reporting one did not run the slice it
+    cites -- the green line covers fewer tests than the size beside it.
+
+    Measured: 1099 archived records state a skipped count, and all 1099 report
+    zero -- 0 breaks.
+
+    Not judged: a record without ``skipped``, and a count that is not an integer
+    (a boolean is not a count).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        skipped = doc.get("skipped")
+        if not isinstance(skipped, int) or isinstance(skipped, bool):
+            continue
+        if skipped == 0:
+            continue
+        run = doc.get("run_id")
+        label = run if isinstance(run, str) else path.parent.name
+        bad.append(
+            f"{label}: the record says the slice skipped {skipped} test(s), so its "
+            "green line covers fewer tests than the size it cites"
+        )
+    return bad
+
+
 def _a_proposal_binds_at_least_one_archived_record_unbound(root) -> list[str]:
     """A filed proposal must state that its rule was read against something.
 
@@ -30410,6 +30458,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_pytest_slice_reported_no_skipped_tests = _a_pytest_slice_reported_no_skipped_tests_unbound(root)
     bad_a_proposal_binds_at_least_one_archived_record = _a_proposal_binds_at_least_one_archived_record_unbound(root)
     bad_a_raw_sample_generated_a_whole_number_of_tokens = _a_raw_sample_generated_a_whole_number_of_tokens_unbound(root)
     bad_a_raw_sample_generated_a_positive_token_count = _a_raw_sample_generated_a_positive_token_count_unbound(root)
@@ -31404,6 +31453,10 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_pytest_slice_reported_no_skipped_tests,
+         "a pytest record skipped part of the slice it cites, so its green line "
+         "covers fewer tests than its size: "
+         + "; ".join(bad_a_pytest_slice_reported_no_skipped_tests)),
         (not bad_a_proposal_binds_at_least_one_archived_record,
          "a proposal binds nothing, so its census has no set behind it: "
          + "; ".join(bad_a_proposal_binds_at_least_one_archived_record)),
