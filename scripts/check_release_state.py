@@ -17210,6 +17210,64 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_files_its_notes_as_words_unbound(root) -> list[str]:
+    """A lane that files notes files words in each of them.
+
+    A read-only lane gathers what it noticed while reading and files it as
+    ``notes``: 35 archived filings carry the field, 18 as one string and 17 as a
+    list of remarks (132 remarks in all) -- "the 2.95 ms line is the KV-gather
+    item, not the sampler", "counted 12 case files, none touched".  No line in
+    this checker reads ``notes`` on a lane filing (the armed arms read the single
+    ``note``, ``question``, ``evidence`` and the rest), so a lane can file
+    ``"notes": ""``, ``"notes": ["  "]`` or a list whose third remark is blank and
+    still be read as a lane that wrote down what it saw.
+
+    Read one relation per filing: where ``notes`` is present it must say
+    something and have nothing to trim -- as one string, or as a list whose every
+    text entry is judged on its own.
+
+    Measured: 35 archived filings state notes, 18 strings and 17 lists covering
+    132 remarks -- 0 breaks.
+
+    Not judged: a filing without ``notes``, a ``notes`` that is neither text nor
+    a list, and a list entry that is not text.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        if "notes" not in doc:
+            continue
+        notes = doc.get("notes")
+        where = f"gates/{path.parent.name}/{path.name}"
+        if isinstance(notes, str):
+            if not notes.strip():
+                bad.append(f"{where}: files notes that say nothing, so the remarks the lane gathered are empty")
+            elif notes != notes.strip():
+                bad.append(f"{where}: files notes with whitespace to trim, so the remarks it gathered are padded")
+            continue
+        if not isinstance(notes, list):
+            continue
+        if not notes:
+            bad.append(f"{where}: files an empty notes list, so the lane says it gathered remarks and gathered none")
+            continue
+        for index, remark in enumerate(notes):
+            if not isinstance(remark, str):
+                continue
+            if not remark.strip():
+                bad.append(f"{where}: files remark {index} of its notes as nothing, so one of the remarks it gathered is empty")
+            elif remark != remark.strip():
+                bad.append(f"{where}: files remark {index} of its notes with whitespace to trim, so one of the remarks it gathered is padded")
+    return bad
+
+
 def _a_lane_s_note_says_something_unbound(root) -> list[str]:
     """A lane that files a note files words in it.
 
@@ -31226,6 +31284,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_files_its_notes_as_words = _a_lane_files_its_notes_as_words_unbound(root)
     bad_a_lane_s_note_says_something = _a_lane_s_note_says_something_unbound(root)
     bad_a_lane_states_the_question_it_asks = _a_lane_states_the_question_it_asks_unbound(root)
     bad_a_lane_quotes_a_positive_estimate = _a_lane_quotes_a_positive_estimate_unbound(root)
@@ -32225,6 +32284,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_files_its_notes_as_words,
+         "a lane files notes that say nothing, so the remarks it "
+         "gathered beside its reading are not words: "
+         + "; ".join(bad_a_lane_files_its_notes_as_words)),
         (not bad_a_lane_s_note_says_something,
          "a lane files a note that says nothing, so the sentence it meant to "
          "leave beside its reading is empty: "

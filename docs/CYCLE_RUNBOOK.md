@@ -62335,3 +62335,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   于是 `"note": ""` 也能过：读数旁边那句解释成了空白。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.386 35 份 notes（132 条备注）全是话（211652，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `id` 尾号该等于文件名里的 `pN`
+  （504 份带 `id` 的 **376 破**）；台账行的 `notes` 非空（1911 行 **641 破**）；
+  `pytest.json` 的 `new_tests` 为正（745 份写了该字段的 **59 破**）。
+- 剩下这一条：**写了备注清单就得每条都真写了话**。35 份带 `notes` 的归档（18 份一条字符串、
+  17 份清单共 132 条备注）全是非空、无首尾空白的文字，**0 破**。
+- 为什么现有的臂看不住：读 lane 文件的臂看的是单数 `note`、`question`、`evidence`、
+  `hypothesis`、`role`、`test_plan`、`verdict`、`ceiling_basis`、`rollback`、
+  `perf_index_upper_bound`、`change_scope`、`estimated_minutes`，复数 `notes` 一次都没被读过。
+  于是 `"notes": ""`、`"notes": []`、`["a", "  ", "c"]` 都能过：把读到的几件事攒成清单时，
+  清单可以是空的，其中一条可以只是空白。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
