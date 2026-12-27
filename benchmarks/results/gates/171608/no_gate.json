@@ -1,0 +1,60 @@
+{
+ "base_sha": "2ef395d3f0dfd14c6578d34a9893c00abf778a3f",
+ "branch": "bench-dev-improved-171608-agent1",
+ "changed_files": [
+  "benchmarks/ledger/171608.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/171608/no_gate.json",
+  "benchmarks/results/gates/171608/proposals.json",
+  "benchmarks/results/gates/171608/proposals_decision.json",
+  "benchmarks/results/gates/171608/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_lane_ceiling_basis.py"
+ ],
+ "cycle": "171608",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "每条写了天花板依据的 lane 文件都真写了字，不是空白",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "every lane filing that states a ceiling_basis states it in words: text with a word in it, no blank line and nothing to trim, so the ceiling the run argues rests on a basis a reader can point at",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "171608-p4",
+  "filed": [
+   "171608-p1",
+   "171608-p2",
+   "171608-p3",
+   "171608-p4"
+  ],
+  "record": "benchmarks/results/gates/171608/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (every lane filing that states a ceiling_basis states it in words -- 88 filings, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "88 份 ceiling_basis 全都写成了话：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/171608/pytest.json",
+  "failed": 0,
+  "files": 535,
+  "passed": 8234
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

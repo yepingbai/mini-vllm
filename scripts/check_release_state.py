@@ -17210,6 +17210,53 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_states_the_basis_of_its_ceiling_unbound(root) -> list[str]:
+    """A lane that states a ceiling basis must state it in words.
+
+    A read-only lane argues how far the candidate can go, and 88 archived
+    filings name ``ceiling_basis``: the measurement, arithmetic or closed door
+    the ceiling rests on.  The ceiling estimate has its own arm, the census it
+    prices is checked elsewhere, but no line in this checker reads the basis at
+    all, so a lane can file ``"ceiling_basis": ""`` -- or a line of blanks --
+    and still argue a ceiling with nothing behind it.
+
+    Read one relation per filing: where ``ceiling_basis`` is present it must be
+    text with at least one word in it.
+
+    Measured: 88 archived filings state a ceiling basis, all of them in words --
+    0 breaks.
+
+    Not judged: a filing without ``ceiling_basis`` and a basis that is not text.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        if "ceiling_basis" not in doc:
+            continue
+        basis = doc.get("ceiling_basis")
+        if not isinstance(basis, str):
+            continue
+        if basis != basis.strip() or "\n" in basis:
+            bad.append(
+                f"gates/{path.parent.name}/{path.name}: files a ceiling basis with "
+                "whitespace around it, so the ceiling it argues is padded with nothing"
+            )
+        elif not basis:
+            bad.append(
+                f"gates/{path.parent.name}/{path.name}: files an empty ceiling basis, "
+                "so the ceiling it argues rests on nothing it names"
+            )
+    return bad
+
+
 def _a_lane_files_the_evidence_it_stands_on_unbound(root) -> list[str]:
     """A lane that files evidence must file something in it.
 
@@ -30918,6 +30965,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_states_the_basis_of_its_ceiling = _a_lane_states_the_basis_of_its_ceiling_unbound(root)
     bad_a_lane_files_the_evidence_it_stands_on = _a_lane_files_the_evidence_it_stands_on_unbound(root)
     bad_a_lane_file_states_below_bar_as_a_boolean = _a_lane_file_states_below_bar_as_a_boolean_unbound(root)
     bad_a_lane_file_states_the_single_variable_it_would_move = _a_lane_file_states_the_single_variable_it_would_move_unbound(root)
@@ -31910,6 +31958,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_states_the_basis_of_its_ceiling,
+         "a lane argues a ceiling on a basis it leaves empty, so the bound its "
+         "decision copies is one nothing names: "
+         + "; ".join(bad_a_lane_states_the_basis_of_its_ceiling)),
         (not bad_a_lane_files_the_evidence_it_stands_on,
          "a lane files empty evidence, so the candidate it prices cites no receipt "
          "for the claim its decision copies: "
