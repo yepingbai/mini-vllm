@@ -62408,3 +62408,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   于是 TL 的整段摘录可以配一个 `transcribed: false`：按旗标分叉的读者会把转述当成自述。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.391 84 份 lane 自报的 run_id 全都对得上所在目录（000747，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `agent` 尾号该是所在轮次的号
+  （152 份带 `agent` 的 **94 破**，"lane-r1" 这类只标第几条线）；`tl_decision` 只该取
+  `approved`/`rejected`（48 份 **16 破**，TL 常把理由写进同一个字段）；台账行的 `notes`
+  非空（1916 行 **641 破**）。
+- 剩下这一条：**lane 自报的号和它所在的目录是同一轮**。84 份带 `run_id` 的归档 lane
+  文件，全部等于所在门禁目录名，**0 破**。
+- 为什么现有的臂看不住：`_record_run_name_unbound` 正是读"记录自报的 run 对不对得上
+  目录"的那条臂，但它只认 `proposals.json`、`proposals_decision.json`、`no_gate.json`、
+  `gate.json`、`pytest.json` 五个文件名，`lane_*.json` 不在名单里。于是 lane 文件被从
+  旧轮拷进来、或门禁目录改过名之后，路上的号和一个文件里的号可以各说各的，无人对账。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。

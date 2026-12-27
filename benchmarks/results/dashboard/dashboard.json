@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-27T23:49:20+0800",
+ "generated_at": "2026-12-28T00:27:05+0800",
  "git": {
-  "branch": "bench-dev-improved-233333-agent1",
-  "head_sha": "d1f5e7ac",
-  "head_subject": "checker: transcription note must mark itself transcribed arm + 15 tests"
+  "branch": "bench-dev-improved-000747-agent1",
+  "head_sha": "55fea647",
+  "head_subject": "check: a lane filing states the round whose gate directory holds it"
  },
  "summary": {
-  "cycles": 1916,
+  "cycles": 1917,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23003,6 +23003,18 @@
    "n": 1916,
    "run_id": "233333",
    "created_at": "2026-12-27T23:49:16+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1917,
+   "run_id": "000747",
+   "created_at": "2026-12-28T00:26:54+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

@@ -1,0 +1,60 @@
+{
+ "base_sha": "94a236fd73a1bab2e496a173659ed14d83d44397",
+ "branch": "bench-dev-improved-000747-agent1",
+ "changed_files": [
+  "benchmarks/ledger/000747.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/000747/no_gate.json",
+  "benchmarks/results/gates/000747/proposals.json",
+  "benchmarks/results/gates/000747/proposals_decision.json",
+  "benchmarks/results/gates/000747/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_lane_run_id.py"
+ ],
+ "cycle": "000747",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "lane 文件自报的 run_id 必须是它所在那一轮的号",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "every lane filing that states a run id states the round whose gate directory holds it, so a filing copied in from another round or a directory renamed after its filings were written cannot read as the round its path names",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "000747-p4",
+  "filed": [
+   "000747-p1",
+   "000747-p2",
+   "000747-p3",
+   "000747-p4"
+  ],
+  "record": "benchmarks/results/gates/000747/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (every lane filing that states a run id states the round whose gate directory holds it -- 84 filings, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "84 份 lane 自报的 run_id 全都对得上所在目录：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/000747/pytest.json",
+  "failed": 0,
+  "files": 547,
+  "passed": 8414
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
