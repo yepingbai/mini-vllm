@@ -1,0 +1,60 @@
+{
+ "base_sha": "001431581741670b1a7c30a939443611b625a071",
+ "branch": "bench-dev-improved-085517-agent1",
+ "changed_files": [
+  "benchmarks/ledger/085517.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/085517/no_gate.json",
+  "benchmarks/results/gates/085517/proposals.json",
+  "benchmarks/results/gates/085517/proposals_decision.json",
+  "benchmarks/results/gates/085517/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_raw_token_count.py"
+ ],
+ "cycle": "085517",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "轨迹样本每次重复都真的生成了 token",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "every repetition in a raw trace must have generated at least one token: each sample's out_tokens must be above zero, so a skipped repetition cannot publish a rate of zero in the shape of a real, slow sample",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "085517-p4",
+  "filed": [
+   "085517-p1",
+   "085517-p2",
+   "085517-p3",
+   "085517-p4"
+  ],
+  "record": "benchmarks/results/gates/085517/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (every raw sample generated a positive token count -- 3360 samples, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge; the construction commit landed at T+7:00, one minute past the T+6 box, and the runbook section states that overrun",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "3360 个轨迹样本都生成了至少一个 token：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/085517/pytest.json",
+  "failed": 0,
+  "files": 522,
+  "passed": 8039
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
