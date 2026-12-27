@@ -17210,6 +17210,95 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_binds_to_a_proposal_its_round_filed_unbound(root) -> list[str]:
+    """A lane that binds itself to a proposal binds to one its round filed.
+
+    A read-only lane can name the proposal its work belongs to: 40 archived
+    filings carry ``proposal_id``.  The arms that read a proposal id read the
+    ledger row's against the decision, and the receipt's against the manifest --
+    every one of them sits downstream of the round -- but no arm read the id a
+    lane writes in its own ``lane_*.json``, so a filing can cite a proposal its
+    round never filed and still read as filed work.  A copy-forward brings the
+    old id with it; a re-filed lane can cite a number the round skipped.  The
+    work then hangs off a proposal nobody can resolve, while the record shows an
+    id in good standing.
+
+    Read one binding per filing: where ``proposal_id`` is text with a word in
+    it, the round beside it must file that id among its proposals, its filed
+    list, or its decision.
+
+    Measured: 40 archived lane filings bind to a proposal id, and all 40 name
+    one their round filed -- 0 breaks.
+
+    Not judged: a filing with no id, a blank one, a value that is not text, and
+    a round that files no proposal ids at all.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        named = doc.get("proposal_id")
+        if not isinstance(named, str) or not named.strip():
+            continue
+        folder = path.parent
+        filed: set[str] = set()
+        for name in ("proposals.json", "proposals_decision.json"):
+            sibling = folder / name
+            if not sibling.is_file():
+                continue
+            try:
+                record = load(sibling)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(record, dict):
+                continue
+            proposals = record.get("proposals")
+            if isinstance(proposals, list):
+                for entry in proposals:
+                    if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+                        filed.add(entry["id"].strip())
+                    elif isinstance(entry, str):
+                        filed.add(entry.strip())
+            stated = record.get("filed")
+            if isinstance(stated, list):
+                for entry in stated:
+                    if isinstance(entry, str):
+                        filed.add(entry.strip())
+                    elif isinstance(entry, dict) and isinstance(entry.get("id"), str):
+                        filed.add(entry["id"].strip())
+            approved = record.get("approved")
+            if isinstance(approved, dict) and isinstance(approved.get("id"), str):
+                filed.add(approved["id"].strip())
+            elif isinstance(approved, str):
+                filed.add(approved.strip())
+            rejected = record.get("rejected")
+            if isinstance(rejected, list):
+                for entry in rejected:
+                    if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+                        filed.add(entry["id"].strip())
+                    elif isinstance(entry, str):
+                        filed.add(entry.strip())
+        filed.discard("")
+        if not filed:
+            continue
+        if named.strip() in filed:
+            continue
+        bad.append(
+            f"gates/{folder.name}/{path.name}: binds itself to proposal "
+            f"{named.strip()!r}, which the round beside it never filed "
+            f"(filed: {sorted(filed)[:3]}), so the work hangs off a proposal "
+            "nobody can resolve"
+        )
+    return bad
+
+
 def _a_lane_id_names_one_filing_in_the_archive_unbound(root) -> list[str]:
     """A lane's id names one filing in the archive.
 
@@ -31631,6 +31720,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_binds_to_a_proposal_its_round_filed = _a_lane_binds_to_a_proposal_its_round_filed_unbound(root)
     bad_a_lane_id_names_one_filing_in_the_archive = _a_lane_id_names_one_filing_in_the_archive_unbound(root)
     bad_a_lane_names_the_branch_the_round_filed_on = _a_lane_names_the_branch_the_round_filed_on_unbound(root)
     bad_a_lane_files_under_the_round_that_holds_it = _a_lane_files_under_the_round_that_holds_it_unbound(root)
@@ -32638,6 +32728,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_binds_to_a_proposal_its_round_filed,
+         "a lane binds itself to a proposal its round never filed, so the "
+         "work hangs off an id nobody can resolve: "
+         + "; ".join(bad_a_lane_binds_to_a_proposal_its_round_filed)),
         (not bad_a_lane_id_names_one_filing_in_the_archive,
          "a lane files an id another filing already filed, so one name "
          "stands for two claims: "
