@@ -14296,6 +14296,61 @@ def _a_gate_archived_as_many_rounds_as_its_config_declares_unbound(root) -> list
     return bad
 
 
+def _a_filed_proposal_details_the_census_it_prices_unbound(root) -> list[str]:
+    """A filed proposal must detail the census it prices.
+
+    ``gates/<run>/proposals.json`` files each lane's candidate with ``id``,
+    ``lane``, ``title``, ``rel`` and a ``detail`` sentence that restates the
+    census in words -- how many records were read and how many broke.  The
+    decision beside it copies the counts, and the round's ledger ``notes`` and
+    runbook section quote the same sentence, so ``detail`` is the only prose a
+    reader has for what the numbers were counted over.  The arms that read
+    these files read the id, the lane, the title, the relation and the counts;
+    no arm reads ``detail`` at all, so a proposal can file an empty detail and
+    the census behind it is stated only as two integers with no scope, while
+    the decision and the runbook copy the emptiness through.
+
+    Read one relation per proposal: a proposal that states ``detail`` states a
+    detail with something in it.  A census with no sentence names no scope.
+
+    Measured: 167 archived proposals state a detail, and every one of them has
+    words in it -- 0 breaks.
+
+    Not judged: a proposal without ``detail`` and a detail that is not a
+    string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        items = doc.get("proposals")
+        if not isinstance(items, list):
+            continue
+        run = path.parent.name
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            detail = item.get("detail")
+            if not isinstance(detail, str):
+                continue
+            if detail.strip():
+                continue
+            pid = item.get("id")
+            label = pid if isinstance(pid, str) else "?"
+            bad.append(
+                f"gates/{run}/proposals.json: {label} files an empty detail, so the "
+                "census it prices is filed as two counts with no scope"
+            )
+    return bad
+
+
 def _a_filed_proposal_titles_the_rule_it_prices_unbound(root) -> list[str]:
     """A filed proposal must title the rule it prices.
 
@@ -30683,6 +30738,7 @@ def main() -> int:
     bad_a_gate_accuracy_states_the_mode_it_scored = _a_gate_accuracy_states_the_mode_it_scored_unbound(root)
     bad_a_pytest_run_passed_at_least_the_baseline_it_names = _a_pytest_run_passed_at_least_the_baseline_it_names_unbound(root)
     bad_a_gate_archived_as_many_rounds_as_its_config_declares = _a_gate_archived_as_many_rounds_as_its_config_declares_unbound(root)
+    bad_a_filed_proposal_details_the_census_it_prices = _a_filed_proposal_details_the_census_it_prices_unbound(root)
     bad_a_filed_proposal_titles_the_rule_it_prices = _a_filed_proposal_titles_the_rule_it_prices_unbound(root)
     bad_a_pytest_slice_reported_no_skipped_tests = _a_pytest_slice_reported_no_skipped_tests_unbound(root)
     bad_a_proposal_binds_at_least_one_archived_record = _a_proposal_binds_at_least_one_archived_record_unbound(root)
@@ -31691,6 +31747,10 @@ def main() -> int:
          "a gate archives fewer rounds than its own config declares, so its median "
          "rests on readings it never filed: "
          + "; ".join(bad_a_gate_archived_as_many_rounds_as_its_config_declares)),
+        (not bad_a_filed_proposal_details_the_census_it_prices,
+         "a filed proposal carries an empty detail, so the census it prices is "
+         "two counts with no scope for its decision to copy: "
+         + "; ".join(bad_a_filed_proposal_details_the_census_it_prices)),
         (not bad_a_filed_proposal_titles_the_rule_it_prices,
          "a filed proposal carries an empty title, so the rule it priced has no "
          "name for its decision to copy: "
