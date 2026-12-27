@@ -14128,6 +14128,60 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_proposal_binds_at_least_one_archived_record_unbound(root) -> list[str]:
+    """A filed proposal must state that its rule was read against something.
+
+    ``gates/<run>/proposals.json`` files each lane's candidate with two counts:
+    ``binds``, the archived records the rule was read against, and ``breaks``,
+    the ones it reds.  The arm that reads the pair only asks whether the flags
+    fit inside the bound set, so a lane that bound nothing and red nothing
+    passes: the census reads as "no breaks" while the rule was never measured
+    against a single record, and the reviewer who trusts the zero has no arm
+    saying the set behind it was empty.
+
+    Read one relation per proposal: ``binds`` is above zero.  A rule that was
+    read against no record has no census to report, so a bound set of zero is
+    not a clean rule -- it is a rule nobody measured.
+
+    Measured: 143 archived proposals state a bound count, and every one of them
+    binds at least one record -- 0 breaks.
+
+    Not judged: a document that is not an object, a missing or non-list
+    ``proposals``, a bound count that is not an integer (a boolean is not a
+    count), and a proposal with no id to name it by.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        items = doc.get("proposals")
+        if not isinstance(items, list):
+            continue
+        run = path.parent.name
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            binds = item.get("binds")
+            if not isinstance(binds, int) or isinstance(binds, bool):
+                continue
+            if binds > 0:
+                continue
+            pid = item.get("id")
+            label = pid if isinstance(pid, str) else "?"
+            bad.append(
+                f"gates/{run}/proposals.json: {label} binds {binds} record(s), so "
+                "the rule it priced was read against nothing"
+            )
+    return bad
+
+
 def _a_raw_sample_generated_a_whole_number_of_tokens_unbound(root) -> list[str]:
     """A repetition in a raw trace must report a whole number of tokens.
 
@@ -30356,6 +30410,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_proposal_binds_at_least_one_archived_record = _a_proposal_binds_at_least_one_archived_record_unbound(root)
     bad_a_raw_sample_generated_a_whole_number_of_tokens = _a_raw_sample_generated_a_whole_number_of_tokens_unbound(root)
     bad_a_raw_sample_generated_a_positive_token_count = _a_raw_sample_generated_a_positive_token_count_unbound(root)
     bad_a_gate_series_repetition_measured_a_positive_rate = _a_gate_series_repetition_measured_a_positive_rate_unbound(root)
@@ -31349,6 +31404,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_proposal_binds_at_least_one_archived_record,
+         "a proposal binds nothing, so its census has no set behind it: "
+         + "; ".join(bad_a_proposal_binds_at_least_one_archived_record)),
         (not bad_a_raw_sample_generated_a_whole_number_of_tokens,
          "a raw trace files a sample whose token count is not whole: "
          + "; ".join(bad_a_raw_sample_generated_a_whole_number_of_tokens)),
