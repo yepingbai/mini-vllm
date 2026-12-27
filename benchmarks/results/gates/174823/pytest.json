@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 535,
+  "passed": 8234
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope174823.txt)",
+ "cycle": "174823",
+ "failed": 0,
+ "files": 536,
+ "new_tests": 15,
+ "passed": 8249,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "896f3e9c3bf034597cb1e56d75d14945ecfbb4ee",
+  "final_tree": "92664459edb61930c8429d767148dd5513e4d28c",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-174823-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-27T18:03:59+08:00",
+ "scope": "the 535 files the previous round ran plus tests/test_check_release_state_lane_rollback.py",
+ "suite_size": 8249
+}

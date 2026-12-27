@@ -17210,6 +17210,48 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_says_how_its_change_would_be_taken_back_unbound(root) -> list[str]:
+    """A lane that names a rollback must say how its change comes back out.
+
+    A read-only lane proposes a variable to spend the round on, and 29 archived
+    filings name ``rollback``: the one edit that undoes it -- "delete the
+    sidecar and the arm", "revert one function, its six wiring points and one
+    test file".  No line in this checker reads the field, so a lane can file
+    ``"rollback": ""`` or a line of blanks and still be priced as a candidate
+    that can be put back with one move.
+
+    Read one relation per filing: where ``rollback`` is present it must be text
+    with a word in it, and nothing to trim.
+
+    Measured: 29 archived filings state a rollback, all of them in words -- 0
+    breaks.
+
+    Not judged: a filing without ``rollback`` and a rollback that is not text.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        if "rollback" not in doc:
+            continue
+        rollback = doc.get("rollback")
+        if not isinstance(rollback, str):
+            continue
+        where = f"gates/{path.parent.name}/{path.name}"
+        if not rollback.strip():
+            bad.append(f"{where}: files a rollback that says nothing, so the change it prices has no way back out")
+        elif rollback != rollback.strip():
+            bad.append(f"{where}: files a rollback with whitespace to trim, so the one move it names is padded")
+    return bad
+
+
 def _a_lane_states_the_basis_of_its_ceiling_unbound(root) -> list[str]:
     """A lane that states a ceiling basis must state it in words.
 
@@ -30965,6 +31007,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_says_how_its_change_would_be_taken_back = _a_lane_says_how_its_change_would_be_taken_back_unbound(root)
     bad_a_lane_states_the_basis_of_its_ceiling = _a_lane_states_the_basis_of_its_ceiling_unbound(root)
     bad_a_lane_files_the_evidence_it_stands_on = _a_lane_files_the_evidence_it_stands_on_unbound(root)
     bad_a_lane_file_states_below_bar_as_a_boolean = _a_lane_file_states_below_bar_as_a_boolean_unbound(root)
@@ -31958,6 +32001,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_says_how_its_change_would_be_taken_back,
+         "a lane files a rollback that does not say how its change comes back "
+         "out, so the candidate its decision copies has no way back: "
+         + "; ".join(bad_a_lane_says_how_its_change_would_be_taken_back)),
         (not bad_a_lane_states_the_basis_of_its_ceiling,
          "a lane argues a ceiling on a basis it leaves empty, so the bound its "
          "decision copies is one nothing names: "

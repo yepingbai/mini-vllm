@@ -62255,3 +62255,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   于是 `"ceiling_basis": ""` 或者一行空白也能过，这轮论证的上界就成了没出处的一句话。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.380 29 份 rollback 全都写成了话（174823，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `id` 尾号该等于文件名里的 `pN`（504 份 **376 破**）；
+  台账行的 `notes` 非空（1905 行 **641 破**）；`pytest.json` 的 `new_tests` 为正（739 份 **59 破**）。
+- 剩下这一条：**写了回滚办法的 lane 必须真的写话**。29 份带 `rollback` 的归档全是非空文字，
+  没有行首行尾空白，**0 破**——"delete the sidecar and the arm."、"revert one function, its six wiring
+  points and one test file." 都是这一步退回去怎么做。
+- 为什么现有的臂看不住：`rollback` 在 checker 里一次都没被读过（`grep` 零命中）。
+  读 lane 文件的臂看 `hypothesis`、`role`、`test_plan`、`verdict`、`evidence`、`ceiling_basis`，
+  决策又只拷 id 和计数。于是 `"rollback": ""` 也能过：这轮的候选照样被立价，
+  而它唯一写明的退路是空话。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
