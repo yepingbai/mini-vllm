@@ -17210,6 +17210,67 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_names_a_repo_head_the_clone_holds_unbound(root) -> list[str]:
+    """A lane that pins its reading to a commit names a commit this clone holds.
+
+    A read-only lane sometimes records the tree it read at: 6 archived filings
+    carry ``repo_head`` -- two as a full 40-character sha, four as the 8-character
+    abbreviation of the same commit.  The decisions, the gate receipts and the
+    ledger rows all have an arm that opens the object name they carry
+    (``_commit_object_exists_here``), and the lane's own ``repo_head`` was the one
+    pointer left unopened: a lane could file a sha from another clone, or a typo,
+    and its reading would stand on a tree this archive has never held while every
+    reader stayed green.
+
+    Read one relation per filing: where ``repo_head`` is present and shaped like a
+    hexadecimal object name, the clone must be able to open it.
+
+    Measured: 6 archived filings state ``repo_head``, all 6 open in this clone --
+    0 breaks.
+
+    Not judged: a filing without ``repo_head``, a blank value, the word markers
+    older rounds wrote instead of a sha, a value that is not hexadecimal (a
+    missing pointer rather than a broken one), and a root that is not a git
+    repository at all.
+    """
+    bad: list[str] = []
+    try:
+        probe = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--git-dir"],
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return bad
+    if probe.returncode != 0:
+        return bad
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    hexish = re.compile(r"[0-9a-f]{7,40}")
+    seen: dict[str, bool] = {}
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        head = doc.get("repo_head")
+        if not (isinstance(head, str) and hexish.fullmatch(head.strip())):
+            continue
+        head = head.strip()
+        if head not in seen:
+            seen[head] = _commit_object_exists_here(Path(root), head)
+        if not seen[head]:
+            bad.append(
+                f"gates/{path.parent.name}/{path.name}: files repo_head {head!r} as the tree "
+                "it read at, but this clone cannot open that commit, so the reading is "
+                "pinned to a tree the archive does not hold"
+            )
+    return bad
+
+
 def _a_lane_files_its_notes_as_words_unbound(root) -> list[str]:
     """A lane that files notes files words in each of them.
 
@@ -31284,6 +31345,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_names_a_repo_head_the_clone_holds = _a_lane_names_a_repo_head_the_clone_holds_unbound(root)
     bad_a_lane_files_its_notes_as_words = _a_lane_files_its_notes_as_words_unbound(root)
     bad_a_lane_s_note_says_something = _a_lane_s_note_says_something_unbound(root)
     bad_a_lane_states_the_question_it_asks = _a_lane_states_the_question_it_asks_unbound(root)
@@ -32284,6 +32346,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_names_a_repo_head_the_clone_holds,
+         "a lane names a repo_head this clone cannot open, so the tree its "
+         "reading stands on is not one the archive holds: "
+         + "; ".join(bad_a_lane_names_a_repo_head_the_clone_holds)),
         (not bad_a_lane_files_its_notes_as_words,
          "a lane files notes that say nothing, so the remarks it "
          "gathered beside its reading are not words: "

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-27T21:33:24+0800",
+ "generated_at": "2026-12-27T22:07:18+0800",
  "git": {
-  "branch": "bench-dev-improved-211652-agent1",
-  "head_sha": "8577d4ab",
-  "head_subject": "checker: a lane files its notes as words arm + 15 tests"
+  "branch": "bench-dev-improved-215206-agent1",
+  "head_sha": "f193741c",
+  "head_subject": "checker: a lane names a repo_head the clone holds arm + 15 tests"
  },
  "summary": {
-  "cycles": 1912,
+  "cycles": 1913,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22955,6 +22955,18 @@
    "n": 1912,
    "run_id": "211652",
    "created_at": "2026-12-27T21:33:19+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1913,
+   "run_id": "215206",
+   "created_at": "2026-12-27T22:07:14+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
