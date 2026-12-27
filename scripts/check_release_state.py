@@ -17210,6 +17210,66 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_s_ceiling_states_its_bound_its_bar_and_its_basis_unbound(root) -> list[str]:
+    """A lane that records a ceiling records the bound, the bar and the basis.
+
+    A lane can record its ceiling estimate as one object: 23 archived filings
+    carry ``ceiling``, and every one of them states three parts -- the bound it
+    reaches (``perf_index_max``), whether that bound clears the bar
+    (``below_bar``), and where the number came from (``basis``).  The arms that
+    read a ceiling read its parts one at a time and always on other fields:
+    ``perf_index_max``, ``below_bar`` and ``ceiling_basis`` are judged as fields
+    of their own, so a lane that drops ``basis`` from the object while keeping
+    the number leaves a reviewer holding a bound with no provenance, and no arm
+    notices.
+
+    Read one record per filing: where ``ceiling`` is a mapping, it must carry
+    all three parts, the bound as a number, the bar as a boolean, and the basis
+    as text with a word in it.
+
+    Measured: 23 archived lane filings record a ceiling, and all 23 state all
+    three parts in the shapes they should have -- 0 breaks.
+
+    Not judged: a filing with no ceiling, and a ceiling that is not a mapping.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        ceiling = doc.get("ceiling")
+        if not isinstance(ceiling, dict):
+            continue
+        where = f"gates/{path.parent.name}/{path.name}"
+        bound = ceiling.get("perf_index_max")
+        if not isinstance(bound, (int, float)) or isinstance(bound, bool):
+            bad.append(
+                f"{where}: records a ceiling whose bound is {bound!r}, not a number, "
+                "so the estimate cannot be placed against the bar"
+            )
+            continue
+        bar = ceiling.get("below_bar")
+        if not isinstance(bar, bool):
+            bad.append(
+                f"{where}: records a ceiling at {bound!r} without a boolean "
+                f"below_bar, so the record does not say whether it clears the bar"
+            )
+            continue
+        basis = ceiling.get("basis")
+        if not isinstance(basis, str) or not basis.strip():
+            bad.append(
+                f"{where}: records a ceiling at {bound!r} with a basis of "
+                f"{basis!r}, so the bound stands with no provenance"
+            )
+    return bad
+
+
 def _a_lane_s_proposal_names_the_round_that_holds_it_unbound(root) -> list[str]:
     """The proposal a lane carries has to name the round that holds it.
 
@@ -31896,6 +31956,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_s_ceiling_states_its_bound_its_bar_and_its_basis = _a_lane_s_ceiling_states_its_bound_its_bar_and_its_basis_unbound(root)
     bad_a_lane_s_proposal_names_the_round_that_holds_it = _a_lane_s_proposal_names_the_round_that_holds_it_unbound(root)
     bad_a_lane_stamps_the_schema_version_its_round_states = _a_lane_stamps_the_schema_version_its_round_states_unbound(root)
     bad_a_lane_files_against_the_base_its_round_states = _a_lane_files_against_the_base_its_round_states_unbound(root)
@@ -32907,6 +32968,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_s_ceiling_states_its_bound_its_bar_and_its_basis,
+         "a lane records a ceiling without the bound, the bar or the basis it is "
+         "judged by, so the estimate cannot be placed against the bar: "
+         + "; ".join(bad_a_lane_s_ceiling_states_its_bound_its_bar_and_its_basis)),
         (not bad_a_lane_s_proposal_names_the_round_that_holds_it,
          "a lane carries a proposal id that names no round it sits in, so a "
          "reader who follows the id lands in a round that never wrote it: "
