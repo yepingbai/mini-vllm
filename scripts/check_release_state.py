@@ -17257,6 +17257,55 @@ def _a_proof_that_measured_this_round_says_it_measured_unbound(root) -> list[str
     return bad
 
 
+def _a_proof_pins_the_harness_the_tree_holds_unbound(root) -> list[str]:
+    """The harness a proof pins is the harness the tree holds.
+
+    ``timed_path_proof.json`` pins the timing harness it stands on:
+    ``bench_gate_sha256`` is the digest of ``benchmarks/bench_gate.py``, 21
+    archived proofs carry it, and every one of the 21 matches the file in the
+    tree -- 0 breaks.  No arm reads the field (nor the tuple of timed roots
+    beside it), so a proof can pin a digest of a harness the tree never held --
+    a modified one, or an earlier one -- and the pin reads like a freeze while
+    the timings it certifies came from a different harness.
+
+    Read one digest per proof: where ``bench_gate_sha256`` is text, the file
+    ``benchmarks/bench_gate.py`` under the same root must hash to it.
+
+    Measured: 21 archived proofs pin the harness, and all 21 pins are the digest
+    of the file in the tree -- 0 breaks.
+
+    Not judged: a proof that pins nothing, a pin that is not text, and a tree
+    that holds no ``benchmarks/bench_gate.py`` to hash.
+    """
+    bad: list[str] = []
+    root_path = Path(root)
+    gates = root_path / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    harness = root_path / "benchmarks" / "bench_gate.py"
+    try:
+        digest = hashlib.sha256(harness.read_bytes()).hexdigest()
+    except OSError:
+        return bad
+    for path in sorted(gates.glob("*/timed_path_proof.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        pinned = doc.get("bench_gate_sha256")
+        if not isinstance(pinned, str):
+            continue
+        if pinned.strip().lower() != digest:
+            bad.append(
+                f"gates/{path.parent.name}/{path.name}: pins "
+                f"bench_gate_sha256={pinned.strip()[:12]}, but the tree's "
+                f"benchmarks/bench_gate.py hashes to {digest[:12]}"
+            )
+    return bad
+
+
 def _a_lane_s_ceiling_states_its_bound_its_bar_and_its_basis_unbound(root) -> list[str]:
     """A lane that records a ceiling records the bound, the bar and the basis.
 
@@ -32083,6 +32132,7 @@ def main() -> int:
     bad_each_lane_file_states_its_own_role = _each_lane_file_states_its_own_role_unbound(root)
     bad_a_proof_that_says_untouched_names_nothing_on_the_path = _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root)
     bad_a_proof_that_measured_this_round_says_it_measured = _a_proof_that_measured_this_round_says_it_measured_unbound(root)
+    bad_a_proof_pins_the_harness_the_tree_holds = _a_proof_pins_the_harness_the_tree_holds_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
@@ -33175,6 +33225,10 @@ def main() -> int:
         (not bad_a_proof_that_measured_this_round_says_it_measured,
          "a timed-path proof gives two answers to whether the path was timed: "
          + "; ".join(bad_a_proof_that_measured_this_round_says_it_measured)),
+        (not bad_a_proof_pins_the_harness_the_tree_holds,
+         "a timed-path proof pins a harness digest the tree does not hold, so "
+         "it certifies timings against a harness a reader cannot find: "
+         + "; ".join(bad_a_proof_pins_the_harness_the_tree_holds)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),

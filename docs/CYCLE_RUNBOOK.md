@@ -62593,3 +62593,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   字段各自读都通顺。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.401 21 份 timed-path proof 钉的就是树里的计时器（072323，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：写了 `guard_check` 就该钉计时器的 sha（22 份判
+  **2 破**：`135744` 的 guard_check 讲的是 ratio 方向归一那条判据、`143901` 讲的是账本
+  只可追加，这一栏记的是"本轮挪动的那条守卫为什么还立着"，不专指计时器）；
+  `changed_outside_timed_path` 的条目该在树里（36 份判 **1 破**——`123951` 列的
+  `tests/test_check_evidence_accuracy_certificate_identity.py` 后来删了，历史清单不跟删除走）；
+  `changed_files_this_cycle` 该是落盘清单的子集（38 份判 **1 破**：`211602` 多列了本轮
+  自己的 ledger 与 `no_gate.json`，proof 扫全树、artifact 记核过的，粒度不同）。
+- 剩下这一条：**proof 钉的计时器必须就是树里那份**。21 份钉了 `bench_gate_sha256` 的归档
+  proof，摘要全都等于当前树里 `benchmarks/bench_gate.py` 的 sha256（`662ccd3e…`），**0 破**。
+- 为什么现有的臂看不住：读这份文件的臂读的都是别的——`_timed_path_proof_b8_unbound` 对
+  B8 与 artifact、`_a_proof_that_says_untouched_names_nothing_on_the_path_unbound` 对
+  untouched 与交叉清单、`_unmeasured_proof_quotes_a_b8_the_archive_measured_unbound` 查复用
+  数出处、`_a_proof_that_measured_this_round_says_it_measured_unbound` 对两个 measured；
+  `bench_gate_sha256`（以及它旁边的 `timed_tuple`）没有任何臂读过。于是一份 proof 钉一个
+  树里从来没有过的摘要（改过的、或更早的计时器），这条钉子读起来像冻结，而它担保的那批
+  计时其实来自另一份计时器。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
