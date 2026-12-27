@@ -14128,6 +14128,62 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_gate_accuracy_states_the_mode_it_scored_unbound(root) -> list[str]:
+    """A gate's accuracy block must state the mode it was scored in.
+
+    ``gates/<run>/accuracy.json`` and the ``accuracy`` block embedded in the
+    comparison beside it both carry ``mode``.  Every arm that reads an accuracy
+    block first asks for ``mode == "exact"`` and skips the block when it says
+    anything else: the exact-token arms, the token-agreement ratio, the invalid
+    id sweep and the case list all select on that word.  So a block that states
+    another mode -- or none -- is a block no arm judges, while the round still
+    publishes ``12/12``: the gate's own headline is scored in a mode its readers
+    never read, and the skip is silent because the filter is not an arm.
+
+    Read one relation per block: a block that states ``mode`` states the exact
+    mode.  The golden comparison this repository certifies is exact-token
+    agreement; a block scored any other way did not measure that.
+
+    Measured: 204 archived accuracy blocks (72 embedded, 132 sidecars) state a
+    mode, and all 204 state ``exact`` -- 0 breaks.
+
+    Not judged: a block without ``mode`` and a mode that is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        blocks = []
+        embedded = directory / "comparison.json"
+        if embedded.is_file():
+            try:
+                doc = load(embedded)
+            except (OSError, ValueError):
+                doc = None
+            if isinstance(doc, dict):
+                blocks.append((f"gates/{directory.name}/comparison.json", doc.get("accuracy")))
+        sidecar = directory / "accuracy.json"
+        if sidecar.is_file():
+            try:
+                blocks.append((f"gates/{directory.name}/accuracy.json", load(sidecar)))
+            except (OSError, ValueError):
+                pass
+        for where, block in blocks:
+            if not isinstance(block, dict):
+                continue
+            mode = block.get("mode")
+            if not isinstance(mode, str):
+                continue
+            if mode == "exact":
+                continue
+            bad.append(
+                f"{where}: it states mode {mode!r}, so the exact-token arms skip the "
+                "sweep it files while the round still quotes its score"
+            )
+    return bad
+
+
 def _a_pytest_run_passed_at_least_the_baseline_it_names_unbound(root) -> list[str]:
     """A pytest record's run must have passed at least the baseline it names.
 
@@ -30624,6 +30680,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_gate_accuracy_states_the_mode_it_scored = _a_gate_accuracy_states_the_mode_it_scored_unbound(root)
     bad_a_pytest_run_passed_at_least_the_baseline_it_names = _a_pytest_run_passed_at_least_the_baseline_it_names_unbound(root)
     bad_a_gate_archived_as_many_rounds_as_its_config_declares = _a_gate_archived_as_many_rounds_as_its_config_declares_unbound(root)
     bad_a_filed_proposal_titles_the_rule_it_prices = _a_filed_proposal_titles_the_rule_it_prices_unbound(root)
@@ -31622,6 +31679,10 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_gate_accuracy_states_the_mode_it_scored,
+         "a gate's accuracy block names a mode the exact-token arms skip, so its "
+         "score is filed in a mode nothing reads: "
+         + "; ".join(bad_a_gate_accuracy_states_the_mode_it_scored)),
         (not bad_a_pytest_run_passed_at_least_the_baseline_it_names,
          "a pytest run passed fewer tests than the baseline it names, so the slice "
          "it files as grown is smaller than its own baseline: "
