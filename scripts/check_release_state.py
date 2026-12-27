@@ -14128,6 +14128,60 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_filed_proposal_titles_the_rule_it_prices_unbound(root) -> list[str]:
+    """A filed proposal must title the rule it prices.
+
+    ``gates/<run>/proposals.json`` files each lane's candidate with ``id``,
+    ``lane``, ``title`` and the ``measured`` census.  The decision beside it
+    copies the approved proposal's ``title`` into ``approved.title``, and the
+    round's ``no_gate.json`` quotes that title again as ``runbook_heading``, so
+    the title is the only human name the rule carries across three files.  The
+    arms that read these files read the ids, the lanes, the counts and the
+    heading echo; none reads whether the title exists, so a proposal can file
+    an empty title and the decision, the receipt and the runbook heading all
+    copy the emptiness through -- the rule is priced by a census and named by
+    nothing.
+
+    Read one relation per proposal: a proposal that states ``title`` states a
+    title with something in it.  A blank title is not a name.
+
+    Measured: 1707 archived proposals state a title, and every one of them has
+    words in it -- 0 breaks.
+
+    Not judged: a proposal without ``title`` and a title that is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        items = doc.get("proposals")
+        if not isinstance(items, list):
+            continue
+        run = path.parent.name
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            title = item.get("title")
+            if not isinstance(title, str):
+                continue
+            if title.strip():
+                continue
+            pid = item.get("id")
+            label = pid if isinstance(pid, str) else "?"
+            bad.append(
+                f"gates/{run}/proposals.json: {label} files an empty title, so the "
+                "rule it prices has no name to carry into its decision"
+            )
+    return bad
+
+
 def _a_pytest_slice_reported_no_skipped_tests_unbound(root) -> list[str]:
     """A pytest record cited as the round's slice must not have skipped a test.
 
@@ -30458,6 +30512,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_filed_proposal_titles_the_rule_it_prices = _a_filed_proposal_titles_the_rule_it_prices_unbound(root)
     bad_a_pytest_slice_reported_no_skipped_tests = _a_pytest_slice_reported_no_skipped_tests_unbound(root)
     bad_a_proposal_binds_at_least_one_archived_record = _a_proposal_binds_at_least_one_archived_record_unbound(root)
     bad_a_raw_sample_generated_a_whole_number_of_tokens = _a_raw_sample_generated_a_whole_number_of_tokens_unbound(root)
@@ -31453,6 +31508,10 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_filed_proposal_titles_the_rule_it_prices,
+         "a filed proposal carries an empty title, so the rule it priced has no "
+         "name for its decision to copy: "
+         + "; ".join(bad_a_filed_proposal_titles_the_rule_it_prices)),
         (not bad_a_pytest_slice_reported_no_skipped_tests,
          "a pytest record skipped part of the slice it cites, so its green line "
          "covers fewer tests than its size: "

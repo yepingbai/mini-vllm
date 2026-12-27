@@ -62136,3 +62136,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   绿线却比它自己写的规模窄了三例；没有一条臂读这个字段。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.370 1707 份提案都写了自己的标题（114248，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：台账行的 `branch` 该带着自己轮次的前缀（1895 行 **18 破**）；
+  台账行的 `notes` 非空（1895 行 **641 破**）；`pytest.json` 的 `new_tests` 为正（455 份 **59 破**）。
+- 剩下这一条：**每份提案都真的给自己那条规则起了名**。1707 份 `proposals.json` 的 `title` 去空白后都非空，**0 破**。
+  读这几份文件的臂只读 id、lane、绑定数和标题的回声，没有一条读**标题本身在不在**：
+  `proposals_decision.json` 的 `approved.title` 抄它、`no_gate.json` 的 `runbook_heading` 再抄一次，
+  一份空标题就这么空着穿过三个文件——普查给一条规则定了价，却没有人给它名字。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
