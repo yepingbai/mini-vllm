@@ -17210,6 +17210,52 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_files_under_the_round_that_holds_it_unbound(root) -> list[str]:
+    """A lane filing that states its run states the round it was filed in.
+
+    A read-only lane files under the round's gate directory, and some filings
+    also stamp ``run_id`` inside the file: 84 archived filings carry the stamp.
+    ``_record_run_name_unbound`` reads exactly this relation for a round's own
+    records -- proposals, decision, gate artifact, suite artifact -- but its
+    ``names`` tuple never reaches ``lane_*.json``, so the filings a lane writes
+    stand outside the one arm that compares a record's stamp to the directory
+    over it.  A lane file copied in from an older round, or a gate directory
+    renamed after its filings were written, still reads fine: the path says one
+    round and the words inside say another.
+
+    Read one relation per filing: where ``run_id`` is text, it must name the
+    directory the filing sits in, with nothing to trim.
+
+    Measured: 84 archived lane filings state a run id, all 84 name the round
+    whose gate directory holds them -- 0 breaks.
+
+    Not judged: a filing that states no run id (most lanes never stamp one) and
+    a value that is not text.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        stated = doc.get("run_id")
+        if not isinstance(stated, str):
+            continue
+        where = f"gates/{path.parent.name}/{path.name}"
+        if not stated.strip():
+            bad.append(f"{where}: states a run id that names nothing, so the round it was filed under is only on the path")
+        elif stated != stated.strip():
+            bad.append(f"{where}: states a run id with whitespace to trim, so the round it names needs reading twice")
+        elif stated != path.parent.name:
+            bad.append(f"{where}: states run {stated!r} but sits in the round filed {path.parent.name!r}, so the stamp and the path disagree")
+    return bad
+
+
 def _a_lane_s_transcription_note_says_it_was_transcribed_unbound(root) -> list[str]:
     """A filing that carries a transcription note marks itself transcribed.
 
@@ -31475,6 +31521,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_files_under_the_round_that_holds_it = _a_lane_files_under_the_round_that_holds_it_unbound(root)
     bad_a_lane_s_transcription_note_says_it_was_transcribed = _a_lane_s_transcription_note_says_it_was_transcribed_unbound(root)
     bad_a_lane_s_task_is_one_line_of_work = _a_lane_s_task_is_one_line_of_work_unbound(root)
     bad_a_lane_s_transcription_names_whose_words_they_are = _a_lane_s_transcription_names_whose_words_they_are_unbound(root)
@@ -32479,6 +32526,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_files_under_the_round_that_holds_it,
+         "a lane filing states a run id that is not the round whose gate "
+         "directory holds it, so the file and its path name two rounds: "
+         + "; ".join(bad_a_lane_files_under_the_round_that_holds_it)),
         (not bad_a_lane_s_transcription_note_says_it_was_transcribed,
          "a filing carries a transcription note without marking itself "
          "transcribed, so handed-down words read as derived here: "

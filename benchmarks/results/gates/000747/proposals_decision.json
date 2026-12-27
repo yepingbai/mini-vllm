@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "000747-p4",
+  "landed": {
+   "commit": "55fea6476e8599cd8df14752307ed35c8de46a64",
+   "files": [
+    "benchmarks/ledger/000747.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/000747/no_gate.json",
+    "benchmarks/results/gates/000747/proposals.json",
+    "benchmarks/results/gates/000747/proposals_decision.json",
+    "benchmarks/results/gates/000747/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_lane_run_id.py"
+   ]
+  },
+  "title": "84 份 lane 自报的 run_id 全都对得上所在目录：0 破"
+ },
+ "approved_proposal": "000747-p4",
+ "base_sha": "94a236fd73a1bab2e496a173659ed14d83d44397",
+ "branch": "bench-dev-improved-000747-agent1",
+ "cycle": "000747",
+ "decided_at": "2026-12-28T00:26:54+08:00",
+ "filed": [
+  "000747-p1",
+  "000747-p2",
+  "000747-p3",
+  "000747-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "000747-p1",
+   "reason": "152 份里 94 份的 agent 是 lane-r1 这类并排标记，不写轮次：agent 名不是轮次号"
+  },
+  {
+   "id": "000747-p2",
+   "reason": "48 份里 16 份写的是 REJECTED (no admissible proposal) 这类带理由的长句：决定不是词表里的一个词"
+  },
+  {
+   "id": "000747-p3",
+   "reason": "1916 行里 641 行的 notes 是空的：记账并不要求每行都写备注"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
