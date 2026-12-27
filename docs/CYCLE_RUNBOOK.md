@@ -62309,3 +62309,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   轮次预算里这一格就成了没有时长的一格。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.384 35 份 question 全都问出了话（200039，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `id` 尾号该等于文件名里的 `pN`（504 份 **376 破**）；
+  台账行的 `notes` 非空（1909 行 **641 破**）；`pytest.json` 的 `new_tests` 为正（743 份 **59 破**）。
+- 剩下这一条：**留了问题就得真把问题问出来**。35 份带 `question` 的归档全是非空、
+  无首尾空白的文字，**0 破**——"Is 8 the right panel count for the body projection shapes at ..."。
+- 为什么现有的臂看不住：`question` 在 checker 里一次都没被读过（`grep` 零命中）。
+  读 lane 文件的臂看 `hypothesis`、`role`、`test_plan`、`verdict`、`evidence`、`ceiling_basis`、
+  `rollback`、`perf_index_upper_bound`、`change_scope`、`estimated_minutes`，决策又只拷 id 和计数。
+  于是 `"question": ""` 也能过：这轮唯一没定下来的事，记录里没有。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
