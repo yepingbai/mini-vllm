@@ -62509,3 +62509,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   的读取器写，就会报一个本轮没写过的版本号，按版本挑解析器的人会读错形状。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.397 15 份 lane 带的提案号全指回自己这一轮（042409，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`agent` 该与 ledger 行一致（152 份判 **120 破**，
+  lane 记的是干活的 worker 名，如 `q1-sched-13815`，ledger 记的是跑轮的 agent）；
+  `risk` 该是一句短话（505 份里 **438 破**，324 份还长过 200 字、2 份多行、3 份不是文字）；
+  `perf_index_max` 不该低于本轮实测的 `perf_index`（89 份判 **2 破**：`033711` 与
+  `041554` 写 0，本轮实测 1.0——上限估计本来就是给还没测的余地留的）。
+- 剩下这一条：**lane 带的 `proposal` 必须指回它所在的那一轮**。15 份带了 `proposal` 的
+  归档 lane（8 份裸字符串、7 份整份记录）带的提案号全都以自己所在的轮号打头，
+  按"等于轮号或轮号加连字符打头"判，**0 破**。（同一批 15 份按"必须在
+  `proposals.json` 里报过"判会 **2 破**：`023039-r6-…`、`023039-r8-…` 是轮内
+  r 编号，没进文件——所以这条只判它指回哪一轮。）
+- 为什么现有的臂看不住：读提案号的臂读的都是别的字段——
+  `_a_lane_binds_to_a_proposal_its_round_filed_unbound` 读 `proposal_id`，
+  `_decision_base_sha_is_the_base_its_row_registers_unbound` 读 decision，
+  `_proposal_ids_unique_unbound` 只查一份 `proposals.json` 内部；lane 的 `proposal`
+  这一栏没有任何臂读过。于是一份 lane 从更早的轮里整段拷出来而没改这一栏，就带着那一轮
+  的提案号，顺号去读的人会走进一轮从没写过这份 filing 的目录。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。

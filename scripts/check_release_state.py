@@ -17210,6 +17210,59 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_s_proposal_names_the_round_that_holds_it_unbound(root) -> list[str]:
+    """The proposal a lane carries has to name the round that holds it.
+
+    A lane can carry the proposal it was written for, either as a bare id or as
+    the record it copied: 15 archived filings carry ``proposal`` and 17 more
+    carry an explicit null.  Every arm that reads a proposal id reads a different
+    field -- ``proposal_id`` on the lane, the id on the decision, the row's
+    against its receipt -- so the record a lane keeps under ``proposal`` was read
+    by nobody.  A filing pasted out of an earlier round brings that round's id
+    with it, and a reader who follows the id lands in a round that never wrote
+    the filing, while the lane itself still sits where it sits.
+
+    Read one name per filing: where ``proposal`` is a mapping with an ``id`` or a
+    bare string, the id must name the round folder that holds the filing.
+
+    Measured: 15 archived lane filings carry a proposal id, and all 15 name the
+    round that holds them -- 0 breaks.
+
+    Not judged: a filing that carries no proposal, an explicit null, a mapping
+    without an ``id``, and a blank value.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        if "proposal" not in doc:
+            continue
+        carried = doc["proposal"]
+        if isinstance(carried, dict):
+            named = carried.get("id")
+        else:
+            named = carried
+        if not isinstance(named, str) or not named.strip():
+            continue
+        named = named.strip()
+        run = path.parent.name
+        if named == run or named.startswith(run + "-"):
+            continue
+        bad.append(
+            f"gates/{run}/{path.name}: carries proposal {named!r}, which names no "
+            "round this filing sits in, so a reader who follows the id lands in a "
+            "round that never wrote it"
+        )
+    return bad
+
+
 def _a_lane_stamps_the_schema_version_its_round_states_unbound(root) -> list[str]:
     """A lane's ``schema_version`` has to be one its own round stamps.
 
@@ -31843,6 +31896,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_s_proposal_names_the_round_that_holds_it = _a_lane_s_proposal_names_the_round_that_holds_it_unbound(root)
     bad_a_lane_stamps_the_schema_version_its_round_states = _a_lane_stamps_the_schema_version_its_round_states_unbound(root)
     bad_a_lane_files_against_the_base_its_round_states = _a_lane_files_against_the_base_its_round_states_unbound(root)
     bad_a_lane_binds_to_a_proposal_its_round_filed = _a_lane_binds_to_a_proposal_its_round_filed_unbound(root)
@@ -32853,6 +32907,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_s_proposal_names_the_round_that_holds_it,
+         "a lane carries a proposal id that names no round it sits in, so a "
+         "reader who follows the id lands in a round that never wrote it: "
+         + "; ".join(bad_a_lane_s_proposal_names_the_round_that_holds_it)),
         (not bad_a_lane_stamps_the_schema_version_its_round_states,
          "a lane stamps a schema version its round never wrote, so a reader that "
          "picks the parser from the lane reads the record in the wrong shape: "
