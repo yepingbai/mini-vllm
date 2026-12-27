@@ -62204,3 +62204,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。施工超时披露：第一次施工把新用例写进了已有的
   `tests/test_check_release_state_proposal_lane.py`（覆盖了原文件），发现后先 `git checkout` 还原原文件，
   换到新路径重做，第二次施工在 T+19 才提交，故本轮按超时披露、仍记 `rejected`。
+
+## 8.376 436 份 lane 文件都写着自己想动的那一个变量（152756，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `id` 尾号该等于文件名里的 `pN`（504 份 **376 破**）；
+  台账行的 `notes` 非空（1901 行 **641 破**）；`pytest.json` 的 `new_tests` 为正（461 份 **59 破**）。
+- 剩下这一条：**lane 文件写着它想动的那一个变量**。436 份带 `single_variable` 的 lane 文件全都有字，**0 破**。
+- 为什么现有的臂看不住：读 lane 文件的臂看 `hypothesis`、`role`、`test_plan` 和 `verdict`，
+  `single_variable` 在 checker 里一次都没出现（出现的是收据顶层的 `one_variable` 布尔）。
+  一轮只动一个变量是这一轮的纪律，而那个变量只写在 lane 文件里；它空掉的时候，
+  决策里"只动一个变量"这句话就没有一份文件说出动的是哪一个。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
