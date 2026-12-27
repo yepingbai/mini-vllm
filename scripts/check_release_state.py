@@ -17210,6 +17210,52 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_file_states_below_bar_as_a_boolean_unbound(root) -> list[str]:
+    """A lane file's ``below_bar`` must be a JSON boolean, not a word.
+
+    A read-only lane ends its filing with ``below_bar``: whether the candidate it
+    priced came in under the bar the round set.  The field reads like a flag and
+    is carried by 88 archived filings, yet no line in this checker reads it --
+    the lane arms read the hypothesis, the role, the test plan, the verdict and
+    the single variable.  A filing that writes ``"below_bar": "false"`` is
+    therefore never judged, and every reader that treats the value as a flag
+    sees a non-empty string and reads it as true: the lane says it cleared the
+    bar in words that mean it missed.
+
+    Read one relation per filing: where ``below_bar`` is present it is a
+    boolean.  A flag written as text is not the flag.
+
+    Measured: 88 archived filings state ``below_bar``, and all 88 state a
+    boolean -- 0 breaks.
+
+    Not judged: a filing without ``below_bar`` -- silence about the bar is not a
+    claim about it -- and every other file in the archive, which is not a lane
+    filing and does not carry the field.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        if "below_bar" not in doc:
+            continue
+        value = doc.get("below_bar")
+        if isinstance(value, bool):
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/{path.name}: states below_bar as "
+            f"{type(value).__name__} {value!r}, so a flag readers test for truth "
+            "is filed as a word"
+        )
+    return bad
+
+
 def _a_lane_file_states_the_single_variable_it_would_move_unbound(root) -> list[str]:
     """A lane file that names its single variable must name it in words.
 
@@ -30826,6 +30872,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_file_states_below_bar_as_a_boolean = _a_lane_file_states_below_bar_as_a_boolean_unbound(root)
     bad_a_lane_file_states_the_single_variable_it_would_move = _a_lane_file_states_the_single_variable_it_would_move_unbound(root)
     bad_each_lane_file_states_its_own_role = _each_lane_file_states_its_own_role_unbound(root)
     bad_a_proof_that_says_untouched_names_nothing_on_the_path = _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root)
@@ -31816,6 +31863,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_file_states_below_bar_as_a_boolean,
+         "a lane file files below_bar as a word rather than a flag, so readers that "
+         "test it for truth read the opposite of what it says: "
+         + "; ".join(bad_a_lane_file_states_below_bar_as_a_boolean)),
         (not bad_a_lane_file_states_the_single_variable_it_would_move,
          "a lane file names an empty single_variable, so the one variable it would "
          "move is named nowhere: "
