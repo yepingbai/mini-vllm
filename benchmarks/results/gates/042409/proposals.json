@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-042409-agent1",
+ "cycle": "042409",
+ "filed_at": "2026-12-28T04:45:53+08:00",
+ "proposals": [
+  {
+   "binds": 152,
+   "breaks": 120,
+   "detail": "本轮实测 152 份写 agent 的 lane 记录，与 ledger 行里的 agent 对照有 120 破（lane 记的是干活的 worker 名，如 q1-sched-13815）",
+   "filed_at": "2026-12-28T04:45:53+08:00",
+   "filed_clock": "04:45:53",
+   "id": "042409-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "152 份里 120 份的 agent 是 worker 自己的名字：lane 记谁干的活，ledger 记哪个 agent 跑的这一轮，两个字段本来就不指同一个人",
+   "rel": "lane 文件的 agent -> 与 ledger 行的 agent 相同",
+   "title": "lane 的 agent 该与 ledger 行一致",
+   "why": "一个 agent 底下挂着八个 worker，lane 记的是 worker 名。"
+  },
+  {
+   "binds": 505,
+   "breaks": 438,
+   "detail": "本轮实测 505 份写 risk 的 lane 记录，438 份长过 80 字（324 份还长过 200 字，2 份多行，3 份不是文字），立不住",
+   "filed_at": "2026-12-28T04:45:53+08:00",
+   "filed_clock": "04:45:53",
+   "id": "042409-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "505 份里 438 份的 risk 是整段风险分析：这一栏本来就是给一长段的，写短了反而漏掉前提",
+   "rel": "lane 文件的 risk -> 是一句短话",
+   "title": "risk 该是一句短话",
+   "why": "lane 把机制、条件和后果都写在 risk 里，短句装不下。"
+  },
+  {
+   "binds": 89,
+   "breaks": 2,
+   "detail": "本轮实测 89 份写 perf_index_max 的 lane 记录，与本轮实测的 perf_index 对照有 2 破（033711 与 041554 写 0，本轮实测 1.0）",
+   "filed_at": "2026-12-28T04:45:53+08:00",
+   "filed_clock": "04:45:53",
+   "id": "042409-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "89 份里 2 份的 perf_index_max 是 0，比本轮实测的 1.0 还低：这一栏报的是这条 lane 能碰到的上限估计，报 0 表示它一个可用的余地都没找到，不代表它低于已经测到的那一版",
+   "rel": "lane 文件的 perf_index_max -> 不低于本轮实测的 perf_index",
+   "title": "perf_index_max 不该低于本轮实测的 perf_index",
+   "why": "上限估计是给还没测的余地留的，跟已经测到的比值不是一条线上的数。"
+  },
+  {
+   "binds": 15,
+   "breaks": 0,
+   "detail": "本轮实测 15 份带了 proposal 的 lane 记录（8 份裸字符串、7 份整份记录），带的提案号全都以自己所在的轮号打头，0 破",
+   "filed_at": "2026-12-28T04:45:53+08:00",
+   "filed_clock": "04:45:53",
+   "id": "042409-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "15 份带了 proposal 的 lane 全指回自己所在的轮，0 破：一份 lane 从更早的轮里整段拷出来而没改这一栏，就会带着那一轮的提案号，顺号去读的人会走进一轮从没写过这份 filing 的目录，而 filing 本身还留在原地",
+   "rel": "lane 文件的 proposal（裸字符串或记录里的 id）-> 以所在轮号打头",
+   "title": "15 份 lane 带的提案号全指回自己这一轮：0 破",
+   "why": "读提案号的臂读的都是别的字段：`_a_lane_binds_to_a_proposal_its_round_filed_unbound` 读 `proposal_id`、`_decision_base_sha_is_the_base_its_row_registers_unbound` 读 decision、`_proposal_ids_unique_unbound` 只查一份 proposals.json 内部；lane 的 `proposal` 这一栏没有任何臂读过。"
+  }
+ ]
+}
