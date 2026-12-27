@@ -14128,6 +14128,61 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_pytest_run_passed_at_least_the_baseline_it_names_unbound(root) -> list[str]:
+    """A pytest record's run must have passed at least the baseline it names.
+
+    ``gates/<run>/pytest.json`` states the slice twice: ``baseline`` is the
+    frozen count the round compares against and ``passed`` is what came back
+    from the run.  The arm that reads the pair reads only ``new_tests`` and
+    subtracts the baseline from the run; the records that state no
+    ``new_tests`` are read by nothing at all, and even when it is stated a
+    negative growth is a number the record is free to publish.  So a record can
+    say its baseline passed more tests than the run did -- a slice that lost
+    tests while the round files it as the suite it grew -- and the two counts
+    still sit side by side, one read by no arm.
+
+    Read one relation per record: ``passed`` is not below ``baseline.passed``.
+    The baseline is the earlier count of the same slice, so a run below it did
+    not hold the suite the baseline describes, whatever growth it claims.
+
+    Measured: 437 records state both counts, 235 of them without a
+    ``new_tests`` beside them, and every one of the 437 passes at least its
+    baseline -- 0 breaks.
+
+    Not judged: a record without either count, and a count that is not an
+    integer (a boolean is not a count).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        baseline = doc.get("baseline")
+        if not isinstance(baseline, dict):
+            continue
+        frozen = baseline.get("passed")
+        if not isinstance(frozen, int) or isinstance(frozen, bool):
+            continue
+        passed = doc.get("passed")
+        if not isinstance(passed, int) or isinstance(passed, bool):
+            continue
+        if passed >= frozen:
+            continue
+        run = doc.get("run_id")
+        label = run if isinstance(run, str) else path.parent.name
+        bad.append(
+            f"{label}: the run passed {passed} test(s) against a baseline that "
+            f"passed {frozen}, so it held fewer tests than the baseline it names"
+        )
+    return bad
+
+
 def _a_gate_archived_as_many_rounds_as_its_config_declares_unbound(root) -> list[str]:
     """A gate must archive as many rounds as its own config declares.
 
@@ -30569,6 +30624,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_pytest_run_passed_at_least_the_baseline_it_names = _a_pytest_run_passed_at_least_the_baseline_it_names_unbound(root)
     bad_a_gate_archived_as_many_rounds_as_its_config_declares = _a_gate_archived_as_many_rounds_as_its_config_declares_unbound(root)
     bad_a_filed_proposal_titles_the_rule_it_prices = _a_filed_proposal_titles_the_rule_it_prices_unbound(root)
     bad_a_pytest_slice_reported_no_skipped_tests = _a_pytest_slice_reported_no_skipped_tests_unbound(root)
@@ -31566,6 +31622,10 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_pytest_run_passed_at_least_the_baseline_it_names,
+         "a pytest run passed fewer tests than the baseline it names, so the slice "
+         "it files as grown is smaller than its own baseline: "
+         + "; ".join(bad_a_pytest_run_passed_at_least_the_baseline_it_names)),
         (not bad_a_gate_archived_as_many_rounds_as_its_config_declares,
          "a gate archives fewer rounds than its own config declares, so its median "
          "rests on readings it never filed: "
