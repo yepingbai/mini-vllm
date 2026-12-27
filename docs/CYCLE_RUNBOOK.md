@@ -62530,3 +62530,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   的提案号，顺号去读的人会走进一轮从没写过这份 filing 的目录。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.398 23 份 lane 记的天花板三件都在（050633，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 的 `id` 该在它那一轮报过的提案里（264 份判
+  **8 破**，全在 `050019`——写的是 `050019-l1p16`、`050019-l2stride` 这类轮内 r 标签，
+  没进 `proposals.json`，两边各自成号）；`transcribed` 为 true 就该带转录说明（33 份判
+  **26 破**，含 `001801`、`002002` 这批早期轮——出处留在文件名和 role 里，不另起一栏）；
+  `tl_decision` 该与那一轮的决定同字（32 份判 **28 破**：`083307` 的 8 份 lane 写
+  `rejected`，那一轮的 `tl_approval` 是 `APPROVED:083307-r7`，一轮只批一份、其余退回，
+  两个字段答的不是同一个问题）。
+- 剩下这一条：**lane 记天花板就得把三件一起写全**。23 份带了 `ceiling` 的归档 lane 全都在
+  对象里同时给出上限 `perf_index_max`（数）、是否够线 `below_bar`（布尔）、依据 `basis`
+  （非空文字），**0 破**。（同一批 23 份按"上限不低于本轮实测的 `perf_index`"判是 0 破，
+  按"`below_bar` 与上限是否低于 1.03 一致"判会 **2 破**——所以这条只判三件在不在。）
+- 为什么现有的臂看不住：读天花板的臂读的都是它摊在顶层的那几个零件，没有一条读
+  `ceiling` 这个对象——`_a_lane_states_its_upper_bound_as_a_number_unbound` 读顶层的
+  `perf_index_upper_bound`、`_a_lane_states_the_basis_of_its_ceiling_unbound` 读顶层的
+  `ceiling_basis`、`_a_lane_file_states_below_bar_as_a_boolean_unbound` 读顶层的
+  `below_bar`；对象里三件是否齐全，没有任何臂读过。于是一份 lane 从对象里抽掉 `basis`
+  而留下数字，读者就拿到一个没有出处的上限。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。

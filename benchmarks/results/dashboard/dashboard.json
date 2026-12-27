@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-28T04:45:57+0800",
+ "generated_at": "2026-12-28T05:27:41+0800",
  "git": {
-  "branch": "bench-dev-improved-042409-agent1",
-  "head_sha": "bcd72f9c",
-  "head_subject": "check: a lane carries a proposal that names its round"
+  "branch": "bench-dev-improved-050633-agent1",
+  "head_sha": "0e35180b",
+  "head_subject": "check: a lane records its ceiling in three parts"
  },
  "summary": {
-  "cycles": 1923,
+  "cycles": 1924,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23087,6 +23087,18 @@
    "n": 1923,
    "run_id": "042409",
    "created_at": "2026-12-28T04:45:53+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1924,
+   "run_id": "050633",
+   "created_at": "2026-12-28T05:27:36+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
