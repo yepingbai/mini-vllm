@@ -62230,3 +62230,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `confidence` 必须以 high/medium/low 开头（68 份里 **1 破**），都没用。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.378 416 份 evidence 全都非空（164238，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `id` 尾号该等于文件名里的 `pN`（504 份 **376 破**）；
+  台账行的 `notes` 非空（1903 行 **641 破**）；`pytest.json` 的 `new_tests` 为正（737 份 **59 破**）。
+- 剩下这一条：**报了依据的 lane 必须真的写东西**。416 份带 `evidence` 的归档里，
+  324 份是列表、72 份是字符串、20 份是对象，**0 份为空**。
+- 为什么现有的臂看不住：`evidence` 在整个 checker 里一次都没被读过（`grep` 零命中）。
+  读 lane 文件的臂看 `hypothesis`、`role`、`test_plan`、`verdict`、`single_variable`、`below_bar`，
+  决策又只拷 id 和计数。于是 `"evidence": []` 也能过：这一轮的候选照样被立价，
+  而它引用的是空集，读者无从核对结论是怎么来的。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-27T16:14:12+0800",
+ "generated_at": "2026-12-27T16:58:48+0800",
  "git": {
-  "branch": "bench-dev-improved-155937-agent1",
-  "head_sha": "80c83f5d",
-  "head_subject": "check_release_state: a lane file states below_bar as a boolean"
+  "branch": "bench-dev-improved-164238-agent1",
+  "head_sha": "eaccc5ad",
+  "head_subject": "check_release_state: a lane that files evidence must file something in it"
  },
  "summary": {
-  "cycles": 1903,
+  "cycles": 1904,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22847,6 +22847,18 @@
    "n": 1903,
    "run_id": "155937",
    "created_at": "2026-12-27T16:14:08+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1904,
+   "run_id": "164238",
+   "created_at": "2026-12-27T16:58:44+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

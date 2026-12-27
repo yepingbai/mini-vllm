@@ -17210,6 +17210,52 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_files_the_evidence_it_stands_on_unbound(root) -> list[str]:
+    """A lane that files evidence must file something in it.
+
+    Every read-only lane prices a candidate, and 416 archived filings carry
+    ``evidence``: the measurements, gates or files the lane stands on.  The
+    decision copies the proposal id and the counts, the ledger copies the id,
+    and a reader who wants to check the claim is told to look at the evidence --
+    but no line in this checker reads the field at all, so a lane can file
+    ``"evidence": []`` (or an empty string) and the round still carries a priced
+    candidate whose receipts are the empty set.
+
+    Read one relation per filing: where ``evidence`` is a list, an object or a
+    string it must hold at least one item or word.
+
+    Measured: 416 archived filings state evidence, and every one of them files
+    something -- 0 breaks.
+
+    Not judged: a filing without ``evidence`` and an ``evidence`` value that is
+    none of list, object or string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        if "evidence" not in doc:
+            continue
+        evidence = doc.get("evidence")
+        where = f"gates/{path.parent.name}/{path.name}"
+        if isinstance(evidence, str):
+            if not evidence.strip():
+                bad.append(f"{where}: files evidence as an empty string, so the claim it prices cites nothing")
+            continue
+        if isinstance(evidence, (list, dict)):
+            if not evidence:
+                bad.append(f"{where}: files evidence as an empty {type(evidence).__name__}, so the claim it prices cites nothing")
+            continue
+    return bad
+
+
 def _a_lane_file_states_below_bar_as_a_boolean_unbound(root) -> list[str]:
     """A lane file's ``below_bar`` must be a JSON boolean, not a word.
 
@@ -30872,6 +30918,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_files_the_evidence_it_stands_on = _a_lane_files_the_evidence_it_stands_on_unbound(root)
     bad_a_lane_file_states_below_bar_as_a_boolean = _a_lane_file_states_below_bar_as_a_boolean_unbound(root)
     bad_a_lane_file_states_the_single_variable_it_would_move = _a_lane_file_states_the_single_variable_it_would_move_unbound(root)
     bad_each_lane_file_states_its_own_role = _each_lane_file_states_its_own_role_unbound(root)
@@ -31863,6 +31910,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_files_the_evidence_it_stands_on,
+         "a lane files empty evidence, so the candidate it prices cites no receipt "
+         "for the claim its decision copies: "
+         + "; ".join(bad_a_lane_files_the_evidence_it_stands_on)),
         (not bad_a_lane_file_states_below_bar_as_a_boolean,
          "a lane file files below_bar as a word rather than a flag, so readers that "
          "test it for truth read the opposite of what it says: "
