@@ -17210,6 +17210,69 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_files_against_the_base_its_round_states_unbound(root) -> list[str]:
+    """A lane's ``base_sha`` has to be the base its own round states.
+
+    A lane can stamp the commit it was cut against: 57 archived filings carry
+    ``base_sha``.  The arms that read a base read one record per round -- a
+    ledger row's against its verdict, a decision's against its row -- and every
+    one of them sits on the round's own documents, so the copy a lane writes in
+    its ``lane_*.json`` was read by nobody: a filing can name a base its round
+    never branched from and still read as filed work.  A copy-forward across a
+    merge brings the old tip with it, and the filing then describes a tree the
+    round never stood on, while the record shows a sha in good standing.
+
+    Read one stamp per filing: where ``base_sha`` is text with a word in it, the
+    round folder beside it must state that same base in one of its documents.
+
+    Measured: 57 archived lane filings stamp a ``base_sha``, all 57 rounds state
+    one, and the two agree -- 0 breaks.
+
+    Not judged: a filing with no base, a blank one, a value that is not text,
+    and a round that states no base at all.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        mine = doc.get("base_sha")
+        if not isinstance(mine, str) or not mine.strip():
+            continue
+        folder = path.parent
+        stated: str | None = None
+        for name in ("no_gate.json", "proposals_decision.json", "proposals.json", "gate.json"):
+            sibling = folder / name
+            if not sibling.is_file():
+                continue
+            try:
+                record = load(sibling)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(record, dict):
+                continue
+            theirs = record.get("base_sha")
+            if isinstance(theirs, str) and theirs.strip():
+                stated = theirs.strip()
+                break
+        if stated is None:
+            continue
+        if mine.strip() == stated:
+            continue
+        bad.append(
+            f"gates/{folder.name}/{path.name}: files against base_sha "
+            f"{mine.strip()!r}, but the round beside it states {stated!r}, so "
+            "the filing describes a tree the round never branched from"
+        )
+    return bad
+
+
 def _a_lane_binds_to_a_proposal_its_round_filed_unbound(root) -> list[str]:
     """A lane that binds itself to a proposal binds to one its round filed.
 
@@ -31720,6 +31783,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_files_against_the_base_its_round_states = _a_lane_files_against_the_base_its_round_states_unbound(root)
     bad_a_lane_binds_to_a_proposal_its_round_filed = _a_lane_binds_to_a_proposal_its_round_filed_unbound(root)
     bad_a_lane_id_names_one_filing_in_the_archive = _a_lane_id_names_one_filing_in_the_archive_unbound(root)
     bad_a_lane_names_the_branch_the_round_filed_on = _a_lane_names_the_branch_the_round_filed_on_unbound(root)
@@ -32728,6 +32792,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_files_against_the_base_its_round_states,
+         "a lane files against a base its round never branched from, so the "
+         "filing describes a tree the round never stood on: "
+         + "; ".join(bad_a_lane_files_against_the_base_its_round_states)),
         (not bad_a_lane_binds_to_a_proposal_its_round_filed,
          "a lane binds itself to a proposal its round never filed, so the "
          "work hangs off an id nobody can resolve: "

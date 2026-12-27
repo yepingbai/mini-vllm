@@ -62471,3 +62471,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   从没报过的提案，按 id 去查裁定的读者会静默取空。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.395 57 份 lane 报的基线全都是本轮自己写的（030149，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`admissible` 判 false 就该写理由
+  （18 份 false 里 **18 破**，`filed_reason`/`why`/`reason` 三个字段都没字）；`kind` 该是固定的几个短词之一（56 份里 **6 破**：
+  `no_admissible` 45 份、`propose` 3 份、`measurement` 2 份，另有 `docs-audit`、
+  `evidence-tooling-audit`、`methodology`、`governance`、`rails`、`arithmetic` 六种现起的名字）；
+  `filed` 报了名就该入档（54 份里 **52 破**，只读探针大量落选，false 是常态）。
+- 剩下这一条：**lane 自报的 `base_sha` 必须是本轮自己写的那个基线**。57 份写了
+  `base_sha` 的归档 lane 记录，与本轮 `no_gate.json` / `proposals_decision.json` /
+  `proposals.json` / `gate.json` 里写的基线逐字相同，**0 破**。
+- 为什么现有的臂看不住：读 `base_sha` 的臂都是**一轮读一份**——`_base_sha_is_a_commit_the_archive_holds_unbound`
+  读 ledger 行，`_decision_base_sha_is_the_base_its_row_registers_unbound` 读 decision 对它的行，
+  `_verdict_base_sha_is_the_rows_unbound` 读 verdict 对 row，全都落在本轮自己的文档上；
+  lane 文件里自己写的那一份，没有任何一条臂读过。于是 lane 跨一次合并整段拷过来而没改
+  这一栏，就会指着一个本轮从没站过的树，按 base 去复核的人会静默查错对象。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
