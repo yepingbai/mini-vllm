@@ -62438,3 +62438,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   filing 可以自报另一条线，目录和文件各说各的，无人对账。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.393 504 份 lane 自报的 id 两两不重（012432，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`admissible` 判 false 就该写理由
+  （18 份 false 里 **12 破**）；`measurements` 该是纯数表（251 份字典 **184 破**，
+  混着说明文字、布尔和嵌套字典）；`files` 该是纯路径表（437 份里 **172 破**，
+  写着 `mini_vllm/layers/linear.py:34-90` 这类带行号的锚点——这是档里的惯例，不是错）。
+- 剩下这一条：**一个 lane id 在全档只指一份 filing**。504 份带 `id` 的归档 lane 文件，
+  全档两两不重，**0 破**。
+- 为什么现有的臂看不住：`_proposal_ids_unique_unbound` 只查一份 `proposals.json`
+  内部的 id 是否互不相同，它自己的 docstring 明写不判"一份记录对另一份记录"的 id；
+  而 lane 文件写在 `lane_*.json` 里的 id，没有任何一条臂读过。于是同一份 lane 文件被
+  拷到下一轮、或者一轮把用过的 id 再报一次，一个名字就顶着两份主张，按 id 找 filing
+  的读者会静默取到一个。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。

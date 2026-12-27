@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "012432-p4",
+  "landed": {
+   "commit": "e1c15f118959baae9052941b042ee2cab9236fb0",
+   "files": [
+    "benchmarks/ledger/012432.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/012432/no_gate.json",
+    "benchmarks/results/gates/012432/proposals.json",
+    "benchmarks/results/gates/012432/proposals_decision.json",
+    "benchmarks/results/gates/012432/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_lane_id_unique.py"
+   ]
+  },
+  "title": "504 份 lane 自报的 id 两两不重：0 破"
+ },
+ "approved_proposal": "012432-p4",
+ "base_sha": "408e2f423f77fc648bda5133cf506fa09404f270",
+ "branch": "bench-dev-improved-012432-agent1",
+ "cycle": "012432",
+ "decided_at": "2026-12-28T01:43:45+08:00",
+ "filed": [
+  "012432-p1",
+  "012432-p2",
+  "012432-p3",
+  "012432-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "012432-p1",
+   "reason": "18 份里 12 份只把 admissible 打 false，没给 filed_reason/why：不可受理不一定留理由"
+  },
+  {
+   "id": "012432-p2",
+   "reason": "251 份里 184 份的 measurements 混着说明文字和嵌套字典：读数不是一张纯数表"
+  },
+  {
+   "id": "012432-p3",
+   "reason": "437 份里 172 份的 files 是 `mini_vllm/layers/linear.py:34-90` 这类带行号的锚点：清单本来就兼作行号引用"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
