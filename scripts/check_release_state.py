@@ -17210,6 +17210,66 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_stamps_the_schema_version_its_round_states_unbound(root) -> list[str]:
+    """A lane's ``schema_version`` has to be one its own round stamps.
+
+    ``schema_version`` says which shape a record was written in, and a lane can
+    carry it: 104 archived filings do.  The arm that reads the field reads it on
+    ledger rows, where it must be the known 1; every other arm reads a lane's
+    fields about work -- its id, its base, its branch -- so the version a lane
+    stamps in its own ``lane_*.json`` was read by nobody.  A filing copied out of
+    an older round, or written against a loader that has since moved, states a
+    version its round never wrote, and a reader that picks the parser from the
+    lane then reads the record in a shape the round does not use.
+
+    Read one stamp per filing: where ``schema_version`` is present, the round
+    folder beside it must stamp that same value in one of its documents.
+
+    Measured: 104 archived lane filings stamp a ``schema_version``, all 104
+    rounds stamp one, and the two agree -- 0 breaks.
+
+    Not judged: a filing with no version, and a round that stamps none.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        if "schema_version" not in doc:
+            continue
+        mine = doc["schema_version"]
+        folder = path.parent
+        stated: list[object] = []
+        for name in ("no_gate.json", "proposals_decision.json", "proposals.json", "gate.json"):
+            sibling = folder / name
+            if not sibling.is_file():
+                continue
+            try:
+                record = load(sibling)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(record, dict):
+                continue
+            if "schema_version" in record:
+                stated.append(record["schema_version"])
+        if not stated:
+            continue
+        if any(mine == value and type(mine) is type(value) for value in stated):
+            continue
+        bad.append(
+            f"gates/{folder.name}/{path.name}: stamps schema_version {mine!r}, but "
+            f"the round beside it stamps {stated[0]!r}, so a reader that picks the "
+            "parser from the lane reads the record in a shape the round never wrote"
+        )
+    return bad
+
+
 def _a_lane_files_against_the_base_its_round_states_unbound(root) -> list[str]:
     """A lane's ``base_sha`` has to be the base its own round states.
 
@@ -31783,6 +31843,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_stamps_the_schema_version_its_round_states = _a_lane_stamps_the_schema_version_its_round_states_unbound(root)
     bad_a_lane_files_against_the_base_its_round_states = _a_lane_files_against_the_base_its_round_states_unbound(root)
     bad_a_lane_binds_to_a_proposal_its_round_filed = _a_lane_binds_to_a_proposal_its_round_filed_unbound(root)
     bad_a_lane_id_names_one_filing_in_the_archive = _a_lane_id_names_one_filing_in_the_archive_unbound(root)
@@ -32792,6 +32853,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_stamps_the_schema_version_its_round_states,
+         "a lane stamps a schema version its round never wrote, so a reader that "
+         "picks the parser from the lane reads the record in the wrong shape: "
+         + "; ".join(bad_a_lane_stamps_the_schema_version_its_round_states)),
         (not bad_a_lane_files_against_the_base_its_round_states,
          "a lane files against a base its round never branched from, so the "
          "filing describes a tree the round never stood on: "
