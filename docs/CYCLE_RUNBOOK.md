@@ -62269,3 +62269,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   而它唯一写明的退路是空话。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.381 48 份 perf_index_upper_bound 全都是数字（182115，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `id` 尾号该等于文件名里的 `pN`（504 份 **376 破**）；
+  台账行的 `notes` 非空（1906 行 **641 破**）；`pytest.json` 的 `new_tests` 为正（740 份 **59 破**）。
+- 剩下这一条：**写了上限就得写成数字**。48 份带 `perf_index_upper_bound` 的归档里，
+  37 份浮点、11 份整数，**0 份不是数字**（值域 0 到 1.05）。
+- 为什么现有的臂看不住：`perf_index_upper_bound` 在 checker 里一次都没被读过（`grep` 零命中）。
+  读 lane 文件的臂看 `hypothesis`、`role`、`test_plan`、`verdict`、`evidence`、`ceiling_basis`、`rollback`，
+  决策又只拷 id 和计数。于是 `"perf_index_upper_bound": "about 1.03"` 也能过：
+  读者想拿这个上界跟 1.03 比，只能自己从文本里猜数。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
