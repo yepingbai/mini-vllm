@@ -62322,3 +62322,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   于是 `"question": ""` 也能过：这轮唯一没定下来的事，记录里没有。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.385 50 份 note 全都写成了话（203945，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `id` 尾号该等于文件名里的 `pN`（504 份 **376 破**）；
+  台账行的 `notes` 非空（1910 行 **641 破**）；`pytest.json` 的 `new_tests` 为正（744 份 **59 破**）。
+- 剩下这一条：**写了备注就得真写了话**。50 份带 `note` 的归档全是非空、无首尾空白的文字，**0 破**。
+- 为什么现有的臂看不住：checker 里唯一读 `note` 的地方是 TL 批条上的那个
+  （`approval.get("note")`），lane 自己的备注一次都没被读过。读 lane 文件的臂看
+  `hypothesis`、`role`、`test_plan`、`verdict`、`evidence`、`ceiling_basis`、`rollback`、
+  `perf_index_upper_bound`、`change_scope`、`estimated_minutes`、`question`。
+  于是 `"note": ""` 也能过：读数旁边那句解释成了空白。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。

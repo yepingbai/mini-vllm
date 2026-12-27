@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-27T20:16:21+0800",
+ "generated_at": "2026-12-27T20:57:54+0800",
  "git": {
-  "branch": "bench-dev-improved-200039-agent1",
-  "head_sha": "f77c653f",
-  "head_subject": "check_release_state: a lane that states a question states it in words"
+  "branch": "bench-dev-improved-203945-agent1",
+  "head_sha": "1ac29d76",
+  "head_subject": "check_release_state: a lane that files a note files words in it"
  },
  "summary": {
-  "cycles": 1910,
+  "cycles": 1911,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22931,6 +22931,18 @@
    "n": 1910,
    "run_id": "200039",
    "created_at": "2026-12-27T20:16:17+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1911,
+   "run_id": "203945",
+   "created_at": "2026-12-27T20:57:49+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
