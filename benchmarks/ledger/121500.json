@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-121500-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-27T12:31:51+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/121500/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "门禁轮次跑满的只读臂：comparison.json 的 config.rounds 必须等于 rounds 数组长度（74 条全对，0 破；缺任一侧、非整数或非列表都不判）；同轮否掉提案 id 提名自己轮次（1404 份 411 破）、no_gate 的 one_variable 非空（1334 份 22 破）、台账 notes 非空（1896 行 641 破）；",
+ "perf_index": null,
+ "proposal_id": "121500-p4",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "121500",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:121500-p4",
+ "tl_signoff": "REJECTED"
+}
