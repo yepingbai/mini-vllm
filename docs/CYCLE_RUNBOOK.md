@@ -62243,3 +62243,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   而它引用的是空集，读者无从核对结论是怎么来的。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.379 88 份 ceiling_basis 全都写成了话（171608，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `id` 尾号该等于文件名里的 `pN`（504 份 **376 破**）；
+  台账行的 `notes` 非空（1904 行 **641 破**）；`pytest.json` 的 `new_tests` 为正（738 份 **59 破**）。
+- 剩下这一条：**写了天花板依据的 lane 必须真的写话**。88 份带 `ceiling_basis` 的归档全是
+  非空单行文字，没有行首行尾空白，也没有空行，**0 破**。
+- 为什么现有的臂看不住：`ceiling_basis` 在 checker 里一次都没被读过（`grep` 零命中）。
+  天花板估计有自己的臂（还带着一个老轮次的豁免），却只看估计值本身，不看它凭什么；
+  于是 `"ceiling_basis": ""` 或者一行空白也能过，这轮论证的上界就成了没出处的一句话。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
