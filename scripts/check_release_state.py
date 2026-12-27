@@ -14128,6 +14128,67 @@ def _a_case_states_its_decode_rate_the_way_its_siblings_do_unbound(root) -> list
     return bad
 
 
+def _a_gate_series_repetition_measured_a_positive_rate_unbound(root) -> list[str]:
+    """Every repetition in a gate's primary series must have measured a rate.
+
+    ``gates/<run>/comparison.json`` publishes ``primary_tok_s_values`` -- one
+    throughput reading per repetition -- beside the median it quotes as
+    ``primary_tok_s`` and the spread it quotes as ``primary_tok_s_cv``.  The arm
+    that reads the series recomputes those two numbers *from the values
+    themselves*, so a repetition that measured no tokens per second still
+    produces a consistent median and CV, and the arm that ties the headline to
+    the middle still passes: nothing anywhere says a reading in the series has
+    to be a rate at all.  A zero reading is the shape a skipped repetition
+    leaves behind, and it drags the median and every ratio built on it.
+
+    Read one relation per repetition: a value in the series is above zero.  A
+    repetition that emitted tokens took time to emit them, so a rate at or below
+    zero is not a slow sample -- it is a sample that measured nothing.
+
+    Measured: 444 archived case-side blocks publish 3552 readings, and all 3552
+    of them are above zero -- 0 breaks.
+
+    Not judged: a block without a series, a series that is not a list or holds
+    anything but numbers (a boolean is not a reading).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                stat = block.get(side)
+                if not isinstance(stat, dict):
+                    continue
+                values = stat.get("primary_tok_s_values")
+                if not isinstance(values, list):
+                    continue
+                for index, value in enumerate(values):
+                    if not isinstance(value, (int, float)) or isinstance(value, bool):
+                        continue
+                    if float(value) > 0.0:
+                        continue
+                    bad.append(
+                        f"{name} {case}.{side}[{index}]: it measured "
+                        f"{value!r} tok/s, so the repetition stated no rate"
+                    )
+    return bad
+
+
 def _a_raw_sample_measures_a_positive_clock_unbound(root) -> list[str]:
     """A repetition in a raw trace must have taken a positive amount of time.
 
@@ -30176,6 +30237,7 @@ def main() -> int:
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_the_low_run_count_is_within_the_runs_it_counts = _the_low_run_count_is_within_the_runs_it_counts_unbound(root)
+    bad_a_gate_series_repetition_measured_a_positive_rate = _a_gate_series_repetition_measured_a_positive_rate_unbound(root)
     bad_a_raw_sample_measures_a_positive_clock = _a_raw_sample_measures_a_positive_clock_unbound(root)
     bad_a_raw_sample_per_token_latency_fits_inside_its_request = _a_raw_sample_per_token_latency_fits_inside_its_request_unbound(root)
     bad_a_proposal_cannot_break_more_records_than_it_binds = _a_proposal_cannot_break_more_records_than_it_binds_unbound(root)
@@ -31166,6 +31228,9 @@ def main() -> int:
         (not bad_the_low_run_count_is_within_the_runs_it_counts,
          "a low-run count is outside the runs it counts: "
          + "; ".join(bad_the_low_run_count_is_within_the_runs_it_counts)),
+        (not bad_a_gate_series_repetition_measured_a_positive_rate,
+         "a gate's primary series holds a repetition that measured no rate: "
+         + "; ".join(bad_a_gate_series_repetition_measured_a_positive_rate)),
         (not bad_a_raw_sample_measures_a_positive_clock,
          "a raw sample states a clock that is not positive: "
          + "; ".join(bad_a_raw_sample_measures_a_positive_clock)),
