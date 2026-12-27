@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-185411-agent1",
+ "cycle": "185411",
+ "filed_at": "2026-12-27T19:09:46+08:00",
+ "proposals": [
+  {
+   "binds": 504,
+   "breaks": 376,
+   "detail": "本轮实测 504 份 lane 记录的 id 号与文件名里的 pN，376 份对不上，立不住",
+   "filed_at": "2026-12-27T19:09:46+08:00",
+   "filed_clock": "19:09:46",
+   "id": "185411-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "504 份里 376 份 lane 记录的 id 号不是文件名里那个 pN：老轮次的 lane 文件是并排拷的",
+   "rel": "lane_pN.json 的 id 尾号 -> 文件名里的 N",
+   "title": "lane 文件的 id 号该等于文件名里的号",
+   "why": "八条线是并排收的，文件名和 id 常不同源。"
+  },
+  {
+   "binds": 1907,
+   "breaks": 641,
+   "detail": "本轮实测 1907 行台账的 notes，641 行为空，立不住",
+   "filed_at": "2026-12-27T19:09:46+08:00",
+   "filed_clock": "19:09:46",
+   "id": "185411-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1907 行里 641 行的 notes 是空的：记账并不要求每行都写备注",
+   "rel": "ledger 的 notes -> 非空",
+   "title": "台账行不必都写备注",
+   "why": "老行的 notes 只是后加的说明。"
+  },
+  {
+   "binds": 741,
+   "breaks": 59,
+   "detail": "本轮实测 741 份 pytest 记录的 new_tests，59 份为零，立不住",
+   "filed_at": "2026-12-27T19:09:46+08:00",
+   "filed_clock": "19:09:46",
+   "id": "185411-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "741 份里 59 份的 new_tests 是零：有的轮次只改工具不改用例",
+   "rel": "pytest.json 的 new_tests -> 大于零",
+   "title": "每轮都添了新用例",
+   "why": "不是每轮都动测试。"
+  },
+  {
+   "binds": 30,
+   "breaks": 0,
+   "detail": "本轮实测 30 份 lane 的 change_scope，字符串 16 / 列表 14，0 份空",
+   "filed_at": "2026-12-27T19:09:46+08:00",
+   "filed_clock": "19:09:46",
+   "id": "185411-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "30 份改动范围全都点了东西，0 破：空字符串或空列表让这轮改动的大小无从查起",
+   "rel": "lane 文件的 change_scope -> 非空字符串或非空列表",
+   "title": "30 份 change_scope 全都点了东西：0 破",
+   "why": "这条一次都没被读过，空容器也能过，读者没法从记录里看出这轮动了多大面。"
+  }
+ ]
+}
