@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-233333-agent1",
+ "cycle": "233333",
+ "filed_at": "2026-12-27T23:49:16+08:00",
+ "proposals": [
+  {
+   "binds": 504,
+   "breaks": 376,
+   "detail": "本轮实测 504 份带 id 的 lane 记录的 id 号与文件名里的 pN，376 份对不上，立不住",
+   "filed_at": "2026-12-27T23:49:16+08:00",
+   "filed_clock": "23:49:16",
+   "id": "233333-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "504 份里 376 份 lane 记录的 id 号不是文件名里那个 pN：老轮次的 lane 文件是并排拷的",
+   "rel": "lane_pN.json 的 id 尾号 -> 文件名里的 N",
+   "title": "lane 文件的 id 号该等于文件名里的号",
+   "why": "八条线是并排收的，文件名和 id 常不同源。"
+  },
+  {
+   "binds": 1915,
+   "breaks": 641,
+   "detail": "本轮实测 1915 行台账的 notes，641 行为空，立不住",
+   "filed_at": "2026-12-27T23:49:16+08:00",
+   "filed_clock": "23:49:16",
+   "id": "233333-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1915 行里 641 行的 notes 是空的：记账并不要求每行都写备注",
+   "rel": "ledger 的 notes -> 非空",
+   "title": "台账行不必都写备注",
+   "why": "老行的 notes 只是后加的说明。"
+  },
+  {
+   "binds": 33,
+   "breaks": 26,
+   "detail": "本轮实测 33 份 transcribed 为 true 的 lane 记录，26 份没有转录备注，反方向立不住",
+   "filed_at": "2026-12-27T23:49:16+08:00",
+   "filed_clock": "23:49:16",
+   "id": "233333-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "33 份里 26 份标了 transcribed 却没有备注：标了不等于写了转述",
+   "rel": "lane 文件的 transcribed=true -> 必有 transcription_note",
+   "title": "标了 transcribed 就该写转录备注",
+   "why": "这个旗标多数轮次只是记账用，真正转述过的只有 7 份。"
+  },
+  {
+   "binds": 7,
+   "breaks": 0,
+   "detail": "本轮实测 7 份带转录备注的 lane，全部把 transcribed 标成 true，0 破",
+   "filed_at": "2026-12-27T23:49:16+08:00",
+   "filed_clock": "23:49:16",
+   "id": "233333-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "7 份转录备注全都把旗标标成 true，0 破：旗标与备注是同一句话的两种写法，错开就分不清转述与自述",
+   "rel": "lane 文件的 transcription_note 非空 -> transcribed 为 true",
+   "title": "7 份转录备注全都把 transcribed 标成 true：0 破",
+   "why": "`transcribed` 只有类型臂管着（是不是布尔），写着 true 还是 false 没有臂去对备注，两边可以互相打脸。"
+  }
+ ]
+}

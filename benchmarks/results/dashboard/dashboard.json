@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-27T23:15:10+0800",
+ "generated_at": "2026-12-27T23:49:20+0800",
  "git": {
-  "branch": "bench-dev-improved-225919-agent1",
-  "head_sha": "5d4075f4",
-  "head_subject": "checker: a lane files its task as one line of work arm + 15 tests"
+  "branch": "bench-dev-improved-233333-agent1",
+  "head_sha": "d1f5e7ac",
+  "head_subject": "checker: transcription note must mark itself transcribed arm + 15 tests"
  },
  "summary": {
-  "cycles": 1915,
+  "cycles": 1916,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22991,6 +22991,18 @@
    "n": 1915,
    "run_id": "225919",
    "created_at": "2026-12-27T23:15:06+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1916,
+   "run_id": "233333",
+   "created_at": "2026-12-27T23:49:16+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

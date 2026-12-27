@@ -17210,6 +17210,50 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_s_transcription_note_says_it_was_transcribed_unbound(root) -> list[str]:
+    """A filing that carries a transcription note marks itself transcribed.
+
+    ``transcribed`` and ``transcription_note`` are one fact written twice: the flag
+    says the prose beside a finding was handed down rather than derived here, and
+    the note is that same statement in words.  ``_transcribed_is_a_boolean_unbound``
+    guards only the flag's type, so a filing can carry a full TL digest in
+    ``transcription_note`` while ``transcribed`` is absent or false, and every
+    reader that branches on the flag takes the derived side of a handed-down
+    finding.
+
+    Read one relation per filing: where ``transcription_note`` is present and says
+    something, the filing must set ``transcribed`` true -- a boolean, not the
+    string ``"yes"`` the type arm would already refuse.
+
+    Measured: 7 archived filings carry a transcription note, all 7 set the flag --
+    0 breaks.  The converse does not hold and stays unjudged: 33 filings set
+    ``transcribed`` true and 26 of them carry no note at all.
+
+    Not judged: a filing without a note, a blank note, and a non-text note.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        note = doc.get("transcription_note")
+        if not isinstance(note, str) or not note.strip():
+            continue
+        if doc.get("transcribed") is not True:
+            where = f"gates/{path.parent.name}/{path.name}"
+            bad.append(
+                f"{where}: carries a transcription note but states transcribed="
+                f"{doc.get('transcribed')!r}, so the words are a digest the flag calls derived"
+            )
+    return bad
+
+
 def _a_lane_s_task_is_one_line_of_work_unbound(root) -> list[str]:
     """A lane that files a task files one line of work.
 
@@ -31431,6 +31475,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_s_transcription_note_says_it_was_transcribed = _a_lane_s_transcription_note_says_it_was_transcribed_unbound(root)
     bad_a_lane_s_task_is_one_line_of_work = _a_lane_s_task_is_one_line_of_work_unbound(root)
     bad_a_lane_s_transcription_names_whose_words_they_are = _a_lane_s_transcription_names_whose_words_they_are_unbound(root)
     bad_a_lane_names_a_repo_head_the_clone_holds = _a_lane_names_a_repo_head_the_clone_holds_unbound(root)
@@ -32434,6 +32479,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_s_transcription_note_says_it_was_transcribed,
+         "a filing carries a transcription note without marking itself "
+         "transcribed, so handed-down words read as derived here: "
+         + "; ".join(bad_a_lane_s_transcription_note_says_it_was_transcribed)),
         (not bad_a_lane_s_task_is_one_line_of_work,
          "a lane files a task that is not one line of work, so the charter "
          "the round was given cannot be read off it: "

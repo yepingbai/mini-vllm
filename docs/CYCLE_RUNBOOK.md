@@ -62395,3 +62395,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   于是任务可以写成几行、带首尾空白，甚至空白串：这一轮凭什么只改一个变量的章程就不在记录上了。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.390 7 份转录备注全都把 transcribed 标成 true（233333，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `id` 尾号该等于文件名里的 `pN`
+  （504 份带 `id` 的 **376 破**）；台账行的 `notes` 非空（1915 行 **641 破**）；
+  反方向"标了 `transcribed` 就该有转录备注"（33 份 true 里 **26 破**，这个旗标多数轮次只是记账用）。
+- 剩下这一条：**旗标和备注是同一句话**。7 份带 `transcription_note` 的归档全部把
+  `transcribed` 标成 `true`（而且必须是布尔 `true`，不是 `"yes"`），**0 破**。
+- 为什么现有的臂看不住：`_transcribed_is_a_boolean_unbound` 只管这个旗标是不是布尔，
+  从来不对它和 `transcription_note` 说同一件事；而读 lane 文件的臂里也没有一条同时看这两半。
+  于是 TL 的整段摘录可以配一个 `transcribed: false`：按旗标分叉的读者会把转述当成自述。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
