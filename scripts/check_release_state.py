@@ -17210,6 +17210,48 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_s_task_is_one_line_of_work_unbound(root) -> list[str]:
+    """A lane that files a task files one line of work.
+
+    The charter a read-only lane took on is filed as ``task``: 8 archived filings
+    carry it -- "fine/per-matrix row-stride pad sweep at M=8 over the real 2.27 GiB
+    stream", "is the one-time padded-copy build inside the timed window, and how
+    many steps are actually ..." -- each one line, each naming the single thing the
+    lane set out to do.  No line in this checker reads ``task``, so a lane can file
+    a paragraph of several jobs, padded or broken across lines, and the round's
+    one-variable claim cannot be read off the charter it was given.
+
+    Read one relation per filing: where ``task`` is present it must be text with a
+    word in it, on one line, with nothing to trim.
+
+    Measured: 8 archived filings state a task, all 8 one clean line -- 0 breaks.
+
+    Not judged: a filing without ``task`` and a value that is not text.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        task = doc.get("task")
+        if not isinstance(task, str):
+            continue
+        where = f"gates/{path.parent.name}/{path.name}"
+        if not task.strip():
+            bad.append(f"{where}: files a task that names nothing, so the work the lane took on is not on the record")
+        elif "\n" in task or "\r" in task:
+            bad.append(f"{where}: files a task across more than one line, so the charter reads as several jobs")
+        elif task != task.strip():
+            bad.append(f"{where}: files a task with whitespace to trim, so the one line it took on is padded")
+    return bad
+
+
 def _a_lane_s_transcription_names_whose_words_they_are_unbound(root) -> list[str]:
     """A lane that files a transcription says whose words it transcribed.
 
@@ -31389,6 +31431,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_s_task_is_one_line_of_work = _a_lane_s_task_is_one_line_of_work_unbound(root)
     bad_a_lane_s_transcription_names_whose_words_they_are = _a_lane_s_transcription_names_whose_words_they_are_unbound(root)
     bad_a_lane_names_a_repo_head_the_clone_holds = _a_lane_names_a_repo_head_the_clone_holds_unbound(root)
     bad_a_lane_files_its_notes_as_words = _a_lane_files_its_notes_as_words_unbound(root)
@@ -32391,6 +32434,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_s_task_is_one_line_of_work,
+         "a lane files a task that is not one line of work, so the charter "
+         "the round was given cannot be read off it: "
+         + "; ".join(bad_a_lane_s_task_is_one_line_of_work)),
         (not bad_a_lane_s_transcription_names_whose_words_they_are,
          "a lane files a transcription note that does not say whose words "
          "it carries, so its own filing and a digest of it read alike: "
