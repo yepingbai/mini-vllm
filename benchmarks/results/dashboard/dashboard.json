@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-28T06:56:52+0800",
+ "generated_at": "2026-12-28T07:41:57+0800",
  "git": {
-  "branch": "bench-dev-improved-063702-agent1",
-  "head_sha": "71888705",
-  "head_subject": "check: a proof's two measured flags agree"
+  "branch": "bench-dev-improved-072323-agent1",
+  "head_sha": "a8860d3d",
+  "head_subject": "check: a proof pins the harness the tree holds"
  },
  "summary": {
-  "cycles": 1926,
+  "cycles": 1927,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23123,6 +23123,18 @@
    "n": 1926,
    "run_id": "063702",
    "created_at": "2026-12-28T06:56:49+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1927,
+   "run_id": "072323",
+   "created_at": "2026-12-28T07:41:51+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

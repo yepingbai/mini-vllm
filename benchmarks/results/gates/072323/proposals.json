@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-072323-agent1",
+ "cycle": "072323",
+ "filed_at": "2026-12-28T07:41:51+08:00",
+ "proposals": [
+  {
+   "binds": 22,
+   "breaks": 2,
+   "detail": "本轮实测 22 份带 guard_check 的 proof，2 份没有钉 bench_gate_sha256（135744 的 guard_check 讲的是 ratio 方向归一那条判据，143901 讲的是账本只可追加，都不是计时器）",
+   "filed_at": "2026-12-28T07:41:51+08:00",
+   "filed_clock": "07:41:51",
+   "id": "072323-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "22 份里 2 份的 guard_check 讲的是别的守卫（135744 是 ratio 方向归一、143901 是账本只可追加）：这一栏记的是\"本轮挪动的那条守卫为什么还立着\"，不专指计时器的 sha，按\"必须钉 bench_gate_sha256\"判会判破 2 份",
+   "rel": "timed-path proof 的 guard_check -> 同时钉 bench_gate_sha256",
+   "title": "写了 guard_check 就该钉计时器的 sha",
+   "why": "guard_check 也可以记别的守卫，不必然是计时器。"
+  },
+  {
+   "binds": 36,
+   "breaks": 1,
+   "detail": "本轮实测 36 份列了带斜杠路径的 changed_outside_timed_path，1 份有在当前树里找不到的条目（123951 列了 `tests/test_check_evidence_accuracy_certificate_identity.py`，那个文件后来没了）",
+   "filed_at": "2026-12-28T07:41:51+08:00",
+   "filed_clock": "07:41:51",
+   "id": "072323-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "36 份里 1 份列的是当年存在、后来删掉的文件：这一栏记的是那一轮改动落在计时路径之外的哪些地方，是历史，不是当前树的快照",
+   "rel": "timed-path proof 的 changed_outside_timed_path 条目 -> 是当前树里存在的路径",
+   "title": "changed_outside_timed_path 的条目该在树里",
+   "why": "历史改动清单不跟着后来的删除走。"
+  },
+  {
+   "binds": 38,
+   "breaks": 1,
+   "detail": "本轮实测 38 份能与那一轮 artifact 的 changed_files 对照的 changed_files_this_cycle，1 份有对不上的条目（211602 列了自己的 ledger 与 no_gate.json，artifact 里没有）",
+   "filed_at": "2026-12-28T07:41:51+08:00",
+   "filed_clock": "07:41:51",
+   "id": "072323-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "38 份里 1 份的 changed_files_this_cycle 比 artifact 的 changed_files 多列了本轮自己的账本产物（211602）：这一栏是扫描树得到的宽清单，artifact 记的是核过的那份，两个清单粒度不同",
+   "rel": "timed-path proof 的 changed_files_this_cycle -> 是那一轮 artifact changed_files 的子集",
+   "title": "changed_files_this_cycle 该是落盘清单的子集",
+   "why": "proof 扫全树、artifact 记核过的，粒度本来不同。"
+  },
+  {
+   "binds": 21,
+   "breaks": 0,
+   "detail": "本轮实测 21 份钉了 bench_gate_sha256 的 proof，21 份的摘要都等于当前树里 `benchmarks/bench_gate.py` 的 sha256（662ccd3e…），0 破",
+   "filed_at": "2026-12-28T07:41:51+08:00",
+   "filed_clock": "07:41:51",
+   "id": "072323-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "21 份钉了计时器摘要的 proof 与树里的 `benchmarks/bench_gate.py` 逐份对上，0 破：一份 proof 钉了一个树里从来没有过的摘要（改过的、或更早的计时器），这条钉子读起来像冻结，而它担保的那批计时其实来自另一份计时器",
+   "rel": "timed-path proof 的 bench_gate_sha256 -> 等于 `benchmarks/bench_gate.py` 在树里的 sha256",
+   "title": "21 份 timed-path proof 钉的就是树里的计时器：0 破",
+   "why": "读这份文件的臂读的都是别的：`_timed_path_proof_b8_unbound` 对 B8 与 artifact、`_a_proof_that_says_untouched_names_nothing_on_the_path_unbound` 对 untouched 与交叉清单、`_unmeasured_proof_quotes_a_b8_the_archive_measured_unbound` 查复用数出处、`_a_proof_that_measured_this_round_says_it_measured_unbound` 对两个 measured；`bench_gate_sha256`（以及它旁边的 `timed_tuple`）没有任何臂读过。"
+  }
+ ]
+}

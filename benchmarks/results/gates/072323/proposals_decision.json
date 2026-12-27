@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "072323-p4",
+  "landed": {
+   "commit": "a8860d3d7184b01acf64d69e41ab85669a5f5124",
+   "files": [
+    "benchmarks/ledger/072323.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/072323/no_gate.json",
+    "benchmarks/results/gates/072323/proposals.json",
+    "benchmarks/results/gates/072323/proposals_decision.json",
+    "benchmarks/results/gates/072323/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proof_harness_pin.py"
+   ]
+  },
+  "title": "21 份 timed-path proof 钉的就是树里的计时器：0 破"
+ },
+ "approved_proposal": "072323-p4",
+ "base_sha": "b4547372625e1ea9d6aa74e73cadfdc2d126d358",
+ "branch": "bench-dev-improved-072323-agent1",
+ "cycle": "072323",
+ "decided_at": "2026-12-28T07:41:51+08:00",
+ "filed": [
+  "072323-p1",
+  "072323-p2",
+  "072323-p3",
+  "072323-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "072323-p1",
+   "reason": "22 份里 2 份的 guard_check 讲的是别的守卫（135744 是 ratio 方向归一、143901 是账本只可追加）：这一栏记的是\"本轮挪动的那条守卫为什么还立着\"，不专指计时器的 sha，按\"必须钉 bench_gate_sha256\"判会判破 2 份"
+  },
+  {
+   "id": "072323-p2",
+   "reason": "36 份里 1 份列的是当年存在、后来删掉的文件：这一栏记的是那一轮改动落在计时路径之外的哪些地方，是历史，不是当前树的快照"
+  },
+  {
+   "id": "072323-p3",
+   "reason": "38 份里 1 份的 changed_files_this_cycle 比 artifact 的 changed_files 多列了本轮自己的账本产物（211602）：这一栏是扫描树得到的宽清单，artifact 记的是核过的那份，两个清单粒度不同"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

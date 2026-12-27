@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 556,
+  "passed": 8549
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope072323.txt)",
+ "cycle": "072323",
+ "failed": 0,
+ "files": 557,
+ "new_tests": 15,
+ "passed": 8564,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "a8860d3d7184b01acf64d69e41ab85669a5f5124",
+  "final_tree": "62a6b6f2e46e04708c79426af5dafc1ff0d289b6",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-072323-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-28T07:41:51+08:00",
+ "scope": "the 556 files the previous round ran plus tests/test_check_release_state_proof_harness_pin.py",
+ "suite_size": 8564
+}
