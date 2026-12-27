@@ -17210,6 +17210,51 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_quotes_a_positive_estimate_unbound(root) -> list[str]:
+    """A lane that quotes an estimate quotes a positive number of minutes.
+
+    A read-only lane says how long its change would take, and 14 archived
+    filings name ``estimated_minutes``: 10 to 45 minutes, the budget the TL
+    weighs against the round.  No line in this checker reads the field, so a
+    lane can file ``"estimated_minutes": 0`` -- or a negative number, or a
+    quoted "about half an hour" -- and still be priced as work with a budget.
+
+    Read one relation per filing: where ``estimated_minutes`` is present it must
+    be a JSON number greater than zero.
+
+    Measured: 14 archived filings quote an estimate, all of them positive
+    integers from 10 to 45 -- 0 breaks.
+
+    Not judged: a filing without ``estimated_minutes``.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        if "estimated_minutes" not in doc:
+            continue
+        estimate = doc.get("estimated_minutes")
+        where = f"gates/{path.parent.name}/{path.name}"
+        if isinstance(estimate, bool) or not isinstance(estimate, (int, float)):
+            bad.append(
+                f"{where}: quotes estimated_minutes as {type(estimate).__name__} "
+                f"{estimate!r}, so the budget it prices is not a number of minutes"
+            )
+        elif estimate <= 0:
+            bad.append(
+                f"{where}: quotes estimated_minutes {estimate!r}, so the work it "
+                "prices is given no time at all to take"
+            )
+    return bad
+
+
 def _a_lane_states_the_scope_of_its_change_unbound(root) -> list[str]:
     """A lane that states a change scope states what the change touches.
 
@@ -31097,6 +31142,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_quotes_a_positive_estimate = _a_lane_quotes_a_positive_estimate_unbound(root)
     bad_a_lane_states_the_scope_of_its_change = _a_lane_states_the_scope_of_its_change_unbound(root)
     bad_a_lane_states_its_upper_bound_as_a_number = _a_lane_states_its_upper_bound_as_a_number_unbound(root)
     bad_a_lane_says_how_its_change_would_be_taken_back = _a_lane_says_how_its_change_would_be_taken_back_unbound(root)
@@ -32093,6 +32139,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_quotes_a_positive_estimate,
+         "a lane quotes an estimate that gives its work no time, so the budget "
+         "its decision copies is not a duration: "
+         + "; ".join(bad_a_lane_quotes_a_positive_estimate)),
         (not bad_a_lane_states_the_scope_of_its_change,
          "a lane files a change scope that names nothing, so the extent its "
          "decision copies is empty: "
