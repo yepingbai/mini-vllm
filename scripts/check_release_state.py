@@ -17210,6 +17210,54 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_id_names_one_filing_in_the_archive_unbound(root) -> list[str]:
+    """A lane's id names one filing in the archive.
+
+    A read-only lane files under an id and the round's record quotes it back when
+    it approves or rejects that lane: 504 archived filings carry an id.
+    ``_proposal_ids_unique_unbound`` reads the ids inside one ``proposals.json``
+    and says so in its own docstring -- "the ids of one record against another"
+    are not judged -- while the ids a lane writes in ``lane_*.json`` are read by
+    no arm at all.  Two filings under one id therefore stand as two answers to
+    one name: a lane file copied forward, or a round that re-files an id it
+    already used, leaves the archive holding one id for two claims and every
+    reader that resolves an id to a filing silently picks one.
+
+    Read one identity per filing: an id must name no more than one filing in the
+    whole gate tree.
+
+    Measured: 504 archived lane filings state an id, and all 504 are distinct.
+
+    Not judged: a filing with no id, an empty id, and a value that is not text.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    seen: dict[str, str] = {}
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        name = doc.get("id")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        where = f"gates/{path.parent.name}/{path.name}"
+        key = name.strip()
+        first = seen.get(key)
+        if first is None:
+            seen[key] = where
+            continue
+        bad.append(
+            f"{where}: files id {key!r}, which {first} already filed, so one name "
+            "stands for two filings"
+        )
+    return bad
+
+
 def _a_lane_names_the_branch_the_round_filed_on_unbound(root) -> list[str]:
     """A lane that names a branch names the branch its round filed on.
 
@@ -31583,6 +31631,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_id_names_one_filing_in_the_archive = _a_lane_id_names_one_filing_in_the_archive_unbound(root)
     bad_a_lane_names_the_branch_the_round_filed_on = _a_lane_names_the_branch_the_round_filed_on_unbound(root)
     bad_a_lane_files_under_the_round_that_holds_it = _a_lane_files_under_the_round_that_holds_it_unbound(root)
     bad_a_lane_s_transcription_note_says_it_was_transcribed = _a_lane_s_transcription_note_says_it_was_transcribed_unbound(root)
@@ -32589,6 +32638,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_id_names_one_filing_in_the_archive,
+         "a lane files an id another filing already filed, so one name "
+         "stands for two claims: "
+         + "; ".join(bad_a_lane_id_names_one_filing_in_the_archive)),
         (not bad_a_lane_names_the_branch_the_round_filed_on,
          "a lane filing names a branch the round beside it did not file on, "
          "so the filing and its round name two lines: "
