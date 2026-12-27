@@ -62454,3 +62454,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   的读者会静默取到一个。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.394 40 份 lane 绑的提案全都是本轮自己报的（020430，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`admissible` 判 false 就该写理由
+  （18 份 false 里 **12 破**）；`red_first` 该写成一段红过的记录（275 份里 **8 破**，
+  5 份 null、2 份布尔、1 份字典——没跑红的轮留空比编一段更诚实）；`why` 该是一行短话
+  （80 份里 **53 破**，带换行或长过 400 字——这栏本来就是给整段推理的）。
+- 剩下这一条：**lane 自报的 `proposal_id` 必须是本轮真的报过的提案**。40 份绑了
+  `proposal_id` 的归档 lane 记录，全都指向本轮 `proposals.json` /
+  `proposals_decision.json` 里报过的 id（filed / approved / rejected 任一），**0 破**。
+- 为什么现有的臂看不住：`_record_run_name_unbound` 只认 `proposals/proposals_decision/
+  no_gate/gate/pytest` 这几个固定文件名，不读 lane 里的字段；`_proposal_ids_unique_unbound`
+  只查一份 `proposals.json` 内部的 id 是否互不相同，它自己的 docstring 明写不判"一份
+  记录对另一份记录"的 id。于是 lane 从上轮整段拷下来而没改这一栏，就会指着一份本轮
+  从没报过的提案，按 id 去查裁定的读者会静默取空。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
