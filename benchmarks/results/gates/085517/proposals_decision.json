@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "085517-p4",
+  "landed": {
+   "commit": "10271e00db2451916b0f9ba6822926da18a73339",
+   "files": [
+    "benchmarks/ledger/085517.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/085517/no_gate.json",
+    "benchmarks/results/gates/085517/proposals.json",
+    "benchmarks/results/gates/085517/proposals_decision.json",
+    "benchmarks/results/gates/085517/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_token_count.py"
+   ]
+  },
+  "title": "3360 个轨迹样本都生成了至少一个 token：0 破"
+ },
+ "approved_proposal": "085517-p4",
+ "base_sha": "001431581741670b1a7c30a939443611b625a071",
+ "branch": "bench-dev-improved-085517-agent1",
+ "cycle": "085517",
+ "decided_at": "2026-12-27T09:16:31+08:00",
+ "filed": [
+  "085517-p1",
+  "085517-p2",
+  "085517-p3",
+  "085517-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "085517-p1",
+   "reason": "72 份里 72 份两个集合不同：metrics 的键是 decode_b1/decode_b8，accuracy 的案例记在别的字段里"
+  },
+  {
+   "id": "085517-p2",
+   "reason": "444 块全对，但与 081958 刚立的 3552 读数臂同形，等于把同一条关系换个字段再写一遍"
+  },
+  {
+   "id": "085517-p3",
+   "reason": "2240 对全对，但由 itl_p99>=itl_p50 与请求包住首 token 两条已立关系推得，不新"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

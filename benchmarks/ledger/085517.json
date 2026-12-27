@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-085517-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-27T09:16:31+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/085517/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "轨迹样本 token 数为正的只读臂：raw.json 每个带 out_tokens 的样本，out_tokens 必须是大于零的数（3360 个样本全对，0 破；缺字段、非数字或布尔都不判）；同轮否掉 metrics 键集合对 accuracy 案例名集合（72 份 72 破）、ttft_values 为正（444 块全对但与 081958 同形）、itl_p99 对 e2e_p50（2240 对全对，是已立百分位序臂的推论）；时间盒：施工提交 10271e00d 落在 T+7:00，超 T+6 框 1 分钟，照实记 overrun；",
+ "perf_index": null,
+ "proposal_id": "085517-p4",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "085517",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:085517-p4",
+ "tl_signoff": "REJECTED"
+}
