@@ -17210,6 +17210,48 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_s_note_says_something_unbound(root) -> list[str]:
+    """A lane that files a note files words in it.
+
+    A read-only lane adds ``note`` when the reading needs a sentence beside it:
+    50 archived filings carry one -- "reported 2.95 was the KV-gather item",
+    "their sum ~8.4 ms is the only route and team protocol forbids ...".  No
+    line in this checker reads the lane's own note (the only ``note`` it reads
+    is the TL's, on an approval), so a lane can file ``"note": ""`` -- or a line
+    of blanks -- and still be read as a lane that explained itself.
+
+    Read one relation per filing: where ``note`` is present it must be text with
+    a word in it and nothing to trim.
+
+    Measured: 50 archived filings state a note, all of them in words -- 0
+    breaks.
+
+    Not judged: a filing without ``note`` and a note that is not text.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        if "note" not in doc:
+            continue
+        note = doc.get("note")
+        if not isinstance(note, str):
+            continue
+        where = f"gates/{path.parent.name}/{path.name}"
+        if not note.strip():
+            bad.append(f"{where}: files a note that says nothing, so the aside the lane meant to leave is empty")
+        elif note != note.strip():
+            bad.append(f"{where}: files a note with whitespace to trim, so the aside it leaves is padded")
+    return bad
+
+
 def _a_lane_states_the_question_it_asks_unbound(root) -> list[str]:
     """A lane that states a question states it in words.
 
@@ -31184,6 +31226,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_s_note_says_something = _a_lane_s_note_says_something_unbound(root)
     bad_a_lane_states_the_question_it_asks = _a_lane_states_the_question_it_asks_unbound(root)
     bad_a_lane_quotes_a_positive_estimate = _a_lane_quotes_a_positive_estimate_unbound(root)
     bad_a_lane_states_the_scope_of_its_change = _a_lane_states_the_scope_of_its_change_unbound(root)
@@ -32182,6 +32225,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_s_note_says_something,
+         "a lane files a note that says nothing, so the sentence it meant to "
+         "leave beside its reading is empty: "
+         + "; ".join(bad_a_lane_s_note_says_something)),
         (not bad_a_lane_states_the_question_it_asks,
          "a lane files a question that asks nothing, so what it left unsettled "
          "is not on the record: "
