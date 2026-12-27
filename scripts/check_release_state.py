@@ -17210,6 +17210,50 @@ def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list
     return bad
 
 
+def _a_lane_states_its_upper_bound_as_a_number_unbound(root) -> list[str]:
+    """A lane that states an upper bound on the index states it as a number.
+
+    A read-only lane argues how far the candidate could go, and 48 archived
+    filings name ``perf_index_upper_bound``: the ceiling as a ratio a comparison
+    can read -- 1.02, 1.05, 0 for a door that is closed.  No line in this
+    checker reads the field, so a lane can file ``"perf_index_upper_bound":
+    "about 1.03"``, a quoted numeral or a bare ``true`` and still argue a
+    ceiling that any numeric reader has to guess at.
+
+    Read one relation per filing: where ``perf_index_upper_bound`` is present it
+    must be a JSON number -- not a boolean, not a string of digits -- that is a
+    number at all (not NaN).
+
+    Measured: 48 archived filings state an upper bound, all of them numbers --
+    0 breaks.
+
+    Not judged: a filing without ``perf_index_upper_bound``.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        if "perf_index_upper_bound" not in doc:
+            continue
+        bound = doc.get("perf_index_upper_bound")
+        where = f"gates/{path.parent.name}/{path.name}"
+        if isinstance(bound, bool) or not isinstance(bound, (int, float)):
+            bad.append(
+                f"{where}: states perf_index_upper_bound as {type(bound).__name__} "
+                f"{bound!r}, so the ceiling it argues is not a number a comparison can read"
+            )
+        elif bound != bound:
+            bad.append(f"{where}: states perf_index_upper_bound as NaN, so the ceiling it argues has no value")
+    return bad
+
+
 def _a_lane_says_how_its_change_would_be_taken_back_unbound(root) -> list[str]:
     """A lane that names a rollback must say how its change comes back out.
 
@@ -31007,6 +31051,7 @@ def main() -> int:
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
+    bad_a_lane_states_its_upper_bound_as_a_number = _a_lane_states_its_upper_bound_as_a_number_unbound(root)
     bad_a_lane_says_how_its_change_would_be_taken_back = _a_lane_says_how_its_change_would_be_taken_back_unbound(root)
     bad_a_lane_states_the_basis_of_its_ceiling = _a_lane_states_the_basis_of_its_ceiling_unbound(root)
     bad_a_lane_files_the_evidence_it_stands_on = _a_lane_files_the_evidence_it_stands_on_unbound(root)
@@ -32001,6 +32046,10 @@ def main() -> int:
         (not bad_the_authored_file_list_states_its_own_rule,
          "a receipt files authored paths without saying what rule built the list: "
          + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
+        (not bad_a_lane_states_its_upper_bound_as_a_number,
+         "a lane argues an upper bound that is not a number, so the ceiling its "
+         "decision copies cannot be compared to the bar: "
+         + "; ".join(bad_a_lane_states_its_upper_bound_as_a_number)),
         (not bad_a_lane_says_how_its_change_would_be_taken_back,
          "a lane files a rollback that does not say how its change comes back "
          "out, so the candidate its decision copies has no way back: "
