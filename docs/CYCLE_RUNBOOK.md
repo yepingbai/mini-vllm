@@ -62191,3 +62191,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   哪批记录、几轮，只有 `detail` 那句记着，它空掉的时候 `0 破` 照样被抄进决策和 runbook 标题。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.375 171 份提案都写着它比的那条关系（143713，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：lane 文件的 `id` 尾号该等于文件名里的 `pN`（504 份 **376 破**）；
+  台账行的 `notes` 非空（1900 行 **641 破**）；`pytest.json` 的 `new_tests` 为正（460 份 **59 破**）。
+- 剩下这一条：**提案写着它比的那条关系**。171 份带 `rel` 的提案全都有字，**0 破**。
+- 为什么现有的臂看不住：读提案的臂看 `id`、`lane`、`title`、`detail`（本轮刚加的）和两个计数，
+  `rel` 一次都没被读过；`binds`/`breaks` 只说几条落在哪边，比的是什么只有 `rel` 那一行写着。
+  它空掉的时候，一个没有任何主语的计数照样进决策、进台账。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。施工超时披露：第一次施工把新用例写进了已有的
+  `tests/test_check_release_state_proposal_lane.py`（覆盖了原文件），发现后先 `git checkout` 还原原文件，
+  换到新路径重做，第二次施工在 T+19 才提交，故本轮按超时披露、仍记 `rejected`。

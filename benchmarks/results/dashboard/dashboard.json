@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-27T14:09:46+0800",
+ "generated_at": "2026-12-27T15:10:37+0800",
  "git": {
-  "branch": "bench-dev-improved-135521-agent1",
-  "head_sha": "da0e3334",
-  "head_subject": "check_release_state: a filed proposal details the census it prices"
+  "branch": "bench-dev-improved-143713-agent1",
+  "head_sha": "beebb1cd",
+  "head_subject": "check_release_state: a filed proposal states the relation it prices"
  },
  "summary": {
-  "cycles": 1900,
+  "cycles": 1901,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22811,6 +22811,18 @@
    "n": 1900,
    "run_id": "135521",
    "created_at": "2026-12-27T14:09:42+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1901,
+   "run_id": "143713",
+   "created_at": "2026-12-27T15:10:33+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

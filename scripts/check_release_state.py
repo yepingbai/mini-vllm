@@ -14296,6 +14296,58 @@ def _a_gate_archived_as_many_rounds_as_its_config_declares_unbound(root) -> list
     return bad
 
 
+def _a_filed_proposal_states_the_relation_it_prices_unbound(root) -> list[str]:
+    """A filed proposal must state the relation it prices.
+
+    ``gates/<run>/proposals.json`` files each candidate with ``id``, ``lane``,
+    ``title``, ``detail`` and ``rel``: the one line that names what is being
+    compared -- "x -> y".  ``binds`` and ``breaks`` only say how many records
+    fell on each side; ``rel`` is the only place that says of what.  The arms
+    that read proposals read the id, the lane, the title, the detail and the
+    counts, and the why of a proposal is read for repetition; ``rel`` is read
+    by no arm, so a proposal can file an empty relation and the round still
+    prices a census whose subject is named nowhere.
+
+    Read one relation per proposal: a proposal that states ``rel`` states a
+    relation with something in it.
+
+    Measured: 171 archived proposals state a relation, and every one of them
+    has words in it -- 0 breaks.
+
+    Not judged: a proposal without ``rel`` and a relation that is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        items = doc.get("proposals")
+        if not isinstance(items, list):
+            continue
+        run = path.parent.name
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            rel = item.get("rel")
+            if not isinstance(rel, str):
+                continue
+            if rel.strip():
+                continue
+            pid = item.get("id")
+            label = pid if isinstance(pid, str) else "?"
+            bad.append(
+                f"gates/{run}/proposals.json: {label} files an empty relation, so the "
+                "census it prices does not say what was compared"
+            )
+    return bad
+
+
 def _a_filed_proposal_details_the_census_it_prices_unbound(root) -> list[str]:
     """A filed proposal must detail the census it prices.
 
@@ -30738,6 +30790,7 @@ def main() -> int:
     bad_a_gate_accuracy_states_the_mode_it_scored = _a_gate_accuracy_states_the_mode_it_scored_unbound(root)
     bad_a_pytest_run_passed_at_least_the_baseline_it_names = _a_pytest_run_passed_at_least_the_baseline_it_names_unbound(root)
     bad_a_gate_archived_as_many_rounds_as_its_config_declares = _a_gate_archived_as_many_rounds_as_its_config_declares_unbound(root)
+    bad_a_filed_proposal_states_the_relation_it_prices = _a_filed_proposal_states_the_relation_it_prices_unbound(root)
     bad_a_filed_proposal_details_the_census_it_prices = _a_filed_proposal_details_the_census_it_prices_unbound(root)
     bad_a_filed_proposal_titles_the_rule_it_prices = _a_filed_proposal_titles_the_rule_it_prices_unbound(root)
     bad_a_pytest_slice_reported_no_skipped_tests = _a_pytest_slice_reported_no_skipped_tests_unbound(root)
@@ -31747,6 +31800,10 @@ def main() -> int:
          "a gate archives fewer rounds than its own config declares, so its median "
          "rests on readings it never filed: "
          + "; ".join(bad_a_gate_archived_as_many_rounds_as_its_config_declares)),
+        (not bad_a_filed_proposal_states_the_relation_it_prices,
+         "a filed proposal carries an empty relation, so the census it prices does "
+         "not say what was compared: "
+         + "; ".join(bad_a_filed_proposal_states_the_relation_it_prices)),
         (not bad_a_filed_proposal_details_the_census_it_prices,
          "a filed proposal carries an empty detail, so the census it prices is "
          "two counts with no scope for its decision to copy: "
