@@ -14296,6 +14296,59 @@ def _a_gate_archived_as_many_rounds_as_its_config_declares_unbound(root) -> list
     return bad
 
 
+def _a_filed_proposal_names_the_lane_that_filed_it_unbound(root) -> list[str]:
+    """A filed proposal must name the lane that filed it.
+
+    ``gates/<run>/proposals.json`` files eight read-only lanes as one
+    ``proposals`` list, and each item carries ``lane``: which of the lanes
+    reported this candidate.  The decision copies the ids, the ledger copies the
+    approved id, and the lane files beside it are named ``lane_p1.json`` .. so
+    the ``lane`` word in the proposal is the only place a reader learns which
+    lane the rule came from.  The arms that read proposals read the id, the
+    title, the detail, the relation and the counts; not one of them reads
+    ``lane``, so an item can file an empty lane and the round still shows eight
+    lanes of work while nothing in the filing says whose it was.
+
+    Read one relation per proposal: a proposal that states ``lane`` states a
+    lane with something in it.
+
+    Measured: 2012 archived proposals state a lane, and every one of them has
+    words in it -- 0 breaks.
+
+    Not judged: a proposal without ``lane`` and a lane that is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        items = doc.get("proposals")
+        if not isinstance(items, list):
+            continue
+        run = path.parent.name
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            lane = item.get("lane")
+            if not isinstance(lane, str):
+                continue
+            if lane.strip():
+                continue
+            pid = item.get("id")
+            label = pid if isinstance(pid, str) else "?"
+            bad.append(
+                f"gates/{run}/proposals.json: {label} files an empty lane, so the "
+                "rule it prices has no lane to be placed by"
+            )
+    return bad
+
+
 def _a_filed_proposal_details_the_census_it_prices_unbound(root) -> list[str]:
     """A filed proposal must detail the census it prices.
 
@@ -30738,6 +30791,7 @@ def main() -> int:
     bad_a_gate_accuracy_states_the_mode_it_scored = _a_gate_accuracy_states_the_mode_it_scored_unbound(root)
     bad_a_pytest_run_passed_at_least_the_baseline_it_names = _a_pytest_run_passed_at_least_the_baseline_it_names_unbound(root)
     bad_a_gate_archived_as_many_rounds_as_its_config_declares = _a_gate_archived_as_many_rounds_as_its_config_declares_unbound(root)
+    bad_a_filed_proposal_names_the_lane_that_filed_it = _a_filed_proposal_names_the_lane_that_filed_it_unbound(root)
     bad_a_filed_proposal_details_the_census_it_prices = _a_filed_proposal_details_the_census_it_prices_unbound(root)
     bad_a_filed_proposal_titles_the_rule_it_prices = _a_filed_proposal_titles_the_rule_it_prices_unbound(root)
     bad_a_pytest_slice_reported_no_skipped_tests = _a_pytest_slice_reported_no_skipped_tests_unbound(root)
@@ -31747,6 +31801,10 @@ def main() -> int:
          "a gate archives fewer rounds than its own config declares, so its median "
          "rests on readings it never filed: "
          + "; ".join(bad_a_gate_archived_as_many_rounds_as_its_config_declares)),
+        (not bad_a_filed_proposal_names_the_lane_that_filed_it,
+         "a filed proposal carries an empty lane, so the rule it prices cannot be "
+         "placed on the lane that reported it: "
+         + "; ".join(bad_a_filed_proposal_names_the_lane_that_filed_it)),
         (not bad_a_filed_proposal_details_the_census_it_prices,
          "a filed proposal carries an empty detail, so the census it prices is "
          "two counts with no scope for its decision to copy: "
