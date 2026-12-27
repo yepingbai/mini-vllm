@@ -62489,3 +62489,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   这一栏，就会指着一个本轮从没站过的树，按 base 去复核的人会静默查错对象。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.396 104 份 lane 报的版本号全都是本轮自己写的（034144，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`title` 该是一行短标题（52 份里 **23 破**，
+  长过 120 字——这一栏本来就含口径和数字）；`kind` 该是固定的几个短词之一（56 份里
+  **6 破**：`docs-audit`、`evidence-tooling-audit`、`methodology`、`governance`、
+  `rails`、`arithmetic` 六种现起的名字）；`read_only` 要与本轮的
+  `timed_path_untouched` 同真（58 份里 **9 破**：前者说这条 lane 动没动计时路径，
+  后者说整轮动没动，不是一个口径）。
+- 剩下这一条：**lane 自报的 `schema_version` 必须是本轮自己写的那个版本**。104 份写了
+  `schema_version` 的归档 lane 记录，与本轮 `no_gate.json` / `proposals_decision.json` /
+  `proposals.json` / `gate.json` 里写的版本号相同（都按类型逐字比，`"1"` 与 `1`、
+  `true` 与 `1` 都不算），**0 破**。
+- 为什么现有的臂看不住：唯一读这一栏的臂是
+  `_ledger_schema_version_is_the_known_one_unbound`，它读 ledger 行、判的是"是不是已知的
+  那个 1"；其余读 lane 的臂读的都是活计（`id`、`base_sha`、`branch`），没有任何一条把
+  lane 自己写的版本号跟本轮对过。于是一份 lane 从更老的轮里拷出来、或按已经换过形状
+  的读取器写，就会报一个本轮没写过的版本号，按版本挑解析器的人会读错形状。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。

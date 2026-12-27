@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "034144-p4",
+  "landed": {
+   "commit": "1ab9d13d863e5db5a5b3553218879092556f458c",
+   "files": [
+    "benchmarks/ledger/034144.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/034144/no_gate.json",
+    "benchmarks/results/gates/034144/proposals.json",
+    "benchmarks/results/gates/034144/proposals_decision.json",
+    "benchmarks/results/gates/034144/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_lane_schema_version.py"
+   ]
+  },
+  "title": "104 份 lane 报的版本号全都是本轮自己写的：0 破"
+ },
+ "approved_proposal": "034144-p4",
+ "base_sha": "b1420a92a773ee9f01d594a2a9158068d5723d1d",
+ "branch": "bench-dev-improved-034144-agent1",
+ "cycle": "034144",
+ "decided_at": "2026-12-28T04:03:40+08:00",
+ "filed": [
+  "034144-p1",
+  "034144-p2",
+  "034144-p3",
+  "034144-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "034144-p1",
+   "reason": "52 份里 23 份的 title 长过 120 字：这一栏本来就是给出结论的一句话，含口径、范围、数字"
+  },
+  {
+   "id": "034144-p2",
+   "reason": "56 份里 6 份的 kind 是读队列的人现起的名字（docs-audit、governance、rails 等）：这一栏本来就是自由词，不是固定的几个枚举值"
+  },
+  {
+   "id": "034144-p3",
+   "reason": "58 份里 9 份的 read_only 与本轮记录的 timed_path_untouched 对不上：前者说这条 lane 自己动没动计时路径，后者说整轮动没动，不是一个口径"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
