@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "104820-p4",
+  "landed": {
+   "commit": "12c434a7e461716dae62d68dfb53b69aded11c22",
+   "files": [
+    "benchmarks/ledger/104820.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/104820/no_gate.json",
+    "benchmarks/results/gates/104820/proposals.json",
+    "benchmarks/results/gates/104820/proposals_decision.json",
+    "benchmarks/results/gates/104820/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_skipped_slice.py"
+   ]
+  },
+  "title": "1099 份切片记录的 skipped 都是零：0 破"
+ },
+ "approved_proposal": "104820-p4",
+ "base_sha": "4c09ce10c274ddee0d55539beeec928d65eb5f72",
+ "branch": "bench-dev-improved-104820-agent1",
+ "cycle": "104820",
+ "decided_at": "2026-12-27T11:18:45+08:00",
+ "filed": [
+  "104820-p1",
+  "104820-p2",
+  "104820-p3",
+  "104820-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "104820-p1",
+   "reason": "1396 份里 411 份的提案 id 不带着自己轮次的前缀：一份提案最该提名的就是它自己那一轮"
+  },
+  {
+   "id": "104820-p2",
+   "reason": "772 份里 8 份批准的提案 id 不在自己列的 filed 列表里：批的不是自己收过的那几份"
+  },
+  {
+   "id": "104820-p3",
+   "reason": "208 份里 3 份 no_gate 记的提案数与同轮 proposals.json 的条数不一致"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

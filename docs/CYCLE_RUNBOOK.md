@@ -62124,3 +62124,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   读零的人手里没有一条臂说这个集合是**空的**。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.369 1099 份切片记录的 skipped 都是零（104820，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：提案的 id 该带着自己轮次的前缀（1396 份 **411 破**）；
+  `proposals_decision.json` 批的 id 该在自己那份 `filed` 列表里（772 份 **8 破**）；
+  `no_gate.json` 记的提案条数该等于同轮 `proposals.json` 的条数（208 份 **3 破**）。
+- 剩下这一条：**每份切片都真的整段跑完**。1099 份 `pytest.json` 的 `skipped` 全为零，**0 破**。
+  读这份记录的臂只把 `passed`/`failed`/`errors`/`skipped` 加起来对 `suite_size`，
+  所以一份 `skipped=3` 的记录照样平账：`suite_size` 把跳过的一起数了，`failed` 还是零，
+  绿线却比它自己写的规模窄了三例；没有一条臂读这个字段。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。
