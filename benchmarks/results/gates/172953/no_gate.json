@@ -1,0 +1,60 @@
+{
+ "base_sha": "12752829949e484c27c848fcdadbcd86a34cc4f0",
+ "branch": "bench-dev-improved-172953-agent1",
+ "changed_files": [
+  "benchmarks/ledger/172953.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/172953/no_gate.json",
+  "benchmarks/results/gates/172953/proposals.json",
+  "benchmarks/results/gates/172953/proposals_decision.json",
+  "benchmarks/results/gates/172953/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_landed_tests_count.py"
+ ],
+ "cycle": "172953",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "说落地了几条新用例，得是那轮套件数出来的那个数",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a decision may say the approved proposal landed a number of new tests while every arm reads its commit and its file list and the pytest side only through new_tests -- the number the decision claims it landed was never the number the round counted",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "172953-p4",
+  "filed": [
+   "172953-p1",
+   "172953-p2",
+   "172953-p3",
+   "172953-p4"
+  ],
+  "record": "benchmarks/results/gates/172953/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 15 tests were green at 17:30:37 (a landed test count is the one the round measured: 112 decisions, 10 pairs, 0 breaks) and the construction commit landed at 17:30:46, inside the T+6 box; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "112 份 proposals_decision 说落地的新用例数必须是那轮 pytest 记录数的（172953，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/172953/pytest.json",
+  "failed": 0,
+  "files": 569,
+  "passed": 8744
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

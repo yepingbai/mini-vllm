@@ -62832,3 +62832,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （16:41:29 取锁）；全量 `check_release_state.py` 随后 `problems: []`，568 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.413 112 份 proposals_decision 说落地的新用例数必须是那轮 pytest 记录数的（172953，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`baseline.files` 该小于 `files`（319 份两边都是
+  整数，**10 份**两个数相等，如 447/447——那几轮没往切片里加文件，baseline 把同一批又数
+  了一遍）；`new_tests` 该大于 0（498 份里 **59 份**是 0）；`proposals_decision.json` 的
+  `approved_proposal` 该就是 `approved.id`（179 份里 **1 份**写的是整块 `approved` 字典，
+  `050019`）。
+- 剩下这一条：**说落地了几条新用例，得是那轮套件数出来的那个数**。112 份
+  `proposals_decision.json` 的 `approved.landed` 写了 `tests_added`，**112 份都是正整数**；
+  其中 **10 份**那轮的 `pytest.json` 同时写了整数 `new_tests`，**10 对全相等，0 破**。
+- 为什么现有的臂看不住：`tests_added` 这个键在本文件里 **0 次**出现——`landed` 只被读过
+  `commit` 与 `files`，`new_tests` 只在 pytest 侧单独读；于是裁决里的落地用例数可以是
+  任何数，写多写少都不会有人拿那轮套件的计数去对。
+- 只读工具轮：臂与 15 用例 **17:30:37** 跑绿，施工 commit **17:30:46** 落在 T+6 之内
+  （17:29:53 取锁）；全量 `check_release_state.py` 随后 `problems: []`，569 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。

@@ -17471,6 +17471,78 @@ def _a_known_flake_names_the_test_it_was_seen_in_unbound(root) -> list[str]:
     return bad
 
 
+def _a_landed_tests_count_is_the_one_the_round_measured_unbound(root) -> list[str]:
+    """The tests a proposal says it landed are the tests the round counted as new.
+
+    ``proposals_decision.json`` records, under ``approved.landed``, what the approved
+    proposal actually put on the branch -- the commit, the files and
+    ``tests_added``.  The arms around it read the commit and the file list, and the
+    pytest side is read through ``new_tests`` on its own record, so the number the
+    decision says it landed was never the number the round says it added: a proposal
+    could claim tests it never wrote, or claim none while the round shipped fifteen.
+
+    Read one relation per record: where ``approved.landed.tests_added`` is present it
+    must be a positive integer, and where the same round's ``pytest.json`` states an
+    integer ``new_tests`` the two must agree.
+
+    Measured: 112 decisions state ``tests_added``, all of them positive; 10 of those
+    rounds also state ``new_tests`` and every pair agrees, 0 breaks.
+
+    Not judged: a decision with no ``approved`` object (older rows write the approved
+    id as a string), a decision with no ``landed`` object, a ``tests_added`` that is
+    absent or not an integer, and a round whose ``pytest.json`` is missing or states
+    no integer ``new_tests`` (there is no second number to hold it against).
+    """
+    bad: list[str] = []
+    gates_dir = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates_dir.is_dir():
+        return bad
+    for path in sorted(gates_dir.glob("*/proposals_decision.json")):
+        run_id = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        approved = doc.get("approved")
+        if not isinstance(approved, dict):
+            continue
+        landed = approved.get("landed")
+        if not isinstance(landed, dict):
+            continue
+        added = landed.get("tests_added")
+        if added is None:
+            continue
+        if not isinstance(added, int) or isinstance(added, bool):
+            bad.append(
+                f"{run_id} says it landed {added!r} tests, which is not a count"
+            )
+            continue
+        if added < 1:
+            bad.append(
+                f"{run_id} says the approved proposal landed {added} new tests, so the "
+                f"construction shipped none"
+            )
+            continue
+        record = path.parent / "pytest.json"
+        try:
+            suite = json.loads(record.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(suite, dict):
+            continue
+        counted = suite.get("new_tests")
+        if not isinstance(counted, int) or isinstance(counted, bool):
+            continue
+        if added != counted:
+            bad.append(
+                f"{run_id} says it landed {added} new tests but its own pytest record "
+                f"counts {counted}"
+            )
+    return bad
+
+
 def _a_scope_note_names_only_paths_the_tree_holds_unbound(root) -> list[str]:
     """A scope note explains the slice by naming files the tree actually holds.
 
@@ -32645,6 +32717,7 @@ def main() -> int:
     bad_a_verdict_states_the_files_its_own_suite_ran = _a_verdict_states_the_files_its_own_suite_ran_unbound(root)
     bad_a_known_flake_names_the_test_it_was_seen_in = _a_known_flake_names_the_test_it_was_seen_in_unbound(root)
     bad_a_scope_note_names_only_paths_the_tree_holds = _a_scope_note_names_only_paths_the_tree_holds_unbound(root)
+    bad_a_landed_tests_count_is_the_one_the_round_measured = _a_landed_tests_count_is_the_one_the_round_measured_unbound(root)
     bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
@@ -33792,6 +33865,11 @@ def main() -> int:
          "hold, so the reason the suite was picked cannot be checked against what "
          "the round ran: "
          + "; ".join(bad_a_scope_note_names_only_paths_the_tree_holds)),
+        (not bad_a_landed_tests_count_is_the_one_the_round_measured,
+         "a decision says the approved proposal landed a number of new tests that "
+         "is not the number the round's own suite counted, so the tests it claims "
+         "to have landed cannot be found in the suite record: "
+         + "; ".join(bad_a_landed_tests_count_is_the_one_the_round_measured)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
