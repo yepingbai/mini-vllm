@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-033645-agent1",
+ "cycle": "033645",
+ "filed_at": "2026-12-29T03:56:41+08:00",
+ "proposals": [
+  {
+   "binds": 4176,
+   "breaks": 0,
+   "detail": "本轮实测 32 份 pytest.json 的 files 列表共 4176 条，逐条从仓库根解析，全部落在树里（0 缺）；相邻几条臂只读 counts（切片上限、与上一轮相加、与 test_suite 对齐），从没打开列表读过模块本身",
+   "filed_at": "2026-12-29T03:56:41+08:00",
+   "filed_clock": "03:56:41",
+   "id": "033645-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "32 份记录 4176 条模块 0 缺、无需任何在案表，而“记录里那份套件必须是树里跑得起来的文件”这层没有任何臂读着",
+   "rel": "pytest.json 的 files[] -> 仓库树里同路径的文件",
+   "title": "pytest.json 列出的每个测试模块都是树里还拿得到的文件",
+   "why": "套件记录说它跑了哪 580 个文件；若其中某个模块已被改名或删掉，这条计数就在描述一份谁也重跑不了的套件，而计数照样对得上。"
+  },
+  {
+   "binds": 258,
+   "breaks": 0,
+   "detail": "本轮实测 258 份 pytest.json 的 new_tests 等于 passed 减 baseline.passed（0 破），但这条已由 _a_new_tests_count_is_the_difference_the_suite_measured_unbound（17555 行）读着",
+   "filed_at": "2026-12-29T03:56:41+08:00",
+   "filed_clock": "03:56:41",
+   "id": "033645-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "258 份 0 破，但 17555 行那条臂已经读着“新增用例数就是套件自己量出来的差”",
+   "rel": "pytest.json 的 new_tests -> passed 减 baseline.passed",
+   "title": "新增用例数就是这套件自己量出来的差",
+   "why": "记录自己写了新增多少条、也写了两侧总数，两者不一致时读者不知道信哪个。"
+  },
+  {
+   "binds": 529,
+   "breaks": 0,
+   "detail": "本轮实测 529 份 proposals.json 的 cycle 都等于它所在目录名（0 破），但这条已由 _gate_document_cycle_unbound（1384 行）读着",
+   "filed_at": "2026-12-29T03:56:41+08:00",
+   "filed_clock": "03:56:41",
+   "id": "033645-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "529 份 0 破，但 1384 行那条臂已经读着“文件里写的轮次就是它所在目录的轮次”",
+   "rel": "proposals.json 的 cycle -> 所在目录名",
+   "title": "提案文件里的轮次就是它所在目录的轮次",
+   "why": "轮次是台账、门禁目录与分支名的共同钥匙，文件自称另一轮时三处就对不上。"
+  },
+  {
+   "binds": 342,
+   "breaks": 1,
+   "detail": "本轮实测 342 份 proposals_decision.json 的 lane_count 与同轮 proposals 条数可比：1 份不同（052240 记 lane_count=3、文件里有 8 条），早期把“参赛车道”与“全部条目”分开数，口径变过",
+   "filed_at": "2026-12-29T03:56:41+08:00",
+   "filed_clock": "03:56:41",
+   "id": "033645-p4",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "342 份里 1 份口径不同（052240 的 lane_count 只数参赛车道），早期写法混着“参赛”与“全部条目”，成不了不变式",
+   "rel": "proposals_decision.json 的 lane_count -> proposals.json 的条目数",
+   "title": "决定里记的车道数就是提案文件里的条目数",
+   "why": "lane_count 是这一轮“几个只读工人交过提案”的唯一计数，与文件条数脱钩时读者没法核。"
+  },
+  {
+   "binds": 421,
+   "breaks": 4,
+   "detail": "本轮实测 421 份 proposals_decision.json 的 filed 列表与同轮提案 id 序列逐位可比：4 份只列了一部分（早期只记被裁决的车道），其余 417 份逐位相同",
+   "filed_at": "2026-12-29T03:56:41+08:00",
+   "filed_clock": "03:56:41",
+   "id": "033645-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "421 份里 4 份的 filed 只列被裁决的部分车道，早期格式没有统一的“全员”口径，成不了不变式",
+   "rel": "proposals_decision.json 的 filed[] -> proposals[].id 序列",
+   "title": "决定里登记的车道就是提案文件里的那条序列",
+   "why": "filed 是这一轮“提案都交齐了”的收据，少列一条读者就看不出那轮有车道被漏裁。"
+  }
+ ],
+ "run_id": "033645"
+}

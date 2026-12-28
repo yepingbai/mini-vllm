@@ -33404,6 +33404,7 @@ def main() -> int:
     bad_a_proposal_cover_is_stamped_after_the_lanes_it_covers = _proposal_cover_is_stamped_after_the_lanes_it_covers_unbound(root)
     bad_a_receipt_does_not_put_its_gist_in_its_one_variable = _a_receipt_does_not_put_its_gist_in_its_one_variable_unbound(root)
     bad_a_cover_stamp_is_the_stamp_its_lanes_filed_under = _a_cover_stamp_is_the_stamp_its_lanes_filed_under_unbound(root)
+    bad_a_suite_module_is_a_module_the_tree_still_holds = _a_suite_module_is_a_module_the_tree_still_holds_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33623,6 +33624,7 @@ def main() -> int:
         (not bad_a_proposal_cover_is_stamped_after_the_lanes_it_covers, "a filing is stamped before a lane it covers was filed: " + "; ".join(bad_a_proposal_cover_is_stamped_after_the_lanes_it_covers)),
         (not bad_a_receipt_does_not_put_its_gist_in_its_one_variable, "a receipt repeats its gist as the sentence naming its one variable: " + "; ".join(bad_a_receipt_does_not_put_its_gist_in_its_one_variable)),
         (not bad_a_cover_stamp_is_the_stamp_its_lanes_filed_under, "a proposals cover files the round at a different stamp than the lane under it, so the same filing act carries two clocks: " + "; ".join(bad_a_cover_stamp_is_the_stamp_its_lanes_filed_under)),
+        (not bad_a_suite_module_is_a_module_the_tree_still_holds, "a pytest record names a test module the tree does not hold, so its count describes a suite no one can re-run: " + "; ".join(bad_a_suite_module_is_a_module_the_tree_still_holds)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -35309,6 +35311,59 @@ def _a_cover_stamp_is_the_stamp_its_lanes_filed_under_unbound(root) -> list[str]
                 f"gates/{path.parent.name}/proposals.json: its cover filed the round "
                 f"at {cover.strip()!r} while proposal {lane.get('id')!r} states "
                 f"{stamp.strip()!r}: one filing act, two clocks"
+            )
+    return bad
+
+
+def _a_suite_module_is_a_module_the_tree_still_holds_unbound(root) -> list[str]:
+    """Every test module a pytest record names must be a file the tree holds.
+
+    ``gates/<run>/pytest.json`` states the suite twice: how many files it ran,
+    and which ones.  The arms around this one read the count -- it must be a
+    slice the tree holds, it must add up against the round before it -- but none
+    of them opened the list itself, so a record could name
+    ``tests/test_something.py`` that was renamed or removed and still add up.
+    The record would then describe a suite nobody can re-run, and the number it
+    reports would be a claim about a file that is not in the tree.
+
+    Read one relation per listed module: a module the record says it ran is a
+    path the tree holds today, resolved from the repository root.
+
+    Measured: 32 pytest records state a file list and every one of their 4176
+    entries resolves, so this arm reports nothing today.
+
+    Not judged: a gate directory with no ``pytest.json``, a record that is not
+    an object or states no ``files`` list, an entry that is not text, a blank
+    entry, an absolute path, and a path that climbs out of the root.
+    """
+    bad: list[str] = []
+    base = Path(root).resolve()
+    gates = base / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        files = doc.get("files")
+        if not isinstance(files, list):
+            continue
+        for entry in files:
+            if not isinstance(entry, str) or not entry.strip():
+                continue
+            stated = entry.strip()
+            if os.path.isabs(stated):
+                continue
+            target = (base / stated).resolve()
+            if base != target and base not in target.parents:
+                continue
+            if target.is_file():
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/pytest.json: the record says it ran "
+                f"{stated}, which the tree does not hold: a suite that names a "
+                f"module no one can open cannot be re-run, so its count is a "
+                f"claim about a file that is not here"
             )
     return bad
 

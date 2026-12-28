@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-29T03:24:29+0800",
+ "generated_at": "2026-12-29T03:56:46+0800",
  "git": {
-  "branch": "bench-dev-improved-030618-agent1",
-  "head_sha": "8bdfb268",
-  "head_subject": "a proposals cover states the stamp its lanes filed under"
+  "branch": "bench-dev-improved-033645-agent1",
+  "head_sha": "99cc9b9f",
+  "head_subject": "wip(readonly-arm): a pytest record names a module the tree still holds"
  },
  "summary": {
-  "cycles": 1953,
+  "cycles": 1954,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23447,6 +23447,18 @@
    "n": 1953,
    "run_id": "030618",
    "created_at": "2026-12-29T03:24:23+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1954,
+   "run_id": "033645",
+   "created_at": "2026-12-29T03:56:41+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
