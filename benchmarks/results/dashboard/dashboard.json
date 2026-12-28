@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-29T01:57:27+0800",
+ "generated_at": "2026-12-29T02:41:32+0800",
  "git": {
-  "branch": "bench-dev-improved-013926-agent1",
-  "head_sha": "a2c562c4",
-  "head_subject": "a receipt does not put its gist in its one variable"
+  "branch": "bench-dev-improved-020536-agent1",
+  "head_sha": "e5a7fa8a",
+  "head_subject": "merge 013926: one checker arm for a receipt that repeats its gist as its one variable (rejected, read-only)"
  },
  "summary": {
-  "cycles": 1951,
+  "cycles": 1952,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23424,6 +23424,18 @@
    "run_id": "013926",
    "created_at": "2026-12-29T01:57:23+08:00",
    "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1952,
+   "run_id": "020536",
+   "created_at": "2026-12-29T02:07:40+08:00",
+   "decision": "timeout",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,

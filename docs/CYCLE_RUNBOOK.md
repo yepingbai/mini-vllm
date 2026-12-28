@@ -63089,3 +63089,29 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 只读工具轮：臂与 15 用例 **01:40:00** 跑绿，施工 commit **01:40:02**（01:39:26
   取锁，T+6 是 01:45:26，落在盒内），全量 `check_release_state.py` 随后 `problems: []`、
   579 文件切片全绿；计时路径一行没动，所以没有跑门禁、索引保持平面，本轮记 `no_perf_claim`。
+
+
+## 8.426 020536 —— T+6 盒里没有可变变量，按 timeout 收尾
+
+- 取锁 02:05:36，分支 `bench-dev-improved-020536-agent1`，基线 `e5a7fa8ad`。
+- 本轮只读探测五条关系，全部被既有臂或不可追改的历史否掉，故 T+6（02:11:36）时按 timeout
+  收尾，`scripts/`、`tests/` 未改一行，timed path 未动。
+- 否决明细：
+  - 回执的 `base_sha` 必须等于它旁边那份决定的 `base_sha`：1010 个门禁目录两侧都写了、**0 破**，
+    但已由 `_receipt_base_sha_is_the_decision_beside_it_unbound`（23487 行，接线 33287 行）读着。
+  - `proposals_decision.json` 的 `run_id` 必须等于目录名：848 份、**0 破**，但
+    `_gate_dir_run_identity_unbound`（3944 行）已经把五份产物的 `run_id` 一并对了目录名。
+  - `proposals_decision.decided_at` 不得早于 `proposals.filed_at`：325 对里 **6 对早几十秒到两分钟**
+    （102419、104629、110048、111432、112830、114225），早期写盘时钟口径错，排序不成不变式。
+  - 回执的 `created_at` 不得早于它引用的那卷提案：只有 **1 份**回执写了可解析的 `created_at`；
+    改读 `pytest.json.created_at` 对 `no_gate.json.created_at` 也只有 **9 份**，覆盖太薄。
+  - `approved.landed.files` 与 `no_gate.changed_files` 必须是同一集合：649 份里 **441 份**不同 ——
+    landed 记合入 diff、changed_files 记整轮工作树，语义本就不同。
+- 无 perf 主张，`perf_index: null`；ledger `decision: timeout`，`tl_approval` / `tl_signoff` 均为
+  `NONE`，`proposals_decision.approved: null`。版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+- 本轮没有代码变化，切片是上一轮那 579 个文件的**重跑**：`1 failed, 8896 passed in 583.04s`，
+  唯一那条失败是 `tests/test_check_evidence_scan_scope.py::test_the_real_archive_still_passes_by_default_discovery`
+  ——它在整卷证据还没补齐时当然红，补上 `pytest.json` 之后单独重跑转绿；切片因此记 579 文件、
+  **8897** 用例全绿（`new_tests: 0`、`baseline` 579/8897）。`check_evidence.py` 先是两条错
+  （A3-required 缺 `test_suite`、A7-pytest-json-missing 缺 `pytest.json`），补齐后只剩 A44 登记表
+  摘要落后一版（台账行改了就得重跑 publish），重发布后 `RESULT: PASS`。
