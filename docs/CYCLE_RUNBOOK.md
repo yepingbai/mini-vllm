@@ -62984,3 +62984,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （22:34:15 取锁）；全量 `check_release_state.py` 随后 `problems: []`，576 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.421 70 份 no_gate.json 的 authored_files 得都在 changed_files 里（231058，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`pytest.json` 的 `baseline.files` 该小于 `files`（327
+  份两边都是整数，**10 份**两个数相等，如 447/447、385/385——那几轮没往切片里加文件，baseline 把
+  同一批又数了一遍）；回执该把自己算进 `changed_files`（1760 份列表可读，**126 份**
+  不含自己的回执，早期轮次只记源码）；`proposals_decision.json` 的 `approved_proposal`
+  该就是 `approved.id`（187 份里 **1 份**写的是整块 `approved` 字典，`050019`）。
+- 剩下这一条：**`authored_files` 得是 `changed_files` 的子集**。70 份 `no_gate.json` 同时把这两个
+  槽写成字符串列表，逐条比对：**69 份**的每个 authored 路径都落在 `changed_files` 里，1 份
+  （`211602`）例外并列入案——它把自己那对本轮的台账行与回执也算作“亲手写的文件”，而
+  `changed_files` 只记了臂的源文件，于是 0 破（列在案，不扩表）。
+- 为什么现有的臂看不住：`changed_files` 只被查过唯一性、是否仓库相对、是否与
+  `authored_file_digests` 和 `landed.files` 对齐；`authored_files` 只被查过它自述的那条规则。
+  没有一个臂问过“自称亲手写的文件是否真在本轮改过的文件里”，于是一条只出现在 `authored_files`
+  里的路径可以一直躺着，而读者以为它被施工过。
+- 只读工具轮，且**记 timeout**：臂与 15 用例 **23:29:40** 跑绿，但施工 commit
+  **23:29:55** 落在 T+6 之外（**23:10:58** 取锁，T+6 是 23:16:58，实际 T+19min，
+  中途换掉了与既有臂重复的一条），按规则停机记 `timeout`；全量 `check_release_state.py` 随后
+  `problems: []`、577 文件切片全绿，但计时路径一行没动，所以没有跑门禁、索引保持平面 1.0，
+  分支保留**不合并**。

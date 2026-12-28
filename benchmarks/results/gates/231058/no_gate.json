@@ -1,0 +1,61 @@
+{
+  "base_sha": "225f089dda4888d8b53e5aee6f4c6d20087bf50e",
+  "branch": "bench-dev-improved-231058-agent1",
+  "changed_files": [
+    "benchmarks/ledger/231058.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/231058/no_gate.json",
+    "benchmarks/results/gates/231058/proposals.json",
+    "benchmarks/results/gates/231058/proposals_decision.json",
+    "benchmarks/results/gates/231058/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_authored_files_subset.py"
+  ],
+  "cycle": "231058",
+  "decision": "rejected",
+  "failure_reasons": [
+    "construction_timeout: the lock was taken at 23:10:58 and the T+6min construction box (23:16:58) expired while this round replaced a duplicate arm; the approved construction landed at 23:29:55, i.e. T+19min, so the round is recorded as a timeout rather than as a construction inside its budget. Nothing was gate-burned, nothing was merged; the branch is kept."
+  ],
+  "gist": "no_gate.json 的 authored_files 得是 changed_files 的子集，不能列没改过的文件",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "a round may name a file it authored that its changed_files never lists, while the arms beside this one read changed_files for uniqueness, repo-relative spelling and agreement with the digests and the landed list, so a path that only authored_files mentions is never checked against the files the round touched",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "231058-p4",
+    "filed": [
+      "231058-p1",
+      "231058-p2",
+      "231058-p3",
+      "231058-p4"
+    ],
+    "record": "benchmarks/results/gates/231058/proposals_decision.json"
+  },
+  "reason": "construction_timeout: read-only tooling round -- the arm and its 15 tests were green at 23:29:40 (an authored file is one the round changed: 70 receipts judged, 69 agree, 1 grandfathered, 0 breaks) but the construction commit landed at 23:29:55, which is T+19min past the 23:10:58 lock and outside the T+6min box, so the round is recorded as a timeout; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and the index stays flat at 1.0",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "70 份 no_gate.json 的 authored_files 得都在 changed_files 里（231058，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/231058/pytest.json",
+    "failed": 0,
+    "files": 577,
+    "passed": 8865
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
