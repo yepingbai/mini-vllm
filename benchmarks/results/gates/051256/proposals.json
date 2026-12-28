@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-051256-agent1",
+ "cycle": "051256",
+ "filed_at": "2026-12-29T05:32:53+08:00",
+ "proposals": [
+  {
+   "binds": 132,
+   "breaks": 0,
+   "detail": "本轮实测 132 个轮次的 pytest.json 与 proposals.json 都写了可解析的带时区时间戳，逐对比对：每一份套件的 recorded_at 都不早于同轮提案的 filed_at（0 破）；旁边的臂读提案时钟对整分钟、读门禁记录 created_at 对目录时钟，却没把套件记录和它旁边的提案记录放在一起比",
+   "filed_at": "2026-12-29T05:32:53+08:00",
+   "filed_clock": "05:32:53",
+   "id": "051256-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "132 对时间戳 0 破、不需要任何在案表，而“套件写在提案归档之后”这层没有任何臂读着",
+   "rel": "pytest.json 的 recorded_at -> 同目录 proposals.json 的 filed_at",
+   "title": "本轮套件记录的 stamped 时刻不早于它旁边那份提案记录的 filed_at",
+   "why": "套件是本轮改动没弄坏东西的证据；它的时间戳早于本轮提案归档，就说明这份记录描述的是另一轮的树，而它报的计数可以全是真的。"
+  },
+  {
+   "binds": 770,
+   "breaks": 95,
+   "detail": "本轮实测 770 份 pytest.json 的 published.refs_containing 里有 95 份含非 refs/heads/ 前缀的条目（早期写作裸分支名或标签），成不了不变式",
+   "filed_at": "2026-12-29T05:32:53+08:00",
+   "filed_clock": "05:32:53",
+   "id": "051256-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "770 份里 95 份的 refs 不是 refs/heads/ 前缀（早期写裸分支名），要一张 95 行的在案表才立得住",
+   "rel": "pytest.json 的 published.refs_containing[] -> refs/heads/ 前缀",
+   "title": "published 块列的每个 ref 都是一个完整 ref 名",
+   "why": "refs 字段说这个提交出现在哪些引用下，条目不是完整 ref 名时读者无法把它解析成引用。"
+  },
+  {
+   "binds": 343,
+   "breaks": 11,
+   "detail": "本轮实测 343 份决定记录里 approved.title 与提案记录中同 id 那条的 title 逐字相同，11 份不同（早期决定重写过标题），成不了不变式",
+   "filed_at": "2026-12-29T05:32:53+08:00",
+   "filed_clock": "05:32:53",
+   "id": "051256-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "343 份里 11 份标题被重写过，要一张 11 行的在案表",
+   "rel": "proposals_decision.json 的 approved.title -> proposals.json 中同 id 提案的 title",
+   "title": "决定里的标题就是被批准那条提案的标题",
+   "why": "决定用标题指认它批准了什么，标题被改写后读者无法确认批的是同一条。"
+  },
+  {
+   "binds": 687,
+   "breaks": 421,
+   "detail": "本轮实测 687 条 approved.landed.commit 里有 421 条是缩写（早期轮次只写 7-10 位），成不了不变式",
+   "filed_at": "2026-12-29T05:32:53+08:00",
+   "filed_clock": "05:32:53",
+   "id": "051256-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "687 条里 421 条是缩写（早期只写 7-10 位），要一张 400+ 行的在案表",
+   "rel": "proposals_decision.json 的 approved.landed.commit -> 40 位小写十六进制对象名",
+   "title": "落地清单里的提交是完整的对象名",
+   "why": "落地记录是“批准的东西落在哪个提交上”的凭据，缩写会让读者解析不到那个提交。"
+  },
+  {
+   "binds": 135,
+   "breaks": 0,
+   "detail": "本轮实测 135 份 pytest.json 的 recorded_at 都不早于它目录名里的 HHMMSS 时钟（0 破），但“记录不早于它自己那一轮的开门时钟”这层已由 16359 的 _a_gate_record_is_not_stamped_before_its_round_opened_unbound 在 comparison.json 上读着",
+   "filed_at": "2026-12-29T05:32:53+08:00",
+   "filed_clock": "05:32:53",
+   "id": "051256-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "135 份 0 破，但同一关系 16359 那轮的臂已经在 comparison.json 上读着，换到 pytest.json 上不算新变量",
+   "rel": "pytest.json 的 recorded_at -> 它目录名的 HHMMSS",
+   "title": "套件记录不早于它自己那一轮的开门时钟",
+   "why": "记录早于轮次开门时钟时，它描述的是另一轮的树。"
+  }
+ ],
+ "run_id": "051256"
+}
