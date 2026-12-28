@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "122541-p4",
+  "landed": {
+   "commit": "3729f9cf074eb50bb1d4bdc2afa98ce9a6ef08d7",
+   "files": [
+    "benchmarks/ledger/122541.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/122541/no_gate.json",
+    "benchmarks/results/gates/122541/proposals.json",
+    "benchmarks/results/gates/122541/proposals_decision.json",
+    "benchmarks/results/gates/122541/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_row_names_approver.py"
+   ]
+  },
+  "title": "141 份门禁行记下的批者必须是个人名（122541，只读）"
+ },
+ "approved_proposal": "122541-p4",
+ "base_sha": "328dfe822dde3d19d3787912b63f21f15b1c68cb",
+ "branch": "bench-dev-improved-122541-agent1",
+ "cycle": "122541",
+ "decided_at": "2026-12-28T12:48:30+08:00",
+ "filed": [
+  "122541-p1",
+  "122541-p2",
+  "122541-p3",
+  "122541-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "122541-p1",
+   "reason": "828 份写了 approved 的行里 704 份没有 approved_round，按\"批了提案就必须写下它属于哪一轮\"判会判破 704 行"
+  },
+  {
+   "id": "122541-p2",
+   "reason": "1821 份里 1271 份的 no_gate.json 不写顶层 run_id、3 份写的与目录不同，按\"行的 run_id 必须就是它自己的目录名\"判会判破 1274 行"
+  },
+  {
+   "id": "122541-p3",
+   "reason": "1821 份里 1269 份的顶层 tl_approval 是空，按\"每行都要写明谁批的\"判会判破 1269 行"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

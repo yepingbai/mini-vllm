@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-122541-agent1",
+ "cycle": "122541",
+ "filed_at": "2026-12-28T12:48:30+08:00",
+ "proposals": [
+  {
+   "binds": 828,
+   "breaks": 704,
+   "detail": "本轮实测 1821 份 no_gate.json，其中 828 份在 proposals 块里写了 approved，但这 828 份里有 704 份的同块 approved_round 是空或缺失，批了哪条与它在哪条线上批的对不上",
+   "filed_at": "2026-12-28T12:48:30+08:00",
+   "filed_clock": "12:48:30",
+   "id": "122541-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "828 份写了 approved 的行里 704 份没有 approved_round，按\"批了提案就必须写下它属于哪一轮\"判会判破 704 行",
+   "rel": "no_gate 的 proposals.approved 非空 -> approved_round 非空",
+   "title": "批了提案就得写下它在哪一轮",
+   "why": "早几轮的 proposals 块只有 approved 这一个键，approved_round 是后来才补上的。"
+  },
+  {
+   "binds": 1821,
+   "breaks": 1274,
+   "detail": "本轮实测 1821 份 no_gate.json 的顶层 run_id 与它所在目录名对比：550 份带这个键、其中 547 份相等，另外 1271 份根本没有这个键，合计 1274 份对不上",
+   "filed_at": "2026-12-28T12:48:30+08:00",
+   "filed_clock": "12:48:30",
+   "id": "122541-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1821 份里 1271 份的 no_gate.json 不写顶层 run_id、3 份写的与目录不同，按\"行的 run_id 必须就是它自己的目录名\"判会判破 1274 行",
+   "rel": "no_gate 顶层 run_id -> 等于所在目录名",
+   "title": "行的 run_id 就是它自己的目录名",
+   "why": "大部分行靠目录名记身份，不重复写一遍 run_id。"
+  },
+  {
+   "binds": 1821,
+   "breaks": 1269,
+   "detail": "本轮实测 1821 份 no_gate.json，552 份的顶层 tl_approval 非空，其余 1269 份是空或缺失——早期门禁行没有这一栏，批者只记在别的地方",
+   "filed_at": "2026-12-28T12:48:30+08:00",
+   "filed_clock": "12:48:30",
+   "id": "122541-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1821 份里 1269 份的顶层 tl_approval 是空，按\"每行都要写明谁批的\"判会判破 1269 行",
+   "rel": "no_gate 顶层 tl_approval -> 非空",
+   "title": "每行都该写明谁批的",
+   "why": "顶层这一栏是后来才统一填的，早几轮把批者记在嵌套的 approval 块里。"
+  },
+  {
+   "binds": 141,
+   "breaks": 0,
+   "detail": "本轮实测 161 份 no_gate.json 带 approval 块，其中 141 份在这个块里写了 approved_by：141 份都是非空字符串（140 份写 tl、1 份写 none），0 破；剩下 20 份的 approval 块只用 lane_count/one_variable/tl_approval 三个键，没有 approved_by，不判",
+   "filed_at": "2026-12-28T12:48:30+08:00",
+   "filed_clock": "12:48:30",
+   "id": "122541-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "141 份写了 approved_by 的行都是非空名字，而顶层 tl_approval 有 1269 份是空：判行的臂只读顶层那个字符串，读 approval 块的臂只读 one_variable / lane_count，两边都不看块里的 approved_by，于是一行可以写一个空的批者、或者一个不是名字的值，而\"谁批的\"这件事没有人看",
+   "rel": "no_gate 的 approval.approved_by -> 非空字符串",
+   "title": "141 份门禁行记下的批者必须是个人名（122541，只读）",
+   "why": "`approved_by` 这个键在本文件里 0 次出现：批者的身份只在顶层 `tl_approval` / `tl_signoff` 两个字符串上被读过，而这两个键在 1269 份行里是空的；嵌套 `approval` 块里真正写着名字的那一栏没有任何臂解过。（141 份里 140 份写 `tl`、1 份写 `none`，所以这条只能钉\"名字非空\"，钉不住具体是谁。）"
+  }
+ ],
+ "run_id": "122541"
+}

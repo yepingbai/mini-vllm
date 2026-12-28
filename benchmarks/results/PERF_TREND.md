@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1932**
+- accepted / 总轮次：**11 / 1933**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2029,6 +2029,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1930 | `100117` | 2026-12-28T10:29:21 | timeout | — | — → — | — → — | — → — | None/None | construction_timeout: arm and 15 tests were green at 10:01:55, but the full checker needs 5.5 min on this machine and the construction commit landed at 10:08:0x, past the T+6 box (10:07:17); branch kept, no gate run, no perf claim |
 | 1931 | `110006` | 2026-12-28T11:25:29 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (provenance.env_end equals the filed loadavg, 17 filings, 0 breaks) plus 15 tests, green at 11:00:15 and committed at 11:00:19 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
 | 1932 | `114327` | 2026-12-28T12:05:52 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a ledger row's proposals_record is its own round's filing, 21 filings, 0 breaks) plus 15 tests, green at 11:43:38 and committed at 11:43:41 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
+| 1933 | `122541` | 2026-12-28T12:48:30 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a gate row names the approver it ran under, 141 filings, 0 breaks) plus 15 tests, green at 12:26:24 and committed at 12:26:22 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
 
 ## 读图规则
 
