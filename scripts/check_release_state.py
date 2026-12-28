@@ -17542,6 +17542,79 @@ def _a_lane_filed_clock_is_a_time_of_day_unbound(root) -> list[str]:
     return bad
 
 
+def _a_rule7_note_timebox_is_the_clock_difference_it_states_unbound(root) -> list[str]:
+    """The timebox a no-gate round records is the clock difference that note states.
+
+    ``no_gate.json`` carries ``rule7_note``: the sentence that says when the round
+    started (``T0 HH:MM:SS``), when construction landed (``at HH:MM:SS = T+H:MM``) and
+    whether that landed inside the T+6 box.  The arms beside this one read the ledger
+    clock, the decision clock and the runbook prose, and never the pair of clocks this
+    note puts side by side, so the stated offset could disagree with the two clocks it
+    was taken from and the timebox record would still be read as one measurement.
+
+    Read one relation per note: ``T+H:MM`` must be the difference between the commit
+    clock and the ``T0`` clock the same note names, wrapping once at midnight; and a
+    note that says it landed inside the T+6 box must not state an offset above six
+    minutes.
+
+    Measured: 45 notes, 43 name both clocks in full, every one of the 43 states the
+    difference its own two clocks give and none of those claiming the box is above it,
+    0 breaks.
+
+    Not judged: the 2 notes that carry placeholder seconds (``T+5:1x``) or name a
+    clock without the ``at ... =`` pair, a note that is not a string, and a
+    ``no_gate.json`` that is not an object.
+    """
+    bad: list[str] = []
+    gates_dir = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates_dir.is_dir():
+        return bad
+    start = re.compile(r"T0 (\d{2}):(\d{2}):(\d{2})")
+    landed = re.compile(r"at (\d{2}):(\d{2}):(\d{2}) = T\+(\d+):(\d{2})")
+    for path in sorted(gates_dir.glob("*/no_gate.json")):
+        run_id = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        note = doc.get("rule7_note")
+        if not isinstance(note, str):
+            continue
+        opened = start.search(note)
+        closed = landed.search(note)
+        if opened is None or closed is None:
+            continue
+        t0 = (
+            int(opened.group(1)) * 3600
+            + int(opened.group(2)) * 60
+            + int(opened.group(3))
+        )
+        commit = (
+            int(closed.group(1)) * 3600
+            + int(closed.group(2)) * 60
+            + int(closed.group(3))
+        )
+        stated = int(closed.group(4)) * 60 + int(closed.group(5))
+        offset = commit - t0
+        if offset < 0:
+            offset += 86400
+        if offset != stated:
+            bad.append(
+                f"{run_id} states its construction landed at T+{closed.group(4)}:"
+                f"{closed.group(5)} but the clocks it names ({opened.group(0)} and "
+                f"{closed.group(1)}:{closed.group(2)}:{closed.group(3)}) are "
+                f"{offset // 60}:{offset % 60:02d} apart"
+            )
+        elif "inside the T+6 box" in note and stated > 360:
+            bad.append(
+                f"{run_id} says its construction landed inside the T+6 box while "
+                f"stating T+{closed.group(4)}:{closed.group(5)}, past six minutes"
+            )
+    return bad
+
+
 def _a_proposal_breaks_no_more_than_it_binds_unbound(root) -> list[str]:
     """A proposal cannot have broken more archive records than it bound.
 
@@ -32985,6 +33058,7 @@ def main() -> int:
     bad_a_lane_filed_clock_is_a_time_of_day = _a_lane_filed_clock_is_a_time_of_day_unbound(root)
     bad_a_filed_note_opens_with_the_lane_count_it_recorded = _a_filed_note_opens_with_the_lane_count_it_recorded_unbound(root)
     bad_a_proposal_breaks_no_more_than_it_binds = _a_proposal_breaks_no_more_than_it_binds_unbound(root)
+    bad_a_rule7_note_timebox_is_the_clock_difference_it_states = _a_rule7_note_timebox_is_the_clock_difference_it_states_unbound(root)
     bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
@@ -34155,6 +34229,11 @@ def main() -> int:
          "refutation it was measured by cannot have been taken over the "
          "population the filing names: "
          + "; ".join(bad_a_proposal_breaks_no_more_than_it_binds)),
+        (not bad_a_rule7_note_timebox_is_the_clock_difference_it_states,
+         "a round's timebox note states an offset its own two clocks do "
+         "not give, so the record of when construction landed inside the "
+         "T+6 box is not the measurement it was taken from: "
+         + "; ".join(bad_a_rule7_note_timebox_is_the_clock_difference_it_states)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
