@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1937**
+- accepted / 总轮次：**11 / 1938**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2034,6 +2034,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1935 | `140235` | 2026-12-28T14:25:00 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a doc-reader record names the test modules that read the docs, 29 records / 174 module names, 0 breaks) plus 15 tests, green at 14:02:50 and committed at 14:02:57 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
 | 1936 | `151127` | 2026-12-28T15:32:25 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a verdict states the files its own suite ran, 333 verdict/record pairs, 0 breaks) plus 15 tests, green at 15:11:36 and committed at 15:11:39 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
 | 1937 | `155724` | 2026-12-28T16:19:06 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a known flake names the test it was seen in, 40 records, 0 breaks) plus 15 tests, green at 15:57:38 and committed at 15:57:41 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
+| 1938 | `164129` | 2026-12-28T17:05:24 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a scope note names only paths the tree holds, 40 records, 53 citations, 0 breaks) plus 15 tests, green at 16:42:36 and committed at 16:42:44 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
 
 ## 读图规则
 

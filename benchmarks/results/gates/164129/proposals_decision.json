@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "164129-p4",
+  "landed": {
+   "commit": "6f9ebdb4729bd50f344e31fcf5e6b3172722ce4c",
+   "files": [
+    "benchmarks/ledger/164129.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/164129/no_gate.json",
+    "benchmarks/results/gates/164129/proposals.json",
+    "benchmarks/results/gates/164129/proposals_decision.json",
+    "benchmarks/results/gates/164129/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_scope_note_citations.py"
+   ]
+  },
+  "title": "40 份 pytest.json 的 scope_note 点名的文件必须是仓库里有的（164129，只读）"
+ },
+ "approved_proposal": "164129-p4",
+ "base_sha": "6f2b47c36001b9180b648303589c551a7f7afe97",
+ "branch": "bench-dev-improved-164129-agent1",
+ "cycle": "164129",
+ "decided_at": "2026-12-28T17:05:24+08:00",
+ "filed": [
+  "164129-p1",
+  "164129-p2",
+  "164129-p3",
+  "164129-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "164129-p1",
+   "reason": "318 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑至少一个文件”判会判破 10 份"
+  },
+  {
+   "id": "164129-p2",
+   "reason": "497 份里 59 份 new_tests 是 0，按“每一轮都得带新用例”判会判破 59 份"
+  },
+  {
+   "id": "164129-p3",
+   "reason": "178 份里 1 份的 approved_proposal 是一整块字典而不是 id，按“approved_proposal 就是 approved.id”判会判破 1 份"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
