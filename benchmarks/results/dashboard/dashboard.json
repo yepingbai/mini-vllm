@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-28T15:32:29+0800",
+ "generated_at": "2026-12-28T16:19:18+0800",
  "git": {
-  "branch": "bench-dev-improved-151127-agent1",
-  "head_sha": "6c85e1cc",
-  "head_subject": "check: a verdict states the files its own suite ran"
+  "branch": "bench-dev-improved-155724-agent1",
+  "head_sha": "2b58fc53",
+  "head_subject": "check: a known flake names the test it was seen in"
  },
  "summary": {
-  "cycles": 1936,
+  "cycles": 1937,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23243,6 +23243,18 @@
    "n": 1936,
    "run_id": "151127",
    "created_at": "2026-12-28T15:32:25+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1937,
+   "run_id": "155724",
+   "created_at": "2026-12-28T16:19:06+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

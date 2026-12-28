@@ -1,0 +1,60 @@
+{
+ "base_sha": "c9c2abd4ae320d30be44228051d0e3a5f4efa71b",
+ "branch": "bench-dev-improved-155724-agent1",
+ "changed_files": [
+  "benchmarks/ledger/155724.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/155724/no_gate.json",
+  "benchmarks/results/gates/155724/proposals.json",
+  "benchmarks/results/gates/155724/proposals_decision.json",
+  "benchmarks/results/gates/155724/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_known_flake_citation.py"
+ ],
+ "cycle": "155724",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "说是已知偶发的，得点名是哪条测试",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a suite may call a red a known flake and name no test at all while the only arm that reads the block reads how many runs it spent -- the test the exception belongs to is unread",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "155724-p4",
+  "filed": [
+   "155724-p1",
+   "155724-p2",
+   "155724-p3",
+   "155724-p4"
+  ],
+  "record": "benchmarks/results/gates/155724/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 15 tests were green at 15:57:38 (a known flake names the test it was seen in: 40 records, 0 breaks) and the construction commit landed at 15:57:41, inside the T+6 box; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "40 份 pytest.json 说某条红是已知偶发时必须点名那条测试（155724，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/155724/pytest.json",
+  "failed": 0,
+  "files": 567,
+  "passed": 8714
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

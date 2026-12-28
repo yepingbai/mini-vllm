@@ -62794,3 +62794,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （15:11:27 取锁）；全量 `check_release_state.py` 随后 `problems: []`，566 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.411 40 份 pytest.json 说某条红是已知偶发时必须点名那条测试（155724，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`baseline.files` 该小于 `files`（317 份两边都是
+  整数，**10 份**两个数相等，如 447/447——那几轮没往切片里加文件，baseline 把同一批又数
+  了一遍）；`new_tests` 该大于 0（496 份里 **59 份**是 0）；`proposals_decision.json` 的
+  `approved_proposal` 该就是 `approved.id`（176 份里 **1 份**写的是整块 `approved` 字典，
+  `050019`）。
+- 剩下这一条：**说是已知偶发的，得点名是哪条测试**。40 份 `pytest.json` 的 `flake` 块写了
+  `known_flake`，**40 份**都点名了一条 `tests/<module>.py::<case>` 的 node id（31 份是
+  `test_batched_requests_match_individual_runs`、9 份是少一个 s 的那条），**0 破**；
+  其余记录没有这个键或写了 `null`，不判。
+- 为什么现有的臂看不住：`known_flake` 这个键在本文件里 **0 次**出现——`flake` 块只被读过
+  `runs_this_cycle`（跑了几次、为什么跑几次），那句“这是已知偶发”点名的是哪条测试从没人
+  读；于是一轮可以把这个例外写成一句泛泛的话，罩住整套而不是那一条。
+- 只读工具轮：臂与 15 用例 **15:57:38** 跑绿，施工 commit **15:57:41** 落在 T+6 之内
+  （15:57:24 取锁）；全量 `check_release_state.py` 随后 `problems: []`，567 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。
