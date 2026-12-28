@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-29T06:00:30+0800",
+ "generated_at": "2026-12-29T06:27:28+0800",
  "git": {
-  "branch": "bench-dev-improved-054317-agent1",
-  "head_sha": "b0e87185",
-  "head_subject": "cycle 054317: read-only arm - a decision files each proposal once"
+  "branch": "bench-dev-improved-060945-agent1",
+  "head_sha": "c0d4ab6e",
+  "head_subject": "cycle 060945: read-only arm - a decision declares the schema its readers implement"
  },
  "summary": {
-  "cycles": 1958,
+  "cycles": 1959,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23507,6 +23507,18 @@
    "n": 1958,
    "run_id": "054317",
    "created_at": "2026-12-29T06:00:26+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1959,
+   "run_id": "060945",
+   "created_at": "2026-12-29T06:27:25+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

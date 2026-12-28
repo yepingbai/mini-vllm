@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "060945-p1",
+  "landed": {
+   "commit": "c0d4ab6e03ed3196262cb650ca765b4b32f5ddfc",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_schema_version.py"
+   ]
+  },
+  "title": "决定记录声明的 schema_version 就是检查器实现的那一版（1）"
+ },
+ "approved_proposal": "060945-p1",
+ "base_sha": "4db4203e049d4c6f71d5c666ba3f5be9af2b3308",
+ "branch": "bench-dev-improved-060945-agent1",
+ "cycle": "060945",
+ "decided_at": "2026-12-29T06:27:25+08:00",
+ "filed": [
+  "060945-p1",
+  "060945-p2",
+  "060945-p3",
+  "060945-p4",
+  "060945-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "060945-p2",
+   "reason": "772 份 0 破，但 contract 与 refs 已由 7795 那轮的臂读着"
+  },
+  {
+   "id": "060945-p3",
+   "reason": "849 份 0 破，但 run_id 对目录名的身份已由 3944 的臂读着"
+  },
+  {
+   "id": "060945-p4",
+   "reason": "1847 份 0 破，但 kind 对文件名的对应已由 31779 的臂读着"
+  },
+  {
+   "id": "060945-p5",
+   "reason": "775 条里 1 条是绝对路径/带 ..，要一张 1 行的在案表才立得住"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
