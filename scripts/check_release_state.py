@@ -33409,6 +33409,7 @@ def main() -> int:
     bad_a_published_suite_names_full_object_names = _a_published_suite_names_full_object_names_unbound(root)
     bad_a_suite_is_recorded_after_its_round_filed_its_proposals = _a_suite_is_recorded_after_its_round_filed_its_proposals_unbound(root)
     bad_a_decision_lists_each_filed_proposal_once = _a_decision_lists_each_filed_proposal_once_unbound(root)
+    bad_a_decision_declares_the_schema_its_readers_implement = _a_decision_declares_the_schema_its_readers_implement_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33633,6 +33634,7 @@ def main() -> int:
         (not bad_a_published_suite_names_full_object_names, "a published suite names an object that is not a full git object name, so the commit or tree it was recorded against cannot be resolved: " + "; ".join(bad_a_published_suite_names_full_object_names)),
         (not bad_a_suite_is_recorded_after_its_round_filed_its_proposals, "a round's suite is stamped before the proposals beside it were filed, so the record claims a suite that ran before the round it covers opened: " + "; ".join(bad_a_suite_is_recorded_after_its_round_filed_its_proposals)),
         (not bad_a_decision_lists_each_filed_proposal_once, "a decision's filed roll names the same proposal id twice, so a round that filed one lane reads as two filings: " + "; ".join(bad_a_decision_lists_each_filed_proposal_once)),
+        (not bad_a_decision_declares_the_schema_its_readers_implement, "a decision declares a schema version no reader implements, so it promises a shape the checkers cannot parse: " + "; ".join(bad_a_decision_declares_the_schema_its_readers_implement)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -35578,6 +35580,46 @@ def _a_decision_lists_each_filed_proposal_once_unbound(root) -> list[str]:
                 f"gates/{path.parent.name}/proposals_decision.json: its filed roll "
                 f"names {entry!r} twice, so a round that filed one lane reads as two "
                 f"filings and the roll's positions no longer name what was filed"
+            )
+    return bad
+
+
+def _a_decision_declares_the_schema_its_readers_implement_unbound(root) -> list[str]:
+    """A decision's ``schema_version`` must be the version its readers implement.
+
+    ``proposals_decision.json`` states ``schema_version`` to promise the shape a
+    reader may parse: the fields the decision harness writes for the round
+    (``approved``, ``filed``, ``rejected``, ``lane_count``).  One arm reads a
+    lane's stamp against the version its round states, so two documents that both
+    say ``2`` agree while no reader in this tree implements a second version at
+    all -- agreement is not implementation.  Nothing read the value itself.
+
+    Read one relation per decision: where it states ``schema_version``, the
+    number is ``1``, the one contract the checkers and the publish step read.
+
+    Measured: 161 archived decisions state a version, and every one of them says
+    ``1`` -- 0 breaks.
+
+    Not judged: a decision that states no ``schema_version`` at all (the older
+    records), and a value that is not a number -- it cannot name a version.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        stated = doc.get("schema_version")
+        if not isinstance(stated, int) or isinstance(stated, bool):
+            continue
+        if stated != 1:
+            bad.append(
+                f"gates/{path.parent.name}/proposals_decision.json: it declares "
+                f"schema_version {stated}, but every reader in this tree parses "
+                f"version 1 and nothing implements another, so the decision "
+                f"promises a shape no reader can honour"
             )
     return bad
 

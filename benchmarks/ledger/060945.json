@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-060945-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T06:27:25+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/060945/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：决定记录声明的 schema_version 就是检查器实现的那一版（161 份声明、全部 1、0 破；旁边的臂只做 lane 与轮次的相等比较，两份都写 2 时照样一致而无人实现第二版）；同轮否掉 published.contract（772 份 0 破，7795 已读）、决定 run_id 对目录（849 份 0 破，3944 已读）、kind 对文件名（1847 份 0 破，31779 已读）、提案 files 相对路径（775 条 1 破）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "060945-p1",
+ "proposals_record": "benchmarks/results/gates/060945/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a decision declares the schema its readers implement: 161 decisions state a version, all say 1) plus 18 tests, green at 06:10:34 and committed at 06:10:36, inside the T+6 box from the 06:09:45 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "060945",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:060945-p1",
+ "tl_signoff": "REJECTED"
+}

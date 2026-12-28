@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 585,
+  "passed": 9004
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope060945.txt)",
+ "cycle": "060945",
+ "failed": 0,
+ "files": 586,
+ "new_tests": 18,
+ "passed": 9022,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "c0d4ab6e03ed3196262cb650ca765b4b32f5ddfc",
+  "final_tree": "39c6d518c6745b91c73f3926c8c986216c70b765",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-060945-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T06:27:25+08:00",
+ "scope": "the 585 files round 054317 ran plus tests/test_check_release_state_decision_schema_version.py, which round 060945 added; this round changed no source or test file",
+ "suite_size": 9022
+}

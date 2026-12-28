@@ -1,0 +1,61 @@
+{
+ "base_sha": "4db4203e049d4c6f71d5c666ba3f5be9af2b3308",
+ "branch": "bench-dev-improved-060945-agent1",
+ "changed_files": [
+  "benchmarks/ledger/060945.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/060945/no_gate.json",
+  "benchmarks/results/gates/060945/proposals.json",
+  "benchmarks/results/gates/060945/proposals_decision.json",
+  "benchmarks/results/gates/060945/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_decision_schema_version.py"
+ ],
+ "cycle": "060945",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "决定记录声明的 schema_version 就是检查器实现的那一版（1）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a decision can declare a schema version no reader implements, because the arm beside it compares a lane's stamp with the version its round states -- so two documents that both say 2 agree with each other while no checker in the tree implements a second version -- and nothing read the declared value itself",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "060945-p1",
+  "filed": [
+   "060945-p1",
+   "060945-p2",
+   "060945-p3",
+   "060945-p4",
+   "060945-p5"
+  ],
+  "record": "benchmarks/results/gates/060945/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 06:10:34 (a decision declares the schema its readers implement: 161 decisions state a version, all say 1) and the construction commit landed at 06:10:36, inside the T+6 box from the 06:09:45 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "161 份决定记录声明的 schema 版本都是 1（060945，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/060945/pytest.json",
+  "failed": 0,
+  "files": 586,
+  "passed": 9022
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

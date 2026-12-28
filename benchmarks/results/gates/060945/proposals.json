@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-060945-agent1",
+ "cycle": "060945",
+ "filed_at": "2026-12-29T06:27:25+08:00",
+ "proposals": [
+  {
+   "binds": 161,
+   "breaks": 0,
+   "detail": "本轮实测 161 份 proposals_decision.json 声明了 schema_version，逐份读这个值：全部是 1（0 破）；旁边的臂把 lane 的 schema_version 与它所在轮次声明的版本做相等比较，两份都写 2 时照样一致，而树里没有任何检查器实现第二版",
+   "filed_at": "2026-12-29T06:27:25+08:00",
+   "filed_clock": "06:27:25",
+   "id": "060945-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "161 份声明了版本、全是 1、不要任何在案表，而“声明的版本本身是检查器实现的那一版”这层没有臂读着",
+   "rel": "proposals_decision.json 的 schema_version -> 检查器实现的那一版（1）",
+   "title": "决定记录声明的 schema_version 就是检查器实现的那一版（1）",
+   "why": "schema_version 是决定记录对读者的形状承诺：声明一个没人实现的版本时，所有按相等关系读它的臂都还绿着，而这份决定已经承诺了没人能解析的形状。"
+  },
+  {
+   "binds": 772,
+   "breaks": 0,
+   "detail": "本轮实测 772 份 pytest.json 的 published.contract 都是 run-tree-sha/1（0 破），但这条已由 7795 的 _publish_stamps_declare_their_contract_and_refs_unbound 读着",
+   "filed_at": "2026-12-29T06:27:25+08:00",
+   "filed_clock": "06:27:25",
+   "id": "060945-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "772 份 0 破，但 contract 与 refs 已由 7795 那轮的臂读着",
+   "rel": "pytest.json 的 published.contract -> run-tree-sha/1",
+   "title": "发布块声明的契约是读得懂的那份",
+   "why": "契约名是“这棵树如何标识一轮”的规则，写错时读者按错的规则解析。"
+  },
+  {
+   "binds": 849,
+   "breaks": 0,
+   "detail": "本轮实测 849 份决定记录的 run_id 等于它所在目录名（0 破），但目录身份已由 _gate_dir_run_identity_unbound 读着",
+   "filed_at": "2026-12-29T06:27:25+08:00",
+   "filed_clock": "06:27:25",
+   "id": "060945-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "849 份 0 破，但 run_id 对目录名的身份已由 3944 的臂读着",
+   "rel": "proposals_decision.json 的 run_id -> 目录名",
+   "title": "决定记录的 run_id 就是它所在目录",
+   "why": "run_id 是这份记录归属哪一轮的凭据。"
+  },
+  {
+   "binds": 1847,
+   "breaks": 0,
+   "detail": "本轮实测 1847 份 no_gate.json 的 kind 都是 no_gate（0 破），但这条已由 31779 的 _artifact_kind_unbound 读着",
+   "filed_at": "2026-12-29T06:27:25+08:00",
+   "filed_clock": "06:27:25",
+   "id": "060945-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1847 份 0 破，但 kind 对文件名的对应已由 31779 的臂读着",
+   "rel": "no_gate.json 的 kind -> 它自己的文件名",
+   "title": "回执的 kind 就是它自己的文件名",
+   "why": "按 kind 分派的读者会读错文件。"
+  },
+  {
+   "binds": 775,
+   "breaks": 1,
+   "detail": "本轮实测 775 条提案自报的 files 都是相对路径（不绝对、不带 ..），1 条例外，成不了不变式",
+   "filed_at": "2026-12-29T06:27:25+08:00",
+   "filed_clock": "06:27:25",
+   "id": "060945-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "775 条里 1 条是绝对路径/带 ..，要一张 1 行的在案表才立得住",
+   "rel": "proposals[].files[] -> 仓库内相对路径",
+   "title": "提案里的文件都是仓库内相对路径",
+   "why": "绝对路径把某一台机器的家目录写进证据，别人无法据它复核。"
+  }
+ ],
+ "run_id": "060945"
+}
