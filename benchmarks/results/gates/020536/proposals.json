@@ -1,0 +1,77 @@
+{
+ "branch": "bench-dev-improved-020536-agent1",
+ "cycle": "020536",
+ "filed_at": "2026-12-29T02:07:40+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-29T02:07:40+08:00",
+   "id": "020536-p1",
+   "lane": "probe",
+   "measured": {
+    "binds": 1010,
+    "breaks": 0,
+    "detail": "1010 个门禁目录在回执与决定两侧都写了非空 base_sha，全部同名同一个 commit，0 破——但这条已由 _receipt_base_sha_is_the_decision_beside_it_unbound（23487 行，接线 33287 行）读着，不能再 arm"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "no_gate.json / gate.json 的 base_sha -> proposals_decision.json 的 base_sha",
+   "title": "回执与它旁边那份决定必须写同一个基线"
+  },
+  {
+   "filed_at": "2026-12-29T02:07:40+08:00",
+   "id": "020536-p2",
+   "lane": "readonly",
+   "measured": {
+    "binds": 848,
+    "breaks": 0,
+    "detail": "848 份决定写了字符串 run_id，逐份等于所在目录名，0 破——但 _gate_dir_run_identity_unbound（3944 行）已经把 proposals/decision/no_gate/pytest/gate 五份产物一起对过目录名，这条也被它读着"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/<id>/proposals_decision.json 的 run_id -> 目录名",
+   "title": "决定里的 run_id 必须就是它所在目录的那一轮"
+  },
+  {
+   "filed_at": "2026-12-29T02:07:40+08:00",
+   "id": "020536-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 325,
+    "breaks": 6,
+    "detail": "325 对可解析的 filed_at / decided_at 里有 6 处决定比提案早上几十秒到两分钟（102419、104629、110048、111432、112830、114225），是早期写盘时钟口径错、不可追改，排序不成不变式"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "proposals_decision.json 的 decided_at -> proposals.json 的 filed_at",
+   "title": "决定时间不得早于提案时间"
+  },
+  {
+   "filed_at": "2026-12-29T02:07:40+08:00",
+   "id": "020536-p4",
+   "lane": "probe",
+   "measured": {
+    "binds": 10,
+    "breaks": 0,
+    "detail": "回执的 created_at 几乎没有轮次写（只有 1 份可解析），改读 pytest.json 的 created_at 也只有 9 份，两处都 0 破但样本个位数，钉不住任何东西，不 arm"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "回执的 created_at -> proposals.json 的 filed_at（以及 pytest.json 的 created_at -> no_gate.json 的 created_at）",
+   "title": "回执装载的时间不得早于它引用的那卷提案"
+  },
+  {
+   "filed_at": "2026-12-29T02:07:40+08:00",
+   "id": "020536-p5",
+   "lane": "readonly",
+   "measured": {
+    "binds": 649,
+    "breaks": 441,
+    "detail": "649 个两侧都写了清单的目录里有 441 份两侧不是同一个集合——landed 记的是合入 diff、changed_files 记的是整轮工作树改动（含台账、登记表、看板重建），两者语义本就不同，等式不成立"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "approved.landed.files -> no_gate.json 的 changed_files（按集合比）",
+   "title": "落地的文件清单必须就是回执登记的那批文件"
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "approved": null,
+ "approved_proposal": null,
+ "base_sha": "e5a7fa8adfa077775fb13a4e5047d8478f43c88e",
+ "branch": "bench-dev-improved-020536-agent1",
+ "cycle": "020536",
+ "decided_at": "2026-12-29T02:07:40+08:00",
+ "filed": [
+  "020536-p1",
+  "020536-p2",
+  "020536-p3",
+  "020536-p4",
+  "020536-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "020536-p1",
+   "reason": "两侧 1010 处 0 破，但已由 _receipt_base_sha_is_the_decision_beside_it_unbound（23487 行）读着"
+  },
+  {
+   "id": "020536-p2",
+   "reason": "848 份 0 破，但 _gate_dir_run_identity_unbound（3944 行）已经把五份产物的 run_id 一并读了"
+  },
+  {
+   "id": "020536-p3",
+   "reason": "6 处历史时钟错（102419、104629、110048、111432、112830、114225），排序不成不变式"
+  },
+  {
+   "id": "020536-p4",
+   "reason": "两侧样本只有 1 / 9 份，覆盖太薄，钉不住任何东西"
+  },
+  {
+   "id": "020536-p5",
+   "reason": "649 份里 441 份两侧不是同一集合：landed 是合入 diff、changed_files 是整轮工作树"
+  }
+ ],
+ "run_id": "020536",
+ "tl_approval": "NONE",
+ "tl_signoff": "NONE"
+}
