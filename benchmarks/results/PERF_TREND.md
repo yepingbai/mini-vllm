@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1944**
+- accepted / 总轮次：**11 / 1945**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2041,6 +2041,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1942 | `194834` | 2026-12-28T20:10:59 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a filing note opens with the lane count it records, 120 decisions, 0 breaks) plus 15 tests, green at 19:50:41 and committed at 19:50:44 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
 | 1943 | `204144` | 2026-12-28T21:04:38 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a proposal breaks no more records than it binds, 339 proposals, 0 breaks) plus 15 tests, green at 20:42:34 and committed at 20:42:37 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
 | 1944 | `212251` | 2026-12-28T21:41:12 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a timebox note states the clock difference its own clocks give, 43 notes, 0 breaks) plus 15 tests, green at 21:23:36 and committed at 21:23:39 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
+| 1945 | `215858` | 2026-12-28T22:16:27 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a scope note counts the files its suite ran, 119 records, 6 grandfathered, 113 agree) plus 15 tests, green at 21:59:18 and committed at 21:59:21 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
 
 ## 读图规则
 

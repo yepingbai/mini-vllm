@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-215858-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-28T22:16:27+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/215858/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "pytest.json 的 scope 里“the N files the previous round ran plus <module>”必须 N+1 == files（119 份 113 合；190209/192438/194631/202428/205334/212302 六份 grandfather 不判）；同轮否掉 baseline.files < files（325 份 10 破）、new_tests > 0（504 份 59 破）、approved_proposal == approved.id（185 份 1 破）；本轮为只读工具轮，计时路径未动，未跑门禁；",
+ "perf_index": null,
+ "proposal_id": "215858-p4",
+ "proposals_record": "benchmarks/results/gates/215858/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a scope note counts the files its suite ran, 119 records, 6 grandfathered, 113 agree) plus 15 tests, green at 21:59:18 and committed at 21:59:21 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made",
+ "rounds": null,
+ "run_id": "215858",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:215858-p4",
+ "tl_signoff": "REJECTED"
+}

@@ -62945,3 +62945,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （21:22:52 取锁）；全量 `check_release_state.py` 随后 `problems: []`，574 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.419 119 份 pytest.json 的 scope 里 N 个文件加一个模块得等于 files（215858，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`baseline.files` 该小于 `files`（325 份两边都是
+  整数，**10 份**两个数相等，如 447/447——那几轮没往切片里加文件，baseline 把同一批又数
+  了一遍）；`new_tests` 该大于 0（504 份里 **59 份**是 0）；`proposals_decision.json` 的
+  `approved_proposal` 该就是 `approved.id`（185 份里 **1 份**写的是整块 `approved` 字典，
+  `050019`）。
+- 剩下这一条：**scope 那句“上轮跑的 N 个文件”加一个模块，得正好等于本轮 `files`**。119 份
+  `pytest.json` 的 `scope` 写了 `the N files the previous round ran plus <module>`，其中
+  **113 份** `N+1` 正好等于 `files`；另 **6 份**（`190209`/`192438`/`194631`/`202428`/
+  `205334`/`212302`）写的是自己本轮的总数（`files` 与 `N` 相等），是第一次漂移后被顺着抄了
+  五遍的一条链，列入 grandfather 不判。
+- 为什么现有的臂看不住：`scope` 在本文件里被读过路径与命令，`scope_note` 里的引用也被核对过，
+  但句子开头那个 `the N files` 从没与 `files` 比过；于是它可以从本轮自己的总数写起，读起来
+  仍像在说上一轮的切片。
+- 只读工具轮：臂与 15 用例 **21:59:18** 跑绿，施工 commit **21:59:21** 落在 T+6 之内
+  （21:58:58 取锁）；全量 `check_release_state.py` 随后 `problems: []`，575 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。
