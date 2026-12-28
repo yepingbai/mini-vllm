@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-28T07:41:57+0800",
+ "generated_at": "2026-12-28T08:37:33+0800",
  "git": {
-  "branch": "bench-dev-improved-072323-agent1",
-  "head_sha": "a8860d3d",
-  "head_subject": "check: a proof pins the harness the tree holds"
+  "branch": "bench-dev-improved-081044-agent1",
+  "head_sha": "5d8ee764",
+  "head_subject": "check: a proof may not call the path untouched while naming a change on it"
  },
  "summary": {
-  "cycles": 1927,
+  "cycles": 1928,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23136,6 +23136,18 @@
    "run_id": "072323",
    "created_at": "2026-12-28T07:41:51+08:00",
    "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1928,
+   "run_id": "081044",
+   "created_at": "2026-12-28T08:37:28+08:00",
+   "decision": "timeout",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,

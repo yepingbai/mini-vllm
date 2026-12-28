@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-081044-agent1",
+ "cycle": "081044",
+ "filed_at": "2026-12-28T08:37:28+08:00",
+ "proposals": [
+  {
+   "binds": 27,
+   "breaks": 27,
+   "detail": "本轮实测 27 份在嵌套 block 里写了 what_changed_is_not_on_the_timed_path 的 proof，27 份都没有顶层 changed_outside_timed_path 清单（那一栏是文案，交叉清单另一处）",
+   "filed_at": "2026-12-28T08:37:28+08:00",
+   "filed_clock": "08:37:28",
+   "id": "081044-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "27 份全都不带顶层 changed_outside_timed_path：嵌套 block 里的这句是散文说明，落盘清单记在别处，按\"必须同时给清单\"判会判破全部 27 份",
+   "rel": "嵌套 timed_path_check.what_changed_is_not_on_the_timed_path -> 顶层 changed_outside_timed_path 非空",
+   "title": "写了路径外改动就该给落盘清单",
+   "why": "嵌套 block 记的是散文，清单在顶层另一栏。"
+  },
+  {
+   "binds": 35,
+   "breaks": 35,
+   "detail": "本轮实测 35 份带嵌套 bench_gate_unchanged_since 的 proof，35 份都不是 git 提交 sha（写的是 v011 candidate (cycle 033005); identical 092332 -> … 这样的散文）",
+   "filed_at": "2026-12-28T08:37:28+08:00",
+   "filed_clock": "08:37:28",
+   "id": "081044-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "35 份全不是提交 sha：这一栏是散文，写的是\"计时器从哪一轮起没动过\"，不是可直接 cat-file 的提交，按\"必须是历史里的提交\"判会判破全部 35 份",
+   "rel": "嵌套 timed_path_check.bench_gate_unchanged_since -> 是历史里存在的提交 sha",
+   "title": "bench_gate_unchanged_since 该是提交 sha",
+   "why": "这一栏是散文叙述，不是 sha。"
+  },
+  {
+   "binds": 39,
+   "breaks": 39,
+   "detail": "本轮实测 39 份带嵌套 timed_path_check 的 proof，39 份都没有顶层 bench_gate_sha256（两层摘要从不并存，各写各的）",
+   "filed_at": "2026-12-28T08:37:28+08:00",
+   "filed_clock": "08:37:28",
+   "id": "081044-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "39 份里 39 份的顶层没有 bench_gate_sha256：新 proof 把摘要挪进了嵌套 block，老 proof 留在顶层，两层从不并存，按\"嵌套出现就必须同时有顶层\"判会判破全部 39 份",
+   "rel": "嵌套 timed_path_check 出现 -> 顶层 bench_gate_sha256 出现",
+   "title": "嵌套 block 与顶层摘要该同时出现",
+   "why": "两层摘要各写各的，从不并存。"
+  },
+  {
+   "binds": 6,
+   "breaks": 0,
+   "detail": "本轮实测 6 份在嵌套 block 里写了 what_changed_on_the_timed_path 的 proof，6 份的顶层 timed_path_untouched 都不是 true，0 破",
+   "filed_at": "2026-12-28T08:37:28+08:00",
+   "filed_clock": "08:37:28",
+   "id": "081044-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "6 份写了\"这一轮计时路径上改了什么\"的 proof，没有一份同时把 timed_path_untouched 记成 true：一句说改动落在路径上、一句说路径没被动过，读的人只能挑一句信，而看板与账本引的是那个布尔",
+   "rel": "嵌套 timed_path_check.what_changed_on_the_timed_path 非空 -> 顶层 timed_path_untouched 不为 true",
+   "title": "6 份 proof 写了路径上的改动，没有一份同时说路径没被动过（081044，超时收尾）",
+   "why": "`timed_path_check` 这个嵌套 block 在这份文件里没有任何臂读过（grep 零命中），所以 6 份里那句\"路径上改了什么\"和顶层\"路径没被动过\"可以同时立在一条 proof 里。"
+  }
+ ]
+}
