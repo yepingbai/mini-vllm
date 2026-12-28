@@ -1,0 +1,61 @@
+{
+ "base_sha": "e5da4f9bcdcea13be700bc077e252a59db4eb4eb",
+ "branch": "bench-dev-improved-051256-agent1",
+ "changed_files": [
+  "benchmarks/ledger/051256.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/051256/no_gate.json",
+  "benchmarks/results/gates/051256/proposals.json",
+  "benchmarks/results/gates/051256/proposals_decision.json",
+  "benchmarks/results/gates/051256/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_suite_recorded_after_proposals.py"
+ ],
+ "cycle": "051256",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "本轮套件记录的 stamped 时刻不早于它旁边那份提案记录的 filed_at",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a pytest record can be stamped before the round it answers even filed its proposals, because the arms beside it read the suite's counts, its file list and its object names but never its stamp against the filing beside it, so a suite copied in from another round can stand as this round's evidence while every count it reports is true",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "051256-p1",
+  "filed": [
+   "051256-p1",
+   "051256-p2",
+   "051256-p3",
+   "051256-p4",
+   "051256-p5"
+  ],
+  "record": "benchmarks/results/gates/051256/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 05:13:40 (a round's suite is recorded after its proposals were filed: 132 rounds state both stamps, 0 recorded earlier) and the construction commit landed at 05:13:42, inside the T+6 box from the 05:12:56 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "132 份套件记录都写在同轮提案归档之后（051256，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/051256/pytest.json",
+  "failed": 0,
+  "files": 584,
+  "passed": 8986
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

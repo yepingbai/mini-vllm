@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "051256-p1",
+  "landed": {
+   "commit": "850aa506e6bb7083456524762bac0b708a774817",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_recorded_after_proposals.py"
+   ]
+  },
+  "title": "本轮套件记录的 stamped 时刻不早于它旁边那份提案记录的 filed_at"
+ },
+ "approved_proposal": "051256-p1",
+ "base_sha": "e5da4f9bcdcea13be700bc077e252a59db4eb4eb",
+ "branch": "bench-dev-improved-051256-agent1",
+ "cycle": "051256",
+ "decided_at": "2026-12-29T05:32:53+08:00",
+ "filed": [
+  "051256-p1",
+  "051256-p2",
+  "051256-p3",
+  "051256-p4",
+  "051256-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "051256-p2",
+   "reason": "770 份里 95 份的 refs 不是 refs/heads/ 前缀（早期写裸分支名），要一张 95 行的在案表才立得住"
+  },
+  {
+   "id": "051256-p3",
+   "reason": "343 份里 11 份标题被重写过，要一张 11 行的在案表"
+  },
+  {
+   "id": "051256-p4",
+   "reason": "687 条里 421 条是缩写（早期只写 7-10 位），要一张 400+ 行的在案表"
+  },
+  {
+   "id": "051256-p5",
+   "reason": "135 份 0 破，但同一关系 16359 那轮的臂已经在 comparison.json 上读着，换到 pytest.json 上不算新变量"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
