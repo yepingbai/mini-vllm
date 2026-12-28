@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-030618-agent1",
+ "cycle": "030618",
+ "filed_at": "2026-12-29T03:24:23+08:00",
+ "proposals": [
+  {
+   "binds": 1019,
+   "breaks": 3,
+   "detail": "本轮实测 1019 条提案的 filed_at 能与它所属 proposals.json 的封面 filed_at 逐字对比：1016 条逐字相同，3 条不同，全部落在 034305 一轮（那轮的三条车道各写各的时间戳），已按 PROPOSAL_FILED_AT_GRANDFATHERED 在案",
+   "filed_at": "2026-12-29T03:24:23+08:00",
+   "filed_clock": "03:24:23",
+   "id": "030618-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1019 条里 1016 条逐字相同、3 条同属 034305 一轮，按“封面时间戳就是车道时间戳”判只需一张 1 行的新在案表",
+   "rel": "proposals.json 的 filed_at -> proposals[].filed_at",
+   "title": "proposals.json 的封面 filed_at 就是它每条车道 filed_at 的那个时间戳",
+   "why": "封面说这份文件什么时候立的，车道说自己什么时候交的；若两个时刻不同，同一件立卷的事就有两个时钟，而读者只会读其中一个。"
+  },
+  {
+   "binds": 128,
+   "breaks": 0,
+   "detail": "本轮实测 128 份决定的 decided_at 都不晚于同年 pytest.json 的 recorded_at（0 破），但这条已由 _a_published_suite_is_recorded_after_its_decision_unbound（35076 行）读着",
+   "filed_at": "2026-12-29T03:24:23+08:00",
+   "filed_clock": "03:24:23",
+   "id": "030618-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "128 份 0 破，但 003520 那轮的臂已经读着“套件记录不得早于它认证的决定”",
+   "rel": "proposals_decision.json 的 decided_at -> pytest.json 的 recorded_at",
+   "title": "套件的记录时间不得早于它认证的那份决定",
+   "why": "决定先落、套件后跑，反过来就说明这份记录在认证一份还不存在的决定。"
+  },
+  {
+   "binds": 132,
+   "breaks": 49,
+   "detail": "本轮实测 132 份 pytest.json 的 recorded_at 与同年台账行的 created_at 可比：49 份套件记录晚于台账行（台账先记、套件后跑），排序不成不变式",
+   "filed_at": "2026-12-29T03:24:23+08:00",
+   "filed_clock": "03:24:23",
+   "id": "030618-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "132 份里 49 份套件记录晚于台账行——早期轮次先记账再补跑切片，套件嵌在行之前并不成立",
+   "rel": "pytest.json 的 recorded_at -> 台账行的 created_at",
+   "title": "套件的记录时间不得晚于台账行的记账时间",
+   "why": "台账行引用了套件的计数，读者会以为行是等套件跑完才写的。"
+  },
+  {
+   "binds": 79,
+   "breaks": 17,
+   "detail": "本轮实测 79 份 no_gate.json 的 created_at 与同年台账行的 created_at 可比：17 份回执晚于台账行，回执与行谁先谁后没有统一口径",
+   "filed_at": "2026-12-29T03:24:23+08:00",
+   "filed_clock": "03:24:23",
+   "id": "030618-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "79 份里 17 份回执晚于台账行，写盘顺序按轮次变过，排序不成不变式",
+   "rel": "no_gate.json 的 created_at -> 台账行的 created_at",
+   "title": "回执的记录时间不得晚于台账行的记账时间",
+   "why": "行是照着回执填的，行比回执早说明回执是后补的。"
+  },
+  {
+   "binds": 2409,
+   "breaks": 1201,
+   "detail": "本轮实测 2409 条提案的 id 与它在文件里的位置：1201 条不满足“<目录名>-p<序号>”，早期轮次一个文件里既有 p1..p8 也有跨轮次的 id 与重复段",
+   "filed_at": "2026-12-29T03:24:23+08:00",
+   "filed_clock": "03:24:23",
+   "id": "030618-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "2409 条里 1201 条 id 不按“目录名-p序号”编号，是早期多车道格式的写法，不成不变式",
+   "rel": "proposals[].id -> 目录名与它在文件里的序号",
+   "title": "提案的 id 就是目录名加上它在文件里的序号",
+   "why": "id 是决定与回执点名提案的唯一钥匙，编号与位置脱钩时读者按序号找就找不到。"
+  }
+ ],
+ "run_id": "030618"
+}

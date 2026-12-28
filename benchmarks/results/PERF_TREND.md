@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1952**
+- accepted / 总轮次：**11 / 1953**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2049,6 +2049,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1950 | `010218` | 2026-12-29T01:19:16 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a filing's cover cannot predate the lanes it covers: 266 filings judged, 0 breaks) plus 17 tests, green at 01:03:25 and committed at 01:03:27, inside the T+6 box from the 01:02:18 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1951 | `013926` | 2026-12-29T01:57:23 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a receipt's one_variable is not its own gist: 130 receipts judged, 0 breaks) plus 15 tests, green at 01:40:00 and committed at 01:40:02, inside the T+6 box from the 01:39:26 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1952 | `020536` | 2026-12-29T02:07:40 | timeout | — | — → — | — → — | — → — | None/None | construction_timeout |
+| 1953 | `030618` | 2026-12-29T03:24:23 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a proposals cover states the stamp its lanes filed under: 1019 lane stamps judged, 3 grandfathered in 034305, 0 breaks) plus 17 tests, green at 03:07:22 and committed at 03:07:24, inside the T+6 box from the 03:06:18 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 
 ## 读图规则
 
