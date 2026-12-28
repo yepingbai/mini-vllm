@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "204144-p4",
+  "landed": {
+   "commit": "8d088b3f387865b9c44ad3ade58d0fe8afeaf96b",
+   "files": [
+    "benchmarks/ledger/204144.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/204144/no_gate.json",
+    "benchmarks/results/gates/204144/proposals.json",
+    "benchmarks/results/gates/204144/proposals_decision.json",
+    "benchmarks/results/gates/204144/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposal_breaks_vs_binds.py"
+   ]
+  },
+  "title": "339 份提案的 breaks 不得超过它自己记的 binds（204144，只读）"
+ },
+ "approved_proposal": "204144-p4",
+ "base_sha": "1af3e026f312f3caf0f816c03d5cde9a8d2cf833",
+ "branch": "bench-dev-improved-204144-agent1",
+ "cycle": "204144",
+ "decided_at": "2026-12-28T21:04:38+08:00",
+ "filed": [
+  "204144-p1",
+  "204144-p2",
+  "204144-p3",
+  "204144-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "204144-p1",
+   "reason": "323 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份"
+  },
+  {
+   "id": "204144-p2",
+   "reason": "502 份里 59 份 new_tests 是 0，按“每一轮都得带新用例”判会判破 59 份"
+  },
+  {
+   "id": "204144-p3",
+   "reason": "183 份里 1 份的 approved_proposal 是一整块字典而不是 id，按“approved_proposal 就是 approved.id”判会判破 1 份"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
