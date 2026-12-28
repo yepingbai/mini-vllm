@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "110006-p4",
+  "landed": {
+   "commit": "45fe405d7aa79bff84182b07a1561c6c7aa9ced1",
+   "files": [
+    "benchmarks/ledger/110006.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/110006/no_gate.json",
+    "benchmarks/results/gates/110006/proposals.json",
+    "benchmarks/results/gates/110006/proposals_decision.json",
+    "benchmarks/results/gates/110006/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_loadavg_closes_with_provenance.py"
+   ]
+  },
+  "title": "17 份 comparison 的 loadavg 就是它 provenance 收尾那一次读数（110006，只读）"
+ },
+ "approved_proposal": "110006-p4",
+ "base_sha": "4fbad651cca92ad7a19111f492950c1fa73df761",
+ "branch": "bench-dev-improved-110006-agent1",
+ "cycle": "110006",
+ "decided_at": "2026-12-28T11:25:29+08:00",
+ "filed": [
+  "110006-p1",
+  "110006-p2",
+  "110006-p3",
+  "110006-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "110006-p1",
+   "reason": "65 份里 32 份的 --run-id 与顶层 run_id 不同：早期目录名是当时的时间戳，按\"argv 必须回述 run_id\"判会判破一半归档"
+  },
+  {
+   "id": "110006-p2",
+   "reason": "65 份里 63 份的 --out 是 /tmp/gate_<HHMMSS>/gate.json，只有最近的几轮才把 --out 指到归档目录，按\"--out 必须落在 gates/<run_id>/\"判会判破 63 份"
+  },
+  {
+   "id": "110006-p3",
+   "reason": "65 份里 64 份的 --golden 没有写成 benchmarks/golden/golden.json：默认值就是它，多数轮次根本不传这个 flag，按\"argv 必须写出完整 golden 路径\"判会判破 64 份"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

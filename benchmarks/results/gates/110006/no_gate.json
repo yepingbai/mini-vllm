@@ -1,0 +1,60 @@
+{
+ "base_sha": "4fbad651cca92ad7a19111f492950c1fa73df761",
+ "branch": "bench-dev-improved-110006-agent1",
+ "changed_files": [
+  "benchmarks/ledger/110006.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/110006/no_gate.json",
+  "benchmarks/results/gates/110006/proposals.json",
+  "benchmarks/results/gates/110006/proposals_decision.json",
+  "benchmarks/results/gates/110006/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_loadavg_closes_with_provenance.py"
+ ],
+ "cycle": "110006",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "记的负载必须是收尾时读到的那三个数",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a gate's comparison may quote the load average it opened at instead of the one its own provenance closed with -- both triples are stamped and no arm compares either of them to the loadavg filed beside the metrics",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "110006-p4",
+  "filed": [
+   "110006-p1",
+   "110006-p2",
+   "110006-p3",
+   "110006-p4"
+  ],
+  "record": "benchmarks/results/gates/110006/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 15 tests were green at 11:00:15 (a gate's load average is the reading its provenance closed with: 17 filings, 0 breaks) and the construction commit landed at 11:00:19, inside the T+6 box; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "17 份 comparison 的 loadavg 就是它 provenance 收尾那一次读数（110006，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/110006/pytest.json",
+  "failed": 0,
+  "files": 561,
+  "passed": 8624
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

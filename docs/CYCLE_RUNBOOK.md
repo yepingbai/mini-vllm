@@ -62672,3 +62672,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `problems: []`），但全量检查在这台机器上要 5.5 分钟，施工 commit 落在 **10:08:0x**，
   **过了 T+6（10:07:17）**，按时间盒停在这里，台账记 `timeout` / `construction_timeout`，
   分支保留、不合入；没有跑门禁，所以没有 `perf_index`。
+
+## 8.405 17 份 comparison 的 loadavg 就是它 provenance 收尾那一次读数（110006，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**，对象是 65 份带 `provenance.argv` 的
+  `comparison.json`）：`argv` 里的 `--run-id` 该回述顶层 `run_id`（判 **32 破**：早期目录名
+  是当时的时间戳，`20261203-005603` 这类目录与行里的 run_id 不是同一个字符串）；`--out`
+  该落在 `gates/<run_id>/` 下（判 **63 破**：大多数轮次写的是 `/tmp/gate_<HHMMSS>/gate.json`，
+  门禁先写 `/tmp` 再搬进归档）；`--golden` 该写出完整的
+  `benchmarks/golden/golden.json`（判 **64 破**：默认值就是它，多数轮次根本不传这个 flag）。
+- 剩下这一条：**记的负载必须是收尾时读到的那三个数**。17 份 comparison 的
+  `provenance.env_end` 是三元组，17 份的顶层 `loadavg` 与它逐值相同，**0 破**；同一批里
+  **0 份**等于 `env_start`，所以这条等式钉住的是收尾那一次读数，而不是随便哪一次。
+- 为什么现有的臂看不住：`env_start` / `env_end` 这两个键在本文件里 **0 次**出现——判
+  `loadavg` 的臂只判"是不是三个非负读数"，读 `provenance` 的臂只读另外五个字段
+  （`gate_script_sha256`、`python_version`、`torch_version`、`platform`、`cpu_count`），
+  于是同一份记录可以引开跑时那三个数、又说收尾时机器已经不是同一个负载。
+  （顺带否掉一条看似可用的：CV 不是样本 CV，888 对里全部等于总体 CV，而且已被两条臂读过。）
+- 只读工具轮：臂与 15 用例 **11:00:15** 跑绿，施工 commit **11:00:19** 落在 T+6 之内
+  （10:59:55 取锁）；全量 `check_release_state.py` 随后 `problems: []`，561 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。

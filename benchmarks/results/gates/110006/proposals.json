@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-110006-agent1",
+ "cycle": "110006",
+ "filed_at": "2026-12-28T11:25:29+08:00",
+ "proposals": [
+  {
+   "binds": 65,
+   "breaks": 32,
+   "detail": "本轮实测 65 份带 provenance.argv 的 comparison，其中 32 份 argv 里的 --run-id 不等于文件顶层的 run_id（早期几行按 20261203-005603 这类时间戳目录记账，顶层 run_id 与命令行不对应）",
+   "filed_at": "2026-12-28T11:25:29+08:00",
+   "filed_clock": "11:25:29",
+   "id": "110006-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "65 份里 32 份的 --run-id 与顶层 run_id 不同：早期目录名是当时的时间戳，按\"argv 必须回述 run_id\"判会判破一半归档",
+   "rel": "comparison 的 provenance.argv --run-id -> 顶层 run_id",
+   "title": "argv 该回述自己的 run_id",
+   "why": "早期轮次的目录名与行里的 run_id 不是同一个字符串。"
+  },
+  {
+   "binds": 65,
+   "breaks": 63,
+   "detail": "本轮实测 65 份带 argv 的 comparison 的 --out 是否落在 gates/<run_id>/ 下，63 份不落（绝大多数写的是 /tmp/gate_<HHMMSS>/gate.json）",
+   "filed_at": "2026-12-28T11:25:29+08:00",
+   "filed_clock": "11:25:29",
+   "id": "110006-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "65 份里 63 份的 --out 是 /tmp/gate_<HHMMSS>/gate.json，只有最近的几轮才把 --out 指到归档目录，按\"--out 必须落在 gates/<run_id>/\"判会判破 63 份",
+   "rel": "comparison 的 provenance.argv --out -> 落在 gates/<run_id>/ 下",
+   "title": "--out 该指向归档目录",
+   "why": "门禁先写 /tmp，再由记账搬进归档，argv 保留的是搬之前那次调用。"
+  },
+  {
+   "binds": 65,
+   "breaks": 64,
+   "detail": "本轮实测 65 份带 argv 的 comparison 的 --golden 是否以 benchmarks/golden/golden.json 结尾，64 份不是（多是相对路径 golden.json 或不带这个 flag，默认值就是它）",
+   "filed_at": "2026-12-28T11:25:29+08:00",
+   "filed_clock": "11:25:29",
+   "id": "110006-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "65 份里 64 份的 --golden 没有写成 benchmarks/golden/golden.json：默认值就是它，多数轮次根本不传这个 flag，按\"argv 必须写出完整 golden 路径\"判会判破 64 份",
+   "rel": "comparison 的 provenance.argv --golden -> 以 benchmarks/golden/golden.json 结尾",
+   "title": "argv 该写出完整 golden 路径",
+   "why": "默认值不落进 argv，缺省即正确。"
+  },
+  {
+   "binds": 17,
+   "breaks": 0,
+   "detail": "本轮实测 17 份带 provenance.env_start/env_end 的 comparison，17 份的顶层 loadavg 与 env_end 逐值相同，0 破；同一批里 0 份等于 env_start，所以这条等式确实只钉住收尾那一次读数",
+   "filed_at": "2026-12-28T11:25:29+08:00",
+   "filed_clock": "11:25:29",
+   "id": "110006-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "17 份 provenance 收尾的三元组与顶层 loadavg 逐值相同：读 loadavg 的臂只判\"是不是三个非负读数\"，读 provenance 的臂只读另外五个字段，两边都不比这一对，于是一行可以引开跑时那三个数、而同一份记录写着收尾时机器已经不是一个负载",
+   "rel": "provenance.env_end 三元组 -> 顶层 loadavg 同一个三元组",
+   "title": "17 份 comparison 的 loadavg 就是它 provenance 收尾那一次读数（110006，只读）",
+   "why": "`env_start` / `env_end` 这两个键在本文件里 0 次出现：`loadavg` 有臂判取值域、`provenance` 有臂读另外五个字段，唯独没有人把\"记的这一个\"对上\"收尾时读到的这一个\"。"
+  }
+ ]
+}
