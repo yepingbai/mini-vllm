@@ -33410,6 +33410,7 @@ def main() -> int:
     bad_a_suite_is_recorded_after_its_round_filed_its_proposals = _a_suite_is_recorded_after_its_round_filed_its_proposals_unbound(root)
     bad_a_decision_lists_each_filed_proposal_once = _a_decision_lists_each_filed_proposal_once_unbound(root)
     bad_a_decision_declares_the_schema_its_readers_implement = _a_decision_declares_the_schema_its_readers_implement_unbound(root)
+    bad_a_receipt_quotes_the_suite_size_it_cites = _a_receipt_quotes_the_suite_size_it_cites_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33635,6 +33636,7 @@ def main() -> int:
         (not bad_a_suite_is_recorded_after_its_round_filed_its_proposals, "a round's suite is stamped before the proposals beside it were filed, so the record claims a suite that ran before the round it covers opened: " + "; ".join(bad_a_suite_is_recorded_after_its_round_filed_its_proposals)),
         (not bad_a_decision_lists_each_filed_proposal_once, "a decision's filed roll names the same proposal id twice, so a round that filed one lane reads as two filings: " + "; ".join(bad_a_decision_lists_each_filed_proposal_once)),
         (not bad_a_decision_declares_the_schema_its_readers_implement, "a decision declares a schema version no reader implements, so it promises a shape the checkers cannot parse: " + "; ".join(bad_a_decision_declares_the_schema_its_readers_implement)),
+        (not bad_a_receipt_quotes_the_suite_size_it_cites, "a receipt quotes a file count its cited suite does not hold, so the slice it says it ran is not the slice the record describes: " + "; ".join(bad_a_receipt_quotes_the_suite_size_it_cites)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -35620,6 +35622,71 @@ def _a_decision_declares_the_schema_its_readers_implement_unbound(root) -> list[
                 f"schema_version {stated}, but every reader in this tree parses "
                 f"version 1 and nothing implements another, so the decision "
                 f"promises a shape no reader can honour"
+            )
+    return bad
+
+
+def _a_receipt_quotes_the_suite_size_it_cites_unbound(root) -> list[str]:
+    """A receipt's ``test_suite.files`` must be the file count its suite holds.
+
+    ``no_gate.json`` and ``gate.json`` quote the suite they cite: ``passed``,
+    ``failed``, ``errors``, ``skipped`` and ``baseline`` are all compared with the
+    cited ``pytest.json`` by the arm beside this one.  ``files`` -- the size of
+    the slice that was run, the number the growth of the suite is read from -- is
+    the one count of that block the arm does not list, so a receipt can say it ran
+    580 files against a suite of 583 while every count that describes it agrees.
+    A receipt's file count is what a later round reads as "the slice before me",
+    so an understated size makes the round after it look like it grew by more
+    than it did.
+
+    Read one relation per receipt whose citation resolves: where both the quote
+    and the cited suite state ``files`` as a count, they are equal.
+
+    Measured: 147 receipts cite a suite that states a file count and quote one
+    themselves, and all 147 agree -- 0 breaks.
+
+    Not judged: a receipt with no ``test_suite`` block, a citation that does not
+    resolve to a file in the tree, a quote or a held value that is absent or not
+    a count, and the booleans the arms around this one also leave alone.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        record = load(artifact)
+        if not isinstance(record, dict):
+            continue
+        suite = record.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        cited = suite.get("artifact")
+        if not isinstance(cited, str) or not cited.strip():
+            continue
+        path = Path(cited)
+        resolved = next(
+            (
+                c
+                for c in ([path] if path.is_absolute() else [artifact.parent / path, Path(root) / path])
+                if c.exists()
+            ),
+            None,
+        )
+        if resolved is None:
+            continue
+        held = load(resolved)
+        if not isinstance(held, dict):
+            continue
+        quoted, actual = suite.get("files"), held.get("files")
+        if isinstance(quoted, bool) or isinstance(actual, bool):
+            continue
+        if not isinstance(quoted, int) or not isinstance(actual, int):
+            continue
+        if quoted != actual:
+            bad.append(
+                f"{artifact.parent.name}: {artifact.name} quotes files={quoted} but the "
+                f"suite it cites holds files={actual}, so the slice it says it ran is not "
+                f"the slice the record beside it describes"
             )
     return bad
 
