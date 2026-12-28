@@ -33407,6 +33407,7 @@ def main() -> int:
     bad_a_suite_module_is_a_module_the_tree_still_holds = _a_suite_module_is_a_module_the_tree_still_holds_unbound(root)
     bad_no_module_leaves_the_slice_between_rounds = _no_module_leaves_the_slice_between_rounds_unbound(root)
     bad_a_published_suite_names_full_object_names = _a_published_suite_names_full_object_names_unbound(root)
+    bad_a_suite_is_recorded_after_its_round_filed_its_proposals = _a_suite_is_recorded_after_its_round_filed_its_proposals_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33629,6 +33630,7 @@ def main() -> int:
         (not bad_a_suite_module_is_a_module_the_tree_still_holds, "a pytest record names a test module the tree does not hold, so its count describes a suite no one can re-run: " + "; ".join(bad_a_suite_module_is_a_module_the_tree_still_holds)),
         (not bad_no_module_leaves_the_slice_between_rounds, "a round's suite no longer contains a module the round before it ran, so a case left the slice without anyone saying so: " + "; ".join(bad_no_module_leaves_the_slice_between_rounds)),
         (not bad_a_published_suite_names_full_object_names, "a published suite names an object that is not a full git object name, so the commit or tree it was recorded against cannot be resolved: " + "; ".join(bad_a_published_suite_names_full_object_names)),
+        (not bad_a_suite_is_recorded_after_its_round_filed_its_proposals, "a round's suite is stamped before the proposals beside it were filed, so the record claims a suite that ran before the round it covers opened: " + "; ".join(bad_a_suite_is_recorded_after_its_round_filed_its_proposals)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -35467,6 +35469,64 @@ def _a_published_suite_names_full_object_names_unbound(root) -> list[str]:
                 f"{key}={stated!r}, which is not forty lowercase hex digits: a "
                 f"reader cannot resolve an abbreviation or a placeholder to the "
                 f"object the suite was recorded against"
+            )
+    return bad
+
+
+def _a_suite_is_recorded_after_its_round_filed_its_proposals_unbound(root) -> list[str]:
+    """A round's suite cannot be recorded before that round filed its proposals.
+
+    A round opens by filing its lanes' proposals -- ``proposals.json`` stamps the
+    moment they were filed -- and closes by running the slice, which
+    ``pytest.json`` stamps with ``recorded_at``.  The suite is the evidence the
+    round's own changes did not break anything, so it must be recorded *after*
+    the round it answers opened: a suite stamped earlier was copied in from
+    another round, or the record's stamp was rewritten, and either way the
+    artifact claims a suite that ran before the work it is supposed to cover
+    even existed.  Arms read a proposal's clock against the minute it names and a
+    gate record's stamp against its round's opening clock, but nothing compared
+    the suite record with the proposals filed beside it.
+
+    Read one relation per round that states both stamps: the parsed
+    ``pytest.json.recorded_at`` is not earlier than the parsed
+    ``proposals.json.filed_at``.
+
+    Measured: 132 archived rounds state both stamps in a comparable form, and
+    every suite is recorded at or after the moment its proposals were filed --
+    0 breaks.
+
+    Not judged: a round missing either record, a stamp that is absent or not
+    text, and a stamp that does not parse as an ISO timestamp.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        suite = load(path)
+        if not isinstance(suite, dict):
+            continue
+        recorded = suite.get("recorded_at")
+        if not isinstance(recorded, str):
+            continue
+        filed_doc = load(path.parent / "proposals.json")
+        if not isinstance(filed_doc, dict):
+            continue
+        filed = filed_doc.get("filed_at")
+        if not isinstance(filed, str):
+            continue
+        try:
+            ran_at = datetime.fromisoformat(recorded)
+            filed_at = datetime.fromisoformat(filed)
+        except ValueError:
+            continue
+        if (ran_at.tzinfo is None) != (filed_at.tzinfo is None):
+            continue
+        if ran_at < filed_at:
+            bad.append(
+                f"gates/{path.parent.name}/pytest.json: its suite is stamped {recorded}, "
+                f"before the proposals beside it were filed at {filed}: the record "
+                f"claims a suite that ran before the round it covers opened"
             )
     return bad
 
