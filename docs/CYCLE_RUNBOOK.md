@@ -62774,3 +62774,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （14:02:35 取锁）；全量 `check_release_state.py` 随后 `problems: []`，565 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.410 333 份裁决里的测试块报的文件数必须是它自己那份 pytest 记录跑过的（151127，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`no_gate` / `gate` 的 `test_suite.passed` 该是它
+  引的那份 `pytest.json` 跑出来的（1496 份两边都是整数，**5 份**对不上：`024007` 报 1291
+  而记录 1278、`010139` / `065557` / `214206` 报 0 而记录是 991 / 35 / 1295）；
+  `regenerated_artifacts_by_publish` 该只列看板产物（695 份里 **22 份**把
+  `benchmarks/ledger/<id>.json` 也列了进去）；`proposals_decision.json` 的 `rejected`
+  该是 `len(filed) - 1` 条（342 份里 **3 份**驳回 8 条、`filed` 也是 8 条）。
+- 剩下这一条：**裁决报的文件数得是它自己那套真跑过的**。333 份裁决同时写了
+  `test_suite.files` 与同目录 `pytest.json` 的 `files`（都是整数），**333 份两个数相等**，
+  **0 破**；其余裁决缺一边或写的不是整数，不判。
+- 为什么现有的臂看不住：解析 `test_suite.artifact` 的臂只看指针指到哪，比失败数的那条臂
+  明说跳过 `no_gate` / `gate`、且只比 `failed` / `errors` / `skipped`（注释里把 `passed`
+  也放过），`files` 这两条都没读；于是裁决可以报 8 个文件、而它引的记录跑的是 565 个，
+  它里面每个数都会被当成那 8 个文件的结果来读。
+- 只读工具轮：臂与 15 用例 **15:11:36** 跑绿，施工 commit **15:11:39** 落在 T+6 之内
+  （15:11:27 取锁）；全量 `check_release_state.py` 随后 `problems: []`，566 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。

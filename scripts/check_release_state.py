@@ -17416,6 +17416,63 @@ def _a_gate_s_load_average_is_the_reading_its_provenance_closed_with_unbound(roo
     return bad
 
 
+def _a_verdict_states_the_files_its_own_suite_ran_unbound(root) -> list[str]:
+    """A verdict's ``test_suite.files`` must be the slice its own pytest record ran.
+
+    ``no_gate.json``/``gate.json`` state, under ``test_suite``, how many files and
+    tests the round's suite covered.  The arm beside the ledger one resolves the
+    pointer and compares ``failed``/``errors``/``skipped`` with the cited record, and
+    it deliberately leaves ``passed`` alone: a handful of documents carry a stale 0
+    there.  ``files`` was compared nowhere at all -- not by that arm, which skips
+    verdicts, and not by the pointer arm, which only checks where the pointer
+    points -- so a verdict could report a slice of eight files while the record it
+    cites ran 565, and every count in it would still be read as that slice's.
+
+    Read one relation: where the verdict states ``files`` and the ``pytest.json``
+    beside it states ``files``, both as integers, the two must be equal.
+
+    Measured: 333 verdicts state both and every one of them names the slice its
+    record ran.
+
+    Not judged: a verdict with no ``test_suite`` block, a missing ``files``, a
+    non-integer on either side, and a verdict whose sibling record is absent or
+    unreadable -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        suite = doc.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        stated = suite.get("files")
+        if isinstance(stated, bool) or not isinstance(stated, int):
+            continue
+        record_path = path.parent / "pytest.json"
+        try:
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        ran = record.get("files")
+        if isinstance(ran, bool) or not isinstance(ran, int):
+            continue
+        if stated != ran:
+            bad.append(
+                f"gates/{path.parent.name}/{path.name}: its test_suite says the slice "
+                f"held {stated} file(s), but the record beside it ran {ran}"
+            )
+    return bad
+
+
 def _a_doc_reading_record_names_the_test_modules_that_read_the_docs_unbound(root) -> list[str]:
     """A record of the tests that read the docs names those tests, and what they printed."""
     bad: list[str] = []
@@ -32482,6 +32539,7 @@ def main() -> int:
     bad_a_gate_row_names_the_approver_it_ran_under = _a_gate_row_names_the_approver_it_ran_under_unbound(root)
     bad_a_suite_states_the_time_it_took = _a_suite_states_the_time_it_took_unbound(root)
     bad_a_doc_reading_record_names_the_test_modules_that_read_the_docs = _a_doc_reading_record_names_the_test_modules_that_read_the_docs_unbound(root)
+    bad_a_verdict_states_the_files_its_own_suite_ran = _a_verdict_states_the_files_its_own_suite_ran_unbound(root)
     bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
@@ -33615,6 +33673,10 @@ def main() -> int:
          "not say what the reading returned, so the docs the boards claim were "
          "read cannot be traced to a test that read them: "
          + "; ".join(bad_a_doc_reading_record_names_the_test_modules_that_read_the_docs)),
+        (not bad_a_verdict_states_the_files_its_own_suite_ran,
+         "a verdict states a slice size that is not the slice its own record ran, "
+         "so every count in it is read as a set of files the suite never ran: "
+         + "; ".join(bad_a_verdict_states_the_files_its_own_suite_ran)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
