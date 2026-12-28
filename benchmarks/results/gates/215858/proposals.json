@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-215858-agent1",
+ "cycle": "215858",
+ "filed_at": "2026-12-28T22:16:27+08:00",
+ "proposals": [
+  {
+   "binds": 325,
+   "breaks": 10,
+   "detail": "本轮实测 325 份 pytest.json 同时写了整数 baseline.files 与 files，其中 10 份两个数相等（447/447、385/385、448/448 这类）——那几轮一个文件都没往切片里加，套件是在同一批文件上重跑的",
+   "filed_at": "2026-12-28T22:16:27+08:00",
+   "filed_clock": "22:16:27",
+   "id": "215858-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "325 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份",
+   "rel": "pytest.json baseline.files -> 小于 files",
+   "title": "每一轮都得比基线多跑一个文件",
+   "why": "那几轮只重跑既有切片、没加新文件，baseline 就是把同一批文件又数了一遍。"
+  },
+  {
+   "binds": 504,
+   "breaks": 59,
+   "detail": "本轮实测 504 份 pytest.json 写了整数 new_tests，其中 59 份是 0——那几轮一条新用例都没加；其余在 6 到 20 之间",
+   "filed_at": "2026-12-28T22:16:27+08:00",
+   "filed_clock": "22:16:27",
+   "id": "215858-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "504 份里 59 份 new_tests 是 0，按“每一轮都得带新用例”判会判破 59 份",
+   "rel": "pytest.json new_tests -> 大于 0",
+   "title": "每一轮都得带新用例",
+   "why": "有几轮只补产物、没加用例，new_tests 记 0 说的就是没有新用例。"
+  },
+  {
+   "binds": 185,
+   "breaks": 1,
+   "detail": "本轮实测 185 份 proposals_decision 同时有 approved 与 approved_proposal，其中 1 份（050019）的 approved_proposal 写的是整块 approved 字典；其余 184 份写的是同一个 id",
+   "filed_at": "2026-12-28T22:16:27+08:00",
+   "filed_clock": "22:16:27",
+   "id": "215858-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "185 份里 1 份的 approved_proposal 是一整块字典而不是 id，按“approved_proposal 就是 approved.id”判会判破 1 份",
+   "rel": "proposals_decision.json approved_proposal -> approved.id",
+   "title": "approved_proposal 就是 approved.id",
+   "why": "那一轮把整块 approved 抄进了这个槽，之后的行都改成了只写 id。"
+  },
+  {
+   "binds": 119,
+   "breaks": 6,
+   "detail": "本轮实测 119 份 pytest.json 的 scope 写了“the N files the previous round ran plus <module>”，其中 113 份 N+1 正好等于 files；另 6 份（190209/192438/194631/202428/205334/212302）写的是自己本轮的总数（files 与 N 相等），是第一次漂移后被顺着抄了五遍的一条链，列入 grandfather 不判",
+   "filed_at": "2026-12-28T22:16:27+08:00",
+   "filed_clock": "22:16:27",
+   "id": "215858-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "119 份里 113 份 N+1 等于 files，6 份写的是自己本轮的总数（grandfather 单列）：判这个句子的臂只读 command、scope 文件路径与 scope_note 里的模块名，从不读句子开头那个数，于是它可以从本轮自己的总数写起而仍被当成“这轮跑了哪些文件”",
+   "rel": "pytest.json scope 的“the N files” -> N+1 == files",
+   "title": "119 份 pytest.json 的 scope 里 N 个文件加一个模块得等于 files（215858，只读）",
+   "why": "`scope` 在本文件里被读过路径与命令，`scope_note` 里的引用也被核对过，但句子开头那个“the N files”从没与 `files` 比过；于是它可以从本轮自己的总数写起，读起来仍像在说上一轮的切片。"
+  }
+ ],
+ "run_id": "215858"
+}
