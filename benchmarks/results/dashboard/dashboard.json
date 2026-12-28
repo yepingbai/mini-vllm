@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-29T05:32:57+0800",
+ "generated_at": "2026-12-29T06:00:30+0800",
  "git": {
-  "branch": "bench-dev-improved-051256-agent1",
-  "head_sha": "850aa506",
-  "head_subject": "cycle 051256: read-only arm - a round's suite is recorded after its proposals were filed"
+  "branch": "bench-dev-improved-054317-agent1",
+  "head_sha": "b0e87185",
+  "head_subject": "cycle 054317: read-only arm - a decision files each proposal once"
  },
  "summary": {
-  "cycles": 1957,
+  "cycles": 1958,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23495,6 +23495,18 @@
    "n": 1957,
    "run_id": "051256",
    "created_at": "2026-12-29T05:32:53+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1958,
+   "run_id": "054317",
+   "created_at": "2026-12-29T06:00:26+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

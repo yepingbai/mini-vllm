@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-054317-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T06:00:26+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/054317/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：决定记录的 filed 名单里每个提案 id 只出现一次（722 份名单、0 重复；旁边的臂读approved 是否在名单里、提案 id 是否唯一、landed.files 有没有重复路径，没读决定自己的filed 名单）；同轮否掉 approved_proposal 与 approved.id（196 份 0 破，同记录别名）、回执 approved 在 filed 里（817 份 12 破）、回执 record 指向决定文档（1033 条 210 破）、lane_count==len(filed)（1527 份 79 破）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "054317-p1",
+ "proposals_record": "benchmarks/results/gates/054317/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a decision files each proposal once: 722 filed rolls read, 0 repeated ids) plus 18 tests, green at 05:44:07 and committed at 05:44:13, inside the T+6 box from the 05:43:17 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "054317",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:054317-p1",
+ "tl_signoff": "REJECTED"
+}

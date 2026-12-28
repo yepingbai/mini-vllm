@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 584,
+  "passed": 8986
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope054317.txt)",
+ "cycle": "054317",
+ "failed": 0,
+ "files": 585,
+ "new_tests": 18,
+ "passed": 9004,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "b0e87185530812b3c725ee0d456174c6d765c95e",
+  "final_tree": "93329ced2c6527d0d6004df5072b8d1e7c008934",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-054317-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T06:00:26+08:00",
+ "scope": "the 584 files round 051256 ran plus tests/test_check_release_state_filed_roll_names_each_proposal_once.py, which round 054317 added; this round changed no source or test file",
+ "suite_size": 9004
+}

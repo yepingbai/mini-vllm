@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "054317-p1",
+  "landed": {
+   "commit": "b0e87185530812b3c725ee0d456174c6d765c95e",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_filed_roll_names_each_proposal_once.py"
+   ]
+  },
+  "title": "决定记录的 filed 名单里每个提案 id 只出现一次"
+ },
+ "approved_proposal": "054317-p1",
+ "base_sha": "a4c5ab6f3fd702185d372176239c7830ccf99a07",
+ "branch": "bench-dev-improved-054317-agent1",
+ "cycle": "054317",
+ "decided_at": "2026-12-29T06:00:26+08:00",
+ "filed": [
+  "054317-p1",
+  "054317-p2",
+  "054317-p3",
+  "054317-p4",
+  "054317-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "054317-p2",
+   "reason": "196 份 0 破，但 approved_proposal 与 approved.id 是同一条记录里的两个别名，读着它的臂已经存在"
+  },
+  {
+   "id": "054317-p3",
+   "reason": "817 份里 12 份批准 id 不在 filed 名单里（早期写法不同），要一张 12 行的在案表"
+  },
+  {
+   "id": "054317-p4",
+   "reason": "1033 条里 210 条指向别的文件名（早期记录名不同），要一张 210 行的在案表"
+  },
+  {
+   "id": "054317-p5",
+   "reason": "1527 份里 79 份 lane_count 与 filed 长度不符（早期口径不同），要一张 79 行的在案表"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

@@ -63204,3 +63204,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、584 文件切片 **8986**
   用例全绿（8968 + 18）；计时路径一行没动，所以没有跑门禁、
   索引保持平面，本轮记 `no_perf_claim`。
+
+## 8.432 722 份决定记录的 filed 名单没有重复的提案 id（054317，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：决定里的 `approved_proposal` 与 `approved.id` 相等
+  （196 份 **0 破**，但这是同一条记录里的两个别名，读着它的臂已存在）、回执的
+  `proposals.approved` 落在它自己列的 `filed` 名单里（817 份里 **12 份不在**：早期写法不同）、
+  回执的 `proposals.record` 指向 `proposals_decision.json`（1033 条里 **210 条指向别的名字**）、
+  决定的 `lane_count` 等于 `filed` 名单长度（1527 份里 **79 份不等**：早期口径不同）。
+- 剩下这一条：**决定记录的 `filed` 名单里每个提案 id 只出现一次**。722 份
+  `proposals_decision.json` 逐份读这份卷宗，**没有一份把同一个 id 写两遍，0 重复**。旁边的臂读
+  `approved` id 是否在名单里、读提案自己的 id 是否唯一、读 `landed.files` 有没有重复路径，
+  **却没读决定自己的 filed 名单**，于是一轮可以只回答过一个 lane 却在卷宗里写两遍：通道数、
+  批准的落点、被拒名单的比对全都还成立，而这份卷宗已经不再是它声称的那份。
+- 新增用例 18 个全绿（`tests/test_check_release_state_filed_roll_names_each_proposal_once.py`）。
+- 施工 commit `b0e87185530812b3c725ee0d456174c6d765c95e`（05:44:13，T+6 是 05:49:17，05:43:17 取锁，落在盒内）。
+- 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、585 文件切片 **9004**
+  用例全绿（8986 + 18）；计时路径一行没动，所以没有跑门禁、
+  索引保持平面，本轮记 `no_perf_claim`。
