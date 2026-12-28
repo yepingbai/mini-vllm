@@ -17355,6 +17355,54 @@ def _a_proof_does_not_say_the_path_was_touched_and_untouched_unbound(root) -> li
     return bad
 
 
+def _a_comparison_s_config_states_the_rounds_it_carries_unbound(root) -> list[str]:
+    """A comparison's config states the number of rounds the file carries.
+
+    A gate comparison file records the settings it ran under in ``config`` and
+    the rounds themselves in ``rounds``.  ``config.rounds`` is the one number a
+    reader quotes as the sample size -- "4 rounds, median of the ratios" -- and
+    ``rounds`` is the sample.  The arms that read a comparison read the metrics
+    and the verdict (``perf_index``, ``passed``, ``rounds[*].decode_b8``), not
+    the stated round count beside the list it counts, so a file can say it ran
+    4 rounds while carrying 3, and the median every board quotes then rests on a
+    sample one shorter than the one it names.
+
+    Read one file per comparison: where ``config`` is a mapping that states
+    ``rounds`` as an integer and ``rounds`` is a list, the integer must be the
+    length of the list.
+
+    Measured: 74 archived comparisons state ``config.rounds`` and all 74 state
+    the length of the list they carry -- 0 breaks.
+
+    Not judged: a comparison with no ``config``, a config that states no round
+    count or states it as text, and a ``rounds`` that is not a list.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        rounds = doc.get("rounds")
+        if not isinstance(config, dict) or not isinstance(rounds, list):
+            continue
+        stated = config.get("rounds")
+        if not isinstance(stated, int) or isinstance(stated, bool):
+            continue
+        if stated != len(rounds):
+            bad.append(
+                f"gates/{path.parent.name}/{path.name}: its config states "
+                f"rounds={stated}, but the file carries {len(rounds)} rounds"
+            )
+    return bad
+
+
 def _a_lane_s_ceiling_states_its_bound_its_bar_and_its_basis_unbound(root) -> list[str]:
     """A lane that records a ceiling records the bound, the bar and the basis.
 
@@ -32183,6 +32231,7 @@ def main() -> int:
     bad_a_proof_that_measured_this_round_says_it_measured = _a_proof_that_measured_this_round_says_it_measured_unbound(root)
     bad_a_proof_pins_the_harness_the_tree_holds = _a_proof_pins_the_harness_the_tree_holds_unbound(root)
     bad_a_proof_does_not_say_the_path_was_touched_and_untouched = _a_proof_does_not_say_the_path_was_touched_and_untouched_unbound(root)
+    bad_a_comparison_s_config_states_the_rounds_it_carries = _a_comparison_s_config_states_the_rounds_it_carries_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
@@ -33283,6 +33332,11 @@ def main() -> int:
          "a timed-path proof names a change on the timed path and calls the "
          "path untouched in the same record: "
          + "; ".join(bad_a_proof_does_not_say_the_path_was_touched_and_untouched)),
+        (not bad_a_comparison_s_config_states_the_rounds_it_carries,
+         "a gate comparison states a round count its own rounds list does not "
+         "carry, so the median the boards quote rests on a shorter sample than "
+         "the file names: "
+         + "; ".join(bad_a_comparison_s_config_states_the_rounds_it_carries)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
