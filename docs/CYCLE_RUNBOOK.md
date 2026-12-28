@@ -63240,3 +63240,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、586 文件切片 **9022**
   用例全绿（9004 + 18）；计时路径一行没动，所以没有跑门禁、
   索引保持平面，本轮记 `no_perf_claim`。
+
+## 8.434 147 份回执引用的套件文件数都对得上（064322，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：回执的 `test_suite.new_tests` 与被引套件一致
+  （7 份 **0 破**，只有 7 份、样本太小）、提案自报的 `files` 都是仓库内相对路径
+  （775 条里 **1 条越界**）、`pytest.json` 的 `command` 是一条 pytest 调用
+  （1356 份里 **2 份不含**）、`no_gate.json` 的 `kind` 就是它自己的文件名
+  （1847 份 **0 破**，31779 的臂已在读）。
+- 剩下这一条：**回执自报的 `test_suite.files` 就是它引用的那份套件记录里的 `files`**。
+  147 份回执的 `test_suite.artifact` 能解析到树里的 `pytest.json`、两侧都把 `files` 写成计数，
+  逐份比对，**全部相等，0 破**。旁边的臂比 `passed`/`failed`/`errors`/`skipped`/`baseline`
+  五项，**独独把 `files` 漏在名单外**，而 `files` 正是下一轮读作“我之前的切片”的那个数：
+  少报一份，下一轮看起来就比实际长得更多，而其它每一项都对得上。
+- 新增用例 18 个全绿（`tests/test_check_release_state_receipt_quotes_suite_size.py`）。
+- 施工 commit `33745dfaa7d28e649b845a53c6239a79f9be5106`（06:43:45，T+6 是 06:49:22，06:43:22 取锁，落在盒内）。
+- 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、587 文件切片 **9040**
+  用例全绿（9022 + 18）；计时路径一行没动，所以没有跑门禁、
+  索引保持平面，本轮记 `no_perf_claim`。

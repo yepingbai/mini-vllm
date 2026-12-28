@@ -1,0 +1,61 @@
+{
+ "base_sha": "eb345edfab4b7e82ad525943f2c168a5e9b93156",
+ "branch": "bench-dev-improved-064322-agent1",
+ "changed_files": [
+  "benchmarks/ledger/064322.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/064322/no_gate.json",
+  "benchmarks/results/gates/064322/proposals.json",
+  "benchmarks/results/gates/064322/proposals_decision.json",
+  "benchmarks/results/gates/064322/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_receipt_quotes_suite_size.py"
+ ],
+ "cycle": "064322",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "回执自报的套件文件数就是它引用的那份套件记录里的文件数",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a receipt can quote a suite size its cited record does not hold, because the arm beside this one compares the receipt's passed/failed/errors/skipped/baseline with the cited suite and leaves files -- the count every later round reads as the slice before it -- out of the list, so an understated size makes the next round look bigger than it grew",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "064322-p1",
+  "filed": [
+   "064322-p1",
+   "064322-p2",
+   "064322-p3",
+   "064322-p4",
+   "064322-p5"
+  ],
+  "record": "benchmarks/results/gates/064322/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 06:43:43 (a receipt quotes the suite size it cites: 147 quotes compared, 0 disagree) and the construction commit landed at 06:43:45, inside the T+6 box from the 06:43:22 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "147 份回执引用的套件文件数都对得上（064322，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/064322/pytest.json",
+  "failed": 0,
+  "files": 587,
+  "passed": 9040
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
