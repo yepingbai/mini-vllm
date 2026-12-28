@@ -17542,6 +17542,61 @@ def _a_lane_filed_clock_is_a_time_of_day_unbound(root) -> list[str]:
     return bad
 
 
+def _a_new_tests_count_is_the_difference_the_suite_measured_unbound(root) -> list[str]:
+    """The new-test count a round states is the difference its run measured.
+
+    ``pytest.json`` sometimes carries ``new_tests_count``: how many cases this round
+    added.  The arms beside this one read ``passed`` against ``baseline`` (the run must
+    not report fewer passes than the suite it names) and read the ``new_tests`` field
+    when it is a list of module names, and never the number the round itself writes
+    for what it added, so a count copied from a neighbouring round would sit beside a
+    run that moved by a different amount and neither reader would notice.
+
+    Read one relation per record: where ``new_tests_count``, ``passed`` and
+    ``baseline`` are all integers, the count must be exactly ``passed - baseline`` --
+    the number of passes this round's own command added over the suite it says it ran,
+    and not the count of case names it happens to list.
+
+    Measured: 59 records state the count, every one of the 59 agrees with the
+    difference its own two totals give, 0 breaks.  The 29 that also carry a
+    ``new_tests`` list only mostly name a handful of representative cases (26 of them
+    list a single name while the count says as many as 17), so the list cannot be the
+    anchor: the suite's own two counts are.
+
+    Not judged: the records with no ``new_tests_count`` at all, a count that is not
+    an integer, a ``passed`` or ``baseline`` that is not an integer, and a
+    ``pytest.json`` that is not an object.
+    """
+    bad: list[str] = []
+    gates_dir = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates_dir.is_dir():
+        return bad
+    for path in sorted(gates_dir.glob("*/pytest.json")):
+        run_id = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        count = doc.get("new_tests_count")
+        passed = doc.get("passed")
+        baseline = doc.get("baseline")
+        if not isinstance(count, int) or isinstance(count, bool):
+            continue
+        if not isinstance(passed, int) or isinstance(passed, bool):
+            continue
+        if not isinstance(baseline, int) or isinstance(baseline, bool):
+            continue
+        difference = passed - baseline
+        if count != difference:
+            bad.append(
+                f"{run_id} states new_tests_count={count} but its own run went from "
+                f"{baseline} to {passed} passed, a difference of {difference}"
+            )
+    return bad
+
+
 def _a_pytest_scope_counts_the_files_its_suite_ran_unbound(root) -> list[str]:
     """The scope note a round writes counts the files its own suite ran.
 
@@ -33123,6 +33178,7 @@ def main() -> int:
     bad_a_filed_note_opens_with_the_lane_count_it_recorded = _a_filed_note_opens_with_the_lane_count_it_recorded_unbound(root)
     bad_a_proposal_breaks_no_more_than_it_binds = _a_proposal_breaks_no_more_than_it_binds_unbound(root)
     bad_a_rule7_note_timebox_is_the_clock_difference_it_states = _a_rule7_note_timebox_is_the_clock_difference_it_states_unbound(root)
+    bad_a_new_tests_count_is_the_difference_the_suite_measured = _a_new_tests_count_is_the_difference_the_suite_measured_unbound(root)
     bad_a_pytest_scope_counts_the_files_its_suite_ran = _a_pytest_scope_counts_the_files_its_suite_ran_unbound(root)
     bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
@@ -34299,6 +34355,11 @@ def main() -> int:
          "not give, so the record of when construction landed inside the "
          "T+6 box is not the measurement it was taken from: "
          + "; ".join(bad_a_rule7_note_timebox_is_the_clock_difference_it_states)),
+        (not bad_a_new_tests_count_is_the_difference_the_suite_measured,
+         "a round states a new-test count its own suite run does not account "
+         "for, so the number of cases the round says it added is not the "
+         "difference between the two totals it measured: "
+         + "; ".join(bad_a_new_tests_count_is_the_difference_the_suite_measured)),
         (not bad_a_pytest_scope_counts_the_files_its_suite_ran,
          "a round's scope note counts a slice one file short of the "
          "files it ran, so the sentence saying which files the suite "
