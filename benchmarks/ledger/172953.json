@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-172953-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-28T17:52:32+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/172953/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "proposals_decision.json 的 approved.landed.tests_added 若写了必须是正整数，且那轮 pytest.json 的 整数 new_tests 在时两者必须相等（112 份正整数 0 破；10 对可比 0 破）；同轮否掉 baseline.files < files（319 份 10 破）、new_tests > 0（498 份 59 破）、approved_proposal == approved.id（179 份 1 破）；本轮为只读工具轮，计时路径未动，未跑门禁；",
+ "perf_index": null,
+ "proposal_id": "172953-p4",
+ "proposals_record": "benchmarks/results/gates/172953/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a landed test count is the one the round measured, 112 decisions, 10 pairs, 0 breaks) plus 15 tests, green at 17:30:37 and committed at 17:30:46 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made",
+ "rounds": null,
+ "run_id": "172953",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:172953-p4",
+ "tl_signoff": "REJECTED"
+}

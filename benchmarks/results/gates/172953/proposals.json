@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-172953-agent1",
+ "cycle": "172953",
+ "filed_at": "2026-12-28T17:52:32+08:00",
+ "proposals": [
+  {
+   "binds": 319,
+   "breaks": 10,
+   "detail": "本轮实测 319 份 pytest.json 同时写了整数 baseline.files 与 files，其中 10 份两个数相等（447/447、385/385、448/448 这类）——那几轮一个文件都没往切片里加，套件是在同一批文件上重跑的",
+   "filed_at": "2026-12-28T17:52:32+08:00",
+   "filed_clock": "17:52:32",
+   "id": "172953-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "319 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份",
+   "rel": "pytest.json baseline.files -> 小于 files",
+   "title": "每一轮都得比基线多跑一个文件",
+   "why": "那几轮只重跑既有切片、没加新文件，baseline 就是把同一批文件又数了一遍。"
+  },
+  {
+   "binds": 498,
+   "breaks": 59,
+   "detail": "本轮实测 498 份 pytest.json 写了整数 new_tests，其中 59 份是 0——那几轮一条新用例都没加；其余在 6 到 20 之间",
+   "filed_at": "2026-12-28T17:52:32+08:00",
+   "filed_clock": "17:52:32",
+   "id": "172953-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "498 份里 59 份 new_tests 是 0，按“每一轮都得带新用例”判会判破 59 份",
+   "rel": "pytest.json new_tests -> 大于 0",
+   "title": "每一轮都得带新用例",
+   "why": "有几轮只补产物、没加用例，new_tests 记 0 说的就是没有新用例。"
+  },
+  {
+   "binds": 179,
+   "breaks": 1,
+   "detail": "本轮实测 179 份 proposals_decision 同时有 approved 与 approved_proposal，其中 1 份（050019）的 approved_proposal 写的是整块 approved 字典；其余 178 份写的是同一个 id",
+   "filed_at": "2026-12-28T17:52:32+08:00",
+   "filed_clock": "17:52:32",
+   "id": "172953-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "179 份里 1 份的 approved_proposal 是一整块字典而不是 id，按“approved_proposal 就是 approved.id”判会判破 1 份",
+   "rel": "proposals_decision.json approved_proposal -> approved.id",
+   "title": "approved_proposal 就是 approved.id",
+   "why": "那一轮把整块 approved 抄进了这个槽，之后的行都改成了只写 id。"
+  },
+  {
+   "binds": 112,
+   "breaks": 0,
+   "detail": "本轮实测 112 份 proposals_decision 的 approved.landed 写了 tests_added，112 份都是正整数；其中 10 份那轮的 pytest.json 同时写了整数 new_tests，10 对全相等，0 破",
+   "filed_at": "2026-12-28T17:52:32+08:00",
+   "filed_clock": "17:52:32",
+   "id": "172953-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "112 份写了 tests_added 的裁决都是正整数、其中 10 份能与那轮 pytest 的 new_tests 对上且全对得上：判这个块的臂只读 landed 的 commit 与 files，pytest 那边只单独读 new_tests，从没把两个数放在一起，于是裁决可以说落地了它没写的用例，或说一条没落地而套件其实加了 15 条",
+   "rel": "proposals_decision.json approved.landed.tests_added -> 那轮 pytest.json 的 new_tests",
+   "title": "112 份 proposals_decision 说落地的新用例数必须是那轮 pytest 记录数的（172953，只读）",
+   "why": "`tests_added` 这个键在本文件里 0 次出现：`landed` 只被读过 `commit` 与 `files`，`new_tests` 只在 pytest 侧单独读；于是裁决里的落地用例数可以是任何数——写多写少都不会有人拿那轮套件的计数去对。"
+  }
+ ],
+ "run_id": "172953"
+}
