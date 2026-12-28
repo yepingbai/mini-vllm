@@ -33390,6 +33390,7 @@ def main() -> int:
     bad_gate_model_identity = _gate_model_identity_unbound(root)
     bad_gate_argv_config = _gate_argv_config_unbound(root)
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
+    bad_a_published_suite_is_recorded_after_its_decision = _a_published_suite_is_recorded_after_its_decision_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33606,6 +33607,7 @@ def main() -> int:
         (not bad_runbook_sequence, "the runbook numbers its sections in a different order than it lists them: " + "; ".join(bad_runbook_sequence)),
         (not bad_scripts_define_once, "a script defines the same function more than once, so the earlier definition never runs: " + "; ".join(bad_scripts_define_once)),
         (not bad_proposal_outcome, "a proposal states an outcome the decision file does not record: " + "; ".join(bad_proposal_outcome)),
+        (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
          + "; ".join(bad_runbook_start_clock)),
@@ -35066,6 +35068,68 @@ def main() -> int:
               "ahead_of_main": ahead, "problems": bad}
     print(json.dumps(report, ensure_ascii=False, indent=1))
     return 0 if not bad else 1
+
+def _a_published_suite_is_recorded_after_its_decision_unbound(root) -> list[str]:
+    """A round's pytest record must be stamped after the decision that approved it.
+
+    ``proposals_decision.json`` stamps ``decided_at``, the moment the round's one
+    approved proposal was chosen, and the ``pytest.json`` beside it stamps
+    ``recorded_at``, the moment the slice that certifies the construction was
+    written down.  The arms read ``decided_at`` against the filings and the
+    receipt, and they read the suite's counts against everything that carries a
+    count -- but no arm ever read ``recorded_at``, so a record could be stamped
+    before the decision it certifies and every reader would keep agreeing with
+    itself: the slice would claim to have measured a tree that the round had not
+    yet been allowed to build.
+
+    Read one relation per round: where both sides state a timestamp with an
+    offset, the suite cannot be recorded earlier than the decision.  Equality is
+    allowed -- the two stamps may name the same second.
+
+    Measured: 124 rounds state both stamps, every one records its suite at or
+    after its decision -- 0 breaks.
+
+    Not judged: a round with no decision or no record, either side stating
+    nothing, a value that does not parse as an ISO timestamp, and a stamp
+    without an offset (a naive time cannot be ordered against an aware one).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        decided = doc.get("decided_at")
+        if not isinstance(decided, str) or not decided.strip():
+            continue
+        record = path.parent / "pytest.json"
+        if not record.is_file():
+            continue
+        held = load(record)
+        if not isinstance(held, dict):
+            continue
+        recorded = held.get("recorded_at")
+        if not isinstance(recorded, str) or not recorded.strip():
+            continue
+        try:
+            chose = datetime.fromisoformat(decided.strip())
+            ran = datetime.fromisoformat(recorded.strip())
+        except ValueError:
+            continue
+        if chose.tzinfo is None or ran.tzinfo is None:
+            continue
+        if ran >= chose:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/pytest.json records its suite at "
+            f"{recorded.strip()}, before the decision beside it chose the round's "
+            f"proposal at {decided.strip()}: the slice certifies a construction the "
+            "round was not yet allowed to build"
+        )
+    return bad
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

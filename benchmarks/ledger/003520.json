@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-003520-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T00:54:10+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/003520/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：pytest.json 的 recorded_at 不得早于同轮 proposals_decision.json 的 decided_at（124 份 0 破，字段在 checker 里从未被读过）；同轮否掉 baseline.files < files（327 份 10 破）、test_suite.artifact 仓库相对路径（1350 份 7 破）、approved.title 等于车道标题（332 份 8 破）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空；",
+ "perf_index": null,
+ "proposal_id": "003520-p4",
+ "proposals_record": "benchmarks/results/gates/003520/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a published suite cannot be recorded before the decision it certifies: 124 rounds judged, 0 breaks) plus 15 tests, green at 00:36:30 and committed at 00:36:32, inside the T+6 box from the 00:35:20 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "003520",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:003520-p4",
+ "tl_signoff": "REJECTED"
+}
