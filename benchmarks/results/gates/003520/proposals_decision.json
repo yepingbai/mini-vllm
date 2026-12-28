@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "003520-p4",
+  "landed": {
+   "commit": "9494a4ed6d5b2344250cb0b6c16069c235d019f0",
+   "files": [
+    "benchmarks/ledger/003520.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/003520/no_gate.json",
+    "benchmarks/results/gates/003520/proposals.json",
+    "benchmarks/results/gates/003520/proposals_decision.json",
+    "benchmarks/results/gates/003520/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_recorded_after_decision.py"
+   ]
+  },
+  "title": "124 份 pytest.json 的 recorded_at 不得早于它认证的 decided_at（003520，只读）"
+ },
+ "approved_proposal": "003520-p4",
+ "base_sha": "a8fcc31bc4db40d84e4468fe5ef68a3b19b1b841",
+ "branch": "bench-dev-improved-003520-agent1",
+ "cycle": "003520",
+ "decided_at": "2026-12-29T00:54:10+08:00",
+ "filed": [
+  "003520-p1",
+  "003520-p2",
+  "003520-p3",
+  "003520-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "003520-p1",
+   "reason": "327 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份（122855、085243、133528、102132）"
+  },
+  {
+   "id": "003520-p2",
+   "reason": "1350 份里 7 份的 test_suite.artifact 是裸文件名不带目录，按“指针得写成仓库相对路径”判会判破 7 份：指针的形状按轮次变过"
+  },
+  {
+   "id": "003520-p3",
+   "reason": "332 份里 324 份同标题、8 份被决定改写成规范句，按“approved.title 就是它批准那条提案的 title”判要一张 8 行的新在案表"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

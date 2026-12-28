@@ -1,0 +1,60 @@
+{
+ "base_sha": "a8fcc31bc4db40d84e4468fe5ef68a3b19b1b841",
+ "branch": "bench-dev-improved-003520-agent1",
+ "changed_files": [
+  "benchmarks/ledger/003520.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/003520/no_gate.json",
+  "benchmarks/results/gates/003520/proposals.json",
+  "benchmarks/results/gates/003520/proposals_decision.json",
+  "benchmarks/results/gates/003520/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_suite_recorded_after_decision.py"
+ ],
+ "cycle": "003520",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "pytest.json 的 recorded_at 不能早于决定文件认证它的 decided_at",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a round may publish a pytest record stamped before the decision that approved the construction, while the arms beside this one order the decision against the filings and the receipt and read the suite's counts against every other count, so the timestamp of the record itself was never read",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "003520-p4",
+  "filed": [
+   "003520-p1",
+   "003520-p2",
+   "003520-p3",
+   "003520-p4"
+  ],
+  "record": "benchmarks/results/gates/003520/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 15 tests were green at 00:36:30 (a published suite cannot be recorded before the decision it certifies: 124 rounds judged, 124 agree, 0 breaks) and the construction commit landed at 00:36:32, inside the T+6 box from the 00:35:20 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "124 份 pytest.json 的 recorded_at 不得早于它认证的 decided_at（003520，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/003520/pytest.json",
+  "failed": 0,
+  "files": 577,
+  "passed": 8865
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

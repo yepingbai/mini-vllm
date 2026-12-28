@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-003520-agent1",
+ "cycle": "003520",
+ "filed_at": "2026-12-29T00:54:10+08:00",
+ "proposals": [
+  {
+   "binds": 327,
+   "breaks": 10,
+   "detail": "本轮实测 327 份 pytest.json 同时写了整数 baseline.files 与 files，其中 10 份两个数相等（447/447、385/385、448/448、386/386 这类）——那几轮一个文件都没往切片里加，套件是在同一批文件上重跑的",
+   "filed_at": "2026-12-29T00:54:10+08:00",
+   "filed_clock": "00:54:10",
+   "id": "003520-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "327 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份（122855、085243、133528、102132）",
+   "rel": "pytest.json baseline.files -> 小于 files",
+   "title": "每一轮都得比基线多跑一个文件",
+   "why": "那几轮只重跑既有切片、没加新文件，baseline 就是把同一批文件又数了一遍。"
+  },
+  {
+   "binds": 1350,
+   "breaks": 7,
+   "detail": "本轮实测 1350 份 no_gate.json 的 test_suite.artifact 写成字符串，其中 7 份（040239、042831、181234、183819、185332、190752 这类）只写裸文件名 pytest.json，其余 1343 份写仓库相对路径",
+   "filed_at": "2026-12-29T00:54:10+08:00",
+   "filed_clock": "00:54:10",
+   "id": "003520-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1350 份里 7 份的 test_suite.artifact 是裸文件名不带目录，按“指针得写成仓库相对路径”判会判破 7 份：指针的形状按轮次变过",
+   "rel": "no_gate.json test_suite.artifact -> 仓库相对路径",
+   "title": "回执指向套件的指针得写成仓库相对路径",
+   "why": "早期几轮把指针当成“同目录下的那个文件”，后来统一写成了仓库相对路径。"
+  },
+  {
+   "binds": 332,
+   "breaks": 8,
+   "detail": "本轮实测 332 份 proposals_decision.json 的 approved.title 与它在 proposals.json 里批准的那条提案的 title 都能读成非空字符串：324 份逐字相同，8 份不同（121123、121851、154705、163707、171344、181235、191000、203845）——那 8 份的决定把批准标题改写成一句规范性指令",
+   "filed_at": "2026-12-29T00:54:10+08:00",
+   "filed_clock": "00:54:10",
+   "id": "003520-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "332 份里 324 份同标题、8 份被决定改写成规范句，按“approved.title 就是它批准那条提案的 title”判要一张 8 行的新在案表",
+   "rel": "proposals_decision.json approved.title -> 它批准的那条提案的 title",
+   "title": "决定给它批准的提案配的标题就是车道自报的那个标题",
+   "why": "决定文件用 approved.id 点名它批准哪条提案，却另写一个 approved.title，两者不必然同源。"
+  },
+  {
+   "binds": 124,
+   "breaks": 0,
+   "detail": "本轮实测 124 份 proposals_decision.json 与同目录 pytest.json 都写了带偏移的 ISO 时间戳：每一份的 recorded_at 都不早于 decided_at（0 破），而 check_release_state.py 里 recorded_at 这个字段一次都没被读过",
+   "filed_at": "2026-12-29T00:54:10+08:00",
+   "filed_clock": "00:54:10",
+   "id": "003520-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "124 份 0 破，而 checker 全文没有一处读 recorded_at：判一条从没人读过的戳，看它会不会把切片写在它认证的那个决定之前",
+   "rel": "pytest.json recorded_at -> 不早于 proposals_decision.json decided_at",
+   "title": "124 份 pytest.json 的 recorded_at 不得早于它认证的 decided_at（003520，只读）",
+   "why": "`decided_at` 被拿去对车道的 filed_at、对邻座回执的戳，`recorded_at` 一次都没被读过，于是一份切片可以盖在它认证的那个决定之前，而所有读者都以为它是在施工之后才量的。"
+  }
+ ],
+ "run_id": "003520"
+}
