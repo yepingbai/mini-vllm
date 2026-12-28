@@ -1,0 +1,60 @@
+{
+ "base_sha": "ad72b5e013d510f1c7473753a39c152e4a100128",
+ "branch": "bench-dev-improved-010218-agent1",
+ "changed_files": [
+  "benchmarks/ledger/010218.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/010218/no_gate.json",
+  "benchmarks/results/gates/010218/proposals.json",
+  "benchmarks/results/gates/010218/proposals_decision.json",
+  "benchmarks/results/gates/010218/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_cover_stamped_after_lanes.py"
+ ],
+ "cycle": "010218",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "proposals.json 的封面 filed_at 不能早于它盖住的最新车道 filed_at",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a filing may stamp its cover before the last lane it contains was filed, while the arms beside this one read each lane's stamp against its own clock and read the decision against the lanes, so the cover's own stamp was never compared to the stamps underneath it",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "010218-p4",
+  "filed": [
+   "010218-p1",
+   "010218-p2",
+   "010218-p3",
+   "010218-p4"
+  ],
+  "record": "benchmarks/results/gates/010218/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 17 tests were green at 01:03:25 (a filing's cover cannot predate the lanes it covers: 266 filings judged, 266 agree, 0 breaks) and the construction commit landed at 01:03:27, inside the T+6 box from the 01:02:18 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "266 份 proposals.json 的封面时间戳不得早于它盖住的车道（010218，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/010218/pytest.json",
+  "failed": 0,
+  "files": 578,
+  "passed": 8882
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

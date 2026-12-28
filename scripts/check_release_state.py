@@ -33391,6 +33391,7 @@ def main() -> int:
     bad_gate_argv_config = _gate_argv_config_unbound(root)
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
     bad_a_published_suite_is_recorded_after_its_decision = _a_published_suite_is_recorded_after_its_decision_unbound(root)
+    bad_a_proposal_cover_is_stamped_after_the_lanes_it_covers = _proposal_cover_is_stamped_after_the_lanes_it_covers_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33607,6 +33608,7 @@ def main() -> int:
         (not bad_runbook_sequence, "the runbook numbers its sections in a different order than it lists them: " + "; ".join(bad_runbook_sequence)),
         (not bad_scripts_define_once, "a script defines the same function more than once, so the earlier definition never runs: " + "; ".join(bad_scripts_define_once)),
         (not bad_proposal_outcome, "a proposal states an outcome the decision file does not record: " + "; ".join(bad_proposal_outcome)),
+        (not bad_a_proposal_cover_is_stamped_after_the_lanes_it_covers, "a filing is stamped before a lane it covers was filed: " + "; ".join(bad_a_proposal_cover_is_stamped_after_the_lanes_it_covers)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -35127,6 +35129,68 @@ def _a_published_suite_is_recorded_after_its_decision_unbound(root) -> list[str]
             f"{recorded.strip()}, before the decision beside it chose the round's "
             f"proposal at {decided.strip()}: the slice certifies a construction the "
             "round was not yet allowed to build"
+        )
+    return bad
+
+
+def _proposal_cover_is_stamped_after_the_lanes_it_covers_unbound(root) -> list[str]:
+    """A filing's cover stamp must not predate the lanes it covers.
+
+    ``proposals.json`` carries a header ``filed_at`` -- the moment the cover sheet
+    was written -- and every lane inside it stamps its own ``filed_at`` when that
+    lane handed its candidate over.  The arms read a lane's stamp against the
+    lane's own ``filed_clock`` and read the decision against the lanes, but no arm
+    ever compared the header stamp to the stamps underneath it, so a cover sheet
+    could claim to have been written before the last proposal it contains was
+    filed: the bundle would say it was assembled out of filings that did not exist
+    yet, and every reader would treat that as the order the round ran in.
+
+    Read one relation per filing: where the header and every lane stamp carry an
+    offset, the header cannot be earlier than the latest lane stamp.  Equality is
+    allowed -- the cover may be stamped in the same second its last lane filed.
+
+    Measured: 266 filings state a header stamp and every one of its lanes a stamp
+    this arm can order, and every cover is stamped at or after its latest lane --
+    0 breaks.
+
+    Not judged: a filing with no header stamp or no lane stamps, a value that does
+    not parse as an ISO timestamp, and a comparison a naive stamp makes
+    unorderable.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        cover = _stamp(doc.get("filed_at"))
+        if cover is None or cover.tzinfo is None:
+            continue
+        lanes = doc.get("proposals")
+        if lanes is None:
+            lanes = doc.get("filed_lanes")
+        if not isinstance(lanes, list):
+            continue
+        stamps = []
+        for lane in lanes:
+            if not isinstance(lane, dict):
+                continue
+            stamped = _stamp(lane.get("filed_at"))
+            if stamped is None or stamped.tzinfo is None:
+                continue
+            stamps.append((lane.get("id"), stamped, lane.get("filed_at")))
+        if not stamps:
+            continue
+        latest = max(stamps, key=lambda pair: pair[1])
+        if latest[1] <= cover:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/proposals.json stamps its cover at "
+            f"{doc.get('filed_at')!r}, before the last proposal it contains was "
+            f"filed ({latest[0]} at {latest[2]!r}): the filing says it was "
+            "assembled out of a lane that had not filed yet"
         )
     return bad
 
