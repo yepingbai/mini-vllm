@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-044520-agent1",
+ "cycle": "044520",
+ "filed_at": "2026-12-29T05:04:11+08:00",
+ "proposals": [
+  {
+   "binds": 769,
+   "breaks": 0,
+   "detail": "本轮实测 770 份 pytest.json 里有 769 份的 published 块写了 final_head 或 final_tree，逐条读这两个字符串：769 个 head 与 769 棵树全部是 40 位小写十六进制（0 破）；旁边的臂读计数、读分支、读 refs_containing，却从没读这两个名字本身能不能被解析成一个对象",
+   "filed_at": "2026-12-29T05:04:11+08:00",
+   "filed_clock": "05:04:11",
+   "id": "044520-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "769 个 head/tree 全是完整对象名、0 破、不要任何在案表，而“published 块里的对象名是完整的对象名”这层没有任何臂读着",
+   "rel": "pytest.json 的 published.final_head / published.final_tree -> 40 位小写十六进制对象名",
+   "title": "每份套件记录的 published 块说它跑在哪个提交、哪棵树上的两个名字都是完整的 40 位对象名",
+   "why": "published 块是“这套用例跑在哪个提交、哪棵树上”的凭据；写成缩写或占位符时，读者没法把这份记录对回任何一个可检出的对象，而计数、分支与 refs 全都对得上。"
+  },
+  {
+   "binds": 648,
+   "breaks": 0,
+   "detail": "本轮实测 648 份 pytest.json 的 suite_size 与 passed 相等（0 破），但这条已由 24782 那轮新增的 _pytest_suite_size_is_the_counts_it_reports_unbound 读着",
+   "filed_at": "2026-12-29T05:04:11+08:00",
+   "filed_clock": "05:04:11",
+   "id": "044520-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "648 份 0 破，但 _pytest_suite_size_is_the_counts_it_reports_unbound 已经在读着“套件规模就是记录自己报的那个计数”",
+   "rel": "pytest.json 的 suite_size -> 同记录的 passed",
+   "title": "套件规模就是记录自己报的那个计数",
+   "why": "记录里的规模字段和它报的通过数分裂时，读者不知道这份记录到底跑了多少用例。"
+  },
+  {
+   "binds": 565,
+   "breaks": 42,
+   "detail": "本轮实测 565 份 pytest.json 的 command 里有 42 份没写自己这一轮的 run id（早期轮次用的是别的措辞或直接写死路径），成不了不变式",
+   "filed_at": "2026-12-29T05:04:11+08:00",
+   "filed_clock": "05:04:11",
+   "id": "044520-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "565 份里 42 份的 command 不含自己的 run id（早期措辞不同），要一张 40+ 行的在案表才立得住",
+   "rel": "pytest.json 的 command -> 它所在目录名的 run id",
+   "title": "套件记录的命令写着它自己那一轮",
+   "why": "command 是重跑这套用例的唯一入口，命令里没有这一轮的名字时读者无法确认它跑的是哪份切片。"
+  },
+  {
+   "binds": 14377,
+   "breaks": 53,
+   "detail": "本轮实测 14377 条 no_gate.json 的 changed_files 条目里有 53 条在树里找不到（早期轮次把目录、旧看板页面、或后来被移动的模块写进清单），路径存在性在历史里不是不变式",
+   "filed_at": "2026-12-29T05:04:11+08:00",
+   "filed_clock": "05:04:11",
+   "id": "044520-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "14377 条里 53 条找不到（目录条目、早年的 dashboard.html、后来移动的模块），要一张 20+ 行的在案表才立得住",
+   "rel": "no_gate.json 的 changed_files[] -> 仓库树里同路径的文件",
+   "title": "回执里改动的每个文件都在树里",
+   "why": "变更清单一向是“这一轮动了哪些文件”的凭据，条目已不在树里时读者无法判断它被删了还是写错了。"
+  },
+  {
+   "binds": 797,
+   "breaks": 197,
+   "detail": "本轮实测 797 条提案自报的 files 里有 197 条在树里找不到（早期提案写的是计划改的路径、模块名或整目录），提案侧的存在性在历史里不是不变式",
+   "filed_at": "2026-12-29T05:04:11+08:00",
+   "filed_clock": "05:04:11",
+   "id": "044520-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "797 条里 197 条找不到（早期提案写计划路径、模块名或目录），口径前后变过，要一张很大的在案表",
+   "rel": "proposals[].files[] -> 仓库树里同路径的文件",
+   "title": "提案说它要改的每个文件都在树里",
+   "why": "提案的 files 是“这一轮只动这些文件”的边界，边界里的路径不存在时没人能核这条边界。"
+  }
+ ],
+ "run_id": "044520"
+}

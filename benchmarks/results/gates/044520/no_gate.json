@@ -1,0 +1,61 @@
+{
+ "base_sha": "d4828e1450edb0b7e0858dee243900fc5d351e29",
+ "branch": "bench-dev-improved-044520-agent1",
+ "changed_files": [
+  "benchmarks/ledger/044520.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/044520/no_gate.json",
+  "benchmarks/results/gates/044520/proposals.json",
+  "benchmarks/results/gates/044520/proposals_decision.json",
+  "benchmarks/results/gates/044520/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_published_object_name_is_full.py"
+ ],
+ "cycle": "044520",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "每份套件记录的 published 块说它跑在哪个提交、哪棵树上的两个名字都是完整的 40 位对象名",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a pytest record can name an abbreviated commit or a placeholder as the object its suite ran against, because the arms beside it read the counts, the branch and the refs but never the two object names themselves, so the published block can point at a commit no reader can resolve while every count beside it adds up",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "044520-p1",
+  "filed": [
+   "044520-p1",
+   "044520-p2",
+   "044520-p3",
+   "044520-p4",
+   "044520-p5"
+  ],
+  "record": "benchmarks/results/gates/044520/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 04:46:22 (a published suite names full object names: 769 heads and trees read across 770 records, 0 abbreviations or placeholders) and the construction commit landed at 04:46:26, inside the T+6 box from the 04:45:20 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "769 份套件记录里的对象名都是完整的对象名（044520，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/044520/pytest.json",
+  "failed": 0,
+  "files": 583,
+  "passed": 8968
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
