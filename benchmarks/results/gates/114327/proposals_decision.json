@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "114327-p4",
+  "landed": {
+   "commit": "340bdb4d5d4e973edbf65c2898f311e6ae0392af",
+   "files": [
+    "benchmarks/ledger/114327.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/114327/no_gate.json",
+    "benchmarks/results/gates/114327/proposals.json",
+    "benchmarks/results/gates/114327/proposals_decision.json",
+    "benchmarks/results/gates/114327/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_ledger_proposals_record.py"
+   ]
+  },
+  "title": "21 份台账的 proposals_record 就是它自己那一轮立的那份卷（114327，只读）"
+ },
+ "approved_proposal": "114327-p4",
+ "base_sha": "671c0e12b194f8384d3582b46b34a76b832f042a",
+ "branch": "bench-dev-improved-114327-agent1",
+ "cycle": "114327",
+ "decided_at": "2026-12-28T12:05:52+08:00",
+ "filed": [
+  "114327-p1",
+  "114327-p2",
+  "114327-p3",
+  "114327-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "114327-p1",
+   "reason": "1931 行里 1246 行的 metrics 与 perf_index 一空一有，按\"有 perf_index 就必须有 metrics\"判会判破一多半归档"
+  },
+  {
+   "id": "114327-p2",
+   "reason": "1895 行里 1802 行的 gate_duration_s 是 null，按\"门禁钟必须是正数\"判会判破 1802 行"
+  },
+  {
+   "id": "114327-p3",
+   "reason": "107 行里 30 行的 baseline 与 candidate 是同一个 commit，按\"基线与候选必须是两棵树\"判会判破 30 行"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

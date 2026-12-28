@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-114327-agent1",
+ "cycle": "114327",
+ "filed_at": "2026-12-28T12:05:52+08:00",
+ "proposals": [
+  {
+   "binds": 1931,
+   "breaks": 1246,
+   "detail": "本轮实测 1931 行台账，1246 行里 metrics 是不是 null 与 perf_index 是不是 null 相反：被拒的只读轮没有 metrics 却也没有 perf_index，而拿到 perf_index 的行有的把 metrics 留空",
+   "filed_at": "2026-12-28T12:05:52+08:00",
+   "filed_clock": "12:05:52",
+   "id": "114327-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1931 行里 1246 行的 metrics 与 perf_index 一空一有，按\"有 perf_index 就必须有 metrics\"判会判破一多半归档",
+   "rel": "台账 metrics 非空 -> perf_index 非空",
+   "title": "有度量才有 perf_index",
+   "why": "只读轮既没有度量也没有速度指标，这条等式把\"没有\"判成不一致。"
+  },
+  {
+   "binds": 1895,
+   "breaks": 1802,
+   "detail": "本轮实测 1895 行台账带 gate_duration_s 这个键，1802 行的值不是正数（多数是 null，只读轮与早期轮次都没有钟）",
+   "filed_at": "2026-12-28T12:05:52+08:00",
+   "filed_clock": "12:05:52",
+   "id": "114327-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1895 行里 1802 行的 gate_duration_s 是 null，按\"门禁钟必须是正数\"判会判破 1802 行",
+   "rel": "台账 gate_duration_s -> 正数",
+   "title": "门禁钟该是正数",
+   "why": "没跑门禁的轮次没有钟，null 是它诚实的值。"
+  },
+  {
+   "binds": 107,
+   "breaks": 30,
+   "detail": "本轮实测 107 行台账同时有 baseline 与 candidate 的 sha，其中 30 行两个 sha 相同（A/A 复现轮两边跑的是同一棵树）",
+   "filed_at": "2026-12-28T12:05:52+08:00",
+   "filed_clock": "12:05:52",
+   "id": "114327-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "107 行里 30 行的 baseline 与 candidate 是同一个 commit，按\"基线与候选必须是两棵树\"判会判破 30 行",
+   "rel": "台账 baseline.sha -> 不等于 candidate.sha",
+   "title": "基线与候选该是两棵树",
+   "why": "A/A 轮次本来就用同一棵树量噪声，同一个 sha 是它的设计。"
+  },
+  {
+   "binds": 21,
+   "breaks": 0,
+   "detail": "本轮实测 21 行带 proposals_record 的台账，21 行都指向 benchmarks/results/gates/<run_id>/proposals.json：文件在（21/21）、落在自己那一轮的目录下（21/21）、名字就是 proposals.json（21/21）、并且卷里的 run_id 与行里的 run_id 相同（21/21，0 破）",
+   "filed_at": "2026-12-28T12:05:52+08:00",
+   "filed_clock": "12:05:52",
+   "id": "114327-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "21 份带 proposals_record 的台账都指向自己那一轮的 proposals.json，卷里的 run_id 也相同：读行的臂只读 decision / proposal_id / tl_approval，读卷的臂只读那一份卷本身，两边都不把这根指针与轮次目录对上，于是一行可以指到别人的卷、或者指到一份不存在的卷，而\"立的哪份卷\"这件事没有人看",
+   "rel": "台账 proposals_record -> gates/<run_id>/proposals.json 且卷里 run_id 相同",
+   "title": "21 份台账的 proposals_record 就是它自己那一轮立的那份卷（114327，只读）",
+   "why": "`proposals_record` 这个键在本文件里 0 次出现：判行的臂读 decision、proposal_id、tl_approval、notes、timed_path_proof，判卷的臂读那一份 proposals.json 自己，唯独没有人把行的指针解成路径、再要求它就是这一轮的卷。（同一批里 `tl_record` 那根指针在盘上也是 21/21 对得上，但它落在 `.orchestrator/` 下，那个目录被 gitignore、21 份里 0 份进树，拿它当判据会在任何新克隆里判红，所以这根臂只钉 proposals_record。）"
+  }
+ ],
+ "run_id": "114327"
+}

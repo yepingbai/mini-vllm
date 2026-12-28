@@ -62693,3 +62693,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （10:59:55 取锁）；全量 `check_release_state.py` 随后 `problems: []`，561 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.406 21 份台账的 proposals_record 就是它自己那一轮立的那份卷（114327，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**，对象是 1931 行台账）：`metrics` 非空该与
+  `perf_index` 非空同进同出（判 **1246 破**：只读轮既没有度量也没有速度指标，反倒有
+  `perf_index` 的行把 `metrics` 留空）；`gate_duration_s` 该是正数（带这个键的
+  **1895 行里 1802 行**不是正数，多数是 `null`——没跑门禁的轮次没有钟）；`baseline.sha`
+  该不等于 `candidate.sha`（107 行同时有两边的 sha，**30 行相同**：A/A 复现轮本来就用
+  同一棵树量噪声）。
+- 剩下这一条：**台账指的卷必须是它自己那一轮立的**。21 行带 `proposals_record` 的台账，
+  21 行都指向 `benchmarks/results/gates/<run_id>/proposals.json`，文件在、落在自己那一轮的
+  目录下、名字就是 `proposals.json`、卷里的 `run_id` 与行里的相同，**0 破**。
+- 为什么现有的臂看不住：`proposals_record` 这个键在本文件里 **0 次**出现——判行的臂读
+  `decision`、`proposal_id`、`tl_approval`、`notes`、`timed_path_proof`，判卷的臂只读那一份
+  卷本身，两边都不把行的指针解成路径再要求它落在本轮目录里，于是一行可以指到别人的卷、
+  或者指一份不存在的卷而没人看。顺带查过同一批的 `tl_record`：它在盘上也是 21/21 对得上，
+  但落在 `.orchestrator/` 下，那个目录被 gitignore、21 份里 0 份进树，拿它当判据会在任何
+  新克隆里判红。
+- 只读工具轮：臂与 15 用例 **11:43:38** 跑绿，施工 commit **11:43:41** 落在 T+6 之内
+  （11:43:27 取锁）；全量 `check_release_state.py` 随后 `problems: []`，562 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。
