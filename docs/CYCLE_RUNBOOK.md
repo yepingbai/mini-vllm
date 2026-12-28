@@ -62715,3 +62715,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （11:43:27 取锁）；全量 `check_release_state.py` 随后 `problems: []`，562 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.407 141 份门禁行记下的批者必须是个人名（122541，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**，对象是 1821 份 `no_gate.json`）：
+  `proposals.approved` 非空就该有 `approved_round`（828 份带 `approved`，其中**704 份**
+  没有 `approved_round`——早几轮这个块只有 `approved` 一个键）；顶层 `run_id` 该等于目录名
+  （**1274 份**对不上：1271 份根本不写这个键、3 份写的与目录不同）；顶层 `tl_approval` 该非空
+  （**1269 份**是空的，只有 552 份有值）。
+- 剩下这一条：**记的批者得是个人名**。161 份 `no_gate.json` 带 `approval` 块，其中 141 份在块里
+  写了 `approved_by`，141 份都是非空字符串（140 份 `tl`、1 份 `none`），**0 破**；另外 20 份的
+  `approval` 块只有 `lane_count` / `one_variable` / `tl_approval`，没有这一栏，不判。
+- 为什么现有的臂看不住：`approved_by` 这个键在本文件里 **0 次**出现——批者的身份只在顶层
+  `tl_approval` / `tl_signoff` 两个字符串上被读过，而这两个键在 1269 份行里是空的；嵌套
+  `approval` 块里真正写着名字的那一栏没有任何臂解过。于是同一行可以写一个空的批者、或者一个
+  不是名字的值，而"谁批的"这件事没有人看。（141 份里 140 份写 `tl`、1 份写 `none`，所以这条
+  只能钉"名字非空"，钉不住具体是谁。）
+- 只读工具轮：臂与 15 用例 **12:26:24** 跑绿，施工 commit **12:26:22** 落在 T+6 之内
+  （12:25:41 取锁）；全量 `check_release_state.py` 随后 `problems: []`，563 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。
