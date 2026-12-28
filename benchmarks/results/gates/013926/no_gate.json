@@ -1,0 +1,60 @@
+{
+ "base_sha": "7a5f50aec10d3fe8b63a93d4e098f0c131b878e3",
+ "branch": "bench-dev-improved-013926-agent1",
+ "changed_files": [
+  "benchmarks/ledger/013926.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/013926/no_gate.json",
+  "benchmarks/results/gates/013926/proposals.json",
+  "benchmarks/results/gates/013926/proposals_decision.json",
+  "benchmarks/results/gates/013926/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gist_is_not_one_variable.py"
+ ],
+ "cycle": "013926",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "no_gate.json 的 one_variable 不能就是它自己的 gist 那句话",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a receipt may copy its one-line gist into one_variable, while the arms beside this one read that each slot is a stated line and read one_variable against the round's claim, so nothing compared the two slots with each other",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "013926-p4",
+  "filed": [
+   "013926-p1",
+   "013926-p2",
+   "013926-p3",
+   "013926-p4"
+  ],
+  "record": "benchmarks/results/gates/013926/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 15 tests were green at 01:40:00 (a receipt's one_variable is not its own gist: 130 receipts judged, 130 differ, 0 breaks) and the construction commit landed at 01:40:02, inside the T+6 box from the 01:39:26 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "130 份回执的 one_variable 不能照抄它自己的 gist（013926，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/013926/pytest.json",
+  "failed": 0,
+  "files": 579,
+  "passed": 8897
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

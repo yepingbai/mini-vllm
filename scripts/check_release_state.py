@@ -33392,6 +33392,7 @@ def main() -> int:
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
     bad_a_published_suite_is_recorded_after_its_decision = _a_published_suite_is_recorded_after_its_decision_unbound(root)
     bad_a_proposal_cover_is_stamped_after_the_lanes_it_covers = _proposal_cover_is_stamped_after_the_lanes_it_covers_unbound(root)
+    bad_a_receipt_does_not_put_its_gist_in_its_one_variable = _a_receipt_does_not_put_its_gist_in_its_one_variable_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33609,6 +33610,7 @@ def main() -> int:
         (not bad_scripts_define_once, "a script defines the same function more than once, so the earlier definition never runs: " + "; ".join(bad_scripts_define_once)),
         (not bad_proposal_outcome, "a proposal states an outcome the decision file does not record: " + "; ".join(bad_proposal_outcome)),
         (not bad_a_proposal_cover_is_stamped_after_the_lanes_it_covers, "a filing is stamped before a lane it covers was filed: " + "; ".join(bad_a_proposal_cover_is_stamped_after_the_lanes_it_covers)),
+        (not bad_a_receipt_does_not_put_its_gist_in_its_one_variable, "a receipt repeats its gist as the sentence naming its one variable: " + "; ".join(bad_a_receipt_does_not_put_its_gist_in_its_one_variable)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -35192,6 +35194,53 @@ def _proposal_cover_is_stamped_after_the_lanes_it_covers_unbound(root) -> list[s
             f"filed ({latest[0]} at {latest[2]!r}): the filing says it was "
             "assembled out of a lane that had not filed yet"
         )
+    return bad
+
+
+def _a_receipt_does_not_put_its_gist_in_its_one_variable_unbound(root) -> list[str]:
+    """A receipt's one-line gist must not be the sentence naming its one variable.
+
+    Every receipt states two prose slots side by side: ``one_variable``, the one
+    lever the round moved, and ``gist``, the one-line finding the round ended
+    with.  Arms read that each is a stated line and arms read ``one_variable``
+    against the round's claim, but no arm ever compared the two with each other,
+    so a receipt could copy its summary into the slot that is supposed to name
+    what changed: the round would then never have said which variable moved, and
+    a reader scanning the two fields would read the same sentence twice and take
+    the agreement for evidence of a single change.
+
+    Read one statement per receipt: where both slots are stated, the sentence
+    naming the variable and the one-line gist are not the same sentence.
+
+    Measured: 130 receipts state both slots, and every one says something
+    different in each -- 0 breaks.
+
+    Not judged: a receipt that states neither or only one of the slots, a slot
+    that is not text, and two slots that differ only by surrounding whitespace,
+    which are the same sentence and are reported.
+
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for name in ("no_gate.json", "gate.json"):
+        for path in sorted(gates.glob("*/" + name)):
+            receipt = load(path)
+            if not isinstance(receipt, dict):
+                continue
+            lever = receipt.get("one_variable")
+            gist = receipt.get("gist")
+            if not isinstance(lever, str) or not lever.strip():
+                continue
+            if not isinstance(gist, str) or not gist.strip():
+                continue
+            if lever.strip() != gist.strip():
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/{name}: its one_variable repeats its gist "
+                f"({gist.strip()!r}), so the receipt never says which variable moved"
+            )
     return bad
 
 
