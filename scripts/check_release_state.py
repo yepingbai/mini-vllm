@@ -14054,6 +14054,16 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+PROPOSAL_FILED_AT_GRANDFATHERED = frozenset({"034305"})
+"""One round let each lane state its own filing stamp beside a cover's.
+
+``034305`` wrote a single ``filed_at`` on the cover and a different one on each
+of its three proposals, so the filing has four clocks for one act.  The finding
+is real and stays advisory: the round is already published, so reading it as a
+breach would fail the archive for a record nobody can now edit.
+"""
+
+
 PROPOSAL_CLOCK_STAMP_GRANDFATHERED = frozenset({"121123"})
 """One round filed its clock and its timestamp a quarter-minute apart.
 
@@ -33393,6 +33403,7 @@ def main() -> int:
     bad_a_published_suite_is_recorded_after_its_decision = _a_published_suite_is_recorded_after_its_decision_unbound(root)
     bad_a_proposal_cover_is_stamped_after_the_lanes_it_covers = _proposal_cover_is_stamped_after_the_lanes_it_covers_unbound(root)
     bad_a_receipt_does_not_put_its_gist_in_its_one_variable = _a_receipt_does_not_put_its_gist_in_its_one_variable_unbound(root)
+    bad_a_cover_stamp_is_the_stamp_its_lanes_filed_under = _a_cover_stamp_is_the_stamp_its_lanes_filed_under_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33611,6 +33622,7 @@ def main() -> int:
         (not bad_proposal_outcome, "a proposal states an outcome the decision file does not record: " + "; ".join(bad_proposal_outcome)),
         (not bad_a_proposal_cover_is_stamped_after_the_lanes_it_covers, "a filing is stamped before a lane it covers was filed: " + "; ".join(bad_a_proposal_cover_is_stamped_after_the_lanes_it_covers)),
         (not bad_a_receipt_does_not_put_its_gist_in_its_one_variable, "a receipt repeats its gist as the sentence naming its one variable: " + "; ".join(bad_a_receipt_does_not_put_its_gist_in_its_one_variable)),
+        (not bad_a_cover_stamp_is_the_stamp_its_lanes_filed_under, "a proposals cover files the round at a different stamp than the lane under it, so the same filing act carries two clocks: " + "; ".join(bad_a_cover_stamp_is_the_stamp_its_lanes_filed_under)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -35240,6 +35252,63 @@ def _a_receipt_does_not_put_its_gist_in_its_one_variable_unbound(root) -> list[s
             bad.append(
                 f"gates/{path.parent.name}/{name}: its one_variable repeats its gist "
                 f"({gist.strip()!r}), so the receipt never says which variable moved"
+            )
+    return bad
+
+
+def _a_cover_stamp_is_the_stamp_its_lanes_filed_under_unbound(root) -> list[str]:
+    """A cover's ``filed_at`` must be the stamp the lanes under it filed under.
+
+    ``proposals.json`` states the filing twice: once on the cover, where the file
+    says when the round's proposals were assembled, and once on every proposal
+    inside it.  The arm beside this one reads the cover against the *latest*
+    lane stamp, which only orders the two; nothing read whether they are the
+    same stamp, so a lane could file at one moment and a cover could name
+    another, and every ordering arm would stay green as long as the cover was
+    not earlier.
+
+    Read one relation per lane: where the cover and the lane both state a
+    non-blank ``filed_at``, the two are the same stamp, compared as written --
+    the archive stamps a filing once and repeats it, so a lane that spells its
+    moment differently from its cover is a second clock for one act.
+
+    Measured: 1019 lane stamps are stated beside a cover, and every one of them
+    repeats its cover's stamp -- three lanes of one round are grandfathered
+    (``PROPOSAL_FILED_AT_GRANDFATHERED``), so this arm reports nothing today.
+
+    Not judged: a directory with no ``proposals.json``, a cover that states no
+    ``filed_at``, a proposals file kept as prose rather than a list (the early
+    format), a lane that is not an object or states no ``filed_at``, and either
+    side stating something that is not text.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        if path.parent.name in PROPOSAL_FILED_AT_GRANDFATHERED:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        cover = doc.get("filed_at")
+        if not isinstance(cover, str) or not cover.strip():
+            continue
+        lanes = doc.get("proposals")
+        if not isinstance(lanes, list):
+            continue
+        for lane in lanes:
+            if not isinstance(lane, dict):
+                continue
+            stamp = lane.get("filed_at")
+            if not isinstance(stamp, str) or not stamp.strip():
+                continue
+            if stamp.strip() == cover.strip():
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/proposals.json: its cover filed the round "
+                f"at {cover.strip()!r} while proposal {lane.get('id')!r} states "
+                f"{stamp.strip()!r}: one filing act, two clocks"
             )
     return bad
 
