@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-041008-agent1",
+ "cycle": "041008",
+ "filed_at": "2026-12-29T04:32:11+08:00",
+ "proposals": [
+  {
+   "binds": 31,
+   "breaks": 0,
+   "detail": "本轮实测 32 份 pytest.json 按目录名排成 31 对相邻记录，逐对比对 files 列表：没有一对丢掉上一轮运行过的模块（切片每个周期只长一个模块，0 丢）；相邻几条臂读的都是计数——不得低于上一轮的 files、不得超过树里的模块数、每条必须在树里——从没把两份列表放在一起比",
+   "filed_at": "2026-12-29T04:32:11+08:00",
+   "filed_clock": "04:32:11",
+   "id": "041008-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "31 对相邻记录 0 丢、无需任何在案表，而“这一轮的切片必须还包含上一轮那些模块”这层没有任何臂读着",
+   "rel": "pytest.json 的 files[] -> 上一轮 pytest.json 的 files[]",
+   "title": "下一轮的套件仍然包含上一轮跑过的每一个测试模块，切片只增不减",
+   "why": "计数对得上不代表套件没变：一轮若把上一轮跑过的某个模块从切片里拿掉、同时补进两个新的，总数照样增长，而被拿掉的那个用例从此没人跑。"
+  },
+  {
+   "binds": 4176,
+   "breaks": 0,
+   "detail": "本轮实测 32 份 pytest.json 的 files 共 4176 条路径全部落在树里（0 缺），但这条已由上一轮 033645 新增的 _a_suite_module_is_a_module_the_tree_still_holds_unbound 读着",
+   "filed_at": "2026-12-29T04:32:11+08:00",
+   "filed_clock": "04:32:11",
+   "id": "041008-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "4176 条 0 缺，但 033645 那轮刚落下的臂已经读着“记录里的每个模块都是树里还拿得到的文件”",
+   "rel": "pytest.json 的 files[] -> 仓库树里同路径的文件",
+   "title": "套件记录里每个模块都是树里还拿得到的文件",
+   "why": "记录说它跑了哪些文件，其中某个已被删掉时这份记录就描述不了任何可重跑的套件。"
+  },
+  {
+   "binds": 14377,
+   "breaks": 53,
+   "detail": "本轮实测 14377 条 no_gate.json 的 changed_files 条目里有 53 条在树里找不到（早期轮次把目录、旧看板页面、或后来被移动的模块写进清单），路径存在性在历史里不是不变式",
+   "filed_at": "2026-12-29T04:32:11+08:00",
+   "filed_clock": "04:32:11",
+   "id": "041008-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "14377 条里 53 条找不到（目录条目、早年的 dashboard.html、后来移动的模块），要一张 20+ 行的在案表才立得住",
+   "rel": "no_gate.json 的 changed_files[] -> 仓库树里同路径的文件",
+   "title": "回执里改动的每个文件都在树里",
+   "why": "变更清单一向是“这一轮动了哪些文件”的凭据，条目已不在树里时读者无法判断它被删了还是写错了。"
+  },
+  {
+   "binds": 2994,
+   "breaks": 10,
+   "detail": "本轮实测 2994 条 approved.landed.files 里有 10 条在树里找不到（早期把整目录或后来改名/移动的模块记进落地清单），成不了不变式",
+   "filed_at": "2026-12-29T04:32:11+08:00",
+   "filed_clock": "04:32:11",
+   "id": "041008-p4",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "2994 条里 10 条找不到（早期的目录条目与后来移动的模块），要新在案表",
+   "rel": "proposals_decision.json 的 approved.landed.files[] -> 仓库树里同路径的文件",
+   "title": "落地清单里的每个文件都在树里",
+   "why": "决定里写着“批准的东西落在这些文件上”，其中一条已不在树里时这份落地记录就无法核。"
+  },
+  {
+   "binds": 797,
+   "breaks": 197,
+   "detail": "本轮实测 797 条提案自报的 files 里有 197 条在树里找不到（早期提案写的是计划改的路径、模块名或整目录），提案侧的存在性在历史里不是不变式",
+   "filed_at": "2026-12-29T04:32:11+08:00",
+   "filed_clock": "04:32:11",
+   "id": "041008-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "797 条里 197 条找不到（早期提案写计划路径、模块名或目录），口径前后变过，要一张很大的在案表",
+   "rel": "proposals[].files[] -> 仓库树里同路径的文件",
+   "title": "提案说它要改的每个文件都在树里",
+   "why": "提案的 files 是“这一轮只动这些文件”的边界，边界里的路径不存在时没人能核这条边界。"
+  }
+ ],
+ "run_id": "041008"
+}

@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "041008-p1",
+  "landed": {
+   "commit": "3a01cea46d4559324e319a4a641b47878124b3aa",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_no_module_leaves_the_slice.py"
+   ]
+  },
+  "title": "下一轮的套件仍然包含上一轮跑过的每一个测试模块，切片只增不减"
+ },
+ "approved_proposal": "041008-p1",
+ "base_sha": "1e9bad5b482487b51d2b2bb82b7d7a061bfcca71",
+ "branch": "bench-dev-improved-041008-agent1",
+ "cycle": "041008",
+ "decided_at": "2026-12-29T04:32:11+08:00",
+ "filed": [
+  "041008-p1",
+  "041008-p2",
+  "041008-p3",
+  "041008-p4",
+  "041008-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "041008-p2",
+   "reason": "4176 条 0 缺，但 033645 那轮刚落下的臂已经读着“记录里的每个模块都是树里还拿得到的文件”"
+  },
+  {
+   "id": "041008-p3",
+   "reason": "14377 条里 53 条找不到（目录条目、早年的 dashboard.html、后来移动的模块），要一张 20+ 行的在案表才立得住"
+  },
+  {
+   "id": "041008-p4",
+   "reason": "2994 条里 10 条找不到（早期的目录条目与后来移动的模块），要新在案表"
+  },
+  {
+   "id": "041008-p5",
+   "reason": "797 条里 197 条找不到（早期提案写计划路径、模块名或目录），口径前后变过，要一张很大的在案表"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

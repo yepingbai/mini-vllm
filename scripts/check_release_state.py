@@ -33405,6 +33405,7 @@ def main() -> int:
     bad_a_receipt_does_not_put_its_gist_in_its_one_variable = _a_receipt_does_not_put_its_gist_in_its_one_variable_unbound(root)
     bad_a_cover_stamp_is_the_stamp_its_lanes_filed_under = _a_cover_stamp_is_the_stamp_its_lanes_filed_under_unbound(root)
     bad_a_suite_module_is_a_module_the_tree_still_holds = _a_suite_module_is_a_module_the_tree_still_holds_unbound(root)
+    bad_no_module_leaves_the_slice_between_rounds = _no_module_leaves_the_slice_between_rounds_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33625,6 +33626,7 @@ def main() -> int:
         (not bad_a_receipt_does_not_put_its_gist_in_its_one_variable, "a receipt repeats its gist as the sentence naming its one variable: " + "; ".join(bad_a_receipt_does_not_put_its_gist_in_its_one_variable)),
         (not bad_a_cover_stamp_is_the_stamp_its_lanes_filed_under, "a proposals cover files the round at a different stamp than the lane under it, so the same filing act carries two clocks: " + "; ".join(bad_a_cover_stamp_is_the_stamp_its_lanes_filed_under)),
         (not bad_a_suite_module_is_a_module_the_tree_still_holds, "a pytest record names a test module the tree does not hold, so its count describes a suite no one can re-run: " + "; ".join(bad_a_suite_module_is_a_module_the_tree_still_holds)),
+        (not bad_no_module_leaves_the_slice_between_rounds, "a round's suite no longer contains a module the round before it ran, so a case left the slice without anyone saying so: " + "; ".join(bad_no_module_leaves_the_slice_between_rounds)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -35364,6 +35366,56 @@ def _a_suite_module_is_a_module_the_tree_still_holds_unbound(root) -> list[str]:
                 f"{stated}, which the tree does not hold: a suite that names a "
                 f"module no one can open cannot be re-run, so its count is a "
                 f"claim about a file that is not here"
+            )
+    return bad
+
+
+def _no_module_leaves_the_slice_between_rounds_unbound(root) -> list[str]:
+    """A round's suite must still contain every module the round before it ran.
+
+    ``pytest.json.files`` is the slice a round measured, and the arms around this
+    one read it as a number: it must not shrink below the count the round before
+    it recorded, it must fit under the tree's own module count, and every entry
+    must be a file the tree holds.  None of them compared the two *lists*, so a
+    round could drop a module that the round before it ran and still satisfy the
+    count -- the suite would have quietly lost a case while every number that
+    describes it kept adding up.
+
+    Read one relation per adjacent pair: the modules the later record lists
+    contain the modules the earlier one listed.  The archive orders rounds by
+    their directory name, so the pair is the record before in that order.
+
+    Measured: 31 adjacent pairs state a file list and not one of them leaves out
+    a module the record before it ran -- the slice has only grown, one module per
+    cycle -- so this arm reports nothing today.
+
+    Not judged: a gate directory with no ``pytest.json``, a record that is not an
+    object or states no ``files`` list, an entry that is not text, a blank entry,
+    and the first listed record (there is nothing before it to lose).
+    """
+    bad: list[str] = []
+    base = Path(root)
+    gates = base / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    rounds: list[tuple[str, list[str]]] = []
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        files = doc.get("files")
+        if not isinstance(files, list):
+            continue
+        modules = [x.strip() for x in files if isinstance(x, str) and x.strip()]
+        rounds.append((path.parent.name, modules))
+    for (earlier, before), (later, after) in zip(rounds, rounds[1:]):
+        kept = set(after)
+        lost = [m for m in before if m not in kept]
+        for module in lost:
+            bad.append(
+                f"gates/{later}/pytest.json: the round before it ({earlier}) ran "
+                f"{module}, which this record does not: the slice only grows, so a "
+                f"module left the suite without anyone saying it did"
             )
     return bad
 
