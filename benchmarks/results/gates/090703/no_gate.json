@@ -1,0 +1,60 @@
+{
+ "base_sha": "f7bf1bb70c22ce03be60fb802f228267c01efef8",
+ "branch": "bench-dev-improved-090703-agent1",
+ "changed_files": [
+  "benchmarks/ledger/090703.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/090703/no_gate.json",
+  "benchmarks/results/gates/090703/proposals.json",
+  "benchmarks/results/gates/090703/proposals_decision.json",
+  "benchmarks/results/gates/090703/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_comparison_config_rounds.py"
+ ],
+ "cycle": "090703",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "comparison 的 config 说的轮数就是它带着的那几轮",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a gate comparison's config states how many rounds it ran, and that number must be the number of rounds the file carries -- the median every board quotes is taken over that list",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "090703-p4",
+  "filed": [
+   "090703-p1",
+   "090703-p2",
+   "090703-p3",
+   "090703-p4"
+  ],
+  "record": "benchmarks/results/gates/090703/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (a gate comparison's config states the number of rounds the file carries -- 74 filings, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "74 份 comparison 的 config 都数对了自己那几轮：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/090703/pytest.json",
+  "failed": 0,
+  "files": 559,
+  "passed": 8594
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-090703-agent1",
+ "cycle": "090703",
+ "filed_at": "2026-12-28T09:31:43+08:00",
+ "proposals": [
+  {
+   "binds": 74,
+   "breaks": 74,
+   "detail": "本轮实测 74 份 comparison 的顶层 perf_index 与四轮 decode_b8 比值的中位数对照，74 份都不等（001005 中位数 0.968 而 perf_index 1.059）",
+   "filed_at": "2026-12-28T09:31:43+08:00",
+   "filed_clock": "09:31:43",
+   "id": "090703-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "74 份全都不等：顶层 perf_index 是各指标中位数再合成出来的，不是四轮 decode_b8 的中位数，按\"等于四轮比值中位数\"判会判破全部 74 份",
+   "rel": "comparison 的顶层 perf_index -> 等于四轮 decode_b8 比值的中位数",
+   "title": "perf_index 该是四轮比值的中位数",
+   "why": "perf_index 是各指标分别取中位数再合成的。"
+  },
+  {
+   "binds": 72,
+   "breaks": 68,
+   "detail": "本轮实测 72 份同时有嵌套 accuracy.passed 与顶层 passed 的 comparison，68 份两个布尔不同（001005 accuracy 过而整行未过：精度过了、性能没到 1.03）",
+   "filed_at": "2026-12-28T09:31:43+08:00",
+   "filed_clock": "09:31:43",
+   "id": "090703-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "72 份里 68 份两个布尔不同：顶层 passed 是整道门的结论（精度与性能都要过），accuracy.passed 只判精度，按\"两个必须相等\"判会判破 68 份",
+   "rel": "comparison 的 accuracy.passed -> 等于顶层 passed",
+   "title": "精度过了整行就该过",
+   "why": "顶层 passed 还要看 perf_index 有没有到 1.03。"
+  },
+  {
+   "binds": 74,
+   "breaks": 8,
+   "detail": "本轮实测 74 份 comparison 的顶层 perf_index 与四轮各自 perf_index 的区间对照，8 份落在区间外（20261203-023154 四轮 0.9993–1.0691，顶层 0.9891）",
+   "filed_at": "2026-12-28T09:31:43+08:00",
+   "filed_clock": "09:31:43",
+   "id": "090703-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "74 份里 8 份落在四轮区间之外：顶层 perf_index 由各指标独立合成，可以落在某一轮逐轮合成的 perf_index 之外，按\"必在四轮区间内\"判会判破 8 份",
+   "rel": "comparison 的顶层 perf_index -> 落在四轮 perf_index 的 [min,max] 内",
+   "title": "顶层 perf_index 该在四轮区间里",
+   "why": "两个数是两条不同的合成路径算出来的。"
+  },
+  {
+   "binds": 74,
+   "breaks": 0,
+   "detail": "本轮实测 74 份 comparison 的 config.rounds 与它的 rounds 列表长度对照，74 份都数对了（0 破）",
+   "filed_at": "2026-12-28T09:31:43+08:00",
+   "filed_clock": "09:31:43",
+   "id": "090703-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "74 份 comparison 的 `config.rounds` 都等于自己的 `rounds` 列表长度，0 破：看板与报告引的那句\"4 轮中位数\"里的 4 就是这一栏，而这份文件里没有任何臂把这一栏与它数的那个列表对过，改一个数就能让中位数看起来架在比实际更长的样本上",
+   "rel": "comparison 的 config.rounds -> 等于 rounds 列表的长度",
+   "title": "74 份 comparison 的 config 都数对了自己那几轮：0 破",
+   "why": "读 comparison 的臂读的是 metrics 与判决（`perf_index`、`passed`、`rounds[*].decode_b8`），没有臂把 config 里声明的轮数对着它数的那个列表看。"
+  }
+ ]
+}

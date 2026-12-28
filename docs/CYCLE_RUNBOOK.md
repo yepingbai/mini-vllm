@@ -62635,3 +62635,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `problems: []`），但施工 commit 落在 08:16:5x，**过了 T+6（08:16:44）**，按时间盒停在这里，
   台账记 `timeout` / `construction_timeout`，分支保留、不合入；没有跑门禁，所以没有
   `perf_index`。
+
+## 8.403 74 份 comparison 的 config 都数对了自己那几轮（090703，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**，对象是 74 份 `comparison.json`）：顶层 `perf_index`
+  该是四轮 `decode_b8` 比值的中位数（74 份判 **74 破**：`001005` 四轮中位数 0.968 而
+  `perf_index` 1.059——顶层数是各指标分别取中位数再合成的）；`accuracy.passed` 该等于顶层
+  `passed`（72 份判 **68 破**：`001005` 精度过了而整行没过，性能没到 1.03）；顶层
+  `perf_index` 该落在四轮 `perf_index` 的区间里（74 份判 **8 破**：`20261203-023154`
+  四轮 0.9993–1.0691、顶层 0.9891，两条合成路径不同）。
+- 剩下这一条：**config 说的轮数就是文件带着的那几轮**。74 份 comparison 的 `config.rounds`
+  都等于自己的 `rounds` 列表长度，**0 破**。
+- 为什么现有的臂看不住：读 comparison 的臂读的是 `metrics` 与判决（`perf_index`、
+  `passed`、`rounds[*].decode_b8`），没有臂把 `config` 里声明的轮数对着它数的那个列表看。
+  看板与报告引的那句"4 轮中位数"里的 4 就是这一栏，改一个数就能让中位数看起来架在比实际
+  更长的样本上，而 `rounds` 列表仍是 3 条。
+- 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
+  按 `no_perf_claim` 记 `rejected`；新增 15 用例。施工 commit 落在 09:13:03，正好压着
+  T+6（09:13:03）。
