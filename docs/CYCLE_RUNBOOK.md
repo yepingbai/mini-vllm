@@ -62926,3 +62926,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （20:41:44 取锁）；全量 `check_release_state.py` 随后 `problems: []`，573 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.418 43 份 no_gate 的 rule7_note 里 T+几 得等于它自己两个钟点之差（212251，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`baseline.files` 该小于 `files`（324 份两边都是
+  整数，**10 份**两个数相等，如 447/447——那几轮没往切片里加文件，baseline 把同一批又数
+  了一遍）；`new_tests` 该大于 0（503 份里 **59 份**是 0）；`proposals_decision.json` 的
+  `approved_proposal` 该就是 `approved.id`（184 份里 **1 份**写的是整块 `approved` 字典，
+  `050019`）。
+- 剩下这一条：**台账里那句 T+几，得等于它自己写的 T0 与施工时刻之差**。45 份 `no_gate` 写了
+  `rule7_note`，其中 **43 份**同时给出完整的 `T0 HH:MM:SS` 与 `at HH:MM:SS = T+H:MM` 对
+  （另 2 份是占位秒 `T+5:1x` 或只有时钟没有等式）；这 43 份每一份的 `T+H:MM` 都正好等于它自己
+  两个钟点之差（跨午夜折回也计入），说了 `inside the T+6 box` 的也都在 6:00 之内，**0 破**。
+- 为什么现有的臂看不住：`rule7_note` 在本文件里只被当成散文——`created_at`、`decided_at` 与
+  runbook 的时钟都各自读过，但没人把这句里并排写的 T0 与施工时刻相减，再与它自己写的 `T+几`
+  比；于是 `T+几` 可以与钟点不符而仍被当成时间盒的实测。
+- 只读工具轮：臂与 15 用例 **21:23:36** 跑绿，施工 commit **21:23:39** 落在 T+6 之内
+  （21:22:52 取锁）；全量 `check_release_state.py` 随后 `problems: []`，574 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。
