@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "030618-p1",
+  "landed": {
+   "commit": "8bdfb2688",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_cover_stamp_is_the_lanes_stamp.py"
+   ]
+  },
+  "title": "proposals.json 的封面 filed_at 就是它每条车道 filed_at 的那个时间戳"
+ },
+ "approved_proposal": "030618-p1",
+ "base_sha": "e9628bb51c5ae7d9e5aa2f282a7bf9859c6355b2",
+ "branch": "bench-dev-improved-030618-agent1",
+ "cycle": "030618",
+ "decided_at": "2026-12-29T03:24:23+08:00",
+ "filed": [
+  "030618-p1",
+  "030618-p2",
+  "030618-p3",
+  "030618-p4",
+  "030618-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "030618-p2",
+   "reason": "128 份 0 破，但 003520 那轮的臂已经读着“套件记录不得早于它认证的决定”"
+  },
+  {
+   "id": "030618-p3",
+   "reason": "132 份里 49 份套件记录晚于台账行——早期轮次先记账再补跑切片，套件嵌在行之前并不成立"
+  },
+  {
+   "id": "030618-p4",
+   "reason": "79 份里 17 份回执晚于台账行，写盘顺序按轮次变过，排序不成不变式"
+  },
+  {
+   "id": "030618-p5",
+   "reason": "2409 条里 1201 条 id 不按“目录名-p序号”编号，是早期多车道格式的写法，不成不变式"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

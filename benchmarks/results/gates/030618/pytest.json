@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 579,
+  "passed": 8897
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope030618.txt)",
+ "cycle": "030618",
+ "failed": 0,
+ "files": 580,
+ "new_tests": 17,
+ "passed": 8914,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "8bdfb26886428a8fe2ab3676b73b68cb39174eed",
+  "final_tree": "365cff463f0db6db192df68bdbabfc71a4b00ecf",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-030618-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T03:24:23+08:00",
+ "scope": "the 579 files the previous round ran plus tests/test_check_release_state_cover_stamp_is_the_lanes_stamp.py",
+ "suite_size": 8914
+}

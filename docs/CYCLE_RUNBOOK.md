@@ -63115,3 +63115,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   **8897** 用例全绿（`new_tests: 0`、`baseline` 579/8897）。`check_evidence.py` 先是两条错
   （A3-required 缺 `test_suite`、A7-pytest-json-missing 缺 `pytest.json`），补齐后只剩 A44 登记表
   摘要落后一版（台账行改了就得重跑 publish），重发布后 `RESULT: PASS`。
+
+## 8.427 1019 条提案的 filed_at 就是它封面那条时间戳（030618，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：决定时间不晚于套件记录（128 份 **0 破**，但 003520
+  那轮的臂已在读）、套件记录不晚于台账行（132 份里 **49 破**：早期先记账再补跑切片）、回执记录
+  不晚于台账行（79 份里 **17 破**）、提案 id 按“目录名-p序号”编号（2409 条里 **1201 破**：早期
+  一个文件里既有 p1..p8、也有跨轮次 id）。
+- 剩下这一条：**封面与它每条车道必须写同一个时间戳**。1019 条提案的 `filed_at` 能与封面逐字对比，
+  1016 条逐字相同、3 条不同（全部落在 `034305` 一轮，那轮三条车道各写各的时刻），按
+  `PROPOSAL_FILED_AT_GRANDFATHERED` 在案后 **0 破**。相邻那条臂（`_proposal_cover_is_stamped_after_
+  the_lanes_it_covers_unbound`）只读“封面不早于最晚的车道”，**从没比过两个时间戳是否同一时刻**，
+  于是一件立卷的事可以有两个时钟，而排序臂照样绿。
+- 新增用例 17 个全绿（`tests/test_check_release_state_cover_stamp_is_the_lanes_stamp.py`）。
+- 施工 commit `8bdfb2688`（03:07:24，T+6 是 03:12:18，落在盒内，03:06:18 取锁）。
+- 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、580 文件切片 **8914**
+  用例全绿（8897 + 17）；计时路径一行没动，所以没有跑门禁、
+  索引保持平面，本轮记 `no_perf_claim`。
