@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-29T00:54:15+0800",
+ "generated_at": "2026-12-29T01:19:21+0800",
  "git": {
-  "branch": "bench-dev-improved-003520-agent1",
-  "head_sha": "9494a4ed",
-  "head_subject": "a published suite cannot be recorded before the decision it certifies"
+  "branch": "bench-dev-improved-010218-agent1",
+  "head_sha": "5585e92b",
+  "head_subject": "a filing's cover is stamped after the lanes it covers"
  },
  "summary": {
-  "cycles": 1949,
+  "cycles": 1950,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23399,6 +23399,18 @@
    "n": 1949,
    "run_id": "003520",
    "created_at": "2026-12-29T00:54:10+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1950,
+   "run_id": "010218",
+   "created_at": "2026-12-29T01:19:16+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
