@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-204144-agent1",
+ "cycle": "204144",
+ "filed_at": "2026-12-28T21:04:38+08:00",
+ "proposals": [
+  {
+   "binds": 323,
+   "breaks": 10,
+   "detail": "本轮实测 323 份 pytest.json 同时写了整数 baseline.files 与 files，其中 10 份两个数相等（447/447、385/385、448/448 这类）——那几轮一个文件都没往切片里加，套件是在同一批文件上重跑的",
+   "filed_at": "2026-12-28T21:04:38+08:00",
+   "filed_clock": "21:04:38",
+   "id": "204144-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "323 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份",
+   "rel": "pytest.json baseline.files -> 小于 files",
+   "title": "每一轮都得比基线多跑一个文件",
+   "why": "那几轮只重跑既有切片、没加新文件，baseline 就是把同一批文件又数了一遍。"
+  },
+  {
+   "binds": 502,
+   "breaks": 59,
+   "detail": "本轮实测 502 份 pytest.json 写了整数 new_tests，其中 59 份是 0——那几轮一条新用例都没加；其余在 6 到 20 之间",
+   "filed_at": "2026-12-28T21:04:38+08:00",
+   "filed_clock": "21:04:38",
+   "id": "204144-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "502 份里 59 份 new_tests 是 0，按“每一轮都得带新用例”判会判破 59 份",
+   "rel": "pytest.json new_tests -> 大于 0",
+   "title": "每一轮都得带新用例",
+   "why": "有几轮只补产物、没加用例，new_tests 记 0 说的就是没有新用例。"
+  },
+  {
+   "binds": 183,
+   "breaks": 1,
+   "detail": "本轮实测 183 份 proposals_decision 同时有 approved 与 approved_proposal，其中 1 份（050019）的 approved_proposal 写的是整块 approved 字典；其余 182 份写的是同一个 id",
+   "filed_at": "2026-12-28T21:04:38+08:00",
+   "filed_clock": "21:04:38",
+   "id": "204144-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "183 份里 1 份的 approved_proposal 是一整块字典而不是 id，按“approved_proposal 就是 approved.id”判会判破 1 份",
+   "rel": "proposals_decision.json approved_proposal -> approved.id",
+   "title": "approved_proposal 就是 approved.id",
+   "why": "那一轮把整块 approved 抄进了这个槽，之后的行都改成了只写 id。"
+  },
+  {
+   "binds": 339,
+   "breaks": 0,
+   "detail": "本轮实测 2448 份提案里 339 份同时写了整数 binds 与 breaks（其余 2109 份两个都没有），每一份的 breaks 都不超过 binds，也没有负数，0 破",
+   "filed_at": "2026-12-28T21:04:38+08:00",
+   "filed_clock": "21:04:38",
+   "id": "204144-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "339 份带两个整数的提案里，breaks 全部落在 binds 之内、没有负数，0 破：判这对数的臂只把 binds/breaks 当两个独立整数读，detail/rel/why 当散文读，没有一条说“判破的份数得落在量过的那批里”，于是提案可以记 binds=2、breaks=4 而仍被当成本轮实测",
+   "rel": "proposals.json proposals[].breaks -> 不超过 binds",
+   "title": "339 份提案的 breaks 不得超过它自己记的 binds（204144，只读）",
+   "why": "`binds` 与 `breaks` 在本文件里各被读过类型与算术，但两者之间没有坐标：一个 lane 可以报“量了 2 份、判破 4 份”，文件照样被读成一次测量。"
+  }
+ ],
+ "run_id": "204144"
+}

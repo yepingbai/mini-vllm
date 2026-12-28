@@ -62908,3 +62908,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （19:48:34 取锁）；全量 `check_release_state.py` 随后 `problems: []`，572 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.417 339 份提案的 breaks 不得超过它自己记的 binds（204144，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`baseline.files` 该小于 `files`（323 份两边都是
+  整数，**10 份**两个数相等，如 447/447——那几轮没往切片里加文件，baseline 把同一批又数
+  了一遍）；`new_tests` 该大于 0（502 份里 **59 份**是 0）；`proposals_decision.json` 的
+  `approved_proposal` 该就是 `approved.id`（183 份里 **1 份**写的是整块 `approved` 字典，
+  `050019`）。
+- 剩下这一条：**提案说它判破了几份，不能比它量过的那批还多**。2448 份提案里 **339 份**
+  同时写了整数 `binds` 与 `breaks`（其余 2109 份两个都没有），每一份的 `breaks` 都不超过
+  `binds`、也没有负数，**0 破**。
+- 为什么现有的臂看不住：`binds` 与 `breaks` 在本文件里各被读过类型与算术，但两者之间
+  没有坐标——一个 lane 可以报“量了 2 份、判破 4 份”，`detail`/`rel`/`why` 又都当散文读，
+  于是文件照样被读成一次测量。
+- 只读工具轮：臂与 15 用例 **20:42:34** 跑绿，施工 commit **20:42:37** 落在 T+6 之内
+  （20:41:44 取锁）；全量 `check_release_state.py` 随后 `problems: []`，573 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。
