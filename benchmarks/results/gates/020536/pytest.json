@@ -9,17 +9,17 @@
  "files": 579,
  "new_tests": 0,
  "passed": 8897,
- "recorded_at": "2026-12-29T02:29:20+08:00",
- "scope": "the same 579 files the previous round ran -- this round changed no source or test file, so the slice is a re-run of the suite the last round published",
- "suite_size": 8897,
  "published": {
+  "contract": "run-tree-sha/1",
   "final_head": "e5a7fa8adfa077775fb13a4e5047d8478f43c88e",
   "final_tree": "50991ee40b30663b53883e12bf86013857ac30f0",
   "refs_containing": [
    "refs/heads/bench-dev-improved-020536-agent1",
    "refs/heads/prerelease",
    "refs/remotes/origin/prerelease"
-  ],
-  "contract": "run-tree-sha/1"
- }
+  ]
+ },
+ "recorded_at": "2026-12-29T02:29:20+08:00",
+ "scope": "the 578 files round 010218 ran plus tests/test_check_release_state_gist_is_not_one_variable.py, which round 013926 added; this round changed no source or test file",
+ "suite_size": 8897
 }
