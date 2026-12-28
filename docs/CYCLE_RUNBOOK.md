@@ -62869,3 +62869,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （18:16:42 取锁）；全量 `check_release_state.py` 随后 `problems: []`，570 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.415 47 份 proposals_decision 的 filed_clocks 每格得是钟点（190211，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`baseline.files` 该小于 `files`（321 份两边都是
+  整数，**10 份**两个数相等，如 447/447——那几轮没往切片里加文件，baseline 把同一批又数
+  了一遍）；`new_tests` 该大于 0（500 份里 **59 份**是 0）；`proposals_decision.json` 的
+  `approved_proposal` 该就是 `approved.id`（181 份里 **1 份**写的是整块 `approved` 字典，
+  `050019`）。
+- 剩下这一条：**每条 lane 的交提案时刻得是个钟点**。47 份 `proposals_decision.json` 写了
+  `filed_clocks`，合计 **376 格**：其中 **32 格**是 `{path, mtime}` 对象、**16 格**是 `null`
+  或空串（那几条 lane 没交）、其余都是 `HH:MM:SS` 字符串，**0 破**。
+- 为什么现有的臂看不住：`filed_clocks` 这个键在本文件里 **0 次**出现——`decided_at` 与提案
+  自己的 `filed_at`/`filed_clock` 都读过，那张逐 lane 的交付时刻表从没人读；于是一格可以
+  装路径、epoch 数或一句“later”，表还是被当成“每条 lane 什么时候交的”。
+- 只读工具轮：臂与 15 用例 **19:02:41** 跑绿，施工 commit **19:02:45** 落在 T+6 之内
+  （19:02:11 取锁）；全量 `check_release_state.py` 随后 `problems: []`，571 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。

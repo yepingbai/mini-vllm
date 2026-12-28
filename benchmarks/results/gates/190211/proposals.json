@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-190211-agent1",
+ "cycle": "190211",
+ "filed_at": "2026-12-28T19:24:02+08:00",
+ "proposals": [
+  {
+   "binds": 321,
+   "breaks": 10,
+   "detail": "本轮实测 321 份 pytest.json 同时写了整数 baseline.files 与 files，其中 10 份两个数相等（447/447、385/385、448/448 这类）——那几轮一个文件都没往切片里加，套件是在同一批文件上重跑的",
+   "filed_at": "2026-12-28T19:24:02+08:00",
+   "filed_clock": "19:24:02",
+   "id": "190211-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "321 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份",
+   "rel": "pytest.json baseline.files -> 小于 files",
+   "title": "每一轮都得比基线多跑一个文件",
+   "why": "那几轮只重跑既有切片、没加新文件，baseline 就是把同一批文件又数了一遍。"
+  },
+  {
+   "binds": 500,
+   "breaks": 59,
+   "detail": "本轮实测 500 份 pytest.json 写了整数 new_tests，其中 59 份是 0——那几轮一条新用例都没加；其余在 6 到 20 之间",
+   "filed_at": "2026-12-28T19:24:02+08:00",
+   "filed_clock": "19:24:02",
+   "id": "190211-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "500 份里 59 份 new_tests 是 0，按“每一轮都得带新用例”判会判破 59 份",
+   "rel": "pytest.json new_tests -> 大于 0",
+   "title": "每一轮都得带新用例",
+   "why": "有几轮只补产物、没加用例，new_tests 记 0 说的就是没有新用例。"
+  },
+  {
+   "binds": 181,
+   "breaks": 1,
+   "detail": "本轮实测 181 份 proposals_decision 同时有 approved 与 approved_proposal，其中 1 份（050019）的 approved_proposal 写的是整块 approved 字典；其余 180 份写的是同一个 id",
+   "filed_at": "2026-12-28T19:24:02+08:00",
+   "filed_clock": "19:24:02",
+   "id": "190211-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "181 份里 1 份的 approved_proposal 是一整块字典而不是 id，按“approved_proposal 就是 approved.id”判会判破 1 份",
+   "rel": "proposals_decision.json approved_proposal -> approved.id",
+   "title": "approved_proposal 就是 approved.id",
+   "why": "那一轮把整块 approved 抄进了这个槽，之后的行都改成了只写 id。"
+  },
+  {
+   "binds": 47,
+   "breaks": 0,
+   "detail": "本轮实测 47 份 proposals_decision 写了 filed_clocks，合计 376 格；其中 32 格是 {path, mtime} 对象、16 格是 null 或空串（那几条 lane 没交）、其余都是 HH:MM:SS 字符串，0 破",
+   "filed_at": "2026-12-28T19:24:02+08:00",
+   "filed_clock": "19:24:02",
+   "id": "190211-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "47 份写了的 filed_clocks 一共 376 格，格格式钟点（或 {path, mtime} 对象）、没交的格子留空，0 破：判这个表的臂只读 decided_at 与提案自己的 filed_at/filed_clock，从不读这张“每条 lane 什么时候交的”表，于是一格可以写成路径、数字或一句话，而表照样被当成交付时刻",
+   "rel": "proposals_decision.json filed_clocks.* -> HH:MM:SS 或 {path, mtime}",
+   "title": "47 份 proposals_decision 的 filed_clocks 每格得是钟点（190211，只读）",
+   "why": "`filed_clocks` 这个键在本文件里 0 次出现：`decided_at` 与提案自己的 `filed_at`/`filed_clock` 都读过，那张逐 lane 的交付时刻表从没人读；于是一格可以装路径、epoch 数或一句“later”，表还是被当成“每条 lane 什么时候交的”。"
+  }
+ ],
+ "run_id": "190211"
+}
