@@ -18,6 +18,5 @@
   ]
  },
  "recorded_at": "2026-12-28T23:45:14+08:00",
- "scope": "the 576 files the previous round ran plus tests/test_check_release_state_authored_files_subset.py",
  "suite_size": 8865
 }
