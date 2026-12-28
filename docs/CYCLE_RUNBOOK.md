@@ -62850,3 +62850,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （17:29:53 取锁）；全量 `check_release_state.py` 随后 `problems: []`，569 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.414 41 份 correctness_evidence 的 regression_matrix 至少得点到两条用例（181642，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`baseline.files` 该小于 `files`（320 份两边都是
+  整数，**10 份**两个数相等，如 447/447——那几轮没往切片里加文件，baseline 把同一批又数
+  了一遍）；`new_tests` 该大于 0（499 份里 **59 份**是 0）；`proposals_decision.json` 的
+  `approved_proposal` 该就是 `approved.id`（180 份里 **1 份**写的是整块 `approved` 字典，
+  `050019`）。
+- 剩下这一条：**回归矩阵至少得点到两条用例**。41 份 `no_gate`/`gate` 的
+  `correctness_evidence.regression_matrix` 是列表，**41 份都点了两条以上**，且每一条都是
+  非空字符串，**0 破**。
+- 为什么现有的臂看不住：`regression_matrix` 这个键在本文件里 **0 次**出现——
+  `correctness_evidence` 只被读过 `before_after` 与 `red_first` 这两段散文，那张“试了哪些
+  变异、各自被什么拒绝”的列表从没人读；于是一份只有一条、甚至一条空话的矩阵也照样算
+  证据。
+- 只读工具轮：臂与 15 用例 **18:17:07** 跑绿，施工 commit **18:17:12** 落在 T+6 之内
+  （18:16:42 取锁）；全量 `check_release_state.py` 随后 `problems: []`，570 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。

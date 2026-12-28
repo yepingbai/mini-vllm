@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1939**
+- accepted / 总轮次：**11 / 1940**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2036,6 +2036,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1937 | `155724` | 2026-12-28T16:19:06 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a known flake names the test it was seen in, 40 records, 0 breaks) plus 15 tests, green at 15:57:38 and committed at 15:57:41 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
 | 1938 | `164129` | 2026-12-28T17:05:24 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a scope note names only paths the tree holds, 40 records, 53 citations, 0 breaks) plus 15 tests, green at 16:42:36 and committed at 16:42:44 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
 | 1939 | `172953` | 2026-12-28T17:52:32 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a landed test count is the one the round measured, 112 decisions, 10 pairs, 0 breaks) plus 15 tests, green at 17:30:37 and committed at 17:30:46 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
+| 1940 | `181642` | 2026-12-28T18:38:01 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a regression matrix names at least two cases, 41 records, 0 breaks) plus 15 tests, green at 18:17:07 and committed at 18:17:12 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
 
 ## 读图规则
 
