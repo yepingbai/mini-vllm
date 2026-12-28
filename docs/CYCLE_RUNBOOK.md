@@ -62614,3 +62614,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   计时其实来自另一份计时器。
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。
+
+## 8.402 proof 不能一边写路径上改了什么、一边说路径没动过（081044，超时）
+
+- 这一轮先否掉三条（**本轮重新实测**，都在 `timed_path_check` 这个嵌套 block 里）：嵌套
+  `what_changed_is_not_on_the_timed_path` 必须同时给顶层 `changed_outside_timed_path`
+  清单（27 份判 **27 破**：这句是散文说明，清单在顶层另一栏，27 份都没有）；
+  `bench_gate_unchanged_since` 必须是历史里的提交 sha（35 份判 **35 破**：写的是
+  `v011 candidate (cycle 033005); identical 092332 -> …` 这样的散文）；嵌套 block 出现
+  就必须同时有顶层 `bench_gate_sha256`（39 份判 **39 破**：新 proof 把摘要挪进嵌套块、
+  老 proof 留在顶层，两层从不并存）。
+- 剩下这一条：**说了路径上改了什么，就不能再说路径没被动过**。6 份在嵌套 block 里写了
+  `what_changed_on_the_timed_path` 的 proof，顶层 `timed_path_untouched` 没有一份是 true，
+  **0 破**。
+- 为什么现有的臂看不住：`timed_path_check` 这个嵌套 block 在本文件里 grep **零命中**——读
+  这份文件的臂读的都是顶层的 `timed_path_untouched`、`changed_outside_timed_path`、
+  `b8_tok_s`、`measured`，谁也不看嵌套块里那句"路径上改了什么"。于是一条 proof 可以一句
+  说改动落在计时路径上、另一句说路径没被动过，而看板与账本引的是那个布尔。
+- 超时收尾：臂与 15 用例在 T+6 前建成并跑绿（全量 `check_release_state.py` 仍
+  `problems: []`），但施工 commit 落在 08:16:5x，**过了 T+6（08:16:44）**，按时间盒停在这里，
+  台账记 `timeout` / `construction_timeout`，分支保留、不合入；没有跑门禁，所以没有
+  `perf_index`。

@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "081044-p4",
+  "landed": {
+   "commit": "5d8ee7645ea9c74d2eccb266dfec143dc286dfb8",
+   "files": [
+    "benchmarks/ledger/081044.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/081044/no_gate.json",
+    "benchmarks/results/gates/081044/proposals.json",
+    "benchmarks/results/gates/081044/proposals_decision.json",
+    "benchmarks/results/gates/081044/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proof_touched_untouched.py"
+   ]
+  },
+  "title": "6 份 proof 写了路径上的改动，没有一份同时说路径没被动过（081044，超时收尾）"
+ },
+ "approved_proposal": "081044-p4",
+ "base_sha": "ceea93cd55c87ea550bb3ad120c2dc6538465cc1",
+ "branch": "bench-dev-improved-081044-agent1",
+ "cycle": "081044",
+ "decided_at": "2026-12-28T08:37:28+08:00",
+ "filed": [
+  "081044-p1",
+  "081044-p2",
+  "081044-p3",
+  "081044-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "081044-p1",
+   "reason": "27 份全都不带顶层 changed_outside_timed_path：嵌套 block 里的这句是散文说明，落盘清单记在别处，按\"必须同时给清单\"判会判破全部 27 份"
+  },
+  {
+   "id": "081044-p2",
+   "reason": "35 份全不是提交 sha：这一栏是散文，写的是\"计时器从哪一轮起没动过\"，不是可直接 cat-file 的提交，按\"必须是历史里的提交\"判会判破全部 35 份"
+  },
+  {
+   "id": "081044-p3",
+   "reason": "39 份里 39 份的顶层没有 bench_gate_sha256：新 proof 把摘要挪进了嵌套 block，老 proof 留在顶层，两层从不并存，按\"嵌套出现就必须同时有顶层\"判会判破全部 39 份"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
