@@ -1,0 +1,61 @@
+{
+ "base_sha": "a4c5ab6f3fd702185d372176239c7830ccf99a07",
+ "branch": "bench-dev-improved-054317-agent1",
+ "changed_files": [
+  "benchmarks/ledger/054317.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/054317/no_gate.json",
+  "benchmarks/results/gates/054317/proposals.json",
+  "benchmarks/results/gates/054317/proposals_decision.json",
+  "benchmarks/results/gates/054317/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_filed_roll_names_each_proposal_once.py"
+ ],
+ "cycle": "054317",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "决定记录的 filed 名单里每个提案 id 只出现一次",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a decision can file the same proposal id twice, because the arms beside it read whether the approved id is in the roll and whether a lane's own id is unique, but never the roll itself, so a round that answered one lane reads as two filings while every count that describes it still adds up",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "054317-p1",
+  "filed": [
+   "054317-p1",
+   "054317-p2",
+   "054317-p3",
+   "054317-p4",
+   "054317-p5"
+  ],
+  "record": "benchmarks/results/gates/054317/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 05:44:07 (a decision files each proposal once: 722 filed rolls read, 0 repeated ids) and the construction commit landed at 05:44:13, inside the T+6 box from the 05:43:17 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "722 份决定记录的 filed 名单没有重复的提案 id（054317，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/054317/pytest.json",
+  "failed": 0,
+  "files": 585,
+  "passed": 9004
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
