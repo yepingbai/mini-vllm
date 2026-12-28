@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "072447-p1",
+  "landed": {
+   "commit": "61a1efc751234307bac45cb0a3185f2128493eb4",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_accuracy_total_is_the_golden_set.py"
+   ]
+  },
+  "title": "账本里的精度块都在那十二个金标准用例上打分"
+ },
+ "approved_proposal": "072447-p1",
+ "base_sha": "ebb583d01a0f8ad67c307a7878d06049f2604987",
+ "branch": "bench-dev-improved-072447-agent1",
+ "cycle": "072447",
+ "decided_at": "2026-12-29T07:50:13+08:00",
+ "filed": [
+  "072447-p1",
+  "072447-p2",
+  "072447-p3",
+  "072447-p4",
+  "072447-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "072447-p2",
+   "reason": "275 份 0 破，但被封面戳对车道戳、封面戳对决定戳两条臂夹着，单独读不出一条新关系"
+  },
+  {
+   "id": "072447-p3",
+   "reason": "133 份里 7 份写的是本轮自己的 files（早期写法），要一张 7 行的在案表，且与 20210 的臂读的写法相左"
+  },
+  {
+   "id": "072447-p4",
+   "reason": "341 份里 1 份（000755 超时轮）files 比 baseline.files 还小，要一张 1 行的在案表"
+  },
+  {
+   "id": "072447-p5",
+   "reason": "573 份里 327 份同轮 lane 重复（早期一个 lane 交多条），成不了不变式"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
