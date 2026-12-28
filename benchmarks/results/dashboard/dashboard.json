@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-28T22:16:31+0800",
+ "generated_at": "2026-12-28T22:52:35+0800",
  "git": {
-  "branch": "bench-dev-improved-215858-agent1",
-  "head_sha": "7d9f775d",
-  "head_subject": "check_release_state: a round's scope note counts the slice its suite ran"
+  "branch": "bench-dev-improved-223415-agent1",
+  "head_sha": "49d86987",
+  "head_subject": "check_release_state: a round's new-test count is the difference its run measured"
  },
  "summary": {
-  "cycles": 1945,
+  "cycles": 1946,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23351,6 +23351,18 @@
    "n": 1945,
    "run_id": "215858",
    "created_at": "2026-12-28T22:16:27+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1946,
+   "run_id": "223415",
+   "created_at": "2026-12-28T22:52:31+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

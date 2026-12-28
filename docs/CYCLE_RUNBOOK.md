@@ -62965,3 +62965,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （21:58:58 取锁）；全量 `check_release_state.py` 随后 `problems: []`，575 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.420 59 份 pytest.json 的 new_tests_count 得等于 passed 减 baseline（223415，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`baseline.files` 该小于 `files`（326 份两边都是
+  整数，**10 份**两个数相等，如 447/447——那几轮没往切片里加文件，baseline 把同一批又数
+  了一遍）；`new_tests` 该等于 `passed - baseline`（665 份三者同时可读，**128 份**对不上，
+  因为列表形态常常只写一两个代表用例名）；`proposals_decision.json` 的
+  `approved_proposal` 该就是 `approved.id`（186 份里 **1 份**写的是整块 `approved` 字典，
+  `050019`）。
+- 剩下这一条：**`new_tests_count` 得等于 `passed - baseline`**。59 份 `pytest.json` 写了这个
+  整数计数，**59 份全部**与各自的差相等（0 破）；其中 29 份另带 `new_tests` 列表，**26 份**
+  列表只有 1 个名字而计数写到 17——说明这个计数不能从列表读，套件自己的两个总数才是锚。
+- 为什么现有的臂看不住：`passed`/`baseline` 只被比过“不缩水”，`new_tests` 只被读成模块名
+  列表，`new_tests_count` 在本文件里从没被读过；于是这轮到底加了几条用例，除了这个没人核对
+  的计数之外没有第三方见证，一个从邻轮抄来的数可以一直躺着。
+- 只读工具轮：臂与 16 用例 **22:35:58** 跑绿，施工 commit **22:36:05** 落在 T+6 之内
+  （22:34:15 取锁）；全量 `check_release_state.py` 随后 `problems: []`，576 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。
