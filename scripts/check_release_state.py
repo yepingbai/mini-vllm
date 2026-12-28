@@ -17306,6 +17306,55 @@ def _a_proof_pins_the_harness_the_tree_holds_unbound(root) -> list[str]:
     return bad
 
 
+def _a_proof_does_not_say_the_path_was_touched_and_untouched_unbound(root) -> list[str]:
+    """A proof may not name a change on the timed path and call the path untouched.
+
+    Recent proofs carry a nested ``timed_path_check`` object -- 39 archived
+    proofs have one, and no arm reads it at all (``timed_path_check`` appears
+    nowhere else in this file).  Inside it, 6 proofs write
+    ``what_changed_on_the_timed_path``: a sentence saying what this round did
+    land on the timed path.  Six of the 39 also carry the top-level flag
+    ``timed_path_untouched``, and a proof that says both things tells a reader
+    the path was left alone and, in the same breath, what was changed on it --
+    the reader has to pick which sentence to believe, and the flag is the one
+    the boards and the ledger quote.
+
+    Read one proof per archive: where the nested
+    ``what_changed_on_the_timed_path`` is text with a word in it, the proof's
+    top-level ``timed_path_untouched`` may not be ``True``.
+
+    Measured: 6 archived proofs write what changed on the timed path, and none
+    of the 6 also claims the path was untouched -- 0 breaks.
+
+    Not judged: a proof with no nested check, a nested check that is not a
+    mapping, a ``what_changed_on_the_timed_path`` that is absent or says
+    nothing, and a ``timed_path_untouched`` that is absent or not a boolean.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/timed_path_proof.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        check = doc.get("timed_path_check")
+        if not isinstance(check, dict):
+            continue
+        claim = check.get("what_changed_on_the_timed_path")
+        if not isinstance(claim, str) or not claim.strip():
+            continue
+        if doc.get("timed_path_untouched") is True:
+            bad.append(
+                f"gates/{path.parent.name}/{path.name}: it writes what changed "
+                f"on the timed path and also states timed_path_untouched=true"
+            )
+    return bad
+
+
 def _a_lane_s_ceiling_states_its_bound_its_bar_and_its_basis_unbound(root) -> list[str]:
     """A lane that records a ceiling records the bound, the bar and the basis.
 
@@ -32133,6 +32182,7 @@ def main() -> int:
     bad_a_proof_that_says_untouched_names_nothing_on_the_path = _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root)
     bad_a_proof_that_measured_this_round_says_it_measured = _a_proof_that_measured_this_round_says_it_measured_unbound(root)
     bad_a_proof_pins_the_harness_the_tree_holds = _a_proof_pins_the_harness_the_tree_holds_unbound(root)
+    bad_a_proof_does_not_say_the_path_was_touched_and_untouched = _a_proof_does_not_say_the_path_was_touched_and_untouched_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
@@ -33229,6 +33279,10 @@ def main() -> int:
          "a timed-path proof pins a harness digest the tree does not hold, so "
          "it certifies timings against a harness a reader cannot find: "
          + "; ".join(bad_a_proof_pins_the_harness_the_tree_holds)),
+        (not bad_a_proof_does_not_say_the_path_was_touched_and_untouched,
+         "a timed-path proof names a change on the timed path and calls the "
+         "path untouched in the same record: "
+         + "; ".join(bad_a_proof_does_not_say_the_path_was_touched_and_untouched)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
