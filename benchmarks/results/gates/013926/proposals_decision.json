@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "013926-p4",
+  "landed": {
+   "commit": "a2c562c4fbca922da80d1fd9c1381833bf7758bc",
+   "files": [
+    "benchmarks/ledger/013926.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/013926/no_gate.json",
+    "benchmarks/results/gates/013926/proposals.json",
+    "benchmarks/results/gates/013926/proposals_decision.json",
+    "benchmarks/results/gates/013926/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gist_is_not_one_variable.py"
+   ]
+  },
+  "title": "130 份回执的 one_variable 不能照抄它自己的 gist（013926，只读）"
+ },
+ "approved_proposal": "013926-p4",
+ "base_sha": "7a5f50aec10d3fe8b63a93d4e098f0c131b878e3",
+ "branch": "bench-dev-improved-013926-agent1",
+ "cycle": "013926",
+ "decided_at": "2026-12-29T01:57:23+08:00",
+ "filed": [
+  "013926-p1",
+  "013926-p2",
+  "013926-p3",
+  "013926-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "013926-p1",
+   "reason": "331 份里 11 份的 baseline.files 不小于 files，按“每一轮都得比基线多跑一个文件”判会判破 11 份（000755、081552、085243、093318、100640、101550、102132、122855、133528、150756、160655）"
+  },
+  {
+   "id": "013926-p2",
+   "reason": "1353 份里 7 份的 test_suite.artifact 是裸文件名不带目录，按“指针得写成仓库相对路径”判会判破 7 份：指针的形状按轮次变过"
+  },
+  {
+   "id": "013926-p3",
+   "reason": "335 份里 327 份同标题、8 份被决定改写成规范句，按“approved.title 就是它批准那条提案的 title”判要一张 8 行的新在案表"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
