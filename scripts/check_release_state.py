@@ -17542,6 +17542,66 @@ def _a_lane_filed_clock_is_a_time_of_day_unbound(root) -> list[str]:
     return bad
 
 
+def _a_proposal_breaks_no_more_than_it_binds_unbound(root) -> list[str]:
+    """A proposal cannot have broken more archive records than it bound.
+
+    ``proposals.json`` carries, per proposal, ``binds`` -- how many archive records
+    the candidate predicate was measured over -- and ``breaks`` -- how many of them
+    disagreed with it.  The arms beside this one read ``detail``, ``rel`` and ``why``
+    as prose and ``binds``/``breaks`` only as separate integers, so nothing says the
+    refuted count has to sit inside the population it was measured against: a lane
+    could report four breaks out of two records it bound and the filing would still
+    be read as a measurement.
+
+    Read one relation per proposal: where both counts are integers they must be
+    non-negative and ``breaks`` must not exceed ``binds``.
+
+    Measured: 339 proposals carry both counts (the other 2109 carry neither), every
+    one has ``breaks`` at or below ``binds``, 0 breaks.
+
+    Not judged: a proposal with no counts, a count that is a boolean or a string, a
+    ``proposals.json`` that is not an object, and a ``proposals`` field that is not a
+    list.
+    """
+    bad: list[str] = []
+    gates_dir = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates_dir.is_dir():
+        return bad
+    for path in sorted(gates_dir.glob("*/proposals.json")):
+        run_id = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        proposals = doc.get("proposals")
+        if not isinstance(proposals, list):
+            continue
+        for proposal in proposals:
+            if not isinstance(proposal, dict):
+                continue
+            binds = proposal.get("binds")
+            breaks = proposal.get("breaks")
+            if not isinstance(binds, int) or isinstance(binds, bool):
+                continue
+            if not isinstance(breaks, int) or isinstance(breaks, bool):
+                continue
+            name = proposal.get("id")
+            if binds < 0 or breaks < 0:
+                bad.append(
+                    f"{run_id} files proposal {name!r} with binds={binds} and "
+                    f"breaks={breaks}, a count below zero"
+                )
+            elif breaks > binds:
+                bad.append(
+                    f"{run_id} files proposal {name!r} breaking {breaks} of the "
+                    f"{binds} records it binds, more breaks than the population it "
+                    f"was measured over"
+                )
+    return bad
+
+
 def _a_filed_note_opens_with_the_lane_count_it_recorded_unbound(root) -> list[str]:
     """The note that says how a decision was reached opens with the lane count it recorded.
 
@@ -32924,6 +32984,7 @@ def main() -> int:
     bad_a_regression_matrix_names_at_least_two_cases = _a_regression_matrix_names_at_least_two_cases_unbound(root)
     bad_a_lane_filed_clock_is_a_time_of_day = _a_lane_filed_clock_is_a_time_of_day_unbound(root)
     bad_a_filed_note_opens_with_the_lane_count_it_recorded = _a_filed_note_opens_with_the_lane_count_it_recorded_unbound(root)
+    bad_a_proposal_breaks_no_more_than_it_binds = _a_proposal_breaks_no_more_than_it_binds_unbound(root)
     bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
@@ -34089,6 +34150,11 @@ def main() -> int:
          "lane_count it records, so the sentence saying how the filing went "
          "and the count of lanes that filed disagree: "
          + "; ".join(bad_a_filed_note_opens_with_the_lane_count_it_recorded)),
+        (not bad_a_proposal_breaks_no_more_than_it_binds,
+         "a proposal reports breaking more records than it bound, so the "
+         "refutation it was measured by cannot have been taken over the "
+         "population the filing names: "
+         + "; ".join(bad_a_proposal_breaks_no_more_than_it_binds)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
