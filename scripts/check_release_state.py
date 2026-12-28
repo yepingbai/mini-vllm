@@ -17471,6 +17471,63 @@ def _a_known_flake_names_the_test_it_was_seen_in_unbound(root) -> list[str]:
     return bad
 
 
+def _a_regression_matrix_names_at_least_two_cases_unbound(root) -> list[str]:
+    """A round that ships a regression matrix names the cases it tried.
+
+    ``correctness_evidence.regression_matrix`` is where the schema-era rounds list
+    the mutations they put the checker through -- delete a field, blank a reason,
+    move a chain -- and what each one was refused with.  The arm beside this one
+    reads ``before_after`` and ``red_first`` as prose about the two sides of a
+    change, and never the list that says which cases the matrix actually ran: a
+    matrix holding a single line, or a line that is blank, still counts as a
+    regression matrix and still gets cited as the round's own evidence.
+
+    Read one relation per record: where ``correctness_evidence.regression_matrix``
+    is a list it must name at least two cases, and every entry must be a non-blank
+    string.
+
+    Measured: 41 records carry the matrix, every one names two or more non-blank
+    cases, 0 breaks.
+
+    Not judged: a record with no ``correctness_evidence`` block, a block with no
+    ``regression_matrix``, a matrix that is not a list (older rounds write the same
+    evidence as prose), and a record that is not an object.
+    """
+    bad: list[str] = []
+    gates_dir = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates_dir.is_dir():
+        return bad
+    for path in sorted(gates_dir.glob("*/*.json")):
+        if path.name not in ("no_gate.json", "gate.json"):
+            continue
+        run_id = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        evidence = doc.get("correctness_evidence")
+        if not isinstance(evidence, dict):
+            continue
+        matrix = evidence.get("regression_matrix")
+        if not isinstance(matrix, list):
+            continue
+        if len(matrix) < 2:
+            bad.append(
+                f"{run_id} files a regression matrix of {len(matrix)} case(s), so only "
+                f"one side of the change was ever tried"
+            )
+            continue
+        for index, case in enumerate(matrix):
+            if not isinstance(case, str) or not case.strip():
+                bad.append(
+                    f"{run_id} files a regression matrix whose case {index} is "
+                    f"{case!r}, not a named case"
+                )
+    return bad
+
+
 def _a_landed_tests_count_is_the_one_the_round_measured_unbound(root) -> list[str]:
     """The tests a proposal says it landed are the tests the round counted as new.
 
@@ -32718,6 +32775,7 @@ def main() -> int:
     bad_a_known_flake_names_the_test_it_was_seen_in = _a_known_flake_names_the_test_it_was_seen_in_unbound(root)
     bad_a_scope_note_names_only_paths_the_tree_holds = _a_scope_note_names_only_paths_the_tree_holds_unbound(root)
     bad_a_landed_tests_count_is_the_one_the_round_measured = _a_landed_tests_count_is_the_one_the_round_measured_unbound(root)
+    bad_a_regression_matrix_names_at_least_two_cases = _a_regression_matrix_names_at_least_two_cases_unbound(root)
     bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
@@ -33870,6 +33928,10 @@ def main() -> int:
          "is not the number the round's own suite counted, so the tests it claims "
          "to have landed cannot be found in the suite record: "
          + "; ".join(bad_a_landed_tests_count_is_the_one_the_round_measured)),
+        (not bad_a_regression_matrix_names_at_least_two_cases,
+         "a round files a regression matrix that never names two cases, so the "
+         "evidence it cites was tried on one side of the change only: "
+         + "; ".join(bad_a_regression_matrix_names_at_least_two_cases)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
