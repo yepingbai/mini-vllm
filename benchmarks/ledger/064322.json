@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-064322-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T07:05:36+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/064322/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：回执自报的 test_suite.files 就是它引用的那份套件记录里的 files（147 份两侧都有计数、全部相等、0 破；旁边的臂比 passed/failed/errors/skipped/baseline 五项，独独把 files 漏在名单外，而 files 正是下一轮读作“我之前的切片”的数）；同轮否掉 new_tests 回声（7 份 0 破、样本太小）、提案 files 相对路径（775 条 1 破）、command 是 pytest 调用（1356 份 2 破）、kind 对文件名（1847 份 0 破，31779 已读）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "064322-p1",
+ "proposals_record": "benchmarks/results/gates/064322/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a receipt quotes the suite size it cites: 147 quotes compared, 0 disagree) plus 18 tests, green at 06:43:43 and committed at 06:43:45, inside the T+6 box from the 06:43:22 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "064322",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:064322-p1",
+ "tl_signoff": "REJECTED"
+}
