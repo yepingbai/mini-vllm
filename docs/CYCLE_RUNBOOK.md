@@ -62887,3 +62887,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （19:02:11 取锁）；全量 `check_release_state.py` 随后 `problems: []`，571 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.416 120 份 proposals_decision 的 filed_note 开头人数得等于 lane_count（194834，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`baseline.files` 该小于 `files`（322 份两边都是
+  整数，**10 份**两个数相等，如 447/447——那几轮没往切片里加文件，baseline 把同一批又数
+  了一遍）；`new_tests` 该大于 0（501 份里 **59 份**是 0）；`proposals_decision.json` 的
+  `approved_proposal` 该就是 `approved.id`（182 份里 **1 份**写的是整块 `approved` 字典，
+  `050019`）。
+- 剩下这一条：**裁决里那句“几条 lane 交的”开头的人数，得等于同一份记录的 `lane_count`**。
+  122 份写了 `filed_note`，其中 **120 份**以 lane 人数开头（108 份 One lane、7 份
+  “8 份提案”/“8 个只读 worker”、2 份 Eight read-only lanes，其余 2 份 three/Four），每一份
+  开头的人数都等于它自己记的 `lane_count`，**0 破**。另 **2 份** `lane_count` 是 0
+  （`No lane filed…`、`Four candidate lanes measured, none survived`），说的是没交提案，不判。
+- 为什么现有的臂看不住：`filed_note` 在本文件里只被当成自由散文——同一份记录里
+  `lane_count` 被单独读过，`decided_at`、`filed_clocks`、`rejected` 也都读过，但没人把开头那句
+  人数与 `lane_count` 比；于是 note 可以说“Eight lanes”而 `lane_count` 记 1，记录里
+  “几条 lane 交的”自相矛盾却没人管。
+- 只读工具轮：臂与 15 用例 **19:50:41** 跑绿，施工 commit **19:50:44** 落在 T+6 之内
+  （19:48:34 取锁）；全量 `check_release_state.py` 随后 `problems: []`，572 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。
