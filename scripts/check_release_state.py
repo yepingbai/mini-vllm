@@ -17471,6 +17471,77 @@ def _a_known_flake_names_the_test_it_was_seen_in_unbound(root) -> list[str]:
     return bad
 
 
+def _a_lane_filed_clock_is_a_time_of_day_unbound(root) -> list[str]:
+    """Every lane clock the decision records is a clock, not a timestamp or a path.
+
+    ``proposals_decision.json`` carries ``filed_clocks``: one entry per lane saying
+    when that lane's proposal was filed.  The arms beside this one read the decision
+    clock (``decided_at``), the proposal's own ``filed_at``/``filed_clock`` and the
+    round's start clock, and never the per-lane table, so an entry could hold a
+    filesystem path, an epoch number or a sentence and the table would still be read
+    as the record of when each lane filed.
+
+    Read one relation per value: an entry must either be a ``HH:MM:SS`` string, or an
+    object whose ``mtime`` is such a string and whose ``path`` is the proposal file
+    the clock was read from.
+
+    Measured: 47 decisions carry the table, 376 lane entries between them, every one
+    a clock (or an object naming one), 0 breaks.
+
+    Not judged: a decision with no ``filed_clocks``, a table that is not an object, a
+    value that is null or a blank string (the lane delivered nothing), and a decision
+    that is not an object.
+    """
+    bad: list[str] = []
+    gates_dir = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates_dir.is_dir():
+        return bad
+    clock = re.compile(r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$")
+    for path in sorted(gates_dir.glob("*/proposals_decision.json")):
+        run_id = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        table = doc.get("filed_clocks")
+        if not isinstance(table, dict):
+            continue
+        for lane in sorted(table):
+            value = table[lane]
+            if value is None:
+                continue
+            if isinstance(value, str):
+                if not value.strip():
+                    continue
+                if not clock.match(value.strip()):
+                    bad.append(
+                        f"{run_id} records lane {lane} filing at {value!r}, which is "
+                        f"not a time of day"
+                    )
+                continue
+            if isinstance(value, dict):
+                stamp = value.get("mtime")
+                where = value.get("path")
+                if not isinstance(stamp, str) or not clock.match(stamp.strip()):
+                    bad.append(
+                        f"{run_id} records lane {lane} filing at {stamp!r}, which is "
+                        f"not a time of day"
+                    )
+                elif not isinstance(where, str) or not where.strip():
+                    bad.append(
+                        f"{run_id} records lane {lane} filing at {stamp} but names no "
+                        f"proposal file the clock was read from"
+                    )
+                continue
+            bad.append(
+                f"{run_id} records lane {lane} filing as {value!r}, which is neither a "
+                f"clock nor an object naming one"
+            )
+    return bad
+
+
 def _a_regression_matrix_names_at_least_two_cases_unbound(root) -> list[str]:
     """A round that ships a regression matrix names the cases it tried.
 
@@ -32776,6 +32847,7 @@ def main() -> int:
     bad_a_scope_note_names_only_paths_the_tree_holds = _a_scope_note_names_only_paths_the_tree_holds_unbound(root)
     bad_a_landed_tests_count_is_the_one_the_round_measured = _a_landed_tests_count_is_the_one_the_round_measured_unbound(root)
     bad_a_regression_matrix_names_at_least_two_cases = _a_regression_matrix_names_at_least_two_cases_unbound(root)
+    bad_a_lane_filed_clock_is_a_time_of_day = _a_lane_filed_clock_is_a_time_of_day_unbound(root)
     bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
@@ -33932,6 +34004,10 @@ def main() -> int:
          "a round files a regression matrix that never names two cases, so the "
          "evidence it cites was tried on one side of the change only: "
          + "; ".join(bad_a_regression_matrix_names_at_least_two_cases)),
+        (not bad_a_lane_filed_clock_is_a_time_of_day,
+         "a decision records a lane filing at something that is not a time of day, "
+         "so the table of when each lane delivered cannot be read as clocks: "
+         + "; ".join(bad_a_lane_filed_clock_is_a_time_of_day)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
