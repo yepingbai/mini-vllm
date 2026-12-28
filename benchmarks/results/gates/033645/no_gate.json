@@ -1,0 +1,61 @@
+{
+ "base_sha": "049d39c684dcd402a483cfd3cb984e13e9a5ce12",
+ "branch": "bench-dev-improved-033645-agent1",
+ "changed_files": [
+  "benchmarks/ledger/033645.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/033645/no_gate.json",
+  "benchmarks/results/gates/033645/proposals.json",
+  "benchmarks/results/gates/033645/proposals_decision.json",
+  "benchmarks/results/gates/033645/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_suite_module_is_held.py"
+ ],
+ "cycle": "033645",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "pytest.json 列出的每个测试模块都是树里还拿得到的文件",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a pytest record may name a test module the tree no longer holds, because the arms beside this one read the count (it must be a slice of the tree, it must add up against the round before it) and never open the list itself, so a suite nobody can re-run still adds up",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "033645-p1",
+  "filed": [
+   "033645-p1",
+   "033645-p2",
+   "033645-p3",
+   "033645-p4",
+   "033645-p5"
+  ],
+  "record": "benchmarks/results/gates/033645/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 03:37:48 (a pytest record names modules the tree holds: 32 records, 4176 entries, 0 missing) and the construction commit landed at 03:37:51, inside the T+6 box from the 03:36:45 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "32 份套件记录的 4176 个模块都还在树里（033645，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/033645/pytest.json",
+  "failed": 0,
+  "files": 581,
+  "passed": 8932
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

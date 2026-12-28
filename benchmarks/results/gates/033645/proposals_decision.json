@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "033645-p1",
+  "landed": {
+   "commit": "99cc9b9fd66b5d49eebff720176fe768131a089b",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_module_is_held.py"
+   ]
+  },
+  "title": "pytest.json 列出的每个测试模块都是树里还拿得到的文件"
+ },
+ "approved_proposal": "033645-p1",
+ "base_sha": "049d39c684dcd402a483cfd3cb984e13e9a5ce12",
+ "branch": "bench-dev-improved-033645-agent1",
+ "cycle": "033645",
+ "decided_at": "2026-12-29T03:56:41+08:00",
+ "filed": [
+  "033645-p1",
+  "033645-p2",
+  "033645-p3",
+  "033645-p4",
+  "033645-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "033645-p2",
+   "reason": "258 份 0 破，但 17555 行那条臂已经读着“新增用例数就是套件自己量出来的差”"
+  },
+  {
+   "id": "033645-p3",
+   "reason": "529 份 0 破，但 1384 行那条臂已经读着“文件里写的轮次就是它所在目录的轮次”"
+  },
+  {
+   "id": "033645-p4",
+   "reason": "342 份里 1 份口径不同（052240 的 lane_count 只数参赛车道），早期写法混着“参赛”与“全部条目”，成不了不变式"
+  },
+  {
+   "id": "033645-p5",
+   "reason": "421 份里 4 份的 filed 只列被裁决的部分车道，早期格式没有统一的“全员”口径，成不了不变式"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

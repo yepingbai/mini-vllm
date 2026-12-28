@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-033645-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T03:56:41+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/033645/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：pytest.json 列出的每个测试模块都必须在树里还拿得到（32 份记录、4176 条路径、0 缺；相邻臂只读计数、从没打开 files 列表）；同轮否掉新增用例数等于 passed 减 baseline.passed（258 份 0 破，17555 行已有臂）、提案 cycle 等于目录名（529 份 0 破，1384 行已有臂）、lane_count 等于提案条数（342 份 1 破）、filed 等于提案 id 序列（421 份 4 破）、被拒车道必须写理由（160 条 52 条没写）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "033645-p1",
+ "proposals_record": "benchmarks/results/gates/033645/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a pytest record names modules the tree still holds: 32 records, 4176 entries, 0 missing) plus 18 tests, green at 03:37:48 and committed at 03:37:51, inside the T+6 box from the 03:36:45 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "033645",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:033645-p1",
+ "tl_signoff": "REJECTED"
+}
