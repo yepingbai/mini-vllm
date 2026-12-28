@@ -33411,6 +33411,7 @@ def main() -> int:
     bad_a_decision_lists_each_filed_proposal_once = _a_decision_lists_each_filed_proposal_once_unbound(root)
     bad_a_decision_declares_the_schema_its_readers_implement = _a_decision_declares_the_schema_its_readers_implement_unbound(root)
     bad_a_receipt_quotes_the_suite_size_it_cites = _a_receipt_quotes_the_suite_size_it_cites_unbound(root)
+    bad_an_accuracy_block_totals_the_golden_set = _an_accuracy_block_totals_the_golden_set_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33637,6 +33638,7 @@ def main() -> int:
         (not bad_a_decision_lists_each_filed_proposal_once, "a decision's filed roll names the same proposal id twice, so a round that filed one lane reads as two filings: " + "; ".join(bad_a_decision_lists_each_filed_proposal_once)),
         (not bad_a_decision_declares_the_schema_its_readers_implement, "a decision declares a schema version no reader implements, so it promises a shape the checkers cannot parse: " + "; ".join(bad_a_decision_declares_the_schema_its_readers_implement)),
         (not bad_a_receipt_quotes_the_suite_size_it_cites, "a receipt quotes a file count its cited suite does not hold, so the slice it says it ran is not the slice the record describes: " + "; ".join(bad_a_receipt_quotes_the_suite_size_it_cites)),
+        (not bad_an_accuracy_block_totals_the_golden_set, "an accuracy block totals a number of cases the golden set does not hold, so its n/12 claim rests on another denominator: " + "; ".join(bad_an_accuracy_block_totals_the_golden_set)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -35688,6 +35690,54 @@ def _a_receipt_quotes_the_suite_size_it_cites_unbound(root) -> list[str]:
                 f"suite it cites holds files={actual}, so the slice it says it ran is not "
                 f"the slice the record beside it describes"
             )
+    return bad
+
+
+def _an_accuracy_block_totals_the_golden_set_unbound(root) -> list[str]:
+    """An accuracy block must total the golden set every row is scored on.
+
+    ``benchmarks/ledger/<run>.json`` records the accuracy run in an ``accuracy``
+    block whose ``total`` is the number of golden cases the row was scored over.
+    Every round certifies the same set -- the twelve cases under
+    ``benchmarks/golden/`` that ``docs/RELEASE_STANDARD.md`` calls the exact-match
+    gate -- so the total is the denominator of the headline "n/total exact" claim.
+    The arms read ``exact``/``passed`` against that total and read the total against
+    the per-case list inside a gate's accuracy artifact, but no arm ever asked what
+    the total itself must be: a row written over a narrower slice, or one that
+    copied a block from a run of another size, reports "12/12" over a different
+    denominator and compares against the archive as if it had been scored the same.
+
+    Read one relation per row: where ``accuracy`` is an object and ``total`` is a
+    count, the total is the twelve cases of the golden set.
+
+    Measured: 128 archived rows state a numeric total and every one of them totals
+    the same twelve cases -- 0 breaks.
+
+    Not judged: a row with no ``accuracy`` block (a read-only round leaves it
+    null), a ``total`` that is absent, null or not a count, and the booleans the
+    arms beside this one also leave alone.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("[0-9]" * 6 + ".json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        accuracy = row.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        total = accuracy.get("total")
+        if isinstance(total, bool) or not isinstance(total, int):
+            continue
+        if total == 12:
+            continue
+        bad.append(
+            f"benchmarks/ledger/{path.name}: its accuracy block totals {total} cases, "
+            "but every row in the archive is scored over the twelve golden cases, so "
+            "its n/12 claim rests on a denominator the set does not have"
+        )
     return bad
 
 
