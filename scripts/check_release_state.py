@@ -17471,6 +17471,54 @@ def _a_known_flake_names_the_test_it_was_seen_in_unbound(root) -> list[str]:
     return bad
 
 
+def _a_scope_note_names_only_paths_the_tree_holds_unbound(root) -> list[str]:
+    """A scope note explains the slice by naming files the tree actually holds.
+
+    ``pytest.json`` carries, on the schema-era rounds, a ``scope_note`` that says why
+    the slice was picked: it names the script under change and the suites that read
+    it.  Every arm around this one reads the counts (``files``/``passed``/
+    ``new_tests``), the scope label or the suite size, and never the prose that
+    justifies the pick, so a note could cite a module that does not exist -- or was
+    renamed away -- and the slice would still be recorded as explained.
+
+    Read one relation per record: every repo-relative path the note cites under
+    ``scripts/``, ``tests/``, ``mini_vllm/`` or ``docs/`` must be a file the tree at
+    ``root`` holds.
+
+    Measured: 40 records carry the note, they cite 53 distinct paths between them,
+    and every citation resolves, 0 breaks.
+
+    Not judged: a record with no ``scope_note``, a note that is absent, blank or not
+    a string (there is no claim to trace), a note citing no path (7 of the 40 explain
+    the pick without naming a file), and a record that is not an object.
+    """
+    bad: list[str] = []
+    gates_dir = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates_dir.is_dir():
+        return bad
+    cited = re.compile(
+        r"(?:scripts|tests|mini_vllm|docs)/[A-Za-z0-9_./-]+\.(?:py|md|json|txt)"
+    )
+    for path in sorted(gates_dir.glob("*/pytest.json")):
+        run_id = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        note = doc.get("scope_note")
+        if not isinstance(note, str) or not note.strip():
+            continue
+        for rel in sorted(set(cited.findall(note))):
+            if not (Path(root) / rel).is_file():
+                bad.append(
+                    f"{run_id} explains its slice by naming {rel}, which the tree "
+                    f"does not hold"
+                )
+    return bad
+
+
 def _a_verdict_states_the_files_its_own_suite_ran_unbound(root) -> list[str]:
     """A verdict's ``test_suite.files`` must be the slice its own pytest record ran.
 
@@ -32596,6 +32644,7 @@ def main() -> int:
     bad_a_doc_reading_record_names_the_test_modules_that_read_the_docs = _a_doc_reading_record_names_the_test_modules_that_read_the_docs_unbound(root)
     bad_a_verdict_states_the_files_its_own_suite_ran = _a_verdict_states_the_files_its_own_suite_ran_unbound(root)
     bad_a_known_flake_names_the_test_it_was_seen_in = _a_known_flake_names_the_test_it_was_seen_in_unbound(root)
+    bad_a_scope_note_names_only_paths_the_tree_holds = _a_scope_note_names_only_paths_the_tree_holds_unbound(root)
     bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
@@ -33738,6 +33787,11 @@ def main() -> int:
          "in, so the exception stands against the whole suite instead of the one case "
          "that flaked: "
          + "; ".join(bad_a_known_flake_names_the_test_it_was_seen_in)),
+        (not bad_a_scope_note_names_only_paths_the_tree_holds,
+         "a pytest record explains its slice by naming a file the tree does not "
+         "hold, so the reason the suite was picked cannot be checked against what "
+         "the round ran: "
+         + "; ".join(bad_a_scope_note_names_only_paths_the_tree_holds)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
