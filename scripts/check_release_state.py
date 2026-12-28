@@ -17416,6 +17416,61 @@ def _a_gate_s_load_average_is_the_reading_its_provenance_closed_with_unbound(roo
     return bad
 
 
+def _a_known_flake_names_the_test_it_was_seen_in_unbound(root) -> list[str]:
+    """A suite that calls a red a known flake must name the test it was seen in.
+
+    ``pytest.json`` carries a ``flake`` block on the rounds that talk about one, and
+    ``known_flake`` is where the block says which test is the known one.  The arm
+    beside this one reads only ``runs_this_cycle`` -- how many times the slice was
+    spent -- so the sentence that names the flaky test was never read: a round could
+    call a red known without naming any test at all, and the exception it claims
+    would stand against the whole suite rather than against the one case that
+    flaked.
+
+    Read one relation per record: where ``flake.known_flake`` is present and not
+    null, it must be a string that names a pytest node id -- ``tests/<module>.py``
+    followed by ``::`` and the case name.
+
+    Measured: 40 records state a known flake, every one of them names its node id,
+    0 breaks.
+
+    Not judged: a ``pytest.json`` with no ``flake`` block, a block whose
+    ``known_flake`` is absent or null (there is no claim to trace), and a record
+    that is not an object.
+    """
+    bad: list[str] = []
+    gates_dir = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates_dir.is_dir():
+        return bad
+    node_id = re.compile(r"tests/[A-Za-z0-9_]+\.py::[A-Za-z0-9_\[\]\-]+")
+    for path in sorted(gates_dir.glob("*/pytest.json")):
+        run_id = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        flake = doc.get("flake")
+        if not isinstance(flake, dict):
+            continue
+        known = flake.get("known_flake")
+        if known is None:
+            continue
+        if not isinstance(known, str) or not known.strip():
+            bad.append(
+                f"{run_id} calls a red a known flake but names no test it was seen "
+                f"in: {known!r}"
+            )
+            continue
+        if not node_id.search(known):
+            bad.append(
+                f"{run_id} calls a red a known flake and names {known.strip()[:80]!r}, "
+                f"which is not a test node id in tests/"
+            )
+    return bad
+
+
 def _a_verdict_states_the_files_its_own_suite_ran_unbound(root) -> list[str]:
     """A verdict's ``test_suite.files`` must be the slice its own pytest record ran.
 
@@ -32540,6 +32595,7 @@ def main() -> int:
     bad_a_suite_states_the_time_it_took = _a_suite_states_the_time_it_took_unbound(root)
     bad_a_doc_reading_record_names_the_test_modules_that_read_the_docs = _a_doc_reading_record_names_the_test_modules_that_read_the_docs_unbound(root)
     bad_a_verdict_states_the_files_its_own_suite_ran = _a_verdict_states_the_files_its_own_suite_ran_unbound(root)
+    bad_a_known_flake_names_the_test_it_was_seen_in = _a_known_flake_names_the_test_it_was_seen_in_unbound(root)
     bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
@@ -33677,6 +33733,11 @@ def main() -> int:
          "a verdict states a slice size that is not the slice its own record ran, "
          "so every count in it is read as a set of files the suite never ran: "
          + "; ".join(bad_a_verdict_states_the_files_its_own_suite_ran)),
+        (not bad_a_known_flake_names_the_test_it_was_seen_in,
+         "a suite excuses a red as a known flake without naming the test it was seen "
+         "in, so the exception stands against the whole suite instead of the one case "
+         "that flaked: "
+         + "; ".join(bad_a_known_flake_names_the_test_it_was_seen_in)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
