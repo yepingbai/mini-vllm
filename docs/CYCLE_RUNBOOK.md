@@ -62653,3 +62653,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 只读工具轮：`mini_vllm/` 与 `benchmarks/golden/` 未动，没有跑门禁，所以没有 `perf_index`，
   按 `no_perf_claim` 记 `rejected`；新增 15 用例。施工 commit 落在 09:13:03，正好压着
   T+6（09:13:03）。
+
+## 8.404 说了不是速度声明就不能同时报测量（100117，超时）
+
+- 这一轮先否掉三条（**本轮重新实测**，对象是 74 份 `comparison.json`）：`loadavg` 三个值
+  该按 1/5/15 分钟递增（74 份判 **69 破**：`001005` 记 14.79 / 9.22 / 7.21，跑的时候负载在
+  往下掉，三个窗口是独立读数）；`rounds[*].start_order` 该逐轮交替（74 份判 **74 破**：
+  ABBA 的 2x2 设计是"前两轮 baseline-first、后两轮 candidate-first"，两轮一段换先手）；
+  每份 comparison 都该带 `accuracy` 块（74 份判 **2 破**：`aa9_113627`、`aa10_122003`
+  是早期只跑性能的对照轮）。
+- 剩下这一条：**说了不是速度声明，就不能同时报一次测量**。14 份在嵌套 `timed_path_check`
+  里写了 `licence_is_not_a_speed_claim` 的 proof，顶层 `measured` 没有一份是 true，
+  **0 破**。
+- 为什么现有的臂看不住：`licence_is_not_a_speed_claim` 这一句在本文件里没有任何臂读过
+  （前一轮的臂只读了同一个嵌套块里的 `what_changed_on_the_timed_path`）。于是一条 proof
+  可以一句说"这次只是改措辞、不是速度声明"、另一句报 `measured: true`，而看板引的是后者。
+- 超时收尾：臂与 15 用例在 **10:01:55** 就跑绿了（全量 `check_release_state.py` 仍
+  `problems: []`），但全量检查在这台机器上要 5.5 分钟，施工 commit 落在 **10:08:0x**，
+  **过了 T+6（10:07:17）**，按时间盒停在这里，台账记 `timeout` / `construction_timeout`，
+  分支保留、不合入；没有跑门禁，所以没有 `perf_index`。

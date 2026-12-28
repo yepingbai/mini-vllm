@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-100117-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-28T10:29:21+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "gate_artifact": "benchmarks/results/gates/100117/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "嵌套 timed_path_check.licence_is_not_a_speed_claim 与顶层 measured 不许同立的只读臂（14 份 0 破；只判嵌套块里写了字的 proof）；同轮否掉 loadavg 单调递增（74 份 69 破）、start_order 逐轮交替（74 份 74 破）、每份 comparison 都带 accuracy（74 份 2 破）；施工 commit 10:08:0x 过了 T+6（10:07:17），按 construction_timeout 收尾；",
+ "perf_index": null,
+ "proposal_id": "100117-p4",
+ "provenance": null,
+ "reason": "construction_timeout: arm and 15 tests were green at 10:01:55, but the full checker needs 5.5 min on this machine and the construction commit landed at 10:08:0x, past the T+6 box (10:07:17); branch kept, no gate run, no perf claim",
+ "rounds": null,
+ "run_id": "100117",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:100117-p4",
+ "tl_signoff": "REJECTED"
+}
