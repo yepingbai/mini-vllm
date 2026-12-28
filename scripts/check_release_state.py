@@ -17403,6 +17403,54 @@ def _a_comparison_s_config_states_the_rounds_it_carries_unbound(root) -> list[st
     return bad
 
 
+def _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root) -> list[str]:
+    """A proof that says the change is not a speed claim cannot claim it measured.
+
+    A licence rewrite is not a speed change, and the proof for such a round says
+    so in the nested ``timed_path_check``: 14 archived proofs carry
+    ``licence_is_not_a_speed_claim``.  The same file states at the top whether
+    the round timed anything (``measured``).  No arm reads this sentence -- the
+    nested block's keys are read one at a time and this one is read by none --
+    so a proof can say "this was a licence change, not a speed claim" and, in
+    the same record, report a measurement, and the boards then quote a timing
+    from a round whose own proof says it made no speed claim.
+
+    Read one proof per archive: where the nested
+    ``licence_is_not_a_speed_claim`` is text with a word in it, the top-level
+    ``measured`` may not be ``True``.
+
+    Measured: 14 archived proofs say the change is not a speed claim, and none
+    of the 14 also states ``measured: true`` -- 0 breaks.
+
+    Not judged: a proof with no nested check, a nested check that is not a
+    mapping, a sentence that is absent or says nothing, and a ``measured`` that
+    is absent or not a boolean.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/timed_path_proof.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        check = doc.get("timed_path_check")
+        if not isinstance(check, dict):
+            continue
+        claim = check.get("licence_is_not_a_speed_claim")
+        if not isinstance(claim, str) or not claim.strip():
+            continue
+        if doc.get("measured") is True:
+            bad.append(
+                f"gates/{path.parent.name}/{path.name}: it says the change is not a "
+                f"speed claim and also states measured=true"
+            )
+    return bad
+
+
 def _a_lane_s_ceiling_states_its_bound_its_bar_and_its_basis_unbound(root) -> list[str]:
     """A lane that records a ceiling records the bound, the bar and the basis.
 
@@ -32232,6 +32280,7 @@ def main() -> int:
     bad_a_proof_pins_the_harness_the_tree_holds = _a_proof_pins_the_harness_the_tree_holds_unbound(root)
     bad_a_proof_does_not_say_the_path_was_touched_and_untouched = _a_proof_does_not_say_the_path_was_touched_and_untouched_unbound(root)
     bad_a_comparison_s_config_states_the_rounds_it_carries = _a_comparison_s_config_states_the_rounds_it_carries_unbound(root)
+    bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
     bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
@@ -33332,6 +33381,10 @@ def main() -> int:
          "a timed-path proof names a change on the timed path and calls the "
          "path untouched in the same record: "
          + "; ".join(bad_a_proof_does_not_say_the_path_was_touched_and_untouched)),
+        (not bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement,
+         "a timed-path proof calls its change no speed claim and reports a "
+         "measurement in the same record: "
+         + "; ".join(bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement)),
         (not bad_a_comparison_s_config_states_the_rounds_it_carries,
          "a gate comparison states a round count its own rounds list does not "
          "carry, so the median the boards quote rests on a shorter sample than "
