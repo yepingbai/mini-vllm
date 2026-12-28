@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-164129-agent1",
+ "cycle": "164129",
+ "filed_at": "2026-12-28T17:05:24+08:00",
+ "proposals": [
+  {
+   "binds": 318,
+   "breaks": 10,
+   "detail": "本轮实测 318 份 pytest.json 同时写了整数 baseline.files 与 files，其中 10 份两个数相等（447/447、385/385、448/448 这类）——那几轮一个文件都没往切片里加，套件是在同一批文件上重跑的",
+   "filed_at": "2026-12-28T17:05:24+08:00",
+   "filed_clock": "17:05:24",
+   "id": "164129-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "318 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑至少一个文件”判会判破 10 份",
+   "rel": "pytest.json baseline.files -> 小于 files",
+   "title": "每一轮都得比基线多跑一个文件",
+   "why": "那几轮只重跑既有切片、没加新文件，baseline 就是把同一批文件又数了一遍。"
+  },
+  {
+   "binds": 497,
+   "breaks": 59,
+   "detail": "本轮实测 497 份 pytest.json 写了整数 new_tests，其中 59 份是 0——那几轮一条新用例都没加；其余在 6 到 20 之间",
+   "filed_at": "2026-12-28T17:05:24+08:00",
+   "filed_clock": "17:05:24",
+   "id": "164129-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "497 份里 59 份 new_tests 是 0，按“每一轮都得带新用例”判会判破 59 份",
+   "rel": "pytest.json new_tests -> 大于 0",
+   "title": "每一轮都得带新用例",
+   "why": "有几轮只补产物、没加用例，new_tests 记 0 说的就是没有新用例。"
+  },
+  {
+   "binds": 178,
+   "breaks": 1,
+   "detail": "本轮实测 178 份 proposals_decision 同时有 approved 与 approved_proposal，其中 1 份（050019）的 approved_proposal 写的是整块 approved 字典；其余 177 份写的是同一个 id",
+   "filed_at": "2026-12-28T17:05:24+08:00",
+   "filed_clock": "17:05:24",
+   "id": "164129-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "178 份里 1 份的 approved_proposal 是一整块字典而不是 id，按“approved_proposal 就是 approved.id”判会判破 1 份",
+   "rel": "proposals_decision.json approved_proposal -> approved.id",
+   "title": "approved_proposal 就是 approved.id",
+   "why": "那一轮把整块 approved 抄进了这个槽，之后的行都改成了只写 id。"
+  },
+  {
+   "binds": 40,
+   "breaks": 0,
+   "detail": "本轮实测 40 份 pytest.json 写了 scope_note，它们一共点名 53 条 scripts/…、tests/…、docs/… 的路径，53 条全在仓库里，0 破；另有 7 份的 note 只讲理由、不点文件，不判",
+   "filed_at": "2026-12-28T17:05:24+08:00",
+   "filed_clock": "17:05:24",
+   "id": "164129-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "40 份写了 scope_note 的记录一共点名 53 条路径且条条都在仓库里：判这个文件的臂只读 files/passed/new_tests 与 scope 标签，从不读解释挑这套切片理由的那段话，于是一段点名了不存在的模块的说明可以一直挂着，切片看着“有理由”而理由指向的地方没有东西",
+   "rel": "pytest.json scope_note -> 点名的每条 scripts/tests/docs 路径在树里存在",
+   "title": "40 份 pytest.json 的 scope_note 点名的文件必须是仓库里有的（164129，只读）",
+   "why": "`scope_note` 这个键在本文件里 0 次出现：`pytest.json` 只被读过 files/passed/new_tests、scope 标签与 suite_size（怎么会这么大），那句“为什么挑这套”点名了哪些模块从没人读；于是一段说明可以点名一个改过名或根本没存在过的模块，而记录照样算“有理由”。"
+  }
+ ],
+ "run_id": "164129"
+}

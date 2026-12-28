@@ -62813,3 +62813,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （15:57:24 取锁）；全量 `check_release_state.py` 随后 `problems: []`，567 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.412 40 份 pytest.json 的 scope_note 点名的文件必须是仓库里有的（164129，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`baseline.files` 该小于 `files`（318 份两边都是
+  整数，**10 份**两个数相等，如 447/447——那几轮没往切片里加文件，baseline 把同一批又数
+  了一遍）；`new_tests` 该大于 0（497 份里 **59 份**是 0）；`proposals_decision.json` 的
+  `approved_proposal` 该就是 `approved.id`（178 份里 **1 份**写的是整块 `approved` 字典，
+  `050019`）。
+- 剩下这一条：**解释为什么挑这套切片的，得点名仓库里真有的文件**。40 份 `pytest.json`
+  写了 `scope_note`，它们一共点名 **53 条** `scripts/…`、`tests/…`、`docs/…` 的路径，
+  **53 条全在仓库里，0 破**；另有 7 份的 note 只讲理由、不点文件，不判。
+- 为什么现有的臂看不住：`scope_note` 这个键在本文件里 **0 次**出现——`pytest.json` 只被
+  读过 `files`/`passed`/`new_tests`、`scope` 标签与 `suite_size`，那句“为什么挑这套”
+  点名了哪些模块从没人读；于是一段说明可以点名一个改过名或根本没存在过的模块，而记录
+  照样算“有理由”。
+- 只读工具轮：臂与 15 用例 **16:42:36** 跑绿，施工 commit **16:42:44** 落在 T+6 之内
+  （16:41:29 取锁）；全量 `check_release_state.py` 随后 `problems: []`，568 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。
