@@ -62752,3 +62752,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （13:12:53 取锁）；全量 `check_release_state.py` 随后 `problems: []`，564 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.409 29 份 pytest.json 里的读文档记录必须点名读了哪些测试模块（140235，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`doc_reading_tests.files` 该点名它读了哪几份文档
+  （29 份带这个块的记录，**29 份**写的是 `tests/test_check_evidence_docs_commands.py`
+  这类测试模块——files 记的是执行者，不是被读的对象）；`flake.runs_this_cycle` 该和
+  `why_one_run` / `why_two_runs` 对上（64 份写了跑数，**38 份**理由键与跑数对不上，或两键
+  都没有）；`proposals_decision.json` 的 `lane_count` 该至少是 1（631 份整数，**10 份**是
+  0，那几轮一条提案都没有）。
+- 剩下这一条：**读文档的记录得点名被测的模块**。29 份 `pytest.json` 带
+  `doc_reading_tests`，合计 **174 个模块名**，174 个全都答得上 `tests/` 下的一个测试模块
+  （`tests/xxx.py` 的路径，或去掉 `tests/` 与 `.py` 的词干 `test_xxx`），**0 破**；这些
+  记录也都写了 `result`，**0 破**；其余 1818 份没有这个块，不判。
+- 为什么现有的臂看不住：`doc_reading_tests` 这个键在本文件里 **0 次**出现——套件的读数被
+  读过 `files`、`passed`、`failed`、`new_tests`、`suite_size`、`baseline`、`red_first`、
+  `flake`，唯独没有一处问过这份记录点名的是哪个测试模块，于是 `files` 可以写成一份文档
+  路径、一条 `python3 -m pytest tests/` 命令，或者干脆写成 `"   "`，而板子上照样引用这条
+  读文档的证据。
+- 只读工具轮：臂与 15 用例 **14:02:50** 跑绿，施工 commit **14:02:57** 落在 T+6 之内
+  （14:02:35 取锁）；全量 `check_release_state.py` 随后 `problems: []`，565 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。

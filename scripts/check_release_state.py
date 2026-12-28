@@ -17416,6 +17416,54 @@ def _a_gate_s_load_average_is_the_reading_its_provenance_closed_with_unbound(roo
     return bad
 
 
+def _a_doc_reading_record_names_the_test_modules_that_read_the_docs_unbound(root) -> list[str]:
+    """A record of the tests that read the docs names those tests, and what they printed."""
+    bad: list[str] = []
+    gates_dir = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates_dir.is_dir():
+        return bad
+    path_shape = re.compile(r"tests/[A-Za-z0-9_]+\.py")
+    stem_shape = re.compile(r"test_[A-Za-z0-9_]+")
+    for path in sorted(gates_dir.glob("*/pytest.json")):
+        run_id = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        reading = doc.get("doc_reading_tests")
+        if not isinstance(reading, dict):
+            continue
+        files = reading.get("files")
+        if not isinstance(files, list):
+            bad.append(
+                f"{run_id} files a doc-reader record that names no list of modules: "
+                f"{files!r}"
+            )
+            continue
+        for entry in files:
+            if not isinstance(entry, str):
+                bad.append(
+                    f"{run_id} names {entry!r} among the modules that read the docs, "
+                    f"which is not a name at all"
+                )
+                continue
+            named = entry.strip()
+            if not (path_shape.fullmatch(named) or stem_shape.fullmatch(named)):
+                bad.append(
+                    f"{run_id} names {entry!r} among the modules that read the docs, "
+                    f"but no test module in tests/ answers to it"
+                )
+        printed = reading.get("result")
+        if not isinstance(printed, str) or not printed.strip():
+            bad.append(
+                f"{run_id} files a doc-reader record that does not say what the "
+                f"reading returned: {printed!r}"
+            )
+    return bad
+
+
 def _a_suite_states_the_time_it_took_unbound(root) -> list[str]:
     """A suite that states the seconds it took must state a positive number."""
     bad: list[str] = []
@@ -32433,6 +32481,7 @@ def main() -> int:
     bad_a_ledger_row_s_proposals_record_is_its_own_round_s_filing = _a_ledger_row_s_proposals_record_is_its_own_round_s_filing_unbound(root)
     bad_a_gate_row_names_the_approver_it_ran_under = _a_gate_row_names_the_approver_it_ran_under_unbound(root)
     bad_a_suite_states_the_time_it_took = _a_suite_states_the_time_it_took_unbound(root)
+    bad_a_doc_reading_record_names_the_test_modules_that_read_the_docs = _a_doc_reading_record_names_the_test_modules_that_read_the_docs_unbound(root)
     bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
@@ -33561,6 +33610,11 @@ def main() -> int:
          "positive number, so the cost the record quotes cannot be read as "
          "time: "
          + "; ".join(bad_a_suite_states_the_time_it_took)),
+        (not bad_a_doc_reading_record_names_the_test_modules_that_read_the_docs,
+         "a doc-reader record names something that is not a test module, or does "
+         "not say what the reading returned, so the docs the boards claim were "
+         "read cannot be traced to a test that read them: "
+         + "; ".join(bad_a_doc_reading_record_names_the_test_modules_that_read_the_docs)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
