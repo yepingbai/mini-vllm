@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-223415-agent1",
+ "cycle": "223415",
+ "filed_at": "2026-12-28T22:52:31+08:00",
+ "proposals": [
+  {
+   "binds": 326,
+   "breaks": 10,
+   "detail": "本轮实测 326 份 pytest.json 同时写了整数 baseline.files 与 files，其中 10 份两个数相等（447/447、385/385、448/448 这类）——那几轮一个文件都没往切片里加，套件是在同一批文件上重跑的",
+   "filed_at": "2026-12-28T22:52:31+08:00",
+   "filed_clock": "22:52:31",
+   "id": "223415-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "326 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份",
+   "rel": "pytest.json baseline.files -> 小于 files",
+   "title": "每一轮都得比基线多跑一个文件",
+   "why": "那几轮只重跑既有切片、没加新文件，baseline 就是把同一批文件又数了一遍。"
+  },
+  {
+   "binds": 665,
+   "breaks": 128,
+   "detail": "本轮实测 665 份 pytest.json 的 new_tests 与 passed、baseline 同时可读，其中 128 份对不上两者的差；list 形态常常只写一两个代表用例名（长度 1 而差是 14 的就有 26 份），整数字段才记数",
+   "filed_at": "2026-12-28T22:52:31+08:00",
+   "filed_clock": "22:52:31",
+   "id": "223415-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "665 份里 128 份对不上差，按“new_tests 就是 passed 减 baseline”判会判破 128 份：这个槽一半记数、一半只列代表用例名，语义不唯一",
+   "rel": "pytest.json new_tests -> passed - baseline",
+   "title": "new_tests 就是 passed 减 baseline",
+   "why": "list 形态只是点名了代表性用例，不是这轮新增的条数，所以它与两个总数天然不等。"
+  },
+  {
+   "binds": 186,
+   "breaks": 1,
+   "detail": "本轮实测 186 份 proposals_decision 同时有 approved 与 approved_proposal，其中 1 份（050019）的 approved_proposal 写的是整块 approved 字典；其余 185 份写的是同一个 id",
+   "filed_at": "2026-12-28T22:52:31+08:00",
+   "filed_clock": "22:52:31",
+   "id": "223415-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "186 份里 1 份的 approved_proposal 是一整块字典而不是 id，按“approved_proposal 就是 approved.id”判会判破 1 份",
+   "rel": "proposals_decision.json approved_proposal -> approved.id",
+   "title": "approved_proposal 就是 approved.id",
+   "why": "那一轮把整块 approved 抄进了这个槽，之后的行都改成了只写 id。"
+  },
+  {
+   "binds": 59,
+   "breaks": 0,
+   "detail": "本轮实测 59 份 pytest.json 写了整数 new_tests_count，59 份全部等于 passed - baseline（0 破）；其中 29 份另带 new_tests 列表，26 份列表只有 1 个名字而计数写到 17，说明计数不能从列表读，只能从套件自己的两个总数读",
+   "filed_at": "2026-12-28T22:52:31+08:00",
+   "filed_clock": "22:52:31",
+   "id": "223415-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "59 份全部与各自 passed - baseline 相等（0 破），而现有臂只读 passed 不低于 baseline 与 new_tests 列表里的模块名，从不读这个计数：判一条从没人读过的字段，看它会不会被邻轮的数抄走",
+   "rel": "pytest.json new_tests_count -> passed - baseline",
+   "title": "59 份 pytest.json 的 new_tests_count 得等于 passed 减 baseline（223415，只读）",
+   "why": "`new_tests_count` 在本文件里从没被读过；`passed`/`baseline` 只被比过“不缩水”，`new_tests` 只被读成模块名列表（常常只有一条代表用例），于是这轮到底加了几条用例，除了这个没人核对的计数之外没有第三方见证。"
+  }
+ ],
+ "run_id": "223415"
+}
