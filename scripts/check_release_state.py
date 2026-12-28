@@ -17542,6 +17542,81 @@ def _a_lane_filed_clock_is_a_time_of_day_unbound(root) -> list[str]:
     return bad
 
 
+def _a_filed_note_opens_with_the_lane_count_it_recorded_unbound(root) -> list[str]:
+    """The note that says how a decision was reached opens with the lane count it recorded.
+
+    ``proposals_decision.json`` carries both ``lane_count`` -- the number of lanes
+    that filed this round -- and ``filed_note``, prose saying how the filing and the
+    decision went.  The arms beside this one read the decision clock, the per-lane
+    ``filed_clocks`` table and the rejected list, and never the sentence that opens
+    with a count of lanes, so a note could say "Eight lanes" above a ``lane_count``
+    of one and the record of how many lanes filed would still be read as agreeing
+    with itself.
+
+    Read one relation per record: where ``lane_count`` is a positive int and
+    ``filed_note`` opens with a count of lanes -- a number word or digits followed by
+    a lane phrase -- that count must be the ``lane_count`` the record states.
+
+    Measured: 120 decisions open their note with a lane count, every one the count
+    the record states, 0 breaks.
+
+    Not judged: a decision with no note, a note that does not open with a lane count,
+    a ``lane_count`` that is not a positive int (a round where no lane filed says
+    "Four candidate lanes measured, none survived" and records 0), and a decision
+    that is not an object.
+    """
+    bad: list[str] = []
+    gates_dir = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates_dir.is_dir():
+        return bad
+    words = {
+        "one": 1,
+        "two": 2,
+        "three": 3,
+        "four": 4,
+        "five": 5,
+        "six": 6,
+        "seven": 7,
+        "eight": 8,
+        "nine": 9,
+        "ten": 10,
+    }
+    lead = re.compile(r"^\s*(?:(\d+)|([A-Za-z]+))")
+    for path in sorted(gates_dir.glob("*/proposals_decision.json")):
+        run_id = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        note = doc.get("filed_note")
+        count = doc.get("lane_count")
+        if not isinstance(note, str) or not note.strip():
+            continue
+        if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+            continue
+        match = lead.match(note)
+        if match is None:
+            continue
+        digits, word = match.group(1), match.group(2)
+        if digits is not None:
+            stated = int(digits)
+        elif word is not None and word.lower() in words:
+            stated = words[word.lower()]
+        else:
+            continue
+        head = note[:60].lower()
+        if "lane" not in head and "份" not in head and "个" not in head:
+            continue
+        if stated != count:
+            bad.append(
+                f"{run_id} opens its filing note with {stated} lane"
+                f"{'' if stated == 1 else 's'} but records lane_count {count}"
+            )
+    return bad
+
+
 def _a_regression_matrix_names_at_least_two_cases_unbound(root) -> list[str]:
     """A round that ships a regression matrix names the cases it tried.
 
@@ -32848,6 +32923,7 @@ def main() -> int:
     bad_a_landed_tests_count_is_the_one_the_round_measured = _a_landed_tests_count_is_the_one_the_round_measured_unbound(root)
     bad_a_regression_matrix_names_at_least_two_cases = _a_regression_matrix_names_at_least_two_cases_unbound(root)
     bad_a_lane_filed_clock_is_a_time_of_day = _a_lane_filed_clock_is_a_time_of_day_unbound(root)
+    bad_a_filed_note_opens_with_the_lane_count_it_recorded = _a_filed_note_opens_with_the_lane_count_it_recorded_unbound(root)
     bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
@@ -34008,6 +34084,11 @@ def main() -> int:
          "a decision records a lane filing at something that is not a time of day, "
          "so the table of when each lane delivered cannot be read as clocks: "
          + "; ".join(bad_a_lane_filed_clock_is_a_time_of_day)),
+        (not bad_a_filed_note_opens_with_the_lane_count_it_recorded,
+         "a decision's note opens with a different number of lanes than the "
+         "lane_count it records, so the sentence saying how the filing went "
+         "and the count of lanes that filed disagree: "
+         + "; ".join(bad_a_filed_note_opens_with_the_lane_count_it_recorded)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
