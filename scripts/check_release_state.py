@@ -17542,6 +17542,70 @@ def _a_lane_filed_clock_is_a_time_of_day_unbound(root) -> list[str]:
     return bad
 
 
+def _a_pytest_scope_counts_the_files_its_suite_ran_unbound(root) -> list[str]:
+    """The scope note a round writes counts the files its own suite ran.
+
+    ``pytest.json`` carries ``scope`` ("the N files the previous round ran plus
+    <module>") beside ``files``, the number of files this round's command actually
+    listed.  The arms beside this one read the command, the scope file path and the
+    module names cited by ``scope_note``, and never the count the sentence itself puts
+    in front of the file list, so the sentence could be written from this round's own
+    total and still be read as saying which slice ran.
+
+    Read one relation per record: where ``scope`` names "the N files the previous
+    round ran" and ``files`` is an integer, ``files`` must be one more than N -- the
+    previous slice plus the module this round added.
+
+    Measured: 119 records name the count, 6 of them state their own total instead of
+    the previous one (``190209``, ``192438``, ``194631``, ``202428``, ``205334``,
+    ``212302``, the chain that drifted once and was copied five times), 113 agree.
+
+    Not judged: a record whose scope names no count, a scope that is not a string, a
+    files count that is not an integer, a record in the grandfather set above, and a
+    ``pytest.json`` that is not an object.
+    """
+    grandfathered = {
+        "190209",
+        "192438",
+        "194631",
+        "202428",
+        "205334",
+        "212302",
+    }
+    bad: list[str] = []
+    gates_dir = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates_dir.is_dir():
+        return bad
+    named = re.compile(r"the (\d+) files")
+    for path in sorted(gates_dir.glob("*/pytest.json")):
+        run_id = path.parent.name
+        if run_id in grandfathered:
+            continue
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        scope = doc.get("scope")
+        files = doc.get("files")
+        if not isinstance(scope, str) or not isinstance(files, int):
+            continue
+        if isinstance(files, bool):
+            continue
+        match = named.search(scope)
+        if match is None:
+            continue
+        previous = int(match.group(1))
+        if previous + 1 != files:
+            bad.append(
+                f"{run_id} says its scope is the {previous} files the previous round "
+                f"ran plus one module, which is {previous + 1} files, but records "
+                f"files={files}"
+            )
+    return bad
+
+
 def _a_rule7_note_timebox_is_the_clock_difference_it_states_unbound(root) -> list[str]:
     """The timebox a no-gate round records is the clock difference that note states.
 
@@ -33059,6 +33123,7 @@ def main() -> int:
     bad_a_filed_note_opens_with_the_lane_count_it_recorded = _a_filed_note_opens_with_the_lane_count_it_recorded_unbound(root)
     bad_a_proposal_breaks_no_more_than_it_binds = _a_proposal_breaks_no_more_than_it_binds_unbound(root)
     bad_a_rule7_note_timebox_is_the_clock_difference_it_states = _a_rule7_note_timebox_is_the_clock_difference_it_states_unbound(root)
+    bad_a_pytest_scope_counts_the_files_its_suite_ran = _a_pytest_scope_counts_the_files_its_suite_ran_unbound(root)
     bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
@@ -34234,6 +34299,11 @@ def main() -> int:
          "not give, so the record of when construction landed inside the "
          "T+6 box is not the measurement it was taken from: "
          + "; ".join(bad_a_rule7_note_timebox_is_the_clock_difference_it_states)),
+        (not bad_a_pytest_scope_counts_the_files_its_suite_ran,
+         "a round's scope note counts a slice one file short of the "
+         "files it ran, so the sentence saying which files the suite "
+         "covered was written from this round's own total: "
+         + "; ".join(bad_a_pytest_scope_counts_the_files_its_suite_ran)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
