@@ -17355,6 +17355,67 @@ def _a_proof_does_not_say_the_path_was_touched_and_untouched_unbound(root) -> li
     return bad
 
 
+def _a_gate_s_load_average_is_the_reading_its_provenance_closed_with_unbound(root) -> list[str]:
+    """A gate's load average is the reading its provenance closed with.
+
+    A gate stamps the machine's load twice: ``provenance.env_start`` when it
+    opened and ``provenance.env_end`` when it closed, three figures each.  The
+    comparison then files one ``loadavg`` beside its metrics -- the reading the
+    boards quote as the load the round ran under.  Seventeen archived
+    comparisons carry the pair, and in every one of them ``loadavg`` is the
+    closing triple exactly.  The arm that reads ``loadavg`` reads it as a
+    reading the machine can have (three non-negative figures) and the arm that
+    reads ``provenance`` reads the five other fields, so the pair itself is read
+    by none: a row can quote the load it opened at while its own provenance says
+    the machine was loaded differently by the time the timing finished, and the
+    figure the boards print then describes the wrong end of the round.
+
+    Read one comparison per archive: where ``provenance.env_end`` is a triple of
+    numbers and the row states a ``loadavg``, the two must be the same triple.
+
+    Measured: 17 archived comparisons close a provenance block with a load
+    triple, and all 17 state that same triple as ``loadavg`` -- 0 breaks.  None
+    of the 17 states the opening triple: the identity is not satisfied by any
+    reading the gate took, only by the one it closed with.
+
+    Not judged: a comparison with no ``provenance``, a provenance that states no
+    closing triple or states it as anything but three numbers, and a row that
+    files no ``loadavg`` at all -- the 57 comparisons without the pair are
+    skipped by rule, not passed.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        provenance = doc.get("provenance")
+        if not isinstance(provenance, dict):
+            continue
+        closed = provenance.get("env_end")
+        if not isinstance(closed, list) or len(closed) != 3:
+            continue
+        if not all(
+            isinstance(figure, (int, float)) and not isinstance(figure, bool)
+            for figure in closed
+        ):
+            continue
+        stated = doc.get("loadavg")
+        if stated is None:
+            continue
+        if stated != closed:
+            bad.append(
+                f"gates/{path.parent.name}/{path.name}: it files loadavg "
+                f"{stated}, but its provenance closed at {closed}"
+            )
+    return bad
+
+
 def _a_comparison_s_config_states_the_rounds_it_carries_unbound(root) -> list[str]:
     """A comparison's config states the number of rounds the file carries.
 
@@ -32280,6 +32341,7 @@ def main() -> int:
     bad_a_proof_pins_the_harness_the_tree_holds = _a_proof_pins_the_harness_the_tree_holds_unbound(root)
     bad_a_proof_does_not_say_the_path_was_touched_and_untouched = _a_proof_does_not_say_the_path_was_touched_and_untouched_unbound(root)
     bad_a_comparison_s_config_states_the_rounds_it_carries = _a_comparison_s_config_states_the_rounds_it_carries_unbound(root)
+    bad_a_gate_s_load_average_is_the_reading_its_provenance_closed_with = _a_gate_s_load_average_is_the_reading_its_provenance_closed_with_unbound(root)
     bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
@@ -33390,6 +33452,10 @@ def main() -> int:
          "carry, so the median the boards quote rests on a shorter sample than "
          "the file names: "
          + "; ".join(bad_a_comparison_s_config_states_the_rounds_it_carries)),
+        (not bad_a_gate_s_load_average_is_the_reading_its_provenance_closed_with,
+         "a gate files the load average it opened at rather than the one its "
+         "provenance closed with: "
+         + "; ".join(bad_a_gate_s_load_average_is_the_reading_its_provenance_closed_with)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
