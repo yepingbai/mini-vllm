@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-110006-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-28T11:25:29+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/110006/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "provenance.env_end 与顶层 loadavg 必须是同一个三元组的只读臂（17 份 0 破；只判收尾三元组是三个整/浮点数的 comparison）；同轮否掉 argv --run-id 回述顶层 run_id（65 份 32 破）、argv --out 落在 gates/<run_id>/ 下（65 份 63 破）、argv --golden 写出完整路径（65 份 64 破）；CV 是总体 CV（888 对全中）且已被两条臂读过，不能当新臂；本轮为只读工具轮，计时路径未动，未跑门禁；",
+ "perf_index": null,
+ "proposal_id": "110006-p4",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (provenance.env_end equals the filed loadavg, 17 filings, 0 breaks) plus 15 tests, green at 11:00:15 and committed at 11:00:19 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made",
+ "rounds": null,
+ "run_id": "110006",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:110006-p4",
+ "tl_signoff": "REJECTED"
+}

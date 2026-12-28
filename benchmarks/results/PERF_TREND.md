@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1930**
+- accepted / 总轮次：**11 / 1931**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2027,6 +2027,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1928 | `081044` | 2026-12-28T08:37:28 | timeout | — | — → — | — → — | — → — | None/None | construction_timeout: arm and 15 tests built and green before T+6, but the construction commit landed at 08:16:5x, past the T+6 box (08:16:44); branch kept, no gate run, no perf claim |
 | 1929 | `090703` | 2026-12-28T09:31:43 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim |
 | 1930 | `100117` | 2026-12-28T10:29:21 | timeout | — | — → — | — → — | — → — | None/None | construction_timeout: arm and 15 tests were green at 10:01:55, but the full checker needs 5.5 min on this machine and the construction commit landed at 10:08:0x, past the T+6 box (10:07:17); branch kept, no gate run, no perf claim |
+| 1931 | `110006` | 2026-12-28T11:25:29 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (provenance.env_end equals the filed loadavg, 17 filings, 0 breaks) plus 15 tests, green at 11:00:15 and committed at 11:00:19 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
 
 ## 读图规则
 
