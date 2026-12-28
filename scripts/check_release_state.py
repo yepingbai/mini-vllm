@@ -33406,6 +33406,7 @@ def main() -> int:
     bad_a_cover_stamp_is_the_stamp_its_lanes_filed_under = _a_cover_stamp_is_the_stamp_its_lanes_filed_under_unbound(root)
     bad_a_suite_module_is_a_module_the_tree_still_holds = _a_suite_module_is_a_module_the_tree_still_holds_unbound(root)
     bad_no_module_leaves_the_slice_between_rounds = _no_module_leaves_the_slice_between_rounds_unbound(root)
+    bad_a_published_suite_names_full_object_names = _a_published_suite_names_full_object_names_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33627,6 +33628,7 @@ def main() -> int:
         (not bad_a_cover_stamp_is_the_stamp_its_lanes_filed_under, "a proposals cover files the round at a different stamp than the lane under it, so the same filing act carries two clocks: " + "; ".join(bad_a_cover_stamp_is_the_stamp_its_lanes_filed_under)),
         (not bad_a_suite_module_is_a_module_the_tree_still_holds, "a pytest record names a test module the tree does not hold, so its count describes a suite no one can re-run: " + "; ".join(bad_a_suite_module_is_a_module_the_tree_still_holds)),
         (not bad_no_module_leaves_the_slice_between_rounds, "a round's suite no longer contains a module the round before it ran, so a case left the slice without anyone saying so: " + "; ".join(bad_no_module_leaves_the_slice_between_rounds)),
+        (not bad_a_published_suite_names_full_object_names, "a published suite names an object that is not a full git object name, so the commit or tree it was recorded against cannot be resolved: " + "; ".join(bad_a_published_suite_names_full_object_names)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -35416,6 +35418,55 @@ def _no_module_leaves_the_slice_between_rounds_unbound(root) -> list[str]:
                 f"gates/{later}/pytest.json: the round before it ({earlier}) ran "
                 f"{module}, which this record does not: the slice only grows, so a "
                 f"module left the suite without anyone saying it did"
+            )
+    return bad
+
+
+def _a_published_suite_names_full_object_names_unbound(root) -> list[str]:
+    """A pytest record's ``published`` block must name full git objects.
+
+    ``gates/<run>/pytest.json`` closes with a ``published`` block that says which
+    commit and which tree the suite was recorded against.  Every reader of the
+    archive treats those two strings as object names -- ``git show``, a checkout,
+    a tree comparison -- but nothing read whether they are *full* object names.
+    An abbreviation is not resolvable from the record alone once the repository
+    has moved on, and a placeholder is not a name at all, so the block can point
+    at a commit no reader can find while the counts beside it add up.
+
+    Read one relation per published block: where it states ``final_head`` or
+    ``final_tree``, the value is forty lowercase hex digits -- the spelling git
+    itself uses when it writes an object name.
+
+    Measured: 769 blocks state a head or a tree, every one of the 769 heads and
+    trees is forty lowercase hex digits, so this arm reports nothing today.
+
+    Not judged: a record with no ``published`` block, a block that is not an
+    object, a block that states neither name, and a block whose two names are
+    absent rather than misspelled.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    full = re.compile(r"^[0-9a-f]{40}$")
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        block = doc.get("published")
+        if not isinstance(block, dict):
+            continue
+        for key in ("final_head", "final_tree"):
+            stated = block.get(key)
+            if stated is None:
+                continue
+            if isinstance(stated, str) and full.match(stated):
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/pytest.json: its published block states "
+                f"{key}={stated!r}, which is not forty lowercase hex digits: a "
+                f"reader cannot resolve an abbreviation or a placeholder to the "
+                f"object the suite was recorded against"
             )
     return bad
 
