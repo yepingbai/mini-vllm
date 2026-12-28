@@ -17416,6 +17416,29 @@ def _a_gate_s_load_average_is_the_reading_its_provenance_closed_with_unbound(roo
     return bad
 
 
+def _a_suite_states_the_time_it_took_unbound(root) -> list[str]:
+    """A suite that states the seconds it took must state a positive number."""
+    bad: list[str] = []
+    gates_dir = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates_dir.is_dir():
+        return bad
+    for path in sorted(gates_dir.glob("*/pytest.json")):
+        run_id = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict) or "elapsed_s" not in doc:
+            continue
+        took = doc.get("elapsed_s")
+        if isinstance(took, bool) or not isinstance(took, (int, float)):
+            bad.append(f"{run_id} states the suite took {took!r}, which is not a time")
+            continue
+        if not took > 0:
+            bad.append(f"{run_id} states the suite took {took!r} seconds, which is no time at all")
+    return bad
+
+
 def _a_gate_row_names_the_approver_it_ran_under_unbound(root) -> list[str]:
     """A gate row that records an approval must name who gave it."""
     bad: list[str] = []
@@ -32409,6 +32432,7 @@ def main() -> int:
     bad_a_gate_s_load_average_is_the_reading_its_provenance_closed_with = _a_gate_s_load_average_is_the_reading_its_provenance_closed_with_unbound(root)
     bad_a_ledger_row_s_proposals_record_is_its_own_round_s_filing = _a_ledger_row_s_proposals_record_is_its_own_round_s_filing_unbound(root)
     bad_a_gate_row_names_the_approver_it_ran_under = _a_gate_row_names_the_approver_it_ran_under_unbound(root)
+    bad_a_suite_states_the_time_it_took = _a_suite_states_the_time_it_took_unbound(root)
     bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
@@ -33532,6 +33556,11 @@ def main() -> int:
          "a gate row records an approval that names no approver, so the "
          "sign-off the ledger quotes cannot be attributed to anyone: "
          + "; ".join(bad_a_gate_row_names_the_approver_it_ran_under)),
+        (not bad_a_suite_states_the_time_it_took,
+         "a suite states the seconds it took as something that is not a "
+         "positive number, so the cost the record quotes cannot be read as "
+         "time: "
+         + "; ".join(bad_a_suite_states_the_time_it_took)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
