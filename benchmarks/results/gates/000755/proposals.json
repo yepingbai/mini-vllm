@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-000755-agent1",
+ "cycle": "000755",
+ "filed_at": "2026-12-29T00:27:20+08:00",
+ "proposals": [
+  {
+   "binds": 327,
+   "breaks": 10,
+   "detail": "本轮实测 327 份 pytest.json 同时写了整数 baseline.files 与 files，其中 10 份两个数相等（447/447、385/385、448/448、386/386 这类）——那几轮一个文件都没往切片里加，套件是在同一批文件上重跑的",
+   "filed_at": "2026-12-29T00:27:20+08:00",
+   "filed_clock": "00:27:20",
+   "id": "000755-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "327 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份（122855、085243、133528、102132）",
+   "rel": "pytest.json baseline.files -> 小于 files",
+   "title": "每一轮都得比基线多跑一个文件",
+   "why": "那几轮只重跑既有切片、没加新文件，baseline 就是把同一批文件又数了一遍。"
+  },
+  {
+   "binds": 1350,
+   "breaks": 7,
+   "detail": "本轮实测 1350 份 no_gate.json 的 test_suite.artifact 写成字符串，其中 7 份（040239、042831、181234、183819、185332、190752 这类）只写裸文件名 pytest.json，其余 1343 份写仓库相对路径",
+   "filed_at": "2026-12-29T00:27:20+08:00",
+   "filed_clock": "00:27:20",
+   "id": "000755-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1350 份里 7 份的 test_suite.artifact 是裸文件名不带目录，按“指针得是仓库相对路径”判会判破 7 份：指针的形状按轮次变过",
+   "rel": "no_gate.json test_suite.artifact -> 仓库相对路径",
+   "title": "回执指向套件的指针得是仓库相对路径",
+   "why": "早期几轮把指针当成“同目录下的那个文件”，后来统一写成了仓库相对路径。"
+  },
+  {
+   "binds": 1006,
+   "breaks": 0,
+   "detail": "本轮实测 1006 份 proposals_decision.json 与同目录 no_gate.json 都写了非空 base_sha，逐份比对全部指同一个提交（0 破）——但这条已经被既有臂 _decision_base_is_the_base_its_round_was_cut_from（scripts/check_release_state.py:22701）占着，它同时读邻座回执与台账行",
+   "filed_at": "2026-12-29T00:27:20+08:00",
+   "filed_clock": "00:27:20",
+   "id": "000755-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1006 份 0 破，但重复：既有臂已经读过同一对 base_sha（决定 vs 邻座回执），不能再立一条",
+   "rel": "proposals_decision.json base_sha -> no_gate.json base_sha",
+   "title": "决定记录的 base_sha 就是它那轮的基线",
+   "why": "读一条已经有人读的关系不加任何新判断力：重复臂在同一条关系上互相遮蔽。"
+  },
+  {
+   "binds": 332,
+   "breaks": 8,
+   "detail": "本轮实测 332 份 proposals_decision.json 的 approved.title 与它在 proposals.json 里批准的那条提案的 title 都写成非空字符串，逐份比对：324 份逐字相同，8 份不同（121123、121851、154705、163707、171344、181235、191000、203845）——那 8 份的决定把批准标题改写成一句规范性指令，而不是抄车道自报的“诊断式”标题",
+   "filed_at": "2026-12-29T00:27:20+08:00",
+   "filed_clock": "00:27:20",
+   "id": "000755-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "332 份里 324 份同标题、8 份被决定改写成规范句（0 破需要一张 8 行的新在案表），本轮没能在 T+6 内把这条臂写进 checker",
+   "rel": "proposals_decision.json approved.title -> 它批准的那条提案的 title",
+   "title": "332 份 proposals_decision.json 的 approved.title 得是它批准的那条提案的标题（000755，只读）",
+   "why": "决定文件用 approved.id 点名它批准哪条提案，却另写一个 approved.title；既有的臂读过 id 的对齐，没读过标题的对齐，于是决定可以给一条提案配另一个标题而所有读者都绿。"
+  }
+ ],
+ "run_id": "000755"
+}

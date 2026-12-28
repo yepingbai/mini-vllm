@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1947**
+- accepted / 总轮次：**11 / 1948**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2044,6 +2044,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1945 | `215858` | 2026-12-28T22:16:27 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a scope note counts the files its suite ran, 119 records, 6 grandfathered, 113 agree) plus 15 tests, green at 21:59:18 and committed at 21:59:21 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
 | 1946 | `223415` | 2026-12-28T22:52:31 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a new-test count is the difference its own run measured, 59 records, 59 agree, 0 breaks) plus 16 tests, green at 22:35:58 and committed at 22:36:05 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made |
 | 1947 | `231058` | 2026-12-28T23:45:14 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction_timeout: read-only tooling round -- one checker arm (an authored file is one the round changed: 70 receipts judged, 69 agree, 1 grandfathered, 0 breaks) plus 15 tests, green at 23:29:40 but committed at 23:29:55, T+19min past the 23:10:58 lock and outside the T+6min box; the timed path is untouched, so no gate was run and the index stays flat at 1.0. Nothing was merged and the branch is kept |
+| 1948 | `000755` | 2026-12-29T00:27:20 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction_timeout: read-only tooling round that landed nothing -- four relations measured (327/10, 1350/7, 1006/0 already armed, 332/8) and the T+6min box closed at 00:13:55 before any arm was committed; the timed path is untouched, so no gate was run and the index stays flat at 1.0. Nothing was merged and the branch is kept |
 
 ## 读图规则
 

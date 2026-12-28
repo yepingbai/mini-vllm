@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-28T23:45:19+0800",
+ "generated_at": "2026-12-29T00:27:23+0800",
  "git": {
-  "branch": "bench-dev-improved-231058-agent1",
-  "head_sha": "88d53d92",
-  "head_subject": "check_release_state: a round's authored files are among the files it changed"
+  "branch": "bench-dev-improved-000755-agent1",
+  "head_sha": "33615818",
+  "head_subject": "artifacts: round 231058 timeout shape -- no landed files, no scope sentence citing the kept branch's module"
  },
  "summary": {
-  "cycles": 1947,
+  "cycles": 1948,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23375,6 +23375,18 @@
    "n": 1947,
    "run_id": "231058",
    "created_at": "2026-12-28T23:45:14+08:00",
+   "decision": "timeout",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1948,
+   "run_id": "000755",
+   "created_at": "2026-12-29T00:27:20+08:00",
    "decision": "timeout",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

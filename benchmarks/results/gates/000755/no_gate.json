@@ -1,0 +1,59 @@
+{
+  "base_sha": "33615818f16c4c32282d355bac2084e10fed2ae0",
+  "branch": "bench-dev-improved-000755-agent1",
+  "changed_files": [
+    "benchmarks/ledger/000755.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/000755/no_gate.json",
+    "benchmarks/results/gates/000755/proposals.json",
+    "benchmarks/results/gates/000755/proposals_decision.json",
+    "benchmarks/results/gates/000755/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "cycle": "000755",
+  "decision": "rejected",
+  "failure_reasons": [
+    "construction_timeout: the lock was taken at 00:07:55 and the T+6min construction box (00:13:55) expired while this round was still screening its lanes; four relations were measured against the archive, three turned out to be armed already and the fourth breaks 8 of its 332 judges, so no arm was committed inside the box. Nothing was gate-burned, nothing was merged; the branch is kept."
+  ],
+  "gist": "approved.title 得等于它批准的那条提案的标题（332 份 8 破，本轮未施工）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "a decision may write an approved.title that is not the title the lane filed, while the arms beside this one read approved.id against the row and the aggregate, so a decision could name one proposal and title it as another",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "000755-p4",
+    "filed": [
+      "000755-p1",
+      "000755-p2",
+      "000755-p3",
+      "000755-p4"
+    ],
+    "record": "benchmarks/results/gates/000755/proposals_decision.json"
+  },
+  "reason": "construction_timeout: read-only tooling round that landed nothing -- four relations were measured against the archive inside the construction box (pytest baseline.files < files: 327 judged, 10 breaks; no_gate test_suite.artifact is a repo-relative path: 1350 judged, 7 breaks; decision base_sha == verdict base_sha: 1006 judged, 0 breaks but already armed at scripts/check_release_state.py:22701; approved.title == the filed lane title: 332 judged, 8 breaks), the T+6min box closed at 00:13:55 with nothing committed, so the round is recorded as a timeout: no arm was added, no gate was run and the index stays flat at 1.0",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "332 份 proposals_decision.json 的 approved.title 得是它批准的那条提案的标题（000755，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/000755/pytest.json",
+    "failed": 0,
+    "files": 576,
+    "passed": 8850
+  },
+  "timed_path_proof": "`git diff --stat` against base 33615818f lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed, so the timed path is untouched.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
