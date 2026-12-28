@@ -1,0 +1,61 @@
+{
+ "base_sha": "ebb583d01a0f8ad67c307a7878d06049f2604987",
+ "branch": "bench-dev-improved-072447-agent1",
+ "changed_files": [
+  "benchmarks/ledger/072447.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/072447/no_gate.json",
+  "benchmarks/results/gates/072447/proposals.json",
+  "benchmarks/results/gates/072447/proposals_decision.json",
+  "benchmarks/results/gates/072447/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_accuracy_total_is_the_golden_set.py"
+ ],
+ "cycle": "072447",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "账本里的精度块都在那十二个金标准用例上打分",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "an accuracy block can total any number of cases it likes, because the arms read exact/passed against that total and read the total against a gate's per-case list but never ask what the total itself must be, so a row scored over a narrower slice reports n/12 over a denominator the golden set does not have and still compares against the archive as if it had been scored the same",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "072447-p1",
+  "filed": [
+   "072447-p1",
+   "072447-p2",
+   "072447-p3",
+   "072447-p4",
+   "072447-p5"
+  ],
+  "record": "benchmarks/results/gates/072447/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 07:26:11 (an accuracy block totals the twelve golden cases: 128 totals compared, 0 disagree) and the construction commit landed at 07:26:27, inside the T+6 box from the 07:24:47 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "128 份账本行的精度块都正好是十二个用例（072447，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/072447/pytest.json",
+  "failed": 0,
+  "files": 588,
+  "passed": 9058
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

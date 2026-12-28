@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-072447-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T07:50:13+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/072447/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：账本行的 accuracy.total 就是那十二个金标准用例（128 份都是计数、全部等于 12、0 破；旁边的臂拿 exact/passed 对这个 total、也拿 total 对门禁逐例清单，但没有一条问过total 自己该是多少，写在更窄切片上的 n/12 就换了分母）；同轮否掉提案 filed_at 对决定戳（275 份 0 破，但被两条既有臂夹着）、scope 数字对 baseline.files（133 份 7 破，两种写法）、基线不大于套件（341 份 1 破 000755）、lane 每轮一条（573 份 327 破）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "072447-p1",
+ "proposals_record": "benchmarks/results/gates/072447/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (an accuracy block totals the twelve golden cases: 128 totals compared, 0 disagree) plus 18 tests, green at 07:26:11 and committed at 07:26:27, inside the T+6 box from the 07:24:47 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "072447",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:072447-p1",
+ "tl_signoff": "REJECTED"
+}
