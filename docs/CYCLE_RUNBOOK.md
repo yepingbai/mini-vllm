@@ -62735,3 +62735,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （12:25:41 取锁）；全量 `check_release_state.py` 随后 `problems: []`，563 文件切片全绿，
   但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
   `perf_index`。
+
+## 8.408 81 份 pytest.json 记的耗时必须是正数（131253，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：`pytest.json` 的 `recorded_at` 不该晚于同一轮台账的
+  `created_at`（113 轮有这一对，**48 轮**晚于它自己那一行——有的轮次先写行、再补跑切片）；
+  `red_first` 该是布尔（63 份带这个键的 `pytest.json`，**63 份全不是**：写的是红先复现的
+  说明文字、`base/run/after` 的读数，或者直接 `None`）；`no_gate.json` 的 `proposals.filed`
+  该非空（1090 份带 `proposals` 块的行里 **282 份**是空的——早期块只留 `approved` 一个键）。
+- 剩下这一条：**记的耗时得是个正数**。1846 份 `pytest.json` 里只有 81 份写了 `elapsed_s`，
+  81 份全是正数（`50.0`、`55.7`、`54.1` 这类），**0 破**；其余 1765 份没有这个键，不判。
+- 为什么现有的臂看不住：`elapsed_s` 这个键在本文件里 **0 次**出现——套件的读数被读过
+  `files`、`passed`、`failed`、`new_tests`、`suite_size`、`baseline`，唯独没有一处问过它花了
+  多少秒，于是同一份记录可以把耗时写成 `0`、`-3.5` 或 `"864s"`，而这一栏照样被当成时间引用。
+- 只读工具轮：臂与 15 用例 **13:13:00** 跑绿，施工 commit **13:13:03** 落在 T+6 之内
+  （13:12:53 取锁）；全量 `check_release_state.py` 随后 `problems: []`，564 文件切片全绿，
+  但计时路径一行没动，所以没有跑门禁、台账记 `rejected` / `no_perf_claim`，没有
+  `perf_index`。

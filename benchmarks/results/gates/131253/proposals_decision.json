@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "131253-p4",
+  "landed": {
+   "commit": "a2fd45a892fa7ecd5d342646e8524729db15a111",
+   "files": [
+    "benchmarks/ledger/131253.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/131253/no_gate.json",
+    "benchmarks/results/gates/131253/proposals.json",
+    "benchmarks/results/gates/131253/proposals_decision.json",
+    "benchmarks/results/gates/131253/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_states_elapsed.py"
+   ]
+  },
+  "title": "81 份 pytest.json 记的耗时必须是正数（131253，只读）"
+ },
+ "approved_proposal": "131253-p4",
+ "base_sha": "1617af58fe873901d11e741c2a2c9a844fdb219c",
+ "branch": "bench-dev-improved-131253-agent1",
+ "cycle": "131253",
+ "decided_at": "2026-12-28T13:35:32+08:00",
+ "filed": [
+  "131253-p1",
+  "131253-p2",
+  "131253-p3",
+  "131253-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "131253-p1",
+   "reason": "113 轮里 48 轮的 pytest.json 比它那一行台账更晚写，按\"套件必须先跑完再记账\"判会判破 48 轮"
+  },
+  {
+   "id": "131253-p2",
+   "reason": "63 份带 red_first 的 pytest.json 全都不是布尔，按\"红先该是一个布尔\"判会判破 63 份"
+  },
+  {
+   "id": "131253-p3",
+   "reason": "1090 份带 proposals 块的行里 282 份的 filed 是空的，按\"收到了提案就必须逐条列出来\"判会判破 282 行"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

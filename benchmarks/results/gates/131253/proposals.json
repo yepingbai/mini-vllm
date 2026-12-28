@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-131253-agent1",
+ "cycle": "131253",
+ "filed_at": "2026-12-28T13:35:32+08:00",
+ "proposals": [
+  {
+   "binds": 113,
+   "breaks": 48,
+   "detail": "本轮实测 113 轮同时有 pytest.json 的 recorded_at 与台账的 created_at，其中 48 轮的 pytest.json 记录时间晚于它自己那一行的 created_at，套件是在行写好之后才跑完的",
+   "filed_at": "2026-12-28T13:35:32+08:00",
+   "filed_clock": "13:35:32",
+   "id": "131253-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "113 轮里 48 轮的 pytest.json 比它那一行台账更晚写，按\"套件必须先跑完再记账\"判会判破 48 轮",
+   "rel": "pytest.json recorded_at -> 不晚于同一轮台账的 created_at",
+   "title": "套件先跑完再记账",
+   "why": "有的轮次先写行、再补跑切片，recorded_at 记的是补跑那一刻。"
+  },
+  {
+   "binds": 63,
+   "breaks": 63,
+   "detail": "本轮实测 63 份 pytest.json 带 red_first，63 份全都不是布尔：多数是一段红先复现的说明文字，也有把 base/run/after 三个读数裹成字典的，还有直接写 None",
+   "filed_at": "2026-12-28T13:35:32+08:00",
+   "filed_clock": "13:35:32",
+   "id": "131253-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "63 份带 red_first 的 pytest.json 全都不是布尔，按\"红先该是一个布尔\"判会判破 63 份",
+   "rel": "pytest.json red_first -> 布尔",
+   "title": "红先该是一个布尔",
+   "why": "这个字段被当成\"红是怎么复现的\"记录在用，写的是证据而不是开关。"
+  },
+  {
+   "binds": 1090,
+   "breaks": 282,
+   "detail": "本轮实测 1090 份带 proposals 块的 no_gate.json，其中 282 份的 filed 是空列表或缺失——早期行只记了批了哪一条，没有把收到的提案全部列出来",
+   "filed_at": "2026-12-28T13:35:32+08:00",
+   "filed_clock": "13:35:32",
+   "id": "131253-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1090 份带 proposals 块的行里 282 份的 filed 是空的，按\"收到了提案就必须逐条列出来\"判会判破 282 行",
+   "rel": "no_gate 的 proposals.filed -> 非空列表",
+   "title": "收到的提案该逐条列出来",
+   "why": "早期 proposals 块只留 approved 一个键，filed 是后来才补的。"
+  },
+  {
+   "binds": 81,
+   "breaks": 0,
+   "detail": "本轮实测 1846 份 pytest.json，只有 81 份写了 elapsed_s 这个键：81 份全是正数（50.0、55.7、54.1 这类），0 破；其余 1765 份没有这个键，不判",
+   "filed_at": "2026-12-28T13:35:32+08:00",
+   "filed_clock": "13:35:32",
+   "id": "131253-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "81 份写了 elapsed_s 的 pytest.json 全是正数：判套件的臂只读它数了什么（files / passed / failed / new_tests / suite_size / baseline），没有一个读它跑了多久，于是一份记录可以把耗时写成 0、写成负数、或写成 \"864s\" 这样的字符串，而\"这一轮跑了多久\"这件事没有人看",
+   "rel": "pytest.json elapsed_s -> 正的有限数（非布尔）",
+   "title": "81 份 pytest.json 记的耗时必须是正数（131253，只读）",
+   "why": "`elapsed_s` 这个键在本文件里 0 次出现：套件的读数被读过 `files`、`passed`、`failed`、`new_tests`、`suite_size`、`baseline`，唯独没有一处问过它花了多少秒；于是耗时可以写成 0 或 -3.5，而切片成本这一栏照样被当成时间引用。"
+  }
+ ],
+ "run_id": "131253"
+}
