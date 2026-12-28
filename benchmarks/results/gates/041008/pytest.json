@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 581,
+  "passed": 8932
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope041008.txt)",
+ "cycle": "041008",
+ "failed": 0,
+ "files": 582,
+ "new_tests": 18,
+ "passed": 8950,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "3a01cea46d4559324e319a4a641b47878124b3aa",
+  "final_tree": "7fceefcb59d65421698ddebe3e9a4a21264413fc",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-041008-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T04:32:11+08:00",
+ "scope": "the 581 files round 033645 ran plus tests/test_check_release_state_no_module_leaves_the_slice.py, which round 041008 added; this round changed no source or test file",
+ "suite_size": 8950
+}
