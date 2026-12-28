@@ -17416,6 +17416,46 @@ def _a_gate_s_load_average_is_the_reading_its_provenance_closed_with_unbound(roo
     return bad
 
 
+def _a_ledger_row_s_proposals_record_is_its_own_round_s_filing_unbound(root) -> list[str]:
+    """A row that cites a proposals record must cite this round's own filing."""
+    bad: list[str] = []
+    ledger_dir = Path(root) / "benchmarks" / "ledger"
+    if not ledger_dir.is_dir():
+        return bad
+    for path in sorted(ledger_dir.glob("*.json")):
+        run_id = path.stem
+        try:
+            row = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        record = row.get("proposals_record")
+        if not isinstance(record, str) or not record.strip():
+            continue
+        rel = record.strip().replace("\\", "/")
+        cited = Path(root) / rel
+        if not cited.is_file():
+            bad.append(f"{run_id} cites {rel}, a file the tree does not hold")
+            continue
+        if not rel.endswith(f"gates/{run_id}/proposals.json"):
+            bad.append(f"{run_id} cites {rel}, which is not its own round's filing")
+            continue
+        try:
+            filing = json.loads(cited.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            bad.append(f"{run_id} cites {rel}, which is not readable as json")
+            continue
+        if not isinstance(filing, dict):
+            bad.append(f"{run_id} cites {rel}, which is not a filing record")
+            continue
+        if filing.get("run_id") != run_id:
+            bad.append(
+                f"{run_id} cites {rel}, whose run_id is {filing.get('run_id')!r}"
+            )
+    return bad
+
+
 def _a_comparison_s_config_states_the_rounds_it_carries_unbound(root) -> list[str]:
     """A comparison's config states the number of rounds the file carries.
 
@@ -32342,6 +32382,7 @@ def main() -> int:
     bad_a_proof_does_not_say_the_path_was_touched_and_untouched = _a_proof_does_not_say_the_path_was_touched_and_untouched_unbound(root)
     bad_a_comparison_s_config_states_the_rounds_it_carries = _a_comparison_s_config_states_the_rounds_it_carries_unbound(root)
     bad_a_gate_s_load_average_is_the_reading_its_provenance_closed_with = _a_gate_s_load_average_is_the_reading_its_provenance_closed_with_unbound(root)
+    bad_a_ledger_row_s_proposals_record_is_its_own_round_s_filing = _a_ledger_row_s_proposals_record_is_its_own_round_s_filing_unbound(root)
     bad_a_proof_that_calls_it_no_speed_claim_claims_no_measurement = _a_proof_that_calls_it_no_speed_claim_claims_no_measurement_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
@@ -33456,6 +33497,11 @@ def main() -> int:
          "a gate files the load average it opened at rather than the one its "
          "provenance closed with: "
          + "; ".join(bad_a_gate_s_load_average_is_the_reading_its_provenance_closed_with)),
+        (not bad_a_ledger_row_s_proposals_record_is_its_own_round_s_filing,
+         "a ledger row cites a proposals record that is not its own round's "
+         "filing, so the decision the boards quote stands on a proposal no "
+         "round filed: "
+         + "; ".join(bad_a_ledger_row_s_proposals_record_is_its_own_round_s_filing)),
         (not bad_a_proposal_clock_is_not_earlier_than_its_round,
          "a proposal is stamped before the round that filed it: "
          + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
