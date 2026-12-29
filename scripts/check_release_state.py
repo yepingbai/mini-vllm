@@ -33431,6 +33431,7 @@ def main() -> int:
     bad_a_lane_count_counts_the_proposals_the_filing_holds = _a_lane_count_counts_the_proposals_the_filing_holds_unbound(root)
     bad_a_suite_record_names_test_modules = _a_suite_record_names_test_modules_unbound(root)
     bad_a_receipt_cites_only_its_own_gate_dir = _a_receipt_cites_only_its_own_gate_dir_unbound(root)
+    bad_a_landed_files_cite_only_its_own_gate_dir = _a_landed_files_cite_only_its_own_gate_dir_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33676,6 +33677,7 @@ def main() -> int:
         (not bad_a_lane_count_counts_the_proposals_the_filing_holds, "a decision counts a different number of lanes than the filing it read holds, so the number the round reports is not the one its lanes handed over: " + "; ".join(bad_a_lane_count_counts_the_proposals_the_filing_holds)),
         (not bad_a_suite_record_names_test_modules, "a suite record lists a module that is not a test module the suite could have run, so the count it reports is a claim about files a test run would not collect: " + "; ".join(bad_a_suite_record_names_test_modules)),
         (not bad_a_receipt_cites_only_its_own_gate_dir, "a receipt lists a gate path that belongs to another round, so the evidence it files was produced by a cycle that is not the one it certifies: " + "; ".join(bad_a_receipt_cites_only_its_own_gate_dir)),
+        (not bad_a_landed_files_cite_only_its_own_gate_dir, "a decision lands a gate path that belongs to another round, so the files it certifies as built include evidence a different cycle produced: " + "; ".join(bad_a_landed_files_cite_only_its_own_gate_dir)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36818,6 +36820,60 @@ def _a_receipt_cites_only_its_own_gate_dir_unbound(root) -> list[str]:
             bad.append(
                 f"gates/{run_id}/no_gate.json lists {entry!r}, which belongs to round "
                 f"{other}: the receipt files evidence another cycle produced"
+            )
+    return bad
+
+
+def _a_landed_files_cite_only_its_own_gate_dir_unbound(root) -> list[str]:
+    """The files a decision lands under a gate dir belong to its own round.
+
+    ``proposals_decision.json`` records what the round built in
+    ``approved.landed.files``.  Two arms now read that shape of path on the other
+    two accounts of a round -- the ledger row and the receipt -- but the decision
+    is the record that says what was built, and nothing read its list, so it can
+    land ``gates/<other>/...`` and every path it names still exists in the tree.
+
+    Read one relation per landed path: where the entry names
+    ``benchmarks/results/gates/<dir>/...`` and ``<dir>`` is a round (a six-digit
+    run id, optionally with a retry suffix), ``<dir>`` is the round whose decision
+    the list is written in.
+
+    Measured: 674 landed paths point into a gate directory, and every one of them
+    names its own round, so this arm reports nothing today.
+
+    Not judged: a decision with no approved object or no landed list,  an entry
+    that is not text, a path outside ``benchmarks/results/gates/``, a directory
+    that is not a run id, and the ledger rows and receipts the arms beside this
+    one read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    pattern = re.compile(r"^benchmarks/results/gates/([^/]+)/")
+    run_pattern = re.compile(r"^\d{6}(?:-r\d+)?$")
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run_id = path.parent.name
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        approved = doc.get("approved")
+        landed = approved.get("landed") if isinstance(approved, dict) else None
+        listed = landed.get("files") if isinstance(landed, dict) else None
+        if not isinstance(listed, list):
+            continue
+        for entry in listed:
+            if not isinstance(entry, str):
+                continue
+            match = pattern.match(entry)
+            if not match or match.group(1) == run_id:
+                continue
+            other = match.group(1)
+            if not run_pattern.match(other):
+                continue
+            bad.append(
+                f"gates/{run_id}/proposals_decision.json lands {entry!r}, which belongs "
+                f"to round {other}: the round certifies files another cycle wrote"
             )
     return bad
 
