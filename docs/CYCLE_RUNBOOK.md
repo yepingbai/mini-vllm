@@ -63927,3 +63927,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 没有可落的新变量，23:47:39 停止施工，分支上什么都没落下，按 timeout 记。
 - 计时路径一行没动（`git diff --stat` 对 1098969b9 只有 runbook 与本轮产物/看板），
   未跑门禁，`perf_index` 记 1.0；套件沿用上一轮已测的 618 文件 9599 用例。
+
+## 8.473 一轮复核上一轮被点出的 scope 引用、1911 份里 172 份写了 scope 且全都点名了树里的测试模块（001234，只读）
+
+- 00:12:34 取锁，施工盒 T+6 是 00:18:34。上一轮产物被臂 `_artifact_suite_citation_scope`
+  点出「states a scope that names no test module」，本轮先把这条关系摊开复核：**1911 份 pytest.json
+  里 172 份写了 `scope`，这 172 份全部点名了树里真实存在的测试模块，0 份点名不到**——上一轮那一份
+  是本轮基线提交 94ff87945 里修好的，档案里没有第二处破口可落。
+- 该臂的邻域也已挖尽：`_gate_artifacts_both` 的同名守护、`_artifact_changed_files_are_unique`、
+  `_artifact_suite_citation`、`_artifact_counts_the_suite_beside_it` 都在读同一批列；剩下 1739 份
+  不写 `scope` 是更早的格式，写成臂只会把缺字段当缺陷。
+- 00:13:03 停止施工，分支上什么都没落下，按 timeout 记。计时路径一行没动（`git diff --stat` 对
+  94ff87945 只有 runbook 与本轮产物/看板），未跑门禁，`perf_index` 记 1.0；套件沿用上一轮
+  已测的 618 文件 9599 用例。

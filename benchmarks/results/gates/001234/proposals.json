@@ -1,0 +1,53 @@
+{
+ "branch": "bench-dev-improved-001234-agent1",
+ "cycle": "001234",
+ "filed_at": "2026-12-30T00:13:03+08:00",
+ "proposals": [
+  {
+   "binds": 1911,
+   "breaks": 0,
+   "detail": "本轮复核 1911 份 pytest.json，其中 172 份写了 scope、172 份都点名了树里真实存在的测试模块（0 份点名不到），上一轮被点出的那一份是本轮基线提交 94ff87945 里修好的；该列已有臂 `_artifact_suite_citation_scope` 读着",
+   "filed_at": "2026-12-30T00:13:03+08:00",
+   "filed_clock": "00:13:03",
+   "id": "001234-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "172 份 0 例外，且已有臂读着，无可落的新变量",
+   "rel": "gates/<run>/pytest.json 的 scope -> 点名一个树里存在的测试模块",
+   "title": "一轮复核上一轮被点出的 scope 引用、1911 份里 172 份写了 scope 且全都点名了树里的测试模块，按 timeout 记（只读）",
+   "why": "scope 是这一轮套件覆盖了什么的唯一书面说明。"
+  },
+  {
+   "binds": 172,
+   "breaks": 0,
+   "detail": "172 份写 scope 的记录里，点名测试模块的比例是 172/172；剩下的 1739 份根本没写 scope，是更早的轮次格式，写成一条臂只会把「字段缺失」当成缺陷，与既有臂重复",
+   "filed_at": "2026-12-30T00:13:03+08:00",
+   "filed_clock": "00:13:03",
+   "id": "001234-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1739 份缺字段不是缺陷，写出来只会重复既有臂",
+   "rel": "gates/<run>/pytest.json -> 是否写 scope（1739 份不写）",
+   "title": "没写 scope 的旧记录",
+   "why": "要分清缺字段和写错。"
+  },
+  {
+   "binds": 1423,
+   "breaks": 997,
+   "detail": "上一轮量过的 no_gate.json failure_reasons 含 no_perf_claim：1423 份里 997 份不含，关系不成立，本轮不再重复测量",
+   "filed_at": "2026-12-30T00:13:03+08:00",
+   "filed_clock": "00:13:03",
+   "id": "001234-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1423 份里 997 份不含 no_perf_claim，关系不成立",
+   "rel": "gates/<run>/no_gate.json 的 failure_reasons -> 含 no_perf_claim",
+   "title": "没跑门禁的回执写明理由",
+   "why": "没跑门禁就要说清为什么。"
+  }
+ ],
+ "run_id": "001234"
+}
