@@ -33448,6 +33448,7 @@ def main() -> int:
     bad_a_new_tests_list_names_modules_the_tree_holds = _a_new_tests_list_names_modules_the_tree_holds_unbound(root)
     bad_a_baseline_count_is_not_above_the_total = _a_baseline_count_is_not_above_the_total_unbound(root)
     bad_a_lane_filing_after_the_decision_is_declared = _a_lane_filing_after_the_decision_is_declared_unbound(root)
+    bad_an_approved_lane_is_one_that_filed = _an_approved_lane_is_one_that_filed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33720,6 +33721,9 @@ def main() -> int:
         (not bad_a_lane_filing_after_the_decision_is_declared,
          "a lane's proposal clock is later than the decision it was meant to inform and the record does not declare it late, so the ordering the lane protocol rests on is not the one the file holds: "
          + "; ".join(bad_a_lane_filing_after_the_decision_is_declared)),
+        (not bad_an_approved_lane_is_one_that_filed,
+         "a filing approves a lane that is not among the lanes it says filed, so the round is approved on a proposal nobody handed in: "
+         + "; ".join(bad_an_approved_lane_is_one_that_filed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37778,6 +37782,58 @@ def _a_lane_filing_after_the_decision_is_declared_unbound(root) -> list[str]:
                 f"{handed.group(1)}, after the decision at {moment}, and the record's "
                 "late_filed does not name it"
             )
+    return bad
+
+
+def _an_approved_lane_is_one_that_filed_unbound(root) -> list[str]:
+    """The lane a filing says was approved is a lane that filed a proposal.
+
+    Older ``gates/<run>/proposals.json`` records carry both ``approved_lane`` (the
+    lane whose proposal the TL took) and ``filed_lanes`` (the lanes that handed one
+    in).  The arms that read this file bind the approved proposal to the decision
+    and count the lanes, and nothing ties the approved lane back to the list of
+    lanes that actually filed -- so a filing can credit lane7 while the only lanes
+    that filed are lane1 and lane2, and every reader stays green: the round is
+    approved on a lane that never handed anything in.
+
+    Read one relation per filing: where ``filed_lanes`` is a list, the approved
+    lane must be named by one of its entries (an entry is either the lane name or
+    a record carrying one under ``lane``).
+
+    Measured: 15 archived filings state both, every approved lane is one that
+    filed -- 0 breaks.
+
+    Not judged: a filing without ``approved_lane`` or without a ``filed_lanes``
+    list, an approved lane that is not a string, an entry of neither shape, and a
+    body that is not a JSON object (the newer filing shape records its lanes
+    elsewhere and is another arm's business).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        taken = doc.get("approved_lane")
+        if not isinstance(taken, str):
+            continue
+        filed = doc.get("filed_lanes")
+        if not isinstance(filed, list):
+            continue
+        names: list[str] = []
+        for entry in filed:
+            if isinstance(entry, str):
+                names.append(entry)
+            elif isinstance(entry, dict) and isinstance(entry.get("lane"), str):
+                names.append(entry["lane"])
+        if taken in names:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/proposals.json approves {taken}, but the lanes that "
+            f"filed are {', '.join(sorted(names)) or 'none'}"
+        )
     return bad
 
 

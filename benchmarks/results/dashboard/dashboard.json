@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-30T03:01:07+0800",
+ "generated_at": "2026-12-30T03:16:14+0800",
  "git": {
-  "branch": "bench-dev-improved-025953-agent1",
-  "head_sha": "b1e4c37b",
-  "head_subject": "cycle 025953: checker arm 588, a lane filing after the decision must be declared late"
+  "branch": "bench-dev-improved-031450-agent1",
+  "head_sha": "7570f16d",
+  "head_subject": "cycle 031450: checker arm 589, an approved lane must be one that filed"
  },
  "summary": {
-  "cycles": 2010,
+  "cycles": 2011,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24131,6 +24131,18 @@
    "n": 2010,
    "run_id": "025953",
    "created_at": "2026-12-30T03:01:04+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2011,
+   "run_id": "031450",
+   "created_at": "2026-12-30T03:16:11+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
