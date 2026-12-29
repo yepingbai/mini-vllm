@@ -63387,3 +63387,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、594 文件切片 **9166**
   用例全绿（9148 + 18）；计时路径一行没动，所以没有跑门禁、
   索引保持平面，本轮记 `no_perf_claim`。
+
+## 8.442 15 份按名字引前一轮的切片自述里，引的都是那一轮真跑的规模（111048，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`gate_registry.json` 条目的 `evidence` 该就是账本行
+  `gate_artifact` 的文件名（1861 份里 **11 份**不同，114408 记了两个对比文件、224009 等把
+  `proposals_decision.json` 记成 `gate_artifact`）、`no_gate` 的 `runbook_heading` 该能在
+  `CYCLE_RUNBOOK.md` 里找到同名章标题（303 份里 **228 份**找不到）、`proposals_decision.json`
+  的 `rejected` 条数该是 `filed` 减一（1533 份里 **1063 份**不等）、`pytest.json` 的
+  `published.final_head` 该等于决定里 `landed.commit`（583 份里 **427 份**不同）。
+- 剩下这一条：**切片自述里引的那一轮，跑的就是它说的那个文件数**。15 份 `pytest.json` 的
+  `scope` 自述句按名字引了前一轮（“the N files round X ran”），**14 份**引的 N 就是那一轮
+  记录里的 `files`，**1 份**（`020536` 引 `010218` 的 579，而那一轮的记录写 578）落进
+  1 行在案表。旁边的臂把这句话里的计数对读本轮自己的 `files`/`baseline`、读 `scope_file`
+  路径与读它的命令行、也把它对本轮新增的用例文件对读，**但没有一条打开这句话点名的那一轮**：
+  自述句是读者重建切片的第一手依据，它引的规模不对，照着它复现的人拿到的就是另一段切片，
+  而本轮自己的计数全都对得上。
+- 新增用例 18 个全绿（`tests/test_check_release_state_slice_cites_round_size.py`）。
+- 施工 commit `aad0b1de38cfcde80c2d4cfdf9aa166ca7f9251b`（11:12:50，T+6 是 11:16:48，11:10:48 取锁，落在盒内）。
+- 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、595 文件切片 **9184**
+  用例全绿（9166 + 18）；计时路径一行没动，所以没有跑门禁、
+  索引保持平面，本轮记 `no_perf_claim`。

@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-111048-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T11:25:28+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/111048/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：切片自述里引的那一轮跑的就是它说的那个文件数（15 份 scope 按名字引前一轮，14 份一致，020536 引 010218 的 579 而该轮记 578，落进 1 行在案表；旁边的臂把这句话对本轮 files/baseline、scope_file 路径、命令行与新增用例文件对读，但没有一条打开被引的那一轮）；同轮否掉 gate_registry 条目的 evidence 等于账本 gate_artifact 文件名（1861 份 11 破）、runbook_heading 能在运行手册里找到同名标题（303 份 228 破）、rejected 条数等于 filed 减一（1533 份 1063 破）、published.final_head 等于 landed.commit（583 份 427 破）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "111048-p1",
+ "proposals_record": "benchmarks/results/gates/111048/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a slice sentence cites a round by the suite size that round actually ran: 15 citations compared, the one off-size citation 020536 in the recorded set) plus 18 tests, green at 11:12:41 and committed at 11:12:50, inside the T+6 box from the 11:10:48 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "111048",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:111048-p1",
+ "tl_signoff": "REJECTED"
+}
