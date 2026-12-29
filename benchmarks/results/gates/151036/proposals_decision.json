@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "151036-p1",
+  "landed": {
+   "commit": "32cbf6a6db23955e2017bd83235d675ab365bb1b",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_day_matches_filing.py"
+   ]
+  },
+  "title": "决定与它读的提案记录落在同一个日历日"
+ },
+ "approved_proposal": "151036-p1",
+ "base_sha": "161d57353349c727047936125c640aa62703fc33",
+ "branch": "bench-dev-improved-151036-agent1",
+ "cycle": "151036",
+ "decided_at": "2026-12-29T15:24:12+08:00",
+ "filed": [
+  "151036-p1",
+  "151036-p2",
+  "151036-p3",
+  "151036-p4",
+  "151036-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "151036-p2",
+   "reason": "1778 份里 855 份没点名 proposals.json，要一张 855 行的在案表，而“这一轮改的文件齐不齐”已有臂读着"
+  },
+  {
+   "id": "151036-p3",
+   "reason": "1941 个目录里 76 个没有判定记录，要一张 76 行的在案表，而“判定记录在不在”已有臂读着"
+  },
+  {
+   "id": "151036-p4",
+   "reason": "494 条全部 0 反向，但已经有两条臂读着同一条关系，重复"
+  },
+  {
+   "id": "151036-p5",
+   "reason": "349 份里 6 份决定更早，但先后顺序已经是检查器里现成的一条臂，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
