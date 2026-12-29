@@ -33416,6 +33416,7 @@ def main() -> int:
     bad_a_decision_files_the_lanes_in_the_order_they_handed_them_over = _a_decision_files_the_lanes_in_the_order_they_handed_them_over_unbound(root)
     bad_a_decision_rejects_in_the_order_the_lanes_filed = _a_decision_rejects_in_the_order_the_lanes_filed_unbound(root)
     bad_every_suite_file_contributes_a_passing_test = _every_suite_file_contributes_a_passing_test_unbound(root)
+    bad_every_archived_row_files_the_same_weights = _every_archived_row_files_the_same_weights_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33646,6 +33647,7 @@ def main() -> int:
         (not bad_a_decision_files_the_lanes_in_the_order_they_handed_them_over, "a decision files its lanes in an order the filing does not hold, so the lane order of the round cannot be read off the ruling: " + "; ".join(bad_a_decision_files_the_lanes_in_the_order_they_handed_them_over)),
         (not bad_a_decision_rejects_in_the_order_the_lanes_filed, "a decision rejects its lanes in an order the filing does not hold, so the rejected list is not a subsequence of the round it answers: " + "; ".join(bad_a_decision_rejects_in_the_order_the_lanes_filed)),
         (not bad_every_suite_file_contributes_a_passing_test, "a receipt counts more test files than tests it passed, so a file in its slice ran nothing that passed: " + "; ".join(bad_every_suite_file_contributes_a_passing_test)),
+        (not bad_every_archived_row_files_the_same_weights, "a ledger row files a checkpoint digest the archive's other rows do not, so the round was measured on different weights: " + "; ".join(bad_every_archived_row_files_the_same_weights)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -35907,6 +35909,57 @@ def _every_suite_file_contributes_a_passing_test_unbound(root) -> list[str]:
             f"{artifact.parent.name}: {artifact.name} says it ran files={files} but passed "
             f"only passed={passed} tests, so its slice claims more files than it passed "
             "tests from and a file in it ran nothing that passed"
+        )
+    return bad
+
+
+def _every_archived_row_files_the_same_weights_unbound(root) -> list[str]:
+    """Every ledger row must file the same checkpoint digest as the archive.
+
+    ``benchmarks/ledger/<run>.json`` carries a ``model`` block naming the weights
+    the round was measured on: ``path`` where they sat and ``sha256`` for the bytes.
+    The arms read that block against the round's own gate artifact and against its
+    accuracy block -- the digest a row states must be the digest its proof was taken
+    over -- but no arm read the block against the rest of the archive: the whole
+    project is one benchmark on one checkpoint, so a row can state a digest no other
+    row files while every comparison with its own neighbors agrees, and the column it
+    files would no longer be comparable with the trend it is drawn in.
+
+    Read one relation per row whose ``model`` is an object and whose ``sha256`` is a
+    non-empty string: the digest is the digest the first such row files.
+
+    Measured: 68 archived rows state a model digest and all 68 file the same sha256
+    -- 0 breaks.
+
+    Not judged: a row with no ``model`` block (older read-only rounds leave it null),
+    a ``sha256`` that is absent, null or not a string, and the block's ``path``, which
+    the archive spells in two forms and another arm reads.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    expected: str | None = None
+    for path in sorted(ledger.glob("[0-9]" * 6 + ".json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        model = row.get("model")
+        if not isinstance(model, dict):
+            continue
+        digest = model.get("sha256")
+        if not isinstance(digest, str) or not digest.strip():
+            continue
+        digest = digest.strip()
+        if expected is None:
+            expected = digest
+            continue
+        if digest == expected:
+            continue
+        bad.append(
+            f"benchmarks/ledger/{path.name}: its model block files sha256 {digest}, but the "
+            f"archive files {expected} for the checkpoint it measures: the row was taken on "
+            "weights the rounds beside it were not"
         )
     return bad
 
