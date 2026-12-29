@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-193113-agent1",
+ "cycle": "193113",
+ "filed_at": "2026-12-29T19:49:41+08:00",
+ "proposals": [
+  {
+   "binds": 577,
+   "breaks": 0,
+   "detail": "本轮实测索引页 577 行里第 i 行点名的臂就是脚本第 i 条声明的臂、0 条错位，而这份行序此前没有臂读着",
+   "filed_at": "2026-12-29T19:49:41+08:00",
+   "filed_clock": "19:49:41",
+   "id": "193113-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "577 行 0 条错位，且页首自己承诺按声明顺序排，行序此前没有臂读着",
+   "rel": "docs/CHECKER_ARM_INDEX.md 的第 i 行 -> 脚本第 i 条 *_unbound 声明",
+   "title": "索引页的行序就是脚本声明臂的顺序",
+   "why": "页首承诺按声明顺序排，读者是一路往下跟着脚本读的。"
+  },
+  {
+   "binds": 577,
+   "breaks": 0,
+   "detail": "本轮实测索引页的清单、行号、说明这三列各对得上 0 条偏差，但这三条前两轮已各有一条臂读着，重复",
+   "filed_at": "2026-12-29T19:49:41+08:00",
+   "filed_clock": "19:49:41",
+   "id": "193113-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "577 行 0 例外，但清单、行号、说明已各有一条臂读着，重复",
+   "rel": "docs/CHECKER_ARM_INDEX.md 的清单/行号/说明 -> 脚本的声明/行/docstring",
+   "title": "索引页的清单、行号与说明都对得上",
+   "why": "页面是从脚本生成的，当然对得上。"
+  },
+  {
+   "binds": 1986,
+   "breaks": 0,
+   "detail": "本轮早先实测 1986 条 gate_registry 条目的 status/decision 都在 by_status/by_decision 的键里、0 条越界，但这条关系已经被 `_gate_registry_tally_unbound` 读着，重复",
+   "filed_at": "2026-12-29T19:49:41+08:00",
+   "filed_clock": "19:49:41",
+   "id": "193113-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1986 条 0 例外，但计数面已经把这条关系读着，重复",
+   "rel": "gate_registry.json 的 entries[].status -> by_status 的键",
+   "title": "仓储条目都落在计数面的键里",
+   "why": "计数面与条目该是同一批词。"
+  },
+  {
+   "binds": 291,
+   "breaks": 1,
+   "detail": "本轮早先实测 291 份套件记录里有 1 份（160655）加了 12 个用例却没加文件（451 份文件的基线），可见“加用例必然加文件”不是不变式",
+   "filed_at": "2026-12-29T19:49:41+08:00",
+   "filed_clock": "19:49:41",
+   "id": "193113-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "291 份里 1 份只加用例不加文件，关系不成立",
+   "rel": "pytest.json 的 new_tests -> files 相对 baseline.files 的增量",
+   "title": "加用例就会加文件",
+   "why": "新用例总要落在某个模块里。"
+  }
+ ],
+ "run_id": "193113"
+}
