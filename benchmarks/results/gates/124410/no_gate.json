@@ -1,0 +1,61 @@
+{
+ "base_sha": "0c4bd79b3ab3b0d2dd702bc30c2f20fc9bccf68b",
+ "branch": "bench-dev-improved-124410-agent1",
+ "changed_files": [
+  "benchmarks/ledger/124410.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/124410/no_gate.json",
+  "benchmarks/results/gates/124410/proposals.json",
+  "benchmarks/results/gates/124410/proposals_decision.json",
+  "benchmarks/results/gates/124410/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_slice_never_shrinks.py"
+ ],
+ "cycle": "124410",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "本轮跑的切片，不小于它自己声明的基线",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a round can run a slice smaller than the baseline it subtracts and still read clean, because the arms read baseline.files against the round before, read the round own counts against its receipt, and read the baseline counts against each other, but none asks whether the round ran at least the files it says it started from -- both numbers are only ever read against their own peers, so a file can leave the suite without anything saying so",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "124410-p1",
+  "filed": [
+   "124410-p1",
+   "124410-p2",
+   "124410-p3",
+   "124410-p4",
+   "124410-p5"
+  ],
+  "record": "benchmarks/results/gates/124410/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 12:44:51 (a round runs at least the slice it starts from: 351 records compared, the one shrink 000755 in the recorded set) and the construction commit landed at 12:44:53, inside the T+6 box from the 12:44:10 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "351 份写了基线文件数的记录里，本轮跑的切片都不比基线小（124410，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/124410/pytest.json",
+  "failed": 0,
+  "files": 598,
+  "passed": 9238
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
