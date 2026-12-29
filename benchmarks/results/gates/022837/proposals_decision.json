@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "022837-p1",
+  "title": "第 586 条臂：记录说这轮加了哪些用例，就得点名树里真有的模块（022837，只读）"
+ },
+ "approved_proposal": "022837-p1",
+ "base_sha": "c8b02ffc28e03bf0e1684a2a0b3d10a87713a0ce",
+ "branch": "bench-dev-improved-022837-agent1",
+ "cycle": "022837",
+ "decided_at": "2026-12-30T02:30:00+08:00",
+ "filed": [
+  "022837-p1"
+ ],
+ "landed": {
+  "commit": "35513df2f",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_new_tests_name_tree_modules.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
