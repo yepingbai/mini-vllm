@@ -33437,6 +33437,7 @@ def main() -> int:
     bad_a_arm_index_line_numbers_are_the_lines = _a_arm_index_line_numbers_are_the_lines_unbound(root)
     bad_a_arm_index_notes_are_the_arms_first_docstring_line = _a_arm_index_notes_are_the_arms_first_docstring_line_unbound(root)
     bad_a_arm_index_rows_are_in_the_order_the_script_declares_them = _a_arm_index_rows_are_in_the_order_the_script_declares_them_unbound(root)
+    bad_a_arm_index_rows_are_numbered_from_one_without_gaps = _a_arm_index_rows_are_numbered_from_one_without_gaps_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33688,6 +33689,7 @@ def main() -> int:
         (not bad_a_arm_index_line_numbers_are_the_lines, "the checker arm index points an arm at a line it no longer starts on, so a reader who follows the page lands on code that is not the relation: " + "; ".join(bad_a_arm_index_line_numbers_are_the_lines)),
         (not bad_a_arm_index_notes_are_the_arms_first_docstring_line, "the checker arm index describes an arm with a sentence its own docstring does not open, so the page states a relation the function never claims: " + "; ".join(bad_a_arm_index_notes_are_the_arms_first_docstring_line)),
         (not bad_a_arm_index_rows_are_in_the_order_the_script_declares_them, "the checker arm index lists its rows out of the order the script declares the arms, so the numbering stops naming where the file reads next: " + "; ".join(bad_a_arm_index_rows_are_in_the_order_the_script_declares_them)),
+        (not bad_a_arm_index_rows_are_numbered_from_one_without_gaps, "the checker arm index numbers its rows with a gap or a repeat, so a quoted row number no longer names a place in the list: " + "; ".join(bad_a_arm_index_rows_are_numbered_from_one_without_gaps)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37167,6 +37169,49 @@ def _a_arm_index_rows_are_in_the_order_the_script_declares_them_unbound(root) ->
             f"docs/CHECKER_ARM_INDEX.md puts {name} in row {index + 1}, but the script "
             f"declares {expected} there: the page no longer follows the order the file "
             "is read in"
+        )
+    return bad
+
+
+def _a_arm_index_rows_are_numbered_from_one_without_gaps_unbound(root) -> list[str]:
+    """The number a row carries must be its place in the list.
+
+    ``docs/CHECKER_ARM_INDEX.md`` numbers every row, and that ``#`` column is how
+    a reader says which arm they mean when they quote the page ("row 312").  The
+    arms beside this one read which arms the page lists, where each one starts,
+    what it says and what order it runs in, so a page can keep all four while a
+    row has been deleted and the rest left numbered as they were -- the numbers
+    then count rows that are not there and stop naming the place a reader is at.
+
+    Read one relation per row: the number in the first column of row ``i`` is
+    ``i``.
+
+    Measured: the page numbers 577 rows from one without a gap and without a
+    repeat -- 0 breaks.
+
+    Not judged: a missing or unreadable page, a row that is not a table row, and
+    the prose above the table.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "CHECKER_ARM_INDEX.md"
+    if not page.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return bad
+    seen = 0
+    for row in re.finditer(
+        r"^\|\s*(\d+)\s*\|\s*\d+\s*\|\s*`_?[A-Za-z0-9_]+`\s*\|", text, re.M
+    ):
+        seen += 1
+        stated = int(row.group(1))
+        if stated == seen:
+            continue
+        bad.append(
+            f"docs/CHECKER_ARM_INDEX.md numbers its {seen}-th row {stated}: the page "
+            "counts rows that are not there, so a number no longer names a place in "
+            "the list"
         )
     return bad
 

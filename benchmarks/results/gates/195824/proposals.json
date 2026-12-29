@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-195824-agent1",
+ "cycle": "195824",
+ "filed_at": "2026-12-29T20:14:36+08:00",
+ "proposals": [
+  {
+   "binds": 578,
+   "breaks": 0,
+   "detail": "本轮实测索引页 578 行第一列的数字就是它所在的位置、从 1 起无空号无重号、0 条偏差，而这一列此前没有臂读着",
+   "filed_at": "2026-12-29T20:14:36+08:00",
+   "filed_clock": "20:14:36",
+   "id": "195824-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "578 行 0 条偏差，且“第 312 行”是读者引用一条臂的方式，这一列此前没有臂读着",
+   "rel": "docs/CHECKER_ARM_INDEX.md 第一列的数字 -> 该行的位置",
+   "title": "索引页的行号是从一起连着的编号",
+   "why": "读者引用一条臂就报行号，行号得真的是那个位置。"
+  },
+  {
+   "binds": 578,
+   "breaks": 0,
+   "detail": "本轮实测索引页的清单、行号、说明、行序四列各对得上 0 条偏差，但这四条前几轮已各有一条臂读着，重复",
+   "filed_at": "2026-12-29T20:14:36+08:00",
+   "filed_clock": "20:14:36",
+   "id": "195824-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "578 行 0 例外，但清单、行号、说明、行序已各有一条臂读着，重复",
+   "rel": "docs/CHECKER_ARM_INDEX.md 的清单/行号/说明/行序 -> 脚本的声明/行/docstring/声明顺序",
+   "title": "索引页的清单、行号、说明与行序都对得上",
+   "why": "页面是从脚本生成的，当然对得上。"
+  },
+  {
+   "binds": 1988,
+   "breaks": 641,
+   "detail": "本轮早先实测 1988 份 ledger 记录里有 641 份 notes 是空串，可见“每份记录都留一句 notes”不是不变式，早期记录没有这句话",
+   "filed_at": "2026-12-29T20:14:36+08:00",
+   "filed_clock": "20:14:36",
+   "id": "195824-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1988 份里 641 份空 notes，关系不成立",
+   "rel": "benchmarks/ledger/*.json 的 notes -> 非空",
+   "title": "每份 ledger 记录都留了一句 notes",
+   "why": "notes 是记录里唯一的人话。"
+  },
+  {
+   "binds": 291,
+   "breaks": 1,
+   "detail": "本轮早先实测 291 份套件记录里有 1 份（160655）加了 12 个用例却没加文件（451 份文件的基线），可见“加用例必然加文件”不是不变式",
+   "filed_at": "2026-12-29T20:14:36+08:00",
+   "filed_clock": "20:14:36",
+   "id": "195824-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "291 份里 1 份只加用例不加文件，关系不成立",
+   "rel": "pytest.json 的 new_tests -> files 相对 baseline.files 的增量",
+   "title": "加用例就会加文件",
+   "why": "新用例总要落在某个模块里。"
+  }
+ ],
+ "run_id": "195824"
+}
