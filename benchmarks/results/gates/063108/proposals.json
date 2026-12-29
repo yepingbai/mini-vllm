@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-063108-agent1",
+ "cycle": "063108",
+ "filed_at": "2026-12-30T06:31:49+08:00",
+ "proposals": [
+  {
+   "binds": 51,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 挖 census 块（40 份产物写了它，检查器读了 lane_count / proposals_received / approved，没读 required / filed / missing），并量掉同族的大号写法（approved+deferred+rejected+dropped+honest_empty 去分摊 proposals_filed，22 份里 8 份对不上，因为 deferred 与其余几项不互斥，091810 是 1+6+0+1+1=9 对 8），加第 606 条臂 `_a_proposal_census_counts_its_own_gaps_unbound`：required / filed 是数字且 missing 是清单时，filed + len(missing) == required；实测 51 个 census 块，破 0 条，无需 grandfather 集；同时按 AST 重生成臂索引 605→606 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T06:31:49+08:00",
+   "filed_clock": "06:31:49",
+   "id": "063108-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "census 的 required -> filed + len(missing)",
+   "title": "第 606 条臂：提案普查自己数的缺口要对得上（063108，只读）",
+   "why": "一份要求 8 份提案、交了 8 份的普查，却还列着一路 missing，读的人会去找一个本轮根本没丢的 specialist。"
+  }
+ ],
+ "run_id": "063108"
+}
