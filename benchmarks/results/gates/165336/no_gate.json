@@ -1,0 +1,61 @@
+{
+ "base_sha": "e3b1fc411920103987cfffbd769b9e78e7205499",
+ "branch": "bench-dev-improved-165336-agent1",
+ "changed_files": [
+  "benchmarks/ledger/165336.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/165336/no_gate.json",
+  "benchmarks/results/gates/165336/proposals.json",
+  "benchmarks/results/gates/165336/proposals_decision.json",
+  "benchmarks/results/gates/165336/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_landed_cites_own_gate_dir.py"
+ ],
+ "cycle": "165336",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "落地的文件只落在自己那一轮的目录里",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a decision can certify files another cycle wrote and still read clean, because one arm resolves every landed path to a file the tree holds and another compares the list to the proposal that named it, but neither reads whose round the gate directory belongs to -- so the round can land gates/<other>/... and every path it names still exists",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "165336-p1",
+  "filed": [
+   "165336-p1",
+   "165336-p2",
+   "165336-p3",
+   "165336-p4",
+   "165336-p5"
+  ],
+  "record": "benchmarks/results/gates/165336/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 16:54:18 (landed files cite only its own gate directory: 674 gate paths read, all of them its own round) and the construction commit landed at 16:54:25, inside the T+6 box from the 16:53:36 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "落地的文件只落在自己那一轮的目录里（165336，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/165336/pytest.json",
+  "failed": 0,
+  "files": 607,
+  "passed": 9401
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
