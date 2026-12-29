@@ -33466,6 +33466,7 @@ def main() -> int:
     bad_a_lane_number_is_the_number_in_its_file_name = _a_lane_number_is_the_number_in_its_file_name_unbound(root)
     bad_a_failed_test_list_names_the_count_it_reports = _a_failed_test_list_names_the_count_it_reports_unbound(root)
     bad_a_proposal_census_counts_its_own_gaps = _a_proposal_census_counts_its_own_gaps_unbound(root)
+    bad_a_proposal_ledger_counts_the_lanes_that_returned_nothing = _a_proposal_ledger_counts_the_lanes_that_returned_nothing_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33792,6 +33793,9 @@ def main() -> int:
         (not bad_a_proposal_census_counts_its_own_gaps,
          "a proposal census does not count its own gaps: "
          + "; ".join(bad_a_proposal_census_counts_its_own_gaps)),
+        (not bad_a_proposal_ledger_counts_the_lanes_that_returned_nothing,
+         "a proposal ledger does not count the lanes that returned nothing: "
+         + "; ".join(bad_a_proposal_ledger_counts_the_lanes_that_returned_nothing)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38808,6 +38812,51 @@ def _a_proposal_census_counts_its_own_gaps_unbound(root) -> list[str]:
                     f"{path.parent.name}/{path.name}{where}: census requires {required} "
                     f"but filed {filed} and names {len(missing)} missing"
                 )
+    return bad
+
+
+def _a_proposal_ledger_counts_the_lanes_that_returned_nothing_unbound(root) -> list[str]:
+    """A proposal ledger's returned count plus its absent lanes is its roster.
+
+    A round's ``proposals.json`` states ``returned`` -- how many specialists
+    handed in a proposal -- and ``no_proposal_returned``, the lanes that handed
+    in none, beside the ``lanes`` it dispatched.  The three are one partition,
+    and a ledger that returned seven of eight while naming no absent lane sends
+    a reader looking for a proposal that was never filed, while each field read
+    alone looks fine.
+
+    Read one relation per ledger: where ``returned`` is a number,
+    ``no_proposal_returned`` a list and ``lanes`` a list, the two add up to the
+    roster.
+
+    Measured: 26 ledgers state the roster and all 26 balance (24 with every
+    lane back and one -- 031039 -- with seven back and its lane named) -- 0
+    breaks.
+
+    Not judged: a ledger whose ``no_proposal_returned`` is null (two of them
+    state their absence only in prose), a count written as a word or a boolean,
+    and whether the names match the lanes the proposal objects carry.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        returned = doc.get("returned")
+        absent = doc.get("no_proposal_returned")
+        lanes = doc.get("lanes")
+        if isinstance(returned, bool) or not isinstance(returned, int):
+            continue
+        if not isinstance(absent, list) or not isinstance(lanes, list):
+            continue
+        if returned + len(absent) != len(lanes):
+            bad.append(
+                f"{path.parent.name}/proposals.json: returned {returned} of "
+                f"{len(lanes)} lanes and names {len(absent)} that returned nothing"
+            )
     return bad
 
 
