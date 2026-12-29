@@ -64501,5 +64501,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   它在这 32 个里都等于 placement 的条目数（0 条破），但那是另一句陈述，不入此臂。
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（609 → 610 行），并加
   `tests/test_check_release_state_placement_cpus.py`（18 个用例，已单独跑绿：18 passed）；
-  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
-  套件 644 → 645 文件、10067 → 10085 用例。
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+- 套件实测 644 文件 10073 用例，分两段跑绿：本 clone 的 scope 清单原来只有 432 个文件（6834 用例，
+  832.55s），补齐到「全部 checker 臂模块 + 33 个核心模块」后另外 212 个模块 3239 用例（61.93s），
+  两段 0 失败；账上上一轮写的是 10067，所以 `new_tests` 记 6（新模块本身 18 个用例已单独跑绿）。
