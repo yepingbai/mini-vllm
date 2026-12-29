@@ -1,0 +1,53 @@
+{
+ "branch": "bench-dev-improved-230722-agent1",
+ "cycle": "230722",
+ "filed_at": "2026-12-29T23:23:10+08:00",
+ "proposals": [
+  {
+   "binds": 579,
+   "breaks": 0,
+   "detail": "本轮实测 579 条提案写了 breaks，全部非负整数、0 例外；读 breaks 的臂只比两个数的大小，遇到不是整数的 breaks 直接跳过（说明里明写“不是整数的计数不判”），所以字符串、负数、布尔写法的 breaks 此前没有臂读着",
+   "filed_at": "2026-12-29T23:23:10+08:00",
+   "filed_clock": "23:23:10",
+   "id": "230722-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "579 条 0 例外，而字符串与负数写法的 breaks 此前没有臂读着，下游每一份拷贝都会把它当成测出来的数",
+   "rel": "gates/<run>/proposals.json 的 proposals[].breaks -> 非负整数",
+   "title": "一份提案的 breaks 也必须是一个数过的条数",
+   "why": "breaks 是这一统普查里坏掉的那一列。"
+  },
+  {
+   "binds": 1907,
+   "breaks": 1733,
+   "detail": "本轮重新实测 1907 份 pytest.json 里只有 174 份写 recorded_at，1733 份没写，上一轮已按此否掉同一条关系，仍不成不变式",
+   "filed_at": "2026-12-29T23:23:10+08:00",
+   "filed_clock": "23:23:10",
+   "id": "230722-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1907 份里 1733 份没写 recorded_at，关系不成立",
+   "rel": "gates/<run>/pytest.json 的 recorded_at -> 每份都写",
+   "title": "每份套件记录都盖时间戳",
+   "why": "没盖戳的套件记录说不出它是哪一刻跑的。"
+  },
+  {
+   "binds": 579,
+   "breaks": 0,
+   "detail": "本轮实测 579 条写了 rel 的提案 0 条空白，但已有臂 `_a_filed_proposal_states_the_relation_it_prices` 读着这一列，重复",
+   "filed_at": "2026-12-29T23:23:10+08:00",
+   "filed_clock": "23:23:10",
+   "id": "230722-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "579 条 0 空白，但 rel 非空已经有臂读着，重复",
+   "rel": "gates/<run>/proposals.json 的 proposals[].rel -> 非空白",
+   "title": "提案写明它比的是什么",
+   "why": "空的 rel 说不出这一条量的是什么。"
+  }
+ ],
+ "run_id": "230722"
+}

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-29T22:58:34+0800",
+ "generated_at": "2026-12-29T23:23:14+0800",
  "git": {
-  "branch": "bench-dev-improved-224227-agent1",
-  "head_sha": "8732c3c5",
-  "head_subject": "round 224227: read whether a suite stamp names its offset"
+  "branch": "bench-dev-improved-230722-agent1",
+  "head_sha": "e46d9386",
+  "head_subject": "round 230722: read whether a proposal's breaks is a count"
  },
  "summary": {
-  "cycles": 1995,
+  "cycles": 1996,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23951,6 +23951,18 @@
    "n": 1995,
    "run_id": "224227",
    "created_at": "2026-12-29T22:58:31+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1996,
+   "run_id": "230722",
+   "created_at": "2026-12-29T23:23:10+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

@@ -63902,5 +63902,5 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   写了 `breaks`、全部非负整数、0 例外**；新臂对写了 `breaks` 的提案判“非负整数”，裸列表与对象两种
   写法用同一条规则读。页面在同一次提交里从 AST 重新生成，带上这条新臂（583 行）。
 - 新增用例 18 个全绿（`tests/test_check_release_state_proposal_breaks_whole_number.py`）。
-- 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、618 文件切片 **PASSED_PLACEHOLDER**
-  用例全绿；计时路径一行没动，所以没有跑门禁，索引保持平面，本轮记 `no_perf_claim`。
+- 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、618 文件切片 **9599**
+  用例全绿（9581 + 18）；计时路径一行没动，所以没有跑门禁，索引保持平面，本轮记 `no_perf_claim`。

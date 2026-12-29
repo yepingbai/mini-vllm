@@ -1,0 +1,60 @@
+{
+  "base_sha": "66b1705cf2baf060a282338d4f982f64e521d408",
+  "branch": "bench-dev-improved-230722-agent1",
+  "changed_files": [
+    "benchmarks/ledger/230722.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/230722/no_gate.json",
+    "benchmarks/results/gates/230722/proposals.json",
+    "benchmarks/results/gates/230722/proposals_decision.json",
+    "benchmarks/results/gates/230722/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "docs/CHECKER_ARM_INDEX.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposal_breaks_whole_number.py"
+  ],
+  "cycle": "230722",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一份提案的 breaks 也必须是一个数过的条数",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "a proposal files two counts and the arms that read them compare the numbers to each other, skipping any value that is not an integer, so the flags can be filed as a string or as a negative number and every arm reading the census stays green while the decision, the ledger and the runbook quote flags that were never measured",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "230722-p1",
+    "filed": [
+      "230722-p1",
+      "230722-p2",
+      "230722-p3"
+    ],
+    "record": "benchmarks/results/gates/230722/proposals_decision.json"
+  },
+  "reason": "no_perf_claim: read-only tooling round -- one checker arm (a proposal's breaks must be a whole number that is not negative: 579 proposals state breaks, all of them non-negative integers, 0 breaks) plus 18 tests, green at 23:07:55 and committed at 23:08:01, inside the T+6 box from the 23:07:22 lock; the page was regenerated in the same commit so it carries the new arm (583 rows), the full checker reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "一份提案的 breaks 也必须是一个数过的条数（230722，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/230722/pytest.json",
+    "failed": 0,
+    "files": 618,
+    "passed": 9599
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module, the arm index page and the round's own artifacts; scripts/check_release_state.py gained one read-only arm reading whether a proposal's breaks is a whole number it could have counted, its wiring line and its report message.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
