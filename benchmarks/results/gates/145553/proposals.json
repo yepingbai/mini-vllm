@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-145553-agent1",
+ "cycle": "145553",
+ "filed_at": "2026-12-29T15:01:25+08:00",
+ "proposals": [
+  {
+   "binds": 151,
+   "breaks": 0,
+   "detail": "本轮实测 151 份同时写了 pytest.recorded_at 与决定的 decided_at 的轮次，收据全部不早于决定，0 份反向；但这条关系已经被 :9494a4ed6 的臂读着，重复",
+   "filed_at": "2026-12-29T15:01:25+08:00",
+   "filed_clock": "15:01:25",
+   "id": "145553-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "151 份全部不早于决定、0 份反向，但“套件记录晚于决定”已经在 :9494a4ed6 的臂里读着，重复",
+   "rel": "pytest.json 的 recorded_at -> 决定的 decided_at",
+   "title": "一轮在施工盒里没落下变量，按 timeout 记（只读）",
+   "why": "收据的时钟走在决定之前，这一轮就读成先测后批。"
+  },
+  {
+   "binds": 1372,
+   "breaks": 16,
+   "detail": "本轮实测 1372 条提案的 id 与该轮决定的 filed 列表对读，1356 条在列表里，16 条不在（只在 134302、145004 两轮），已作为本轮之前的一条臂落进检查器",
+   "filed_at": "2026-12-29T15:01:25+08:00",
+   "filed_clock": "15:01:25",
+   "id": "145553-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1372 条里 16 条不在 filed 列表里（两轮），这条关系上一轮已经落成臂，重复",
+   "rel": "proposals.json 的提案 id -> 决定的 filed 列表",
+   "title": "决定列出了这一轮交上来的每一条提案",
+   "why": "交上来却没进决定，这一条就没人批过也没人驳过。"
+  },
+  {
+   "binds": 349,
+   "breaks": 6,
+   "detail": "本轮实测 349 份同时写了 filed_at 与 decided_at 的轮次里 343 份决定不早于提案、6 份决定更早（102419、104629、110048、111432、112830、114225），但这条关系已经有臂读着",
+   "filed_at": "2026-12-29T15:01:25+08:00",
+   "filed_clock": "15:01:25",
+   "id": "145553-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "349 份里 6 份决定更早，但这已经是检查器里现成的一条臂，重复",
+   "rel": "决定的 decided_at -> 提案记录的 filed_at",
+   "title": "决定不早于它读到的那份提案",
+   "why": "决定读的东西还没写下来，这个顺序说不通。"
+  },
+  {
+   "binds": 997,
+   "breaks": 76,
+   "detail": "本轮实测 997 份判定记录的 changed_files 里有 921 份点名了 docs/CYCLE_RUNBOOK.md、76 份没点（早期轮次不改 runbook），成不了不变式",
+   "filed_at": "2026-12-29T15:01:25+08:00",
+   "filed_clock": "15:01:25",
+   "id": "145553-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "997 份里 76 份没点名 runbook，要一张 76 行的在案表，而“这一轮改的文件齐不齐”已有臂读着",
+   "rel": "no_gate.json 的 changed_files -> docs/CYCLE_RUNBOOK.md",
+   "title": "判定列出的改动文件里有 runbook",
+   "why": "runbook 是这一轮的叙述，改动清单里点着它才能顺着读下去。"
+  }
+ ],
+ "run_id": "145553"
+}

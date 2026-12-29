@@ -1,0 +1,59 @@
+{
+  "base_sha": "f159646382f12f354507e9efe2fe9d8ee27cf8c9",
+  "branch": "bench-dev-improved-145553-agent1",
+  "changed_files": [
+    "benchmarks/ledger/145553.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/145553/no_gate.json",
+    "benchmarks/results/gates/145553/proposals.json",
+    "benchmarks/results/gates/145553/proposals_decision.json",
+    "benchmarks/results/gates/145553/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "cycle": "145553",
+  "decision": "rejected",
+  "failure_reasons": [
+    "construction_timeout: the lock was taken at 14:55:53 and the T+6 construction box (15:01:53) closed with nothing landed -- four relations were measured inside the box (pytest.recorded_at >= decided_at 151/0 but already armed, proposals filed vs decision.filed 1372/16 already landed last round, decided_at >= filed_at 349/6 already armed, changed_files names the runbook 997/76 too far from true), and the first arm spliced this round turned out to re-read a relation the checker already carries, so it was reset off the branch instead of being published as new"
+  ],
+  "gist": "一轮在施工盒里没落下变量，按 timeout 记（只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "a round can take the lock and reach the T+6 construction box with nothing landed, because the relations it screened were either already read by an arm in the checker or too far from true to hold; the round records that instead of landing a variable that does not exist",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "145553-p1",
+    "filed": [
+      "145553-p1",
+      "145553-p2",
+      "145553-p3",
+      "145553-p4"
+    ],
+    "record": "benchmarks/results/gates/145553/proposals_decision.json"
+  },
+  "reason": "construction_timeout: the lock was taken at 14:55:53 and the T+6 construction box (15:01:53) closed with nothing landed -- four relations were measured inside the box (pytest.recorded_at >= decided_at 151/0 but already armed, proposals filed vs decision.filed 1372/16 already landed last round, decided_at >= filed_at 349/6 already armed, changed_files names the runbook 997/76 too far from true), and the first arm spliced this round turned out to re-read a relation the checker already carries, so it was reset off the branch instead of being published as new",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "一轮在施工盒里没落下变量，按 timeout 记（145553，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/145553/pytest.json",
+    "failed": 0,
+    "files": 602,
+    "passed": 9310
+  },
+  "timed_path_proof": "`git diff --stat` against base f15964638 lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
