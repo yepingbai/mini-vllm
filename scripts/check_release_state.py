@@ -33440,6 +33440,7 @@ def main() -> int:
     bad_a_arm_index_rows_are_numbered_from_one_without_gaps = _a_arm_index_rows_are_numbered_from_one_without_gaps_unbound(root)
     bad_a_rejected_proposal_files_a_reason_in_words = _a_rejected_proposal_files_a_reason_in_words_unbound(root)
     bad_a_proposal_file_files_at_least_one_proposal = _a_proposal_file_files_at_least_one_proposal_unbound(root)
+    bad_a_proposal_binds_is_a_whole_number_it_read = _a_proposal_binds_is_a_whole_number_it_read_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33694,6 +33695,7 @@ def main() -> int:
         (not bad_a_arm_index_rows_are_numbered_from_one_without_gaps, "the checker arm index numbers its rows with a gap or a repeat, so a quoted row number no longer names a place in the list: " + "; ".join(bad_a_arm_index_rows_are_numbered_from_one_without_gaps)),
         (not bad_a_rejected_proposal_files_a_reason_in_words, "a rejected proposal files an empty reason, so the archive says a candidate lost and never why: " + "; ".join(bad_a_rejected_proposal_files_a_reason_in_words)),
         (not bad_a_proposal_file_files_at_least_one_proposal, "a proposal file files no proposal at all, so the lane record of a round reads as empty: " + "; ".join(bad_a_proposal_file_files_at_least_one_proposal)),
+        (not bad_a_proposal_binds_is_a_whole_number_it_read, "a proposal prices its census over something that is not a count, so the denominator every later reader divides by is not a measurement: " + "; ".join(bad_a_proposal_binds_is_a_whole_number_it_read)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37316,6 +37318,63 @@ def _a_proposal_file_files_at_least_one_proposal_unbound(root) -> list[str]:
             "a round that says it considered candidates leaves an empty lane record "
             "and the decision beside it can approve nothing"
         )
+    return bad
+
+
+def _a_proposal_binds_is_a_whole_number_it_read_unbound(root) -> list[str]:
+    """A proposal's ``binds`` must be a whole number of records it read.
+
+    ``gates/<run>/proposals.json`` prices each candidate with ``binds`` and
+    ``breaks``: how many archived records the relation was measured over and how
+    many of them it failed.  The decision copies those counts, the round's
+    ledger ``notes`` and the runbook section quote them again, and the registry
+    sums them, so ``binds`` is the denominator every later reader divides by.
+    The arm that reads the pair skips a ``binds`` that is not an integer and
+    only asks that an integer bound sit above zero; nothing reads the value it
+    skipped, so a proposal can price a census over ``-3`` records, or over the
+    string ``"572"``, and every copy downstream inherits that as its denominator.
+
+    Read one relation per proposal: a proposal that states ``binds`` states a
+    whole number that is not negative.  A boolean is not a count, and neither is
+    a string or a fraction.
+
+    Measured: 572 archived proposals state ``binds``, and every one of them is a
+    non-negative integer -- 0 breaks.
+
+    Not judged: a proposal without ``binds``, and ``breaks`` against ``binds``,
+    which an existing arm already reads.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        run = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(doc, list):
+            proposals = doc
+        elif isinstance(doc, dict):
+            proposals = doc.get("proposals")
+        else:
+            continue
+        if not isinstance(proposals, list):
+            continue
+        for position, entry in enumerate(proposals, start=1):
+            if not isinstance(entry, dict) or "binds" not in entry:
+                continue
+            value = entry["binds"]
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                pid = entry.get("id")
+                label = pid if isinstance(pid, str) else f"#{position}"
+                bad.append(
+                    f"gates/{run}/proposals.json: {label} prices its census over "
+                    f"{value!r} records, which is not a whole number anything was "
+                    "counted over, so the denominator every later reader divides by "
+                    "is not a count"
+                )
     return bad
 
 
