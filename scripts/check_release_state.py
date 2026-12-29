@@ -33455,6 +33455,7 @@ def main() -> int:
     bad_a_decision_declared_to_precede_b1_is_not_later = _a_decision_declared_to_precede_b1_is_not_later_unbound(root)
     bad_a_suite_that_says_the_tree_was_clean_names_the_commit = _a_suite_that_says_the_tree_was_clean_names_the_commit_unbound(root)
     bad_a_timed_path_entry_is_a_file_the_gate_times = _a_timed_path_entry_is_a_file_the_gate_times_unbound(root)
+    bad_a_bench_gate_unchanged_chain_ends_at_its_own_round = _a_bench_gate_unchanged_chain_ends_at_its_own_round_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33748,6 +33749,9 @@ def main() -> int:
         (not bad_a_timed_path_entry_is_a_file_the_gate_times,
          "a proof puts a file on the timed path that the tree lacks or the gate does not time, so the round names a file its own number could not have come from: "
          + "; ".join(bad_a_timed_path_entry_is_a_file_the_gate_times)),
+        (not bad_a_bench_gate_unchanged_chain_ends_at_its_own_round,
+         "a proof's bench-gate unchanged-since chain cites a round the archive does not hold, or ends somewhere other than its own round, so the continuity it asserts holds on rounds nothing can open: "
+         + "; ".join(bad_a_bench_gate_unchanged_chain_ends_at_its_own_round)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38204,6 +38208,69 @@ def _a_timed_path_entry_is_a_file_the_gate_times_unbound(root) -> list[str]:
                 f"gates/{run}/{path.name}: it puts {entry} on the timed path, but the "
                 "gate does not time that path, so the round names a file its own "
                 "throughput number could not have come from"
+            )
+    return bad
+
+
+def _a_bench_gate_unchanged_chain_ends_at_its_own_round_unbound(root) -> list[str]:
+    """A proof's "unchanged since" chain is a real chain of rounds, ending at its own.
+
+    Some ``gates/<run>/timed_path_proof.json`` records carry, inside
+    ``timed_path_check``, ``bench_gate_unchanged_since``: a prose line that asserts
+    the gate driver has been byte-identical across a chain of cycles and lists them
+    with arrows, the last link being the round that lays the line down -- 35
+    records, chains from 4 to 35 links.  The arm that reads this family reads
+    ``bench_gate_sha256``; none reads the chain, so a proof can assert continuity
+    across rounds the archive does not hold, or stop the chain somewhere other than
+    its own round, and every reader stays green -- the record's own account of how
+    long the driver has been still links to rounds nobody can open.
+
+    Read three relations: the line must be a string carrying at least one cycle id;
+    every cycle id it names must be a run the archive holds a directory for; and the
+    last of them must be the record's own run.
+
+    Measured: 35 archived proofs state the line, every chain ends at its own run and
+    every id it names is a directory the archive holds -- 0 breaks.
+
+    Not judged: a proof without the line, a ``timed_path_check`` that is not an
+    object, a value that is not a string, and a body that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/timed_path_proof.json")):
+        run = path.parent.name
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        check = doc.get("timed_path_check")
+        if not isinstance(check, dict):
+            continue
+        line = check.get("bench_gate_unchanged_since")
+        if not isinstance(line, str):
+            continue
+        cited = re.findall(r"\b\d{6}\b", line)
+        if not cited:
+            bad.append(
+                f"gates/{run}/{path.name}: bench_gate_unchanged_since cites no cycle "
+                "at all, so the continuity it asserts has no round to hold on to"
+            )
+            continue
+        absent = [cyc for cyc in cited if not (gates / cyc).is_dir()]
+        if absent:
+            bad.append(
+                f"gates/{run}/{path.name}: bench_gate_unchanged_since cites "
+                f"{', '.join(absent[:3])}"
+                + (f" (+{len(absent) - 3} more)" if len(absent) > 3 else "")
+                + ", which the archive holds no run directory for, so the chain it "
+                "asserts links to rounds nothing can open"
+            )
+        if cited[-1] != run:
+            bad.append(
+                f"gates/{run}/{path.name}: bench_gate_unchanged_since ends its chain at "
+                f"{cited[-1]}, not at this record's own run {run}, so the round that "
+                "makes the claim is not the round the chain ends on"
             )
     return bad
 

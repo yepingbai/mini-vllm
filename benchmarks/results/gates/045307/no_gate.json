@@ -1,0 +1,58 @@
+{
+  "base_sha": "0d4ed638c065c496a984eeda55e15641d3cf1877",
+  "branch": "bench-dev-improved-045307-agent1",
+  "changed_files": [
+    "benchmarks/ledger/045307.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/045307/no_gate.json",
+    "benchmarks/results/gates/045307/proposals.json",
+    "benchmarks/results/gates/045307/proposals_decision.json",
+    "benchmarks/results/gates/045307/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_bench_gate_chain.py"
+  ],
+  "cycle": "045307",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 596 条臂：那条「bench_gate 自哪一轮起没改过」的链子，得真的连到自己这一轮（045307，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a proof's bench-gate unchanged-since chain against the archive -- every round it names must be one the archive holds and the chain must end at the round that lays it down -- so a round can no longer assert continuity through rounds nobody can open",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "045307-p1",
+    "filed": [
+      "045307-p1"
+    ],
+    "record": "benchmarks/results/gates/045307/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined the timed_path_check object of timed_path_proof.json, whose bench_gate_sha256 field an arm already compares and whose prose fields are the round's own account, and took bench_gate_unchanged_since -- the line 35 proofs use to assert the gate driver has been byte-identical across a chain of cycles, chains from 4 to 35 links, which no reader in the checker touches. With no arm reading the chain, a proof can assert continuity across rounds the archive does not hold, or stop the chain somewhere other than its own round, and every reader stays green -- the record's own account of how long the driver has been still links to rounds nothing can open. The round lands arm 596, _a_bench_gate_unchanged_chain_ends_at_its_own_round_unbound, which requires the line to be a string naming at least one cycle id, requires every cycle id it names to be a run the archive holds a directory for, and requires the last of them to be the record's own run; measured on the archive, 35 proofs state the line, every chain ends at its own run and every id it names is a directory the archive holds -- 0 breaks and no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 596 条臂：那条「bench_gate 自哪一轮起没改过」的链子，得真的连到自己这一轮（045307，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/045307/pytest.json",
+    "failed": 0,
+    "files": 631,
+    "passed": 9833
+  },
+  "timed_path_proof": "`git diff --stat` against base 0d4ed638c lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

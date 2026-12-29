@@ -64233,3 +64233,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_timed_path_entry_timed.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 629 → 630 文件、9797 → 9815 用例。
+
+## 8.492 第 596 条臂：那条「bench_gate 自哪一轮起没改过」的链子，得真的连到自己这一轮（045307，只读）
+
+- 04:53:07 取锁，施工盒 T+6 是 04:59:07。本轮继续挖 `timed_path_proof.json` 的 `timed_path_check`
+  子对象：`bench_gate_sha256`（21 份）已有臂在比对摘要，`counting_method`（29 份）与
+  `what_changed_*`（27 份）是该轮散文，`bench_gate_unchanged_since`（35 份）是这一轮的断言「门禁驱动
+  自某候选起逐字未变」，用箭头串起一串轮次、最后一环是本轮，链长 4 到 35 环——检查器里没人读它。
+- 没有臂读这条链，于是一份证明可以断言跨过归档里根本不存在的轮次的连续性，或者把链子停在别的轮次上，
+  而所有读者照样绿：这一轮自报「这个文件多久没动」，链到的却是打不开的轮次。
+- 本轮加第 596 条臂 `_a_bench_gate_unchanged_chain_ends_at_its_own_round_unbound`：该行必须是字符串且
+  至少点名一个 6 位轮次号；点名的每个轮次在归档里都要有门禁目录；最后一个必须就是这条记录自己的 run。
+  实测 35 份证明，每条链都结束在自己的 run、点名的每个 id 都有目录，破 0 条，无需 grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（595 → 596 行），并加
+  `tests/test_check_release_state_bench_gate_chain.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 630 → 631 文件、9815 → 9833 用例。
