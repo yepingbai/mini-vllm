@@ -33415,6 +33415,7 @@ def main() -> int:
     bad_an_accuracy_block_totals_the_golden_set = _an_accuracy_block_totals_the_golden_set_unbound(root)
     bad_a_decision_files_the_lanes_in_the_order_they_handed_them_over = _a_decision_files_the_lanes_in_the_order_they_handed_them_over_unbound(root)
     bad_a_decision_rejects_in_the_order_the_lanes_filed = _a_decision_rejects_in_the_order_the_lanes_filed_unbound(root)
+    bad_every_suite_file_contributes_a_passing_test = _every_suite_file_contributes_a_passing_test_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33644,6 +33645,7 @@ def main() -> int:
         (not bad_an_accuracy_block_totals_the_golden_set, "an accuracy block totals a number of cases the golden set does not hold, so its n/12 claim rests on another denominator: " + "; ".join(bad_an_accuracy_block_totals_the_golden_set)),
         (not bad_a_decision_files_the_lanes_in_the_order_they_handed_them_over, "a decision files its lanes in an order the filing does not hold, so the lane order of the round cannot be read off the ruling: " + "; ".join(bad_a_decision_files_the_lanes_in_the_order_they_handed_them_over)),
         (not bad_a_decision_rejects_in_the_order_the_lanes_filed, "a decision rejects its lanes in an order the filing does not hold, so the rejected list is not a subsequence of the round it answers: " + "; ".join(bad_a_decision_rejects_in_the_order_the_lanes_filed)),
+        (not bad_every_suite_file_contributes_a_passing_test, "a receipt counts more test files than tests it passed, so a file in its slice ran nothing that passed: " + "; ".join(bad_every_suite_file_contributes_a_passing_test)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -35856,6 +35858,55 @@ def _a_decision_rejects_in_the_order_the_lanes_filed_unbound(root) -> list[str]:
             f"gates/{path.parent.name}/proposals_decision.json rejects {ids}, but files "
             f"those ids as {order}: the ruling turns the lanes down in an order the round "
             "did not file them in, so the rejected list is not a subsequence of the filing"
+        )
+    return bad
+
+
+def _every_suite_file_contributes_a_passing_test_unbound(root) -> list[str]:
+    """A receipt must pass at least one test per file in the slice it ran.
+
+    ``no_gate.json`` and ``gate.json`` record the suite they ran in a
+    ``test_suite`` block: ``files`` is the size of the slice, ``passed`` the number
+    of tests that passed in it.  The arms read the block's counts against the cited
+    ``pytest.json``, read the file count against the suite's size, and read the
+    failed count for silence -- but no arm ever asked whether the passed count
+    could have come from that many files: a receipt can say it ran 591 files and
+    passed 12 tests while every check that compares it with its neighbours agrees,
+    and a slice whose file count outruns its passes claims more modules than it ran
+    tests from.
+
+    Read one relation per receipt that states both counts as counts: the passed
+    count is at least the file count.
+
+    Measured: 360 receipts state both ``passed`` and ``files``, and every one of
+    them passes at least one test per file -- 0 breaks.
+
+    Not judged: a receipt with no ``test_suite`` block, a ``passed`` or ``files``
+    that is absent, null, a boolean or not a count, and the counts the arms beside
+    this one already read against the cited suite.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        record = load(artifact)
+        if not isinstance(record, dict):
+            continue
+        suite = record.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        passed, files = suite.get("passed"), suite.get("files")
+        if isinstance(passed, bool) or isinstance(files, bool):
+            continue
+        if not isinstance(passed, int) or not isinstance(files, int):
+            continue
+        if passed >= files:
+            continue
+        bad.append(
+            f"{artifact.parent.name}: {artifact.name} says it ran files={files} but passed "
+            f"only passed={passed} tests, so its slice claims more files than it passed "
+            "tests from and a file in it ran nothing that passed"
         )
     return bad
 

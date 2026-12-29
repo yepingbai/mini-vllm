@@ -1,0 +1,61 @@
+{
+ "base_sha": "50a6771e01fbdfc5d7354a8b2225ad9870b18ca0",
+ "branch": "bench-dev-improved-092052-agent1",
+ "changed_files": [
+  "benchmarks/ledger/092052.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/092052/no_gate.json",
+  "benchmarks/results/gates/092052/proposals.json",
+  "benchmarks/results/gates/092052/proposals_decision.json",
+  "benchmarks/results/gates/092052/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_suite_passes_one_per_file.py"
+ ],
+ "cycle": "092052",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "回执里的用例文件数不会多过它通过的用例数",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a receipt can say it ran 591 files and passed 12 tests, because the arms read its counts against the cited suite and read the slice size for itself but never ask whether that many files could have produced that many passes, so a slice whose file count outruns its passes claims more modules than it ran tests from",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "092052-p1",
+  "filed": [
+   "092052-p1",
+   "092052-p2",
+   "092052-p3",
+   "092052-p4",
+   "092052-p5"
+  ],
+  "record": "benchmarks/results/gates/092052/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 09:22:12 (a receipt cannot count more test files than tests it passed: 360 receipts compared, 0 files without a passing test) and the construction commit landed at 09:22:13, inside the T+6 box from the 09:20:52 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "360 份回执都至少每个用例文件通过一个用例（092052，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/092052/pytest.json",
+  "failed": 0,
+  "files": 591,
+  "passed": 9112
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "092052-p1",
+  "landed": {
+   "commit": "f636e25e94a494d9a96a51ab24c4563642df6f21",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_passes_one_per_file.py"
+   ]
+  },
+  "title": "回执里的用例文件数不会多过它通过的用例数"
+ },
+ "approved_proposal": "092052-p1",
+ "base_sha": "50a6771e01fbdfc5d7354a8b2225ad9870b18ca0",
+ "branch": "bench-dev-improved-092052-agent1",
+ "cycle": "092052",
+ "decided_at": "2026-12-29T09:42:49+08:00",
+ "filed": [
+  "092052-p1",
+  "092052-p2",
+  "092052-p3",
+  "092052-p4",
+  "092052-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "092052-p2",
+   "reason": "1628 份里 39 份（031204 等早期轮）文件名与 kind 不一致，要一张 39 行的在案表"
+  },
+  {
+   "id": "092052-p3",
+   "reason": "1660 份里 74 份（000002 等）两处的 decision 不同，要一张 74 行的在案表"
+  },
+  {
+   "id": "092052-p4",
+   "reason": "1453 份里 12 份（001511 等）files 与 passed 一零一非零，要一张 12 行的在案表"
+  },
+  {
+   "id": "092052-p5",
+   "reason": "477 份里 18 份（011019 等）不是这个记法，要一张 18 行的在案表，且审批绑定已由既有臂读着"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

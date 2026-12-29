@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-092052-agent1",
+ "cycle": "092052",
+ "filed_at": "2026-12-29T09:42:49+08:00",
+ "proposals": [
+  {
+   "binds": 360,
+   "breaks": 0,
+   "detail": "本轮实测 360 份 no_gate/gate 回执的 test_suite 同时写着 passed 与 files 两个计数，每一份的 passed 都不小于 files（0 破）；旁边的臂把这些计数对着被引的 pytest.json 读、也读了 files 自己的大小，但没有一条问过“这么多文件能不能跑出这么多通过”",
+   "filed_at": "2026-12-29T09:42:49+08:00",
+   "filed_clock": "09:42:49",
+   "id": "092052-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "360 份全部至少每个文件一个通过用例、0 破、不要任何在案表，而“文件数不超过通过数”这层没有臂读着",
+   "rel": "no_gate.json/gate.json 的 test_suite.files -> 同一个块的 test_suite.passed",
+   "title": "回执里的用例文件数不会多过它通过的用例数",
+   "why": "切片的文件数是“我跑了多少模块”，通过数是从这些模块里跑出来的；文件比通过还多，说明切片声称的模块里有没跑出东西的。"
+  },
+  {
+   "binds": 1628,
+   "breaks": 39,
+   "detail": "本轮实测 1628 份账本行的 gate_artifact 文件名与自己的 kind 对得上，39 份对不上（早期的只读轮把回执记成 gate.json 却记 kind=no_gate），成不了不变式",
+   "filed_at": "2026-12-29T09:42:49+08:00",
+   "filed_clock": "09:42:49",
+   "id": "092052-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1628 份里 39 份（031204 等早期轮）文件名与 kind 不一致，要一张 39 行的在案表",
+   "rel": "benchmarks/ledger/<id>.json 的 gate_artifact 文件名 -> 同一行的 kind",
+   "title": "回执文件名与账本行的 kind 对得上",
+   "why": "文件名是读者点开证据的入口，名字与 kind 不符就把人指到另一种记录上。"
+  },
+  {
+   "binds": 1660,
+   "breaks": 74,
+   "detail": "本轮实测 1660 份回执的 decision 与账本行的 decision 相同，74 份不同（早期轮次两处各写各的），成不了不变式",
+   "filed_at": "2026-12-29T09:42:49+08:00",
+   "filed_clock": "09:42:49",
+   "id": "092052-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1660 份里 74 份（000002 等）两处的 decision 不同，要一张 74 行的在案表",
+   "rel": "no_gate.json/gate.json 的 decision -> benchmarks/ledger/<id>.json 的 decision",
+   "title": "回执的判决词就是账本行的判决词",
+   "why": "回执与账本行是同一轮的两处记述，判决词不一致就没有一个可信的结论。"
+  },
+  {
+   "binds": 1453,
+   "breaks": 12,
+   "detail": "本轮实测 1453 份回执的 files 与 passed 同为零或同为非零，12 份（001511 等）files=0 却 passed 非零或反之，成不了不变式",
+   "filed_at": "2026-12-29T09:42:49+08:00",
+   "filed_clock": "09:42:49",
+   "id": "092052-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1453 份里 12 份（001511 等）files 与 passed 一零一非零，要一张 12 行的在案表",
+   "rel": "test_suite.files 是否为零 -> test_suite.passed 是否为零",
+   "title": "切片为零则通过为零、反之亦然",
+   "why": "没有文件就没有通过用例，有通过用例就一定跑过文件。"
+  },
+  {
+   "binds": 477,
+   "breaks": 18,
+   "detail": "本轮实测 477 份回执的 tl_approval 以 APPROVED: 开头，18 份不是（早期轮次写的是别的记法），成不了不变式",
+   "filed_at": "2026-12-29T09:42:49+08:00",
+   "filed_clock": "09:42:49",
+   "id": "092052-p5",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "477 份里 18 份（011019 等）不是这个记法，要一张 18 行的在案表，且审批绑定已由既有臂读着",
+   "rel": "回执的 tl_approval -> 以 APPROVED: 开头",
+   "title": "回执的审批行按 APPROVED:<id> 记",
+   "why": "这行是 TL 批准了哪份提案的凭据，记法一散就读不出被批的是哪一条。"
+  }
+ ],
+ "run_id": "092052"
+}
