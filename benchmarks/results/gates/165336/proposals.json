@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-165336-agent1",
+ "cycle": "165336",
+ "filed_at": "2026-12-29T17:07:44+08:00",
+ "proposals": [
+  {
+   "binds": 674,
+   "breaks": 0,
+   "detail": "本轮实测 674 条指向 gates 目录的落地路径全部落在决定自己那一轮的目录里、0 条越界，不需要在案表",
+   "filed_at": "2026-12-29T17:07:44+08:00",
+   "filed_clock": "17:07:44",
+   "id": "165336-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "674 条全部落在自己那一轮、0 条越界，不需要在案表，而“落在谁的目录里”这层在决定上没有臂读着——旁边的两条只读 ledger 行与回执的清单",
+   "rel": "proposals_decision.json 的 approved.landed.files -> 这一轮自己的 gates/<run>/ 目录",
+   "title": "落地的文件只落在自己那一轮的目录里",
+   "why": "决定说的是这一轮建了什么，它认证的每一份证据都该是这一轮写下的。"
+  },
+  {
+   "binds": 6847,
+   "breaks": 8,
+   "detail": "本轮实测 6847 条回执列出的 gates 路径里有 8 条落在别的轮次，但这条关系已经有臂读着（上一轮的 `_a_receipt_cites_only_its_own_gate_dir`），重复",
+   "filed_at": "2026-12-29T17:07:44+08:00",
+   "filed_clock": "17:07:44",
+   "id": "165336-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "8 条越界，但上一轮的臂已经读着回执上的同一条关系，重复",
+   "rel": "no_gate.json 的 changed_files -> 这一轮自己的 gates/<run>/ 目录",
+   "title": "回执只列自己那一轮的证据",
+   "why": "回执列的该是这一轮写下的证据。"
+  },
+  {
+   "binds": 130,
+   "breaks": 1,
+   "detail": "本轮实测 130 行带 changed_files 的 ledger 行里有 1 行点名别的目录（122003 的 gates/aa_calibration，不是轮次），但这条关系已经有臂读着（`_row_changed_files_gate_dir`），重复",
+   "filed_at": "2026-12-29T17:07:44+08:00",
+   "filed_clock": "17:07:44",
+   "id": "165336-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "130 行里 1 行越界且不是轮次，但同一关系已经在 ledger 行上读着，重复",
+   "rel": "ledger 行的 changed_files -> 这一轮自己的 gates/<run>/ 目录",
+   "title": "ledger 行只列自己那一轮的证据",
+   "why": "行是这一轮的账。"
+  },
+  {
+   "binds": 4176,
+   "breaks": 0,
+   "detail": "本轮实测 32 份列了文件的套件记录、共 4176 条路径全部是 tests/ 下的 .py，但这条关系已经被前面的臂读着（`_a_suite_record_names_test_modules`），重复",
+   "filed_at": "2026-12-29T17:07:44+08:00",
+   "filed_clock": "17:07:44",
+   "id": "165336-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "4176 条 0 例外，但已经有臂读着同一条关系，重复",
+   "rel": "pytest.json 的 files 列表 -> tests/ 下的 .py 模块",
+   "title": "套件记录列的都是测试模块",
+   "why": "套件记录说的是跑过的用例。"
+  },
+  {
+   "binds": 3,
+   "breaks": 1,
+   "detail": "本轮实测提案自带 files 里只有 3 条指向 gates 目录、其中 1 条是引用片段（121604 的 `.../result.json:1-6`），样本太小也说不清是不是轮次，成不了不变式",
+   "filed_at": "2026-12-29T17:07:44+08:00",
+   "filed_clock": "17:07:44",
+   "id": "165336-p5",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "3 条样本太小、1 条还是行号引用，读不成不变式",
+   "rel": "proposals.json 的 proposals[].files -> 这一轮自己的 gates/<run>/ 目录",
+   "title": "提案自带文件里指向的 gates 路径都在自己那一轮",
+   "why": "提案写的文件该是这一轮会动的。"
+  }
+ ],
+ "run_id": "165336"
+}

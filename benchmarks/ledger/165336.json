@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-165336-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T17:07:44+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/165336/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：落地的文件只落在自己那一轮的目录里（674 条指向 gates 目录的落地路径全部落在决定自己那一轮的目录里、0 条越界，不需要在案表；旁边的两条只读 ledger 行与回执的清单，决定自己的清单没有臂读着）；同轮否掉回执只列自己那一轮的证据（8 条越界，上一轮的臂已读着）、ledger 行只列自己那一轮的证据（130 行里 1 行是共享校准目录，已有臂读着）、套件记录列的都是测试模块（4176 条 0 例外，已有臂读着）、提案自带文件里指向的 gates 路径都在自己那一轮（只有 3 条样本、1 条还是行号引用）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "165336-p1",
+ "proposals_record": "benchmarks/results/gates/165336/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (landed files cite only its own gate directory: 674 gate paths read, all of them its own round) plus 18 tests, green at 16:54:18 and committed at 16:54:25, inside the T+6 box from the 16:53:36 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "165336",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:165336-p1",
+ "tl_signoff": "REJECTED"
+}
