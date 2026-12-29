@@ -1,0 +1,58 @@
+{
+  "base_sha": "451a3a4a357083fca450666fff0ec92fe5b84663",
+  "branch": "bench-dev-improved-043557-agent1",
+  "changed_files": [
+    "benchmarks/ledger/043557.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/043557/no_gate.json",
+    "benchmarks/results/gates/043557/proposals.json",
+    "benchmarks/results/gates/043557/proposals_decision.json",
+    "benchmarks/results/gates/043557/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_tree_clean_names_commit.py"
+  ],
+  "cycle": "043557",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 594 条臂：说跑测时树是干净的那份回执，得点名是哪个提交（043557，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the flag a receipt uses to say its suite ran on a clean tree against the head that names which commit that was -- a claim of cleanliness anchored to no commit is a break -- so a round can no longer certify a tree state it cannot name",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "043557-p1",
+    "filed": [
+      "043557-p1"
+    ],
+    "record": "benchmarks/results/gates/043557/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined the remaining unread columns at 40 records or more -- the carried lists and the clock prose of proposals_decision were the same families earlier arms already read -- and went below that threshold to a pair nothing in the checker reads at all: test_suite.tree_clean_when_run, which 36 no_gate receipts state, and test_suite.head, the commit beside it. A clean tree is a property of one commit, and head is the field that names which one; with no arm reading either, a receipt can claim the suite ran on a clean tree while naming no commit at all and every reader stays green -- the state the suite certified cannot be named, and the same suite result could have been produced on any tree. The round lands arm 594, _a_suite_that_says_the_tree_was_clean_names_the_commit_unbound, which requires the flag to be a bool and, when it is true, requires the head beside it to be a full 40-character lowercase commit sha; measured on the archive, 36 receipts declare the flag and all 36 carry a 40-character head -- 0 breaks and no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 594 条臂：说跑测时树是干净的那份回执，得点名是哪个提交（043557，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/043557/pytest.json",
+    "failed": 0,
+    "files": 629,
+    "passed": 9797
+  },
+  "timed_path_proof": "`git diff --stat` against base 451a3a4a3 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
