@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "043557-p1",
+  "title": "第 594 条臂：说跑测时树是干净的那份回执，得点名是哪个提交（043557，只读）"
+ },
+ "approved_proposal": "043557-p1",
+ "base_sha": "451a3a4a357083fca450666fff0ec92fe5b84663",
+ "branch": "bench-dev-improved-043557-agent1",
+ "cycle": "043557",
+ "decided_at": "2026-12-30T04:36:38+08:00",
+ "filed": [
+  "043557-p1"
+ ],
+ "landed": {
+  "commit": "d5caf8439",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_tree_clean_names_commit.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

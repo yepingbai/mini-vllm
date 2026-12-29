@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-043557-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T04:36:38+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/043557/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：04:35:58 取锁，04:36:30 提交 `d5caf8439`，按 `--mine --unread` 逐层往下找到检查器一行都没读过的 `no_gate.json` 的 `test_suite.tree_clean_when_run` 与 `test_suite.head`，加第 594 条臂 `_a_suite_that_says_the_tree_was_clean_names_the_commit_unbound`（旗必须是 bool；为 true 时 head 必须是 40 位小写十六进制提交 sha；实测 36 份回执都写这条旗、36 份都带 40 位 head，破 0 条），按 AST 重生成 docs/CHECKER_ARM_INDEX.md（593→594 行），并加 18 个用例的测试模块（本轮单独跑绿：18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 629 文件 9797 用例（上一轮 628/9779 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "043557-p1",
+ "proposals_record": "benchmarks/results/gates/043557/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the round mined the remaining unread columns at 40 records or more -- the carried lists and the clock prose of proposals_decision were the same families earlier arms already read -- and went below that threshold to a pair nothing in the checker reads at all: test_suite.tree_clean_when_run, which 36 no_gate receipts state, and test_suite.head, the commit beside it. A clean tree is a property of one commit, and head is the field that names which one; with no arm reading either, a receipt can claim the suite ran on a clean tree while naming no commit at all and every reader stays green -- the state the suite certified cannot be named, and the same suite result could have been produced on any tree. The round lands arm 594, _a_suite_that_says_the_tree_was_clean_names_the_commit_unbound, which requires the flag to be a bool and, when it is true, requires the head beside it to be a full 40-character lowercase commit sha; measured on the archive, 36 receipts declare the flag and all 36 carry a 40-character head -- 0 breaks and no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "043557",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 451a3a4a3 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:043557-p1",
+ "tl_signoff": "REJECTED"
+}
