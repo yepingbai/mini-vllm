@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-040634-agent1",
+ "cycle": "040634",
+ "filed_at": "2026-12-30T04:07:54+08:00",
+ "proposals": [
+  {
+   "binds": 122,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 指出的 timed_path_proof.json 的 changed_outside_timed_path 加第 592 条臂 `_a_declared_change_is_a_path_the_tree_holds_unbound`：清单里每条字符串都必须是树里真有的路径（文件或目录）；实测 43 份证明、122 条、121 条在树上，唯一不在的 123951 按「早于本条臂」新建 CHANGED_OUTSIDE_TIMED_PATH_GRANDFATHERED 记档、未豁免破 0 条；同时按 AST 重生成臂索引 591→592 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T04:07:54+08:00",
+   "filed_clock": "04:07:54",
+   "id": "040634-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "timed_path_proof.json 的 changed_outside_timed_path 每条 -> 树里是否存在该路径",
+   "title": "第 592 条臂：说自己在计时路径外改过什么，就得是树里真有的路径（040634，只读）",
+   "why": "自报的改动点名树里没有的路径，这一轮说改过的东西就打不开。"
+  }
+ ],
+ "run_id": "040634"
+}
