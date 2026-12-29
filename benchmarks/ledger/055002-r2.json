@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-055002-r2-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T05:51:06+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/055002-r2/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：05:50:02 取锁，05:50:58 提交 `1f359fd04`，按 `--mine --unread` 挖 gate 记录里的 flake 块（65 个），检查器读 flake 家族别的臂，却没读 `result` / `known_flake` / `runs_this_cycle` 的写法；顺手量掉三个不成立的候选（所有 `*_clock` 字段格式，1228 个里 16 个空串；`why_one_run` / `why_two_runs` 对 `runs_this_cycle`，64 个块 27 条不符；`b1_clock` 对 `decided_clock`，12 份可对里 1 份倒挂），加第 602 条臂 `_a_flake_block_that_reports_a_result_reports_a_word_unbound`（写了 result 必须是非空字符串、非 null 的 known_flake 必须是非空字符串、runs_this_cycle 必须是正整数；实测 65 个 块、破 0 条），按 AST 重生成 docs/CHECKER_ARM_INDEX.md（601→602 行），并加 18 个用例的测试模块（本轮单独跑绿：18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 637 文件 9941 用例（上一轮 636/9923 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "055002-r2-p1",
+ "proposals_record": "benchmarks/results/gates/055002-r2/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the round mined the 65 flake blocks gate records carry, whose result, known_flake and runs_this_cycle spellings no arm in the checker reads. A reader testing flake.get(\"result\") == \"green\" reads an empty string as a failure, and a block that writes its result as a number or a null occupies the field without answering. Three prettier candidates from the same round were measured and rejected as not invariants: every *_clock field's format (16 of 1228 are empty strings), why_one_run / why_two_runs against runs_this_cycle (27 of 64 blocks disagree), and b1_clock against decided_clock (1 of 12 comparable records is inverted), each of which would need exemptions. What holds is the spelling: where a flake block states result it is a non-empty string, a non-null known_flake is a non-empty string, and runs_this_cycle is a positive integer. The round lands arm 602, _a_flake_block_that_reports_a_result_reports_a_word_unbound, measured on the archive: 65 blocks state a result, all 65 spell it in words, 0 breaks, no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "055002-r2",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 810691c02 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:055002-r2-p1",
+ "tl_signoff": "REJECTED"
+}
