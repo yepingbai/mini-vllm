@@ -33458,6 +33458,7 @@ def main() -> int:
     bad_a_bench_gate_unchanged_chain_ends_at_its_own_round = _a_bench_gate_unchanged_chain_ends_at_its_own_round_unbound(root)
     bad_a_new_tests_count_is_the_growth_the_suite_shows = _a_new_tests_count_is_the_growth_the_suite_shows_unbound(root)
     bad_a_perf_bucket_reports_both_ends_of_its_ratio = _a_perf_bucket_reports_both_ends_of_its_ratio_unbound(root)
+    bad_a_timed_path_intersection_is_files_the_record_changed = _a_timed_path_intersection_is_files_the_record_changed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33760,6 +33761,9 @@ def main() -> int:
         (not bad_a_perf_bucket_reports_both_ends_of_its_ratio,
          "a gate record's perf bucket reports one end of its ratio and not the other, so the number it carries cannot be read as the change it claims: "
          + "; ".join(bad_a_perf_bucket_reports_both_ends_of_its_ratio)),
+        (not bad_a_timed_path_intersection_is_files_the_record_changed,
+         "a timed path proof names files on the path its own change list does not: "
+         + "; ".join(bad_a_timed_path_intersection_is_files_the_record_changed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38379,6 +38383,51 @@ def _a_perf_bucket_reports_both_ends_of_its_ratio_unbound(root) -> list[str]:
                 f"gates/{run}/{path.name}: perf.{name} reports {present} and no "
                 f"{missing}, so the bucket states one end of the ratio it is about and "
                 "leaves the other end unwritten"
+            )
+    return bad
+
+
+def _a_timed_path_intersection_is_files_the_record_changed_unbound(root) -> list[str]:
+    """A contradicted intersection names files the round says it changed.
+
+    ``timed_path_proof.json`` answers "what changed on the timed path" twice:
+    ``timed_path_intersection``, the files the round found on it, and
+    ``changed_files_this_cycle``, the files it says it changed.  The first is a
+    subset of the second by construction, so a proof whose intersection names a
+    file its own change list does not is quoting one round's paths beside
+    another round's edit -- and each list reads fine alone.
+
+    Read one relation per proof: every file named in the intersection must
+    appear in the record's own ``changed_files_this_cycle``.
+
+    Measured: 99 archived proofs state both lists, and every intersection entry
+    appears in the change list it sits beside -- 0 breaks.
+
+    Not judged: a proof that states one list without the other, a field that is
+    not a list, and an entry that is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/timed_path_proof.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        intersection = doc.get("timed_path_intersection")
+        changed = doc.get("changed_files_this_cycle")
+        if not isinstance(intersection, list) or not isinstance(changed, list):
+            continue
+        if any(not isinstance(item, str) for item in intersection):
+            continue
+        if any(not isinstance(item, str) for item in changed):
+            continue
+        named = set(changed)
+        stray = [item for item in intersection if item not in named]
+        if stray:
+            bad.append(
+                f"{path.parent.name}/{path.name}: names {len(stray)} file(s) on the "
+                f"timed path its own change list does not: {stray[0]}"
             )
     return bad
 

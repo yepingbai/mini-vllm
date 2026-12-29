@@ -64283,3 +64283,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_perf_bucket_pairing.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 632 → 633 文件、9851 → 9869 用例。
+
+## 8.495 第 599 条臂：计时路径上的交集，得是这份记录自己说改过的文件（052001-r2，只读）
+
+- 05:20:01 取锁，施工盒 T+6 是 05:26:01。本轮挖 `timed_path_proof.json`（275 份）里没被读的那几列：
+  `timed_path_intersection` 与 `changed_files_this_cycle` 在同一份记录里回答同一个问题的两半，说「这轮
+  在计时路径上找到的文件」和「这轮说它改了的文件」。前者按构造是后者的子集，可检查器只读了交集
+  与 `timed_path_untouched` 是否自洽，没人读交集与它旁边那份改动清单是否自洽。
+- 于是可以出现一份记录：交集里点着 `mini_vllm/engine/scheduler.py`，同一份记录的改动清单里却没有这个
+  文件——两张单子各自读都通顺，合起来是拿这一轮的文件配上一轮的话。
+- 本轮加第 599 条臂 `_a_timed_path_intersection_is_files_the_record_changed_unbound`：交集里的每个
+  文件都必须出现在同一份记录的 `changed_files_this_cycle` 里。实测 99 份记录同时写了两张单子，
+  0 条破，无需 grandfather 集。
+- 顺手量了同族更漂亮的候选：拿 `timed_path_check.what_changed_is_not_on_the_timed_path` 这段散文
+  去对「按 `TIMED_ROOTS` 重算出来的交集」是否为空——27 份说「没碰计时路径」的有 9 份记录里躺着
+  `mini_vllm/...` 的文件、8 份说改在路径上的有 1 份交集为空，10 条破，需要 10 个豁免，不成立，弃用。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（598 → 599 行），并加
+  `tests/test_check_release_state_timed_path_intersection_subset.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 633 → 634 文件、9869 → 9887 用例。
