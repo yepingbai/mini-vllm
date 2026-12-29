@@ -1,0 +1,39 @@
+{
+ "approved": {
+  "id": "175755-p1",
+  "title": "把检查器里的只读臂做成一张索引页"
+ },
+ "approved_proposal": "175755-p1",
+ "base_sha": "685b85792cb372eada0ffc9927db24375bf294aa",
+ "branch": "bench-dev-improved-175755-agent1",
+ "cycle": "175755",
+ "decided_at": "2026-12-29T17:58:53+08:00",
+ "filed": [
+  "175755-p1",
+  "175755-p2",
+  "175755-p3",
+  "175755-p4",
+  "175755-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "175755-p2",
+   "reason": "1983 条 0 例外，但 registry 的计数面已经把这条关系读着，重复"
+  },
+  {
+   "id": "175755-p3",
+   "reason": "1378 份 0 例外，但同一关系已有臂读着，重复"
+  },
+  {
+   "id": "175755-p4",
+   "reason": "3 份互相矛盾，但已有臂读着同一关系，重复"
+  },
+  {
+   "id": "175755-p5",
+   "reason": "288 份里 1 份只加用例不加文件，关系不成立"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
