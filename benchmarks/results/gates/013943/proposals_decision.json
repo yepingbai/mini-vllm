@@ -1,0 +1,25 @@
+{
+ "approved": {
+  "id": "013943-p1",
+  "title": "一轮让量法工具自己去找候选：`--mine` 把一个 glob 下每个叶子列连同「几份写了 / 检查器提了几行」列成表（013943，只读）"
+ },
+ "approved_proposal": "013943-p1",
+ "base_sha": "d278b6bce7d06efda307af31ea51b3b705aee58e",
+ "branch": "bench-dev-improved-013943-agent1",
+ "cycle": "013943",
+ "decided_at": "2026-12-30T01:41:30+08:00",
+ "filed": [
+  "013943-p1"
+ ],
+ "landed": {
+  "commit": "4cb1d837e",
+  "files": [
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/probe_relation.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

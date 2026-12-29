@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-013943-agent1",
+ "cycle": "013943",
+ "filed_at": "2026-12-30T01:41:30+08:00",
+ "proposals": [
+  {
+   "binds": 1893,
+   "breaks": 0,
+   "detail": "本轮给 scripts/probe_relation.py 加 --mine：不给 --field，枚举一个 glob 下所有记录的叶子列，逐列打印写了它的记录数与检查器提到它的行数；上手跑 no_gate 存档读到 1893 份、挖出 3002 列，其中 ≥25 份且检查器一行未提的 12 列，头一个是 proposals.approved_round（130 份）",
+   "filed_at": "2026-12-30T01:41:30+08:00",
+   "filed_clock": "01:41:30",
+   "id": "013943-p1",
+   "lane": "tooling",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "scripts/probe_relation.py --mine -> 每个叶子列的记录数与检查器提及行数",
+   "title": "一轮让量法工具自己去找候选：`--mine` 把一个 glob 下每个叶子列连同「几份写了 / 检查器提了几行」列成表（013943，只读）",
+   "why": "量一条关系之前得先知道该量哪一列，靠记忆猜已经猜不到第 584 条臂了。"
+  }
+ ],
+ "run_id": "013943"
+}

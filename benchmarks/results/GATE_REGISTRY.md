@@ -20,11 +20,11 @@
 
 | 项 | 数量 |
 | --- | --- |
-| ledger 条目总数 | 2004 |
+| ledger 条目总数 | 2005 |
 | 可引用的 G4 绿点（`measured_clean`） | **61** |
 | 已实测但不稳定（`measured_unstable`） | 32 |
 | 记录 true 但结构上未测（`recorded_true_unmeasured`） | **23** |
-| 未评估（`not_assessed`） | 1888 |
+| 未评估（`not_assessed`） | 1889 |
 | 有 metrics 的条目 | 93 |
 | 有 metrics 却改变判定的条目 | **0** |
 | true → false（把实测干净误判成失败） | **0** |
@@ -36,7 +36,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | accepted | 11 | 0 | 0 | 0 | 0 | 0 | 11 |
 | inconclusive | 1 | 5 | 0 | 0 | 3 | 0 | 9 |
-| rejected | 49 | 27 | 23 | 0 | 1820 | 0 | 1919 |
+| rejected | 49 | 27 | 23 | 0 | 1821 | 0 | 1920 |
 | timeout | 0 | 0 | 0 | 0 | 65 | 0 | 65 |
 
 ### 不变量（历史条目豁免，之后一条都不许再犯）
@@ -2054,5 +2054,6 @@
 | 005719 | rejected | — | — | null | 未评估 | no_gate.json |
 | 011318 | rejected | — | — | null | 未评估 | no_gate.json |
 | 012739 | rejected | — | — | null | 未评估 | no_gate.json |
+| 013943 | rejected | — | — | null | 未评估 | no_gate.json |
 
-ledger digest: `sha256:f6c880ebe86391f7e766ba3100b72ced5894e967c71932111d25d6f3450fadb9`
+ledger digest: `sha256:dbd788bb3c3cc3b08f0a1a1c0e5892f875b08b6fdb0b4d36bfa8362e7aa2eff2`
