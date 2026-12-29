@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-160440-agent1",
+ "cycle": "160440",
+ "filed_at": "2026-12-29T16:23:18+08:00",
+ "proposals": [
+  {
+   "binds": 4176,
+   "breaks": 0,
+   "detail": "本轮实测 32 份列了文件的套件记录、共 4176 条路径，全部落在 tests/ 下且以 .py 结尾、0 条不是测试模块，不需要在案表",
+   "filed_at": "2026-12-29T16:23:18+08:00",
+   "filed_clock": "16:23:18",
+   "id": "160440-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "4176 条全部是 tests/ 下的 .py、0 条例外，不需要在案表，而“列的是不是测试模块”这层没有臂读着——旁边的臂只把每条解析成树里现存的文件",
+   "rel": "pytest.json 的 files 列表 -> tests/ 下的 .py 模块",
+   "title": "套件记录列的都是测试模块",
+   "why": "套件记录说的是这一轮跑了哪些用例，列进来的每条该是测试跑得起来收得进去的模块。"
+  },
+  {
+   "binds": 32,
+   "breaks": 0,
+   "detail": "本轮实测 32 份列了文件的套件记录里 0 份重复列同一个路径，但同一条关系已经在另外四张清单上读着（`_file_lists_name_each_file_once` 读 ledger 行、判定、决定与提案的清单），只是没读这份",
+   "filed_at": "2026-12-29T16:23:18+08:00",
+   "filed_clock": "16:23:18",
+   "id": "160440-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "32 份里 0 份重复，但同一关系已在另外四张清单上读着，重复",
+   "rel": "pytest.json 的 files 列表 -> 列表里的同一条路径",
+   "title": "套件记录不把同一个路径列两遍",
+   "why": "列两遍，报的文件数就比真跑的多。"
+  },
+  {
+   "binds": 377,
+   "breaks": 1,
+   "detail": "本轮实测 377 份同时写了回执 proposals.filed 与提案记录的轮次里 376 份条数相同、1 份（052240）回执列三条而提案记录八条，而且这条关系已经被两条臂传递地读着（`_verdict_filed_ids_are_the_decisions_filed_ids` 对决定、`_decision_files_filed_proposals` 对提案记录）",
+   "filed_at": "2026-12-29T16:23:18+08:00",
+   "filed_clock": "16:23:18",
+   "id": "160440-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "377 份里 1 份对不上，而且条数关系已经被两条读 id 的臂传递地定住，重复",
+   "rel": "no_gate.json 的 proposals.filed -> 同轮 proposals.json 的提案条数",
+   "title": "回执列的条数是提案记录里的条数",
+   "why": "回执与提案记录说的是同一批提案。"
+  },
+  {
+   "binds": 591,
+   "breaks": 345,
+   "detail": "本轮实测 591 份至少两条提案的记录里 345 份有两条以上提案落在同一个 lane（000137 三条都是 tooling、000258 五条都是 probe），成不了不变式",
+   "filed_at": "2026-12-29T16:23:18+08:00",
+   "filed_clock": "16:23:18",
+   "id": "160440-p4",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "591 份里 345 份同一条 lane 交了两条以上，要一张 345 行的在案表，读不成不变式",
+   "rel": "proposals.json 的 proposals[].lane -> 同一份记录里的其他 lane",
+   "title": "一份提案记录里每条 lane 只交一条",
+   "why": "一条 lane 交多条，就不能按 lane 数读这一轮的规模。"
+  },
+  {
+   "binds": 1148,
+   "breaks": 3,
+   "detail": "本轮实测 1148 条提案自带的 filed_at 里有 3 条与封面 filed_at 不同（都在 034305），而这条关系已经有臂读着（`_a_cover_stamp_is_the_stamp_its_lanes_filed_under`），重复",
+   "filed_at": "2026-12-29T16:23:18+08:00",
+   "filed_clock": "16:23:18",
+   "id": "160440-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1148 条里 3 条对不上，但已经有臂读着同一条关系，重复",
+   "rel": "proposals.json 的 proposals[].filed_at -> 同一份记录的 filed_at",
+   "title": "提案自己记的时刻就是封面的时刻",
+   "why": "一次交提案只该有一个时钟。"
+  }
+ ],
+ "run_id": "160440"
+}

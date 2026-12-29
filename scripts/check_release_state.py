@@ -33429,6 +33429,7 @@ def main() -> int:
     bad_a_decision_files_every_proposal_its_round_filed = _a_decision_files_every_proposal_its_round_filed_unbound(root)
     bad_a_decision_is_stamped_on_the_day_its_filing_was_written = _a_decision_is_stamped_on_the_day_its_filing_was_written_unbound(root)
     bad_a_lane_count_counts_the_proposals_the_filing_holds = _a_lane_count_counts_the_proposals_the_filing_holds_unbound(root)
+    bad_a_suite_record_names_test_modules = _a_suite_record_names_test_modules_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33672,6 +33673,7 @@ def main() -> int:
         (not bad_a_decision_files_every_proposal_its_round_filed, "a round filed a proposal its own decision does not list, so the decision read a filing that is not the one the lanes handed over: " + "; ".join(bad_a_decision_files_every_proposal_its_round_filed)),
         (not bad_a_decision_is_stamped_on_the_day_its_filing_was_written, "a round decides on a different calendar day than the filing it read, so the decision and the proposals it rules on sit on two dates: " + "; ".join(bad_a_decision_is_stamped_on_the_day_its_filing_was_written)),
         (not bad_a_lane_count_counts_the_proposals_the_filing_holds, "a decision counts a different number of lanes than the filing it read holds, so the number the round reports is not the one its lanes handed over: " + "; ".join(bad_a_lane_count_counts_the_proposals_the_filing_holds)),
+        (not bad_a_suite_record_names_test_modules, "a suite record lists a module that is not a test module the suite could have run, so the count it reports is a claim about files a test run would not collect: " + "; ".join(bad_a_suite_record_names_test_modules)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36707,6 +36709,51 @@ def _a_lane_count_counts_the_proposals_the_filing_holds_unbound(root) -> list[st
             f"gates/{run_id}/proposals_decision.json counts {count} lanes, while the "
             f"filing it read gates/{run_id}/proposals.json holds {held} proposals"
         )
+    return bad
+
+
+def _a_suite_record_names_test_modules_unbound(root) -> list[str]:
+    """Every module a suite record lists must be a test module.
+
+    ``gates/<run>/pytest.json`` reports the slice it ran twice: as a count, and
+    as the list of files.  The arm beside this one resolves each listed path to
+    a file the tree holds today, but nothing read what kind of file it is -- so
+    a record could list a README, a benchmark script or a data file and still
+    resolve, and the count would be a claim about a suite no test run would
+    collect.
+
+    Read one relation per listed module: a path the record says it ran lives in
+    the suite's test directory and is a Python module, so a record names the
+    tests it actually ran.
+
+    Measured: 32 records state a file list and all 4176 of their entries are
+    ``tests/...py`` modules, so this arm reports nothing today.
+
+    Not judged: a gate directory with no ``pytest.json``, a record that is not an
+    object or states no ``files`` list, an entry that is not text, and a blank
+    entry (the arms beside this one read those).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        listed = doc.get("files")
+        if not isinstance(listed, list):
+            continue
+        for entry in listed:
+            if not isinstance(entry, str) or not entry.strip():
+                continue
+            name = entry.strip()
+            if name.startswith("tests/") and name.endswith(".py"):
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/pytest.json lists {name!r}, which is not a "
+                "test module a suite run would collect"
+            )
     return bad
 
 
