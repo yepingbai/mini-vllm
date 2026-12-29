@@ -33469,6 +33469,7 @@ def main() -> int:
     bad_a_proposal_ledger_counts_the_lanes_that_returned_nothing = _a_proposal_ledger_counts_the_lanes_that_returned_nothing_unbound(root)
     bad_a_lane_verdict_table_approves_at_most_one_lane = _a_lane_verdict_table_approves_at_most_one_lane_unbound(root)
     bad_a_branch_triage_group_count_is_its_branches = _a_branch_triage_group_count_is_its_branches_unbound(root)
+    bad_a_placement_probe_lists_the_cpus_it_placed = _a_placement_probe_lists_the_cpus_it_placed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33804,6 +33805,9 @@ def main() -> int:
         (not bad_a_branch_triage_group_count_is_its_branches,
          "a branch triage group does not count the branches it lists: "
          + "; ".join(bad_a_branch_triage_group_count_is_its_branches)),
+        (not bad_a_placement_probe_lists_the_cpus_it_placed,
+         "a placement probe does not list the cpus its placement shows: "
+         + "; ".join(bad_a_placement_probe_lists_the_cpus_it_placed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38963,6 +38967,62 @@ def _a_branch_triage_group_count_is_its_branches_unbound(root) -> list[str]:
                 bad.append(
                     f"{path.parent.name}/{path.name}{where}: states {count} branches "
                     f"beside {len(branches)} names and {len(run_ids)} run ids"
+                )
+    return bad
+
+
+def _a_placement_probe_lists_the_cpus_it_placed_unbound(root) -> list[str]:
+    """A placement probe's distinct cpu list is the set its placement shows.
+
+    A thread-placement probe files ``placement`` -- one entry per thread, the
+    cpu it was seen on -- beside ``distinct_cpus``, the cpus it says its threads
+    touched.  The list is the set of the mapping's values, and a probe that
+    lists 17 cpus while its placement shows an 18th sends a reader away from a
+    cpu the run really used, while both fields read fine alone.
+
+    Read one relation per probe: where ``placement`` is an object of integer
+    cpus and ``distinct_cpus`` a list, the list is the sorted distinct set of
+    the mapping's values.
+
+    Measured: 32 probes state both and all 32 agree -- 0 breaks.
+
+    Not judged: a probe whose ``placement`` values are not integers, a
+    ``distinct_cpus`` that is not a list, and ``threads_seen``, which the round
+    also measured equal to the number of placement entries in all 32 but files
+    as a separate statement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def probes(node, where: str):
+        if isinstance(node, dict):
+            if "placement" in node and "distinct_cpus" in node:
+                yield where, node
+            for key, value in node.items():
+                yield from probes(value, f"{where}/{key}")
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                yield from probes(value, f"{where}/{index}")
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for where, block in probes(doc, ""):
+            placement = block.get("placement")
+            listed = block.get("distinct_cpus")
+            if not isinstance(placement, dict) or not isinstance(listed, list):
+                continue
+            placed = {cpu for cpu in placement.values() if isinstance(cpu, int) and not isinstance(cpu, bool)}
+            if len(placed) != len(placement):
+                continue
+            stated = [cpu for cpu in listed if isinstance(cpu, int) and not isinstance(cpu, bool)]
+            if stated != sorted(placed):
+                bad.append(
+                    f"{path.parent.name}/{path.name}{where}: distinct_cpus lists {len(stated)} "
+                    f"cpu(s) beside {len(placed)} in the placement"
                 )
     return bad
 

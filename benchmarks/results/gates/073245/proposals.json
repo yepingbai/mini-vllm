@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-073245-agent1",
+ "cycle": "073245",
+ "filed_at": "2026-12-30T07:51:30+08:00",
+ "proposals": [
+  {
+   "binds": 32,
+   "breaks": 0,
+   "detail": "本轮用「清单对集合」的机械扫描挖放置探针（同一份 record 里既有 placement（线程→cpu 的映射）又有 distinct_cpus（清单）），量到 32 个探针同时写了这两个字段、32 个都相符、0 条破；同 record 的 threads_seen 对 placement 条目数也是 32 个全等（0 条破），但那是另一句陈述，没入臂。加第 610 条臂 `_a_placement_probe_lists_the_cpus_it_placed_unbound`：placement 是整数 cpu 的对象、distinct_cpus 是清单时，后者等于前者取值的去重升序；同时按 AST 重生成臂索引 609→610 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T07:51:30+08:00",
+   "filed_clock": "07:51:30",
+   "id": "073245-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "放置探针的 distinct_cpus -> sorted(set(placement.values()))",
+   "title": "第 610 条臂：线程放置探针的 distinct_cpus 就是 placement 的 cpu 集（073245，只读）",
+   "why": "清单列 17 个而 placement 里有第 18 个，读的人会绕开这轮真正用过的那个 cpu。"
+  }
+ ],
+ "run_id": "073245"
+}
