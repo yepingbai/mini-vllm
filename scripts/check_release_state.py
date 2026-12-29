@@ -33453,6 +33453,7 @@ def main() -> int:
     bad_a_positive_control_is_stated_not_assumed = _a_positive_control_is_stated_not_assumed_unbound(root)
     bad_a_declared_change_is_a_path_the_tree_holds = _a_declared_change_is_a_path_the_tree_holds_unbound(root)
     bad_a_decision_declared_to_precede_b1_is_not_later = _a_decision_declared_to_precede_b1_is_not_later_unbound(root)
+    bad_a_suite_that_says_the_tree_was_clean_names_the_commit = _a_suite_that_says_the_tree_was_clean_names_the_commit_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33740,6 +33741,9 @@ def main() -> int:
         (not bad_a_decision_declared_to_precede_b1_is_not_later,
          "a decision declares it came before B1 while the clocks it writes say it came after, or declares it did not and never says how, so the ordering the record asserts is not the one its own timestamps hold: "
          + "; ".join(bad_a_decision_declared_to_precede_b1_is_not_later)),
+        (not bad_a_suite_that_says_the_tree_was_clean_names_the_commit,
+         "a suite says the tree was clean when it ran but names no commit it was clean at, so the state it certified cannot be named: "
+         + "; ".join(bad_a_suite_that_says_the_tree_was_clean_names_the_commit)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38086,6 +38090,62 @@ def _a_decision_declared_to_precede_b1_is_not_later_unbound(root) -> list[str]:
                 "and never says how the ordering came about, so the one record that "
                 "could explain it stays silent"
             )
+    return bad
+
+
+def _a_suite_that_says_the_tree_was_clean_names_the_commit_unbound(root) -> list[str]:
+    """A suite that declares the tree clean when it ran names the commit it was clean at.
+
+    Some ``gates/<run>/no_gate.json`` records carry, inside ``test_suite``,
+    ``tree_clean_when_run``: the round's own statement that the suite ran on a tree
+    with nothing uncommitted in it.  A clean tree is a property of one commit, and
+    ``head`` is the field that names it; no arm reads either, so a receipt can claim
+    a clean run against no commit at all and every reader stays green -- the state
+    the suite certified cannot be named, and the same suite result could have been
+    produced on any tree.
+
+    Read two relations: the flag must be a bool, and when it is ``true`` the
+    ``head`` beside it must be a full 40-character lowercase commit sha.
+
+    Measured: 36 archived receipts declare the flag, all 36 carry a 40-character
+    head -- 0 breaks.
+
+    Not judged: a receipt without the flag, a ``false`` (the receipt makes no claim
+    of cleanliness), a ``test_suite`` that is not an object, and a body that is not
+    a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/no_gate.json")):
+        run = path.parent.name
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        suite = doc.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        if "tree_clean_when_run" not in suite:
+            continue
+        declared = suite.get("tree_clean_when_run")
+        if not isinstance(declared, bool):
+            bad.append(
+                f"gates/{run}/{path.name}: test_suite.tree_clean_when_run is "
+                f"{declared!r}, not a bool, so the suite's statement about the tree it "
+                "ran on is not one anything can read"
+            )
+            continue
+        if not declared:
+            continue
+        head = suite.get("head")
+        if isinstance(head, str) and re.fullmatch(r"[0-9a-f]{40}", head):
+            continue
+        bad.append(
+            f"gates/{run}/{path.name}: the suite says the tree was clean when it ran, "
+            f"but the head it names is {head!r}, not a full commit sha, so the tree "
+            "that was clean cannot be named"
+        )
     return bad
 
 

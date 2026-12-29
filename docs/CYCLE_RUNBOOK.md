@@ -64198,3 +64198,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_decision_precedes_b1.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 627 → 628 文件、9761 → 9779 用例。
+
+## 8.490 第 594 条臂：说跑测时树是干净的那份回执，得点名是哪个提交（043557，只读）
+
+- 04:35:58 取锁，施工盒 T+6 是 04:41:58。本轮继续 ≥40 份的未读列：`carried.*` 一族
+  （`landed-commit-pending` 49 份、`unbounded-approval-rows` 48 份、`inflight-recordless-dir` 44 份、
+  `unchecked-contract-dtype` 41 份）仍是该轮的散文与已量过的清单族；`b1_clock`（52 份）、
+  `tl_decision`（48 份）、`tl_verdict`（41 份）是该轮的钟点与散句。于是往下找真正没被任何臂读过的字段，
+  找到 `test_suite.tree_clean_when_run`（36 份 `no_gate.json`）与它旁边的 `test_suite.head`——两者在
+  检查器里一行都没有。
+- 干净树是某一个提交的性质，`head` 就是点名那个提交的字段。没有臂读它，于是回执可以声称「跑测时树是
+  干净的」却不点名任何提交，所有读者照样绿：这份套件结果认证的那个状态无法被指名，同一份结果可以是
+  在任何树上跑出来的。
+- 本轮加第 594 条臂 `_a_suite_that_says_the_tree_was_clean_names_the_commit_unbound`：旗必须是 bool；
+  为 `true` 时它旁边的 `head` 必须是 40 位小写十六进制提交 sha。实测 36 份回执都写了这条旗、36 份都带
+  40 位 head，破 0 条，无需 grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（593 → 594 行），并加
+  `tests/test_check_release_state_tree_clean_names_commit.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 628 → 629 文件、9779 → 9797 用例。
