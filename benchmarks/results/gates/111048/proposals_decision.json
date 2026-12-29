@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "111048-p1",
+  "landed": {
+   "commit": "aad0b1de38cfcde80c2d4cfdf9aa166ca7f9251b",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_slice_cites_round_size.py"
+   ]
+  },
+  "title": "切片自述里引的那一轮，跑的就是它说的那个文件数"
+ },
+ "approved_proposal": "111048-p1",
+ "base_sha": "0f2f60dc604b50a85547efb308c83795702d5b03",
+ "branch": "bench-dev-improved-111048-agent1",
+ "cycle": "111048",
+ "decided_at": "2026-12-29T11:25:28+08:00",
+ "filed": [
+  "111048-p1",
+  "111048-p2",
+  "111048-p3",
+  "111048-p4",
+  "111048-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "111048-p2",
+   "reason": "1861 份里 11 份（114408、224009 等）不同，要一张 11 行的在案表，收益不如 p1"
+  },
+  {
+   "id": "111048-p3",
+   "reason": "303 份里 228 份找不到同名标题，要一张 228 行的在案表"
+  },
+  {
+   "id": "111048-p4",
+   "reason": "1533 份里 1063 份（000001 等）两处口径不同，要一张上千行的在案表"
+  },
+  {
+   "id": "111048-p5",
+   "reason": "583 份里 427 份（000137、000230 等）两处提交不同，要一张 427 行的在案表"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
