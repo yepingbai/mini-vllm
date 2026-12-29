@@ -33420,6 +33420,7 @@ def main() -> int:
     bad_a_decision_names_the_proposal_it_approved = _a_decision_names_the_proposal_it_approved_unbound(root)
     bad_a_scope_names_the_module_the_round_added = _a_scope_names_the_module_the_round_added_unbound(root)
     bad_a_slice_names_the_round_whose_suite_it_extended = _a_slice_names_the_round_whose_suite_it_extended_unbound(root)
+    bad_a_baseline_passed_is_the_previous_round_suite = _a_baseline_passed_is_the_previous_round_suite_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33654,6 +33655,7 @@ def main() -> int:
         (not bad_a_decision_names_the_proposal_it_approved, "a decision names a different proposal in approved_proposal than the id it approved, so the round taken is two proposals to two readers: " + "; ".join(bad_a_decision_names_the_proposal_it_approved)),
         (not bad_a_scope_names_the_module_the_round_added, "a round that adds a test module does not name it in the scope its suite ran under, so the slice is recorded as unexplained to the reader of the record: " + "; ".join(bad_a_scope_names_the_module_the_round_added)),
         (not bad_a_slice_names_the_round_whose_suite_it_extended, "a slice sentence cites a previous round whose own record shows a different suite size, so the slice it says it extended is not the slice that round ran: " + "; ".join(bad_a_slice_names_the_round_whose_suite_it_extended)),
+        (not bad_a_baseline_passed_is_the_previous_round_suite, "a round starts its baseline from the file count the previous round ran but states a passing count that round did not record, so the growth it reports is measured against a suite nobody ran: " + "; ".join(bad_a_baseline_passed_is_the_previous_round_suite)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36140,6 +36142,91 @@ def _a_slice_names_the_round_whose_suite_it_extended_unbound(root) -> list[str]:
             f"{other} ran, but that round states files={ran}: the slice this round "
             "built on is not the slice the sentence cites"
         )
+    return bad
+
+
+def _a_baseline_passed_is_the_previous_round_suite_unbound(root) -> list[str]:
+    """A baseline that starts from the previous suite starts from its passing count.
+
+    ``pytest.json`` states the suite a round starts from twice: ``baseline.files``,
+    the scope size, and ``baseline.passed``, how many of those tests passed.  The
+    arms read the file count against the round before, and read the passing count
+    only inside the record itself (``passed`` is not below it, ``new_tests`` counts
+    the growth over it) -- nothing carried ``baseline.passed`` from one round to the
+    next.  So a round can say it started from a suite of N files that passed M
+    tests when the round before it ran those N files and got some other M, and the
+    growth the round reports is measured against a suite nobody ran.
+
+    Read one relation per adjacent pair: where a record states both a baseline file
+    count and a baseline passing count, and that file count is the ``files`` count
+    of the round that finished before it (the pair the file arm confirms), the
+    baseline passing count must be that round's own ``passed``.
+
+    Measured: 348 adjacent pairs are confirmed by their file count and 344 of them
+    carry the passing count the earlier round ran.  Four (215600, 082527, 130534,
+    000755) state a passing count the earlier record does not, and the archive only
+    appends, so they are grandfathered below.
+
+    Not judged: a receipt with no ``baseline`` block, a baseline that states no
+    integer ``files`` or no integer ``passed``, the first round in clock order, a
+    pair whose file counts disagree (the file arm reads that), a round whose
+    predecessor states no integer ``passed``, and a record in the set below.
+    """
+    grandfathered = {
+        "000755",
+        "082527",
+        "130534",
+        "215600",
+    }
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir():
+        return bad
+
+    def clock(run: str):
+        row = load(ledger / f"{run}.json")
+        if isinstance(row, dict):
+            at = row.get("created_at")
+            if isinstance(at, str) and at.strip():
+                return (0, at.strip(), run)
+        return (1, "", run)
+
+    runs = sorted(
+        (path.parent.name for path in gates.glob("*/pytest.json")), key=clock
+    )
+    prior_files = None
+    prior_passed = None
+    for run in runs:
+        doc = load(gates / run / "pytest.json")
+        if not isinstance(doc, dict):
+            continue
+        floor = doc.get("baseline")
+        stated_files = floor.get("files") if isinstance(floor, dict) else None
+        stated_passed = floor.get("passed") if isinstance(floor, dict) else None
+        if (
+            isinstance(stated_files, int)
+            and not isinstance(stated_files, bool)
+            and isinstance(stated_passed, int)
+            and not isinstance(stated_passed, bool)
+            and isinstance(prior_files, int)
+            and isinstance(prior_passed, int)
+            and stated_files == prior_files
+            and stated_passed != prior_passed
+            and run not in grandfathered
+        ):
+            bad.append(
+                f"{run}: its baseline starts from the {stated_files} files the round "
+                f"before ran, but says they passed {stated_passed} where that round "
+                f"records passed={prior_passed}: the suite it subtracts is not the "
+                "suite the earlier round ran"
+            )
+        measured_files = doc.get("files")
+        if isinstance(measured_files, int) and not isinstance(measured_files, bool):
+            prior_files = measured_files
+        measured_passed = doc.get("passed")
+        if isinstance(measured_passed, int) and not isinstance(measured_passed, bool):
+            prior_passed = measured_passed
     return bad
 
 
