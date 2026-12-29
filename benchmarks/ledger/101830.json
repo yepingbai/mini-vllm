@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-101830-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T10:35:33+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/101830/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：决定的两处写法点的是同一条被批准的提案（204 份 approved.id 与 approved_proposal 一致、0 破；旁边的臂把 approved.id 对着 filed、聚合与账本行读，也读 approved_proposal 的措辞，但没有一条把两处互相对读）；同轮否掉 changed_files 含自己账本行（1767 份 310 破）、proposals 与决定的 branch 相同（407 份 0 破但 :23582 已读）、new_tests 与文件数同步（270 份 2 破 000755/160655）、回执 decision 对账本 decision（1660 份 74 破）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "101830-p1",
+ "proposals_record": "benchmarks/results/gates/101830/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a decision names the proposal it approved under both spellings: 204 decisions compared, 0 naming another proposal) plus 18 tests, green at 10:19:10 and committed at 10:19:14, inside the T+6 box from the 10:18:31 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "101830",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:101830-p1",
+ "tl_signoff": "REJECTED"
+}

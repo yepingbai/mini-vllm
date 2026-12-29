@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 592,
+  "passed": 9130
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope101830.txt)",
+ "cycle": "101830",
+ "failed": 0,
+ "files": 593,
+ "new_tests": 18,
+ "passed": 9148,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "1c0d428d6932c38f2739554e39d6451a9cb82d01",
+  "final_tree": "74e2c8ad453fdbb53d4a6ea348623c08bdac86ee",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-101830-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T10:35:33+08:00",
+ "scope": "the 592 files round 095133 ran plus tests/test_check_release_state_approval_names_one_proposal.py, which round 101830 added; this round changed no source or test file",
+ "suite_size": 9148
+}
