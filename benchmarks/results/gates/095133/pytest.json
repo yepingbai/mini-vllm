@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 591,
+  "passed": 9112
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope095133.txt)",
+ "cycle": "095133",
+ "failed": 0,
+ "files": 592,
+ "new_tests": 18,
+ "passed": 9130,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "00e444cb9cf616d3e13f1af86183482bd59d2d30",
+  "final_tree": "da1b6b0d90f34f1a45c52fd29a9d0ef1f15dce3f",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-095133-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T10:09:37+08:00",
+ "scope": "the 591 files round 092052 ran plus tests/test_check_release_state_rows_file_one_checkpoint.py, which round 095133 added; this round changed no source or test file",
+ "suite_size": 9130
+}

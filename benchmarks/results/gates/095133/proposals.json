@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-095133-agent1",
+ "cycle": "095133",
+ "filed_at": "2026-12-29T10:09:37+08:00",
+ "proposals": [
+  {
+   "binds": 68,
+   "breaks": 0,
+   "detail": "本轮实测 68 份账本行的 model 块同时写着字符串 sha256，68 份摘要是同一个 f47f71177f32...（0 破）；旁边的臂把这个块对着本轮自己的门禁回执与精度块读，但没有一条对着档案其余行读",
+   "filed_at": "2026-12-29T10:09:37+08:00",
+   "filed_clock": "10:09:37",
+   "id": "095133-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "68 份全部同一份摘要、0 破、不要任何在案表，而“全档案只有一份权重”这层没有臂读着",
+   "rel": "benchmarks/ledger/<id>.json 的 model.sha256 -> 档案首行的摘要",
+   "title": "账本行都记着同一份权重的摘要",
+   "why": "整个项目是一台机器上一份权重的基准；某行记了另一份摘要，它那一列就与同一张趋势里别的点不是同一个模型。"
+  },
+  {
+   "binds": 1628,
+   "breaks": 39,
+   "detail": "本轮实测 1628 份账本行的 gate_artifact 文件名与自己的 kind 对得上，39 份对不上（早期只读轮把回执记成 gate.json 却记 kind=no_gate），成不了不变式",
+   "filed_at": "2026-12-29T10:09:37+08:00",
+   "filed_clock": "10:09:37",
+   "id": "095133-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1628 份里 39 份（031204 等早期轮）文件名与 kind 不一致，要一张 39 行的在案表",
+   "rel": "benchmarks/ledger/<id>.json 的 gate_artifact 文件名 -> 同一行的 kind",
+   "title": "回执文件名与账本行的 kind 对得上",
+   "why": "文件名是读者点开证据的入口，名字与 kind 不符就把人指到另一种记录上。"
+  },
+  {
+   "binds": 1660,
+   "breaks": 74,
+   "detail": "本轮实测 1660 份回执的 decision 与账本行的 decision 相同，74 份不同（早期轮次两处各写各的），成不了不变式",
+   "filed_at": "2026-12-29T10:09:37+08:00",
+   "filed_clock": "10:09:37",
+   "id": "095133-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1660 份里 74 份（000002 等）两处的 decision 不同，要一张 74 行的在案表",
+   "rel": "no_gate.json/gate.json 的 decision -> benchmarks/ledger/<id>.json 的 decision",
+   "title": "回执的判决词就是账本行的判决词",
+   "why": "回执与账本行是同一轮的两处记述，判决词不一致就没有一个可信的结论。"
+  },
+  {
+   "binds": 1453,
+   "breaks": 12,
+   "detail": "本轮实测 1453 份回执的 files 与 passed 同为零或同为非零，12 份（001511 等）files=0 却 passed 非零或反之，成不了不变式",
+   "filed_at": "2026-12-29T10:09:37+08:00",
+   "filed_clock": "10:09:37",
+   "id": "095133-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1453 份里 12 份（001511 等）files 与 passed 一零一非零，要一张 12 行的在案表",
+   "rel": "test_suite.files 是否为零 -> test_suite.passed 是否为零",
+   "title": "切片为零则通过为零、反之亦然",
+   "why": "没有文件就没有通过用例，有通过用例就一定跑过文件。"
+  },
+  {
+   "binds": 477,
+   "breaks": 18,
+   "detail": "本轮实测 477 份回执的 tl_approval 以 APPROVED: 开头，18 份不是（早期轮次写的是别的记法），成不了不变式，且审批绑定已由既有臂读着",
+   "filed_at": "2026-12-29T10:09:37+08:00",
+   "filed_clock": "10:09:37",
+   "id": "095133-p5",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "477 份里 18 份（011019 等）不是这个记法，要一张 18 行的在案表，且审批绑定已由既有臂读着",
+   "rel": "回执的 tl_approval -> 以 APPROVED: 开头",
+   "title": "回执的审批行按 APPROVED:<id> 记",
+   "why": "这行是 TL 批准了哪份提案的凭据，记法一散就读不出被批的是哪一条。"
+  }
+ ],
+ "run_id": "095133"
+}

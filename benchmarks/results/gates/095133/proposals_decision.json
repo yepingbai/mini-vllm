@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "095133-p1",
+  "landed": {
+   "commit": "00e444cb9cf616d3e13f1af86183482bd59d2d30",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_rows_file_one_checkpoint.py"
+   ]
+  },
+  "title": "账本行都记着同一份权重的摘要"
+ },
+ "approved_proposal": "095133-p1",
+ "base_sha": "054dfd9e3e470d9fd3177f58450b7ca2a7dd9361",
+ "branch": "bench-dev-improved-095133-agent1",
+ "cycle": "095133",
+ "decided_at": "2026-12-29T10:09:37+08:00",
+ "filed": [
+  "095133-p1",
+  "095133-p2",
+  "095133-p3",
+  "095133-p4",
+  "095133-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "095133-p2",
+   "reason": "1628 份里 39 份（031204 等早期轮）文件名与 kind 不一致，要一张 39 行的在案表"
+  },
+  {
+   "id": "095133-p3",
+   "reason": "1660 份里 74 份（000002 等）两处的 decision 不同，要一张 74 行的在案表"
+  },
+  {
+   "id": "095133-p4",
+   "reason": "1453 份里 12 份（001511 等）files 与 passed 一零一非零，要一张 12 行的在案表"
+  },
+  {
+   "id": "095133-p5",
+   "reason": "477 份里 18 份（011019 等）不是这个记法，要一张 18 行的在案表，且审批绑定已由既有臂读着"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

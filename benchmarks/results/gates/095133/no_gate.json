@@ -1,0 +1,61 @@
+{
+ "base_sha": "054dfd9e3e470d9fd3177f58450b7ca2a7dd9361",
+ "branch": "bench-dev-improved-095133-agent1",
+ "changed_files": [
+  "benchmarks/ledger/095133.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/095133/no_gate.json",
+  "benchmarks/results/gates/095133/proposals.json",
+  "benchmarks/results/gates/095133/proposals_decision.json",
+  "benchmarks/results/gates/095133/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_rows_file_one_checkpoint.py"
+ ],
+ "cycle": "095133",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "账本行都记着同一份权重的摘要",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a ledger row can file a checkpoint digest no other row files, because the arms read its model block against its own gate artifact and its own accuracy block but never against the rest of the archive, so a round measured on other weights takes a column in the trend as if it had been measured on the checkpoint every row beside it names",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "095133-p1",
+  "filed": [
+   "095133-p1",
+   "095133-p2",
+   "095133-p3",
+   "095133-p4",
+   "095133-p5"
+  ],
+  "record": "benchmarks/results/gates/095133/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 09:53:20 (every ledger row files the archive's checkpoint digest: 68 rows compared, 0 measured on other weights) and the construction commit landed at 09:53:23, inside the T+6 box from the 09:51:33 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "68 份账本行都记着同一份权重的摘要（095133，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/095133/pytest.json",
+  "failed": 0,
+  "files": 592,
+  "passed": 9130
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
