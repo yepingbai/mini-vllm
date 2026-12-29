@@ -1,0 +1,58 @@
+{
+  "base_sha": "b39abe199b1b8b78136ec0ed5e386d14b5f0e8e5",
+  "branch": "bench-dev-improved-044422-agent1",
+  "changed_files": [
+    "benchmarks/ledger/044422.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/044422/no_gate.json",
+    "benchmarks/results/gates/044422/proposals.json",
+    "benchmarks/results/gates/044422/proposals_decision.json",
+    "benchmarks/results/gates/044422/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_timed_path_entry_timed.py"
+  ],
+  "cycle": "044422",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 595 条臂：被写进计时路径的文件，得是门禁真的在计时的那几个（044422，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the files a proof puts on the timed path against the roots the gate actually times -- a file the tree lacks, or one off that path, is a break -- so a round can no longer say it measured something its number could not have come from",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "044422-p1",
+    "filed": [
+      "044422-p1"
+    ],
+    "record": "benchmarks/results/gates/044422/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined the unread columns of timed_path_proof.json and took timed_path_files, the list 39 proofs use to say which files the gate measured -- 195 entries, and nothing in the checker reads it. The arms of this family read the timed_path_untouched flag, the proof sentence and the ledger row's changed_files; none reads this list, so a proof can put a file on the timed path that the gate never times -- a docs page, a ledger, a test module -- and every reader stays green, while the round's own account of what it measured names something outside the path its number came from. The round lands arm 595, _a_timed_path_entry_is_a_file_the_gate_times_unbound, which requires each entry to be a path the tree holds and to lie on the timed path this checker already defines for these rows (TIMED_ROOTS); measured on the archive, 39 proofs, 195 entries, all 195 on the tree and on the timed path -- 0 breaks and no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 595 条臂：被写进计时路径的文件，得是门禁真的在计时的那几个（044422，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/044422/pytest.json",
+    "failed": 0,
+    "files": 630,
+    "passed": 9815
+  },
+  "timed_path_proof": "`git diff --stat` against base b39abe199 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

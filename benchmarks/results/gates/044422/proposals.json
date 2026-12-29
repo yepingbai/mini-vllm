@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-044422-agent1",
+ "cycle": "044422",
+ "filed_at": "2026-12-30T04:45:23+08:00",
+ "proposals": [
+  {
+   "binds": 195,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 指出 timed_path_proof.json 的 timed_path_files 加第 595 条臂 `_a_timed_path_entry_is_a_file_the_gate_times_unbound`：每条都必须是树里真有的路径，且必须落在 TIMED_ROOTS 定义的计时路径上；实测 39 份证明、195 条，195 条都在树上且在计时路径上，破 0 条，无需 grandfather 集；同时按 AST 重生成臂索引 594→595 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T04:45:23+08:00",
+   "filed_clock": "04:45:23",
+   "id": "044422-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "timed_path_proof.json 的 timed_path_files 每条 -> 树里是否存在、是否落在 TIMED_ROOTS 内",
+   "title": "第 595 条臂：被写进计时路径的文件，得是门禁真的在计时的那几个（044422，只读）",
+   "why": "把门禁不计时的文件写成「本轮计时的文件」，这个数字的来历就名不副实。"
+  }
+ ],
+ "run_id": "044422"
+}
