@@ -64420,3 +64420,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_proposal_census.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 640 → 641 文件、9995 → 10013 用例。
+
+## 8.503 第 607 条臂：交回提案的 lane 数加缺席的 lane 数就是名单（064020，只读）
+
+- 06:40:20 取锁，施工盒 T+6 是 06:46:20。本轮挖 `proposals.json` 的 `no_proposal_returned`（26 份写了
+  这个字段，检查器读了 `submitted`、`returned`、`lane_count`、`lanes`，没读缺席名单）：一份
+  `returned: 7` 配一条 `no_proposal_returned`，和 `lanes` 的 8 路正好分摊。字段们各自读都通顺，一份
+  8 路里回来 7 路却一条缺席都不记的台账，读的人会去找一份从没交上来的提案。
+- 顺手量掉同族的另两个候选：`submitted`/`returned` 直接对 `lanes` 条数（105 份里 10 份本来就有 worker
+  没交提案，数字不等才对）、`census` 的大号写法（22 份里 8 份 `deferred` 与其余几项不互斥）。
+- 本轮加第 607 条臂 `_a_proposal_ledger_counts_the_lanes_that_returned_nothing_unbound`：
+  `returned` 是数字、`no_proposal_returned` 与 `lanes` 是清单时，两者相加等于名单长度。实测 26 份，
+  0 条破（24 份全员交回，031039 是 7 回 1 缺席），无需 grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（606 → 607 行），并加
+  `tests/test_check_release_state_proposal_ledger.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 641 → 642 文件、10013 → 10031 用例。
