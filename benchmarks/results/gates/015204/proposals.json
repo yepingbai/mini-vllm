@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-015204-agent1",
+ "cycle": "015204",
+ "filed_at": "2026-12-30T02:06:54+08:00",
+ "proposals": [
+  {
+   "binds": 32,
+   "breaks": 0,
+   "detail": "本轮按上一轮 --mine 指出的 gate_invoked 列加第 584 条臂 `_a_gate_less_round_did_not_burn_a_gate_unbound`：只判 no_gate.json 家族，写了 gate_invoked 必须是 false；实测 32 份写旗、全 false、0 破；同时按 AST 重生成臂索引 583→584 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T02:06:54+08:00",
+   "filed_clock": "02:06:54",
+   "id": "015204-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "no_gate.json 的 gate_invoked -> 该回执是门禁没打的那一轮",
+   "title": "一条新臂：门禁没打的回执不许说自己打过门禁（015204，只读）",
+   "why": "门禁没打的回执写着「打过门禁」也没人看得出来，这面旗本来没人读。"
+  }
+ ],
+ "run_id": "015204"
+}
