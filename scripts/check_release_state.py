@@ -33468,6 +33468,7 @@ def main() -> int:
     bad_a_proposal_census_counts_its_own_gaps = _a_proposal_census_counts_its_own_gaps_unbound(root)
     bad_a_proposal_ledger_counts_the_lanes_that_returned_nothing = _a_proposal_ledger_counts_the_lanes_that_returned_nothing_unbound(root)
     bad_a_lane_verdict_table_approves_at_most_one_lane = _a_lane_verdict_table_approves_at_most_one_lane_unbound(root)
+    bad_a_branch_triage_group_count_is_its_branches = _a_branch_triage_group_count_is_its_branches_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33800,6 +33801,9 @@ def main() -> int:
         (not bad_a_lane_verdict_table_approves_at_most_one_lane,
          "a lane verdict table approves more than one variable: "
          + "; ".join(bad_a_lane_verdict_table_approves_at_most_one_lane)),
+        (not bad_a_branch_triage_group_count_is_its_branches,
+         "a branch triage group does not count the branches it lists: "
+         + "; ".join(bad_a_branch_triage_group_count_is_its_branches)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38903,6 +38907,63 @@ def _a_lane_verdict_table_approves_at_most_one_lane_unbound(root) -> list[str]:
                 f"{path.parent.name}/{path.name}: lane_verdicts approves {len(approved)} lanes "
                 f"({', '.join(sorted(approved)[:3])})"
             )
+    return bad
+
+
+def _a_branch_triage_group_count_is_its_branches_unbound(root) -> list[str]:
+    """A branch triage group counts the branches and run ids it lists.
+
+    A stale-branch triage files groups of branches, each group stating
+    ``n_branches`` beside the ``branches`` it examined and the ``run_ids``
+    their names carry.  The count and the two lists are one fact, and a group
+    that says it examined seven branches while listing six sends a reader
+    looking for a branch the triage never looked at, while the number read
+    alone looks fine.
+
+    Read one relation per group: where ``n_branches`` is a number and
+    ``branches`` and ``run_ids`` are lists, the three agree.
+
+    Measured: 54 groups state all three and all 54 agree -- 0 breaks.  The
+    triage's own top-level total (093001 states 356) is not one of these
+    groups: it counts the whole sweep rather than a signature's branches, and
+    it lists no run ids, so it is not judged.
+
+    Not judged: a group with no ``branches`` or no ``run_ids`` list, a count
+    written as a word or a boolean, and whether a branch's name really ends in
+    the run id beside it.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def groups(node, where: str):
+        if isinstance(node, dict):
+            if "n_branches" in node:
+                yield where, node
+            for key, value in node.items():
+                yield from groups(value, f"{where}/{key}")
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                yield from groups(value, f"{where}/{index}")
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for where, block in groups(doc, ""):
+            count = block.get("n_branches")
+            branches = block.get("branches")
+            run_ids = block.get("run_ids")
+            if isinstance(count, bool) or not isinstance(count, int):
+                continue
+            if not isinstance(branches, list) or not isinstance(run_ids, list):
+                continue
+            if count != len(branches) or count != len(run_ids):
+                bad.append(
+                    f"{path.parent.name}/{path.name}{where}: states {count} branches "
+                    f"beside {len(branches)} names and {len(run_ids)} run ids"
+                )
     return bad
 
 
