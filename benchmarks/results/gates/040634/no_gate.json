@@ -1,0 +1,58 @@
+{
+  "base_sha": "4c02839a8a39b7f0e1165dad8663636126fcaeb3",
+  "branch": "bench-dev-improved-040634-agent1",
+  "changed_files": [
+    "benchmarks/ledger/040634.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/040634/no_gate.json",
+    "benchmarks/results/gates/040634/proposals.json",
+    "benchmarks/results/gates/040634/proposals_decision.json",
+    "benchmarks/results/gates/040634/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_declared_change_on_tree.py"
+  ],
+  "cycle": "040634",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 592 条臂：说自己在计时路径外改过什么，就得是树里真有的路径（040634，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the changes a proof says it made outside the timed path -- each must be a path the tree holds -- so a round can no longer cite a change nothing can open",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "040634-p1",
+    "filed": [
+      "040634-p1"
+    ],
+    "record": "benchmarks/results/gates/040634/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined the remaining unread columns at 40 records or more and took changed_outside_timed_path, a list 43 timed_path_proof records state -- 122 entries -- and no arm reads. The list is the round's own statement of which files it touched away from the timed path; the arms that read this family read the timed_path_untouched flag and the proof sentence, never the list itself, so a proof can name a module that was renamed, moved or never landed while every reader stays green -- the change it cites cannot be opened on the tree it claims to describe. The round lands arm 592, _a_declared_change_is_a_path_the_tree_holds_unbound, which requires each string entry to name a path the tree holds, file or directory (the archived proofs name both); measured on the archive, 43 proofs, 122 entries, 121 on the tree, and the single entry that is not (123951 naming a test module no round landed) predates the arm and is recorded in a new grandfather set -- 0 unexcused breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 592 条臂：说自己在计时路径外改过什么，就得是树里真有的路径（040634，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/040634/pytest.json",
+    "failed": 0,
+    "files": 627,
+    "passed": 9761
+  },
+  "timed_path_proof": "`git diff --stat` against base 4c02839a8 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

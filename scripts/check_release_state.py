@@ -33451,6 +33451,7 @@ def main() -> int:
     bad_an_approved_lane_is_one_that_filed = _an_approved_lane_is_one_that_filed_unbound(root)
     bad_a_refused_scope_is_named_once_with_a_reason = _a_refused_scope_is_named_once_with_a_reason_unbound(root)
     bad_a_positive_control_is_stated_not_assumed = _a_positive_control_is_stated_not_assumed_unbound(root)
+    bad_a_declared_change_is_a_path_the_tree_holds = _a_declared_change_is_a_path_the_tree_holds_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33732,6 +33733,9 @@ def main() -> int:
         (not bad_a_positive_control_is_stated_not_assumed,
          "a receipt carries a positive control it never states, so the round says its evidence can move while leaving the control that proves it blank: "
          + "; ".join(bad_a_positive_control_is_stated_not_assumed)),
+        (not bad_a_declared_change_is_a_path_the_tree_holds,
+         "a proof names a path it says it changed outside the timed path and the tree holds no such path, so the change it cites cannot be opened: "
+         + "; ".join(bad_a_declared_change_is_a_path_the_tree_holds)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37945,6 +37949,59 @@ def _a_positive_control_is_stated_not_assumed_unbound(root) -> list[str]:
                 f"gates/{path.parent.name}/{path.name}: correctness_evidence carries a "
                 f"positive_control of {stated!r}, so the receipt says it ran a control "
                 "without saying which"
+            )
+    return bad
+
+
+CHANGED_OUTSIDE_TIMED_PATH_GRANDFATHERED = {"123951"}
+
+
+def _a_declared_change_is_a_path_the_tree_holds_unbound(root) -> list[str]:
+    """The paths a proof says changed outside the timed path are on the tree.
+
+    Some ``gates/<run>/timed_path_proof.json`` records list, under
+    ``changed_outside_timed_path``, exactly which files the round touched away from
+    the timed path.  The arms that read this family read the ``timed_path_untouched``
+    flag and the proof sentence; none reads the list itself, so a proof can name a
+    module that was renamed, moved or never landed and every reader stays green --
+    the round's own statement of what it changed cites a path nothing in the tree can
+    open.
+
+    Read one relation per entry: an entry that is a string must be a path the tree
+    holds, file or directory (the archived proofs name both: a module, and a gate's
+    own result directory).
+
+    Measured: 43 archived proofs state the list, 122 entries between them, 121 are on
+    the tree and the one that is not (123951, naming a test module no round ever
+    landed) is grandfathered as a record that predates this arm -- 0 unexcused breaks.
+
+    Not judged: a proof without the list or with a value that is not a list, an entry
+    that is not a string, and a body that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    base = Path(root)
+    for path in sorted(gates.glob("*/*.json")):
+        run = path.parent.name
+        if run in CHANGED_OUTSIDE_TIMED_PATH_GRANDFATHERED:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        listed = doc.get("changed_outside_timed_path")
+        if not isinstance(listed, list):
+            continue
+        for entry in listed:
+            if not isinstance(entry, str):
+                continue
+            if (base / entry).exists():
+                continue
+            bad.append(
+                f"gates/{run}/{path.name}: it says it changed {entry} outside the timed "
+                "path, but the tree holds no such path, so the proof cites a change "
+                "nothing can open"
             )
     return bad
 
