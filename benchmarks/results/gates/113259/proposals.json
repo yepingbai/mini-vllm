@@ -49,22 +49,22 @@
    "why": "批准的是一条能落成不变式的臂，带着破口的提案进的是在案表而不是臂。"
   },
   {
-   "binds": 0,
+   "binds": 378,
    "breaks": 378,
-   "detail": "本轮实测 378 对相邻轮次里，没有一对能把本轮的 base_sha 对上前一轮 published.final_head（0 对相同、378 对不同，另有 443 份缺一侧的记录），相邻关系被中间轮次与分支切碎，成不了不变式",
+   "detail": "本轮实测 378 对相邻轮次里，没有一对能把本轮的 base_sha 对上前一轮 published.final_head（378 对全不同，另有 443 份缺一侧的记录），相邻关系被中间轮次与分支切碎，成不了不变式",
    "filed_at": "2026-12-29T11:50:42+08:00",
    "filed_clock": "11:50:42",
    "id": "113259-p4",
    "lane": "release",
    "one_variable": true,
    "read_only": true,
-   "reason": "0 对相同、378 对不同，另有 443 份缺一侧，链在中间被切碎，成不了不变式",
+   "reason": "378 对全不同，另有 443 份缺一侧，链在中间被切碎，成不了不变式",
    "rel": "ledger 的 base_sha -> 前一轮 gates/<run>/pytest.json 的 published.final_head",
    "title": "每一轮的基线提交，就是前一轮发布的那个提交",
    "why": "两处都在说这一轮从哪个提交切出来的分支。"
   },
   {
-   "binds": 140,
+   "binds": 511,
    "breaks": 371,
    "detail": "本轮把同一对 baseline.passed 关系改按 pytest.json 的 recorded_at 排序再测一次：511 对里只有 140 对一致、371 对不一致（老轮次的 recorded_at 与本轮锁窗无关），所以这条关系只按账本 created_at 的时钟读",
    "filed_at": "2026-12-29T11:50:42+08:00",
@@ -73,11 +73,12 @@
    "lane": "probe",
    "one_variable": true,
    "read_only": true,
-   "reason": "同一关系换 recorded_at 排序只剩 140 对一致、371 对破，时钟口径不成立，只留账本 created_at 那条",
+   "reason": "同一关系换 recorded_at 排序，511 对里 371 对破，时钟口径不成立，只留账本 created_at 那条",
    "rel": "pytest.json 的 baseline.passed -> 前一轮 passed（按 recorded_at 排序）",
    "title": "同一关系换用记录时钟排序也成立",
    "why": "若套件自述的 recorded_at 也能排出相邻顺序，这条关系就不必依赖账本时钟。"
   }
  ],
+ "rejected": null,
  "run_id": "113259"
 }

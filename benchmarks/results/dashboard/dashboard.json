@@ -1,8 +1,8 @@
 {
- "generated_at": "2026-12-29T11:50:46+0800",
+ "generated_at": "2026-12-29T11:58:12+0800",
  "git": {
   "branch": "bench-dev-improved-113259-agent1",
-  "head_sha": "8fec42e6",
+  "head_sha": "6426c517",
   "head_subject": "bench(113259): read-only arm -- a baseline counts the suite the round before ran"
  },
  "summary": {

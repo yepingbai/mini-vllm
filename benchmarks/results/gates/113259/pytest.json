@@ -11,10 +11,12 @@
  "passed": 9202,
  "published": {
   "contract": "run-tree-sha/1",
-  "final_head": "8fec42e6a5d1ea57ec296929d15b1f8255fd523d",
-  "final_tree": "d6f5aa9991a8e60e03a0478b9f8845f1363564f0",
+  "final_head": "6426c517f063024763f1ccb131b889f1fa5a05e1",
+  "final_tree": "833613944da50cf0b14631cc019ea058b1af23fa",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-113259-agent1"
+   "refs/heads/bench-dev-improved-113259-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
   ]
  },
  "recorded_at": "2026-12-29T11:50:42+08:00",
