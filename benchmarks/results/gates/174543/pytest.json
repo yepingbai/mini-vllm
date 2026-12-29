@@ -1,0 +1,25 @@
+{
+ "baseline": {
+  "files": 608,
+  "passed": 9419
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope174543.txt)",
+ "cycle": "174543",
+ "failed": 0,
+ "files": 608,
+ "new_tests": 0,
+ "passed": 9419,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "6ef59c34e6a5fcfe33c85d2e7062f6b6d9eec54a",
+  "final_tree": "f40a1a859be5feae643ed6b106aa9d122625b130",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-174543-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ]
+ },
+ "recorded_at": "2026-12-29T17:48:06+08:00",
+ "scope": "the same 608 files round 171441 ran, including tests/test_check_release_state_decision_ids_stamp_own_round.py, which round 171441 added; this round landed no source, test or checker change, so the slice and its count are the ones already measured",
+ "suite_size": 9419
+}

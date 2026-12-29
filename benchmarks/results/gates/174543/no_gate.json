@@ -1,0 +1,61 @@
+{
+ "base_sha": "6ef59c34e6a5fcfe33c85d2e7062f6b6d9eec54a",
+ "branch": "bench-dev-improved-174543-agent1",
+ "changed_files": [
+  "benchmarks/ledger/174543.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/174543/no_gate.json",
+  "benchmarks/results/gates/174543/proposals.json",
+  "benchmarks/results/gates/174543/proposals_decision.json",
+  "benchmarks/results/gates/174543/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "174543",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 17:45:43 and construction was stopped at 17:48:06, inside the T+6 box (17:51:43), with nothing landed -- six relations were measured this round and every one of them was already armed or too far from true: a receipt's test_suite.artifact naming its own gate directory (1378/0, already armed), the receipt gist against the decision's approved title (161 judged, 131 pairs differ -- not an invariant), the receipt's proposals.filed against the decision's filed list (668/4, order only, already armed by _receipt_files_the_proposals_the_round_wrote), the numbers in the pytest scope sentence (29/1, and the scope's own round is already armed), regenerated_artifacts_by_publish existing on the tree (6182/0, already armed), and exactly one one_variable proposal per filing (656 judged, 632 filings break it -- not an invariant)"
+ ],
+ "gist": "一轮在施工盒里量了六条关系、全是已读或不成不变式，按 timeout 记（只读）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a round can take the lock, measure six relations inside the box and land none of them, because each one is either already carried by an arm in the checker or false often enough that no invariant is there; the round records that instead of publishing a duplicate arm",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "174543-p1",
+  "filed": [
+   "174543-p1",
+   "174543-p2",
+   "174543-p3",
+   "174543-p4",
+   "174543-p5",
+   "174543-p6"
+  ],
+  "record": "benchmarks/results/gates/174543/proposals_decision.json"
+ },
+ "reason": "construction_timeout: the lock was taken at 17:45:43 and construction was stopped at 17:48:06, inside the T+6 box (17:51:43), with nothing landed -- six relations were measured this round and every one of them was already armed or too far from true: a receipt's test_suite.artifact naming its own gate directory (1378/0, already armed), the receipt gist against the decision's approved title (161 judged, 131 pairs differ -- not an invariant), the receipt's proposals.filed against the decision's filed list (668/4, order only, already armed by _receipt_files_the_proposals_the_round_wrote), the numbers in the pytest scope sentence (29/1, and the scope's own round is already armed), regenerated_artifacts_by_publish existing on the tree (6182/0, already armed), and exactly one one_variable proposal per filing (656 judged, 632 filings break it -- not an invariant)",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "一轮在施工盒里量了六条关系、全是已读或不成不变式，按 timeout 记（174543，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/174543/pytest.json",
+  "failed": 0,
+  "files": 608,
+  "passed": 9419
+ },
+ "timed_path_proof": "`git diff --stat` against base 6ef59c34e lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed, so the timed path is untouched",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

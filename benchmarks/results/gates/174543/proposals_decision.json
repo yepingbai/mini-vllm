@@ -1,0 +1,44 @@
+{
+ "approved": {
+  "id": "174543-p1",
+  "title": "一轮在施工盒里量了六条关系、全是已读或不成不变式，按 timeout 记（只读）"
+ },
+ "approved_proposal": "174543-p1",
+ "base_sha": "6ef59c34e6a5fcfe33c85d2e7062f6b6d9eec54a",
+ "branch": "bench-dev-improved-174543-agent1",
+ "cycle": "174543",
+ "decided_at": "2026-12-29T17:48:06+08:00",
+ "filed": [
+  "174543-p1",
+  "174543-p2",
+  "174543-p3",
+  "174543-p4",
+  "174543-p5",
+  "174543-p6"
+ ],
+ "lane_count": 6,
+ "rejected": [
+  {
+   "id": "174543-p2",
+   "reason": "161 对里 131 对文字不同，gist 与 title 本来不是同一条话"
+  },
+  {
+   "id": "174543-p3",
+   "reason": "4 份只是顺序不同，且回执的 proposals.filed 已经有臂读着，重复"
+  },
+  {
+   "id": "174543-p4",
+   "reason": "29 份里 1 份对不上，但 scope 点名的轮次已经有臂读着，重复"
+  },
+  {
+   "id": "174543-p5",
+   "reason": "6182 条 0 缺失，但同一条关系已经有臂读着，重复"
+  },
+  {
+   "id": "174543-p6",
+   "reason": "656 份里 632 份不是恰好一条 true，要一张 632 行的在案表，读不成不变式"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
