@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-084025-agent1",
+ "cycle": "084025",
+ "filed_at": "2026-12-29T09:08:17+08:00",
+ "proposals": [
+  {
+   "binds": 371,
+   "breaks": 0,
+   "detail": "本轮实测 371 份决定记录的 rejected 里每个 id 都在它自己的 filed 名单里、且出现的先后与 filed 的先后一致（0 破）；旁边的臂读每条被否 id 是否在 filed 里、读否决理由，但没有一条读 rejected 自己的次序",
+   "filed_at": "2026-12-29T09:08:17+08:00",
+   "filed_clock": "09:08:17",
+   "id": "084025-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "371 份全部按 filed 的先后、0 破、不要任何在案表，而“rejected 是 filed 的子序列”这层没有臂读着",
+   "rel": "proposals_decision.json 的 rejected[].id 次序 -> 同一个文件的 filed 次序",
+   "title": "决定记录里的 rejected 名单按 filed 的先后顺序点名",
+   "why": "顺着决定记录逐条车道看的人，靠这个次序对上是哪一轮的哪几次否决；被打乱的名单让人看见 TL 先答了后交的那份。"
+  },
+  {
+   "binds": 1422,
+   "breaks": 72,
+   "detail": "本轮实测 1422 份 no_gate 记录的 G0_scope 与 G1_tests 都是 true，72 份不是（早期轮次没写这两个键或写了 false），成不了不变式",
+   "filed_at": "2026-12-29T09:08:17+08:00",
+   "filed_clock": "09:08:17",
+   "id": "084025-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1422 份里 72 份 G0/G1 不是 true（早期没写），要一张 72 行的在案表",
+   "rel": "no_gate.json 的 gates.G0_scope/G1_tests -> true",
+   "title": "只读轮的范围与用例两道闸都是 true",
+   "why": "两道闸是这轮能不能记进账的前提。"
+  },
+  {
+   "binds": 532,
+   "breaks": 7,
+   "detail": "本轮实测 532 份 pytest 记录的 command 里点着 /tmp/scope<六位>.txt，7 份目录名带 -rN 后缀的是复跑目录（写的是基轮 id），把后缀剥掉后 532 份 0 破，但 5960/23395/30480 三条既有臂已读着 command 与被引 scope",
+   "filed_at": "2026-12-29T09:08:17+08:00",
+   "filed_clock": "09:08:17",
+   "id": "084025-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "剥掉 -rN 后缀后 532 份 0 破，但 command 对它引的 scope 已由既有三条臂读着",
+   "rel": "pytest.json 的 command 里的 /tmp/scope<rid>.txt -> 本轮 id",
+   "title": "套件命令点的是本轮自己的切片清单",
+   "why": "点错清单，记录的计数就来自另一片无人能重建的切片。"
+  },
+  {
+   "binds": 275,
+   "breaks": 0,
+   "detail": "本轮实测 275 份提案的 filed_at 都不晚于判它的 decided_at（0 破），但被“封面戳不早于车道戳”“封面戳不晚于决定戳”两条既有臂夹着，三者齐备时不可能单独破",
+   "filed_at": "2026-12-29T09:08:17+08:00",
+   "filed_clock": "09:08:17",
+   "id": "084025-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "275 份 0 破，但被两条既有臂夹着，单独读不出一条新关系",
+   "rel": "proposals.json 的 proposals[].filed_at -> proposals_decision.json 的 decided_at",
+   "title": "每条提案都写在判它的那纸决定之前",
+   "why": "决定不可能判一条还不存在的提案。"
+  },
+  {
+   "binds": 341,
+   "breaks": 1,
+   "detail": "本轮实测 341 份 pytest 记录的 baseline.files 不大于自己的 files，1 份（000755，超时轮换了更窄的切片）反着，要一张 1 行的在案表",
+   "filed_at": "2026-12-29T09:08:17+08:00",
+   "filed_clock": "09:08:17",
+   "id": "084025-p5",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "341 份里 1 份（000755 超时轮）files 比 baseline.files 还小，要一张 1 行的在案表",
+   "rel": "pytest.json 的 baseline.files -> 同一个文件的 files",
+   "title": "套件不会比自己认的基线还小",
+   "why": "基线是“我之前的切片”，本轮不可能跑得比它还少。"
+  }
+ ],
+ "run_id": "084025"
+}
