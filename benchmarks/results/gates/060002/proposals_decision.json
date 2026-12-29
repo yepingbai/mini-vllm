@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "060002-p1",
+  "title": "第 603 条臂：带证据的计时路径结论，证据得是一个词（060002，只读）"
+ },
+ "approved_proposal": "060002-p1",
+ "base_sha": "f2846a10d2319ddb7f702928e17c10b6316803ff",
+ "branch": "bench-dev-improved-060002-agent1",
+ "cycle": "060002",
+ "decided_at": "2026-12-30T06:00:58+08:00",
+ "filed": [
+  "060002-p1"
+ ],
+ "landed": {
+  "commit": "f87f8b5a5",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_timed_path_evidence_word.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

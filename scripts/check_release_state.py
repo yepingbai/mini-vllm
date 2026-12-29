@@ -33462,6 +33462,7 @@ def main() -> int:
     bad_a_lane_approved_by_the_tl_is_the_proposal_the_run_approved = _a_lane_approved_by_the_tl_is_the_proposal_the_run_approved_unbound(root)
     bad_a_lane_the_tl_approved_declares_no_accuracy_risk = _a_lane_the_tl_approved_declares_no_accuracy_risk_unbound(root)
     bad_a_flake_block_that_reports_a_result_reports_a_word = _a_flake_block_that_reports_a_result_reports_a_word_unbound(root)
+    bad_a_timed_path_claim_that_carries_evidence_carries_a_word = _a_timed_path_claim_that_carries_evidence_carries_a_word_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33776,6 +33777,9 @@ def main() -> int:
         (not bad_a_flake_block_that_reports_a_result_reports_a_word,
          "a flake block reports a result that is not a word: "
          + "; ".join(bad_a_flake_block_that_reports_a_result_reports_a_word)),
+        (not bad_a_timed_path_claim_that_carries_evidence_carries_a_word,
+         "a timed-path claim carries evidence that is not a word: "
+         + "; ".join(bad_a_timed_path_claim_that_carries_evidence_carries_a_word)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38606,6 +38610,52 @@ def _a_flake_block_that_reports_a_result_reports_a_word_unbound(root) -> list[st
                 runs = flake.get("runs_this_cycle")
                 if isinstance(runs, bool) or not isinstance(runs, int) or runs < 1:
                     bad.append(f"{label}: flake runs_this_cycle is not a positive count: {runs!r}")
+    return bad
+
+
+def _a_timed_path_claim_that_carries_evidence_carries_a_word_unbound(root) -> list[str]:
+    """A timed-path claim that carries evidence carries a word.
+
+    Records state ``timed_path_untouched`` and, in the gate records, a prose
+    field ``timed_path_evidence`` explaining how the round knows.  A reader who
+    takes the boolean and skips the sentence trusts an empty string; an empty
+    evidence field occupies the place the reason belongs in while answering
+    nothing.
+
+    Read one relation per record: where a record states ``timed_path_evidence``,
+    it is a non-empty string.
+
+    Measured: 18 records state the field and all 18 carry words, 0 breaks.
+
+    Not judged: a record that states no evidence, and ``timed_path_untouched``
+    written as something other than a boolean.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def records(value):
+        if isinstance(value, dict):
+            yield value
+            for item in value.values():
+                yield from records(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from records(item)
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if doc is None:
+            continue
+        for record in records(doc):
+            if "timed_path_evidence" not in record:
+                continue
+            evidence = record.get("timed_path_evidence")
+            if not isinstance(evidence, str) or not evidence.strip():
+                bad.append(
+                    f"{path.parent.name}/{path.name}: timed_path_evidence is not a word: {evidence!r}"
+                )
     return bad
 
 

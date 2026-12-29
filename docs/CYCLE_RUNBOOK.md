@@ -64351,3 +64351,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_flake_result_word.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 636 → 637 文件、9923 → 9941 用例。
+
+## 8.499 第 603 条臂：带证据的计时路径结论，证据得是一个词（060002，只读）
+
+- 06:00:02 取锁，施工盒 T+6 是 06:06:02。本轮挖 `timed_path_evidence`（18 份记录写它，检查器全文 0 处读
+  这个字段）：记录一边写布尔 `timed_path_untouched`（这轮有没有碰计时路径），一边用一句散文说它凭什么
+  这么讲。读的人只取布尔、跳过句子，就信了一个空串。
+- 顺手量掉同族的几个候选，都不成立：`tl_verdict` 在这批记录里写的是 `.orchestrator/tl/<id>.json` 路径
+  （未跟踪、换个环境就没有，弃用），`proposals_received` 恒为 8 而实际提案数只有 1 份对得上，
+  `b8_baseline_tok_s` 与 `perf.decode_b8.baseline_tok_s` 没有任何一份记录同时写。
+- 本轮加第 603 条臂 `_a_timed_path_claim_that_carries_evidence_carries_a_word_unbound`：记录只要写了
+  `timed_path_evidence`，就必须是非空字符串（空串、空白、null、数字、数组都算破）。实测 18 份记录，
+  0 条破，无需 grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（602 → 603 行），并加
+  `tests/test_check_release_state_timed_path_evidence_word.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 637 → 638 文件、9941 → 9959 用例。
