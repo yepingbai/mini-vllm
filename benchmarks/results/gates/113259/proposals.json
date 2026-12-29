@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-113259-agent1",
+ "cycle": "113259",
+ "filed_at": "2026-12-29T11:50:42+08:00",
+ "proposals": [
+  {
+   "binds": 344,
+   "breaks": 4,
+   "detail": "本轮实测 348 对按 baseline.files 与前一轮 files 确认相邻的轮次，344 份的 baseline.passed 就是前一轮记录的 passed，4 份（215600、082527、130534、000755）不是，落进 4 行在案表",
+   "filed_at": "2026-12-29T11:50:42+08:00",
+   "filed_clock": "11:50:42",
+   "id": "113259-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "348 对里 344 对一致、4 对（000755 等）要 4 行在案表，而“基线减掉的那套切片就是前一轮跑的那套”这层没有臂读着",
+   "rel": "pytest.json 的 baseline.passed -> gates/<前一轮>/pytest.json 的 passed（该对已由 baseline.files 确认相邻）",
+   "title": "基线的通过数，就是上一轮那套切片跑出来的通过数",
+   "why": "baseline 是本轮报增长的那条底线；底线换个口径，new_tests 与“不低于基线”两处读数就都建在一个没人跑过的套件上，而单看这份记录处处都对得上。"
+  },
+  {
+   "binds": 1641,
+   "breaks": 141,
+   "detail": "本轮实测 1782 份 no_gate 的 changed_files 里，1641 份把它们自己 gate 目录下的每个文件都点了名，141 份漏点名（194006 有 gate_shape.md、211328 四个产物一个没记、054855 还有 lane_p1..p4.json），另有 5 份点了不存在的文件",
+   "filed_at": "2026-12-29T11:50:42+08:00",
+   "filed_clock": "11:50:42",
+   "id": "113259-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1782 份里 141 份有未点名的产物、5 份点名了不存在的文件，要一张 141 行的在案表",
+   "rel": "no_gate.json 的 changed_files -> gates/<run>/ 目录下的实际文件",
+   "title": "本轮 gate 目录里的每个文件，都在自己的改动清单里点了名",
+   "why": "改动清单是复核者看这一轮动了什么的入口，目录里有清单外的文件就等于藏了一份证据。"
+  },
+  {
+   "binds": 98,
+   "breaks": 5,
+   "detail": "本轮实测 103 份能对上被批准提案的决定里，98 份被批准的提案自身 breaks 为 0，5 份（000755 8 破、030618 3 破、080336 1 破、111048 1 破、215858 6 破）带着破口被批准，成不了 0 破的不变式",
+   "filed_at": "2026-12-29T11:50:42+08:00",
+   "filed_clock": "11:50:42",
+   "id": "113259-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "103 份里 5 份（000755、215858 等）带着破口被批准，成不了不变式，样本也小",
+   "rel": "proposals_decision.json 的 approved_proposal -> proposals.json 里该条提案的 breaks",
+   "title": "被批准的那条提案自己不携带破口",
+   "why": "批准的是一条能落成不变式的臂，带着破口的提案进的是在案表而不是臂。"
+  },
+  {
+   "binds": 0,
+   "breaks": 378,
+   "detail": "本轮实测 378 对相邻轮次里，没有一对能把本轮的 base_sha 对上前一轮 published.final_head（0 对相同、378 对不同，另有 443 份缺一侧的记录），相邻关系被中间轮次与分支切碎，成不了不变式",
+   "filed_at": "2026-12-29T11:50:42+08:00",
+   "filed_clock": "11:50:42",
+   "id": "113259-p4",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "0 对相同、378 对不同，另有 443 份缺一侧，链在中间被切碎，成不了不变式",
+   "rel": "ledger 的 base_sha -> 前一轮 gates/<run>/pytest.json 的 published.final_head",
+   "title": "每一轮的基线提交，就是前一轮发布的那个提交",
+   "why": "两处都在说这一轮从哪个提交切出来的分支。"
+  },
+  {
+   "binds": 140,
+   "breaks": 371,
+   "detail": "本轮把同一对 baseline.passed 关系改按 pytest.json 的 recorded_at 排序再测一次：511 对里只有 140 对一致、371 对不一致（老轮次的 recorded_at 与本轮锁窗无关），所以这条关系只按账本 created_at 的时钟读",
+   "filed_at": "2026-12-29T11:50:42+08:00",
+   "filed_clock": "11:50:42",
+   "id": "113259-p5",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "同一关系换 recorded_at 排序只剩 140 对一致、371 对破，时钟口径不成立，只留账本 created_at 那条",
+   "rel": "pytest.json 的 baseline.passed -> 前一轮 passed（按 recorded_at 排序）",
+   "title": "同一关系换用记录时钟排序也成立",
+   "why": "若套件自述的 recorded_at 也能排出相邻顺序，这条关系就不必依赖账本时钟。"
+  }
+ ],
+ "run_id": "113259"
+}

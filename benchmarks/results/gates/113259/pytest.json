@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 595,
+  "passed": 9184
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope113259.txt)",
+ "cycle": "113259",
+ "failed": 0,
+ "files": 596,
+ "new_tests": 18,
+ "passed": 9202,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "8fec42e6a5d1ea57ec296929d15b1f8255fd523d",
+  "final_tree": "d6f5aa9991a8e60e03a0478b9f8845f1363564f0",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-113259-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T11:50:42+08:00",
+ "scope": "the 595 files round 111048 ran plus tests/test_check_release_state_baseline_passed_chain.py, which round 113259 added; this round changed no source or test file",
+ "suite_size": 9202
+}

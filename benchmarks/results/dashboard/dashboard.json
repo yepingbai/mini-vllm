@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-29T11:25:32+0800",
+ "generated_at": "2026-12-29T11:50:46+0800",
  "git": {
-  "branch": "bench-dev-improved-111048-agent1",
-  "head_sha": "aad0b1de",
-  "head_subject": "wip(checker): an arm for a slice sentence citing the size the cited round ran"
+  "branch": "bench-dev-improved-113259-agent1",
+  "head_sha": "8fec42e6",
+  "head_subject": "bench(113259): read-only arm -- a baseline counts the suite the round before ran"
  },
  "summary": {
-  "cycles": 1968,
+  "cycles": 1969,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23627,6 +23627,18 @@
    "n": 1968,
    "run_id": "111048",
    "created_at": "2026-12-29T11:25:28+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1969,
+   "run_id": "113259",
+   "created_at": "2026-12-29T11:50:42+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

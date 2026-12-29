@@ -1,0 +1,61 @@
+{
+ "base_sha": "30525ea514c1ed351b022c16ff4ac293afc210ba",
+ "branch": "bench-dev-improved-113259-agent1",
+ "changed_files": [
+  "benchmarks/ledger/113259.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/113259/no_gate.json",
+  "benchmarks/results/gates/113259/proposals.json",
+  "benchmarks/results/gates/113259/proposals_decision.json",
+  "benchmarks/results/gates/113259/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_baseline_passed_chain.py"
+ ],
+ "cycle": "113259",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "基线的通过数，就是上一轮那套切片跑出来的通过数",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a round can start its baseline from the file count the previous round ran and still state a passing count that round never recorded, because the arms read the baseline file count against the round before and read the passing count only inside the record itself (passed not below it, new_tests as the growth over it), but nothing carries baseline.passed from one round to the next, so the growth a round reports can be measured against a suite nobody ran",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "113259-p1",
+  "filed": [
+   "113259-p1",
+   "113259-p2",
+   "113259-p3",
+   "113259-p4",
+   "113259-p5"
+  ],
+  "record": "benchmarks/results/gates/113259/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 11:35:30 (a baseline that starts from the files the previous round ran states that round's passing count: 348 adjacent pairs compared, the 4 off-count pairs in the recorded set) and the construction commit landed at 11:35:37, inside the T+6 box from the 11:32:59 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "348 对按文件数确认相邻的轮次里，基线的通过数就是前一轮的通过数（113259，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/113259/pytest.json",
+  "failed": 0,
+  "files": 596,
+  "passed": 9202
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
