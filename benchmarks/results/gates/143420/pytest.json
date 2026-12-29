@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 601,
+  "passed": 9292
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope143420.txt)",
+ "cycle": "143420",
+ "failed": 0,
+ "files": 602,
+ "new_tests": 18,
+ "passed": 9310,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "2f4fafecdaf7fd245e888c0210d133bb2e0909e7",
+  "final_tree": "c48607e69de97efc78599f1c9c2f71cca791a443",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-143420-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T14:48:50+08:00",
+ "scope": "the 601 files round 140910 ran plus tests/test_check_release_state_decision_files_filed_proposals.py, which round 143420 added; this round changed no source or test file",
+ "suite_size": 9310
+}
