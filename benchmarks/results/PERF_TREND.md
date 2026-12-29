@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1968**
+- accepted / 总轮次：**11 / 1969**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2065,6 +2065,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1966 | `101830` | 2026-12-29T10:35:33 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a decision names the proposal it approved under both spellings: 204 decisions compared, 0 naming another proposal) plus 18 tests, green at 10:19:10 and committed at 10:19:14, inside the T+6 box from the 10:18:31 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1967 | `104922` | 2026-12-29T11:03:49 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a slice sentence names the test module the round added: 138 rounds compared, 0 leaving it out) plus 18 tests, green at 10:51:15 and committed at 10:51:19, inside the T+6 box from the 10:49:21 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1968 | `111048` | 2026-12-29T11:25:28 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a slice sentence cites a round by the suite size that round actually ran: 15 citations compared, the one off-size citation 020536 in the recorded set) plus 18 tests, green at 11:12:41 and committed at 11:12:50, inside the T+6 box from the 11:10:48 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
+| 1969 | `113259` | 2026-12-29T11:50:42 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a baseline that starts from the files the previous round ran states that round's passing count: 348 adjacent pairs compared, the 4 off-count pairs in the recorded set) plus 18 tests, green at 11:35:30 and committed at 11:35:37, inside the T+6 box from the 11:32:59 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 
 ## 读图规则
 
