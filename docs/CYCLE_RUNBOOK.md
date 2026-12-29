@@ -64384,3 +64384,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_lane_number.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 638 → 639 文件、9959 → 9977 用例。
+
+## 8.501 第 605 条臂：失败测试清单就是它自己数的那么多（062027，只读）
+
+- 06:20:27 取锁，施工盒 T+6 是 06:26:27。本轮挖 `pytest.json` 的 `failed_tests`（18 份写了这个清单，
+  检查器读了 `failed`、`passed`、`skipped`、`errors`、`per_file`，没读这张名单）：17 份是 `failed: 0`
+  配一张空清单，1 份（031012）数 1 条、名单里也正好一条。字段和清单是同一件事的两次陈述，一份数着
+  1 条失败却列了另一条用例，读的人会去查错的 case，两半各自读都通顺。
+- 顺手量掉四个更漂亮的候选，都不成立：`numstat` 的逐文件增删对 `insertions`/`deletions`（14 份里 6
+  份格式不同，没有可比的总数）、`collected` 对 `passed+failed+skipped`（34 份里 4 份把 `passed` 写成
+  1）、`submitted`/`returned` 对 `lanes` 条数（105 份里 10 份本来就有 worker 没交提案）、`accuracy`
+  里 `exact`/`total` 对 `token_agreement`（已被 1331/2034/9136 三条臂读着，重测 297 份 0 破但不算新）。
+- 本轮加第 605 条臂 `_a_failed_test_list_names_the_count_it_reports_unbound`：`failed` 是数字且
+  `failed_tests` 是清单时，清单条数必须等于 `failed`。实测 18 份，0 条破，无需 grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（604 → 605 行），并加
+  `tests/test_check_release_state_failed_test_list.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 639 → 640 文件、9977 → 9995 用例。

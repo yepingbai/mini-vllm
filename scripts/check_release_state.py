@@ -33464,6 +33464,7 @@ def main() -> int:
     bad_a_flake_block_that_reports_a_result_reports_a_word = _a_flake_block_that_reports_a_result_reports_a_word_unbound(root)
     bad_a_timed_path_claim_that_carries_evidence_carries_a_word = _a_timed_path_claim_that_carries_evidence_carries_a_word_unbound(root)
     bad_a_lane_number_is_the_number_in_its_file_name = _a_lane_number_is_the_number_in_its_file_name_unbound(root)
+    bad_a_failed_test_list_names_the_count_it_reports = _a_failed_test_list_names_the_count_it_reports_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33784,6 +33785,9 @@ def main() -> int:
         (not bad_a_lane_number_is_the_number_in_its_file_name,
          "a lane numbers itself something other than its file name: "
          + "; ".join(bad_a_lane_number_is_the_number_in_its_file_name)),
+        (not bad_a_failed_test_list_names_the_count_it_reports,
+         "a pytest record lists a different number of failed tests than it counts: "
+         + "; ".join(bad_a_failed_test_list_names_the_count_it_reports)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38701,6 +38705,47 @@ def _a_lane_number_is_the_number_in_its_file_name_unbound(root) -> list[str]:
         if stated != number:
             bad.append(
                 f"{path.parent.name}/{path.name}: states lane {stated} in a file named lane_p{number}"
+            )
+    return bad
+
+
+def _a_failed_test_list_names_the_count_it_reports_unbound(root) -> list[str]:
+    """A pytest record lists exactly as many failed tests as it counts.
+
+    A ``pytest.json`` states ``failed`` as a number and, in 18 of them,
+    ``failed_tests`` as a list of the cases that failed.  The number and the
+    list are two statements of the same fact, and a record that counts one
+    failure while naming another test -- or names a test with nothing counted
+    -- sends the reader to the wrong case.  Each field read alone looks fine.
+
+    Read one relation per record: where ``failed`` is a number and
+    ``failed_tests`` is a list, the list holds exactly that many entries.
+
+    Measured: 18 records state both, 17 name no test beside a count of 0 and
+    one names the single case it counts -- 0 breaks.
+
+    Not judged: a record with no ``failed_tests`` list, or whose ``failed`` is
+    absent, null or a boolean (those records count in prose elsewhere), and
+    whether the names are spelled the way ``pytest`` would print them.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        names = doc.get("failed_tests")
+        if not isinstance(names, list):
+            continue
+        stated = doc.get("failed")
+        if isinstance(stated, bool) or not isinstance(stated, int):
+            continue
+        if len(names) != stated:
+            bad.append(
+                f"{path.parent.name}/pytest.json: failed_tests names {len(names)} "
+                f"case(s) beside failed={stated}"
             )
     return bad
 
