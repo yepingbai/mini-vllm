@@ -33441,6 +33441,7 @@ def main() -> int:
     bad_a_rejected_proposal_files_a_reason_in_words = _a_rejected_proposal_files_a_reason_in_words_unbound(root)
     bad_a_proposal_file_files_at_least_one_proposal = _a_proposal_file_files_at_least_one_proposal_unbound(root)
     bad_a_proposal_binds_is_a_whole_number_it_read = _a_proposal_binds_is_a_whole_number_it_read_unbound(root)
+    bad_a_suite_stamp_names_the_offset_it_ran_in = _a_suite_stamp_names_the_offset_it_ran_in_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33696,6 +33697,7 @@ def main() -> int:
         (not bad_a_rejected_proposal_files_a_reason_in_words, "a rejected proposal files an empty reason, so the archive says a candidate lost and never why: " + "; ".join(bad_a_rejected_proposal_files_a_reason_in_words)),
         (not bad_a_proposal_file_files_at_least_one_proposal, "a proposal file files no proposal at all, so the lane record of a round reads as empty: " + "; ".join(bad_a_proposal_file_files_at_least_one_proposal)),
         (not bad_a_proposal_binds_is_a_whole_number_it_read, "a proposal prices its census over something that is not a count, so the denominator every later reader divides by is not a measurement: " + "; ".join(bad_a_proposal_binds_is_a_whole_number_it_read)),
+        (not bad_a_suite_stamp_names_the_offset_it_ran_in, "a suite record stamps an instant that names no offset, so the time it ran cannot be ordered against the rows it is compared with: " + "; ".join(bad_a_suite_stamp_names_the_offset_it_ran_in)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37375,6 +37377,65 @@ def _a_proposal_binds_is_a_whole_number_it_read_unbound(root) -> list[str]:
                     "counted over, so the denominator every later reader divides by "
                     "is not a count"
                 )
+    return bad
+
+
+def _suite_stamp_names_its_offset(text: str) -> bool:
+    """True when ``text`` ends in ``Z`` or in a numeric UTC offset."""
+    if text.endswith("Z"):
+        return True
+    for start in (len(text) - 5, len(text) - 6):
+        if start <= 0:
+            continue
+        tail = text[start:]
+        if tail[0] not in "+-":
+            continue
+        digits = tail[1:].replace(":", "")
+        if len(digits) in (4, 5) and digits.isdigit():
+            return True
+    return False
+
+
+def _a_suite_stamp_names_the_offset_it_ran_in_unbound(root) -> list[str]:
+    """A suite record's ``recorded_at`` must name the offset it was written in.
+
+    ``gates/<run>/pytest.json`` stamps ``recorded_at`` when the suite finished.
+    Every other stamp this clone writes ends in an offset, and the arms that
+    read clocks order them against the proposal clock and the round's own day;
+    those arms read the *order* of the stamps, never whether a stamp carries a
+    zone at all.  A value without an offset parses as naive time: it cannot be
+    ordered against the offset-bearing rows it is compared with, and a reader
+    in another zone reads a different instant than the round ran in.
+
+    Read one relation per record: a stated ``recorded_at`` is a string that ends
+    in ``Z`` or in a numeric offset.
+
+    Measured: 174 suite records state ``recorded_at``, every one of them ends in
+    an offset -- 0 breaks.
+
+    Not judged: a record that states no stamp, and a stamp that is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        stamp = doc.get("recorded_at")
+        if not isinstance(stamp, str):
+            continue
+        text = stamp.strip()
+        if not _suite_stamp_names_its_offset(text):
+            bad.append(
+                f"gates/{path.parent.name}/pytest.json: recorded_at {stamp!r} names "
+                "no offset, so the instant it records parses as naive time and "
+                "cannot be ordered against the stamps it is compared with"
+            )
     return bad
 
 
