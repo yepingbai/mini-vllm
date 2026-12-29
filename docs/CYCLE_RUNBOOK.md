@@ -64217,3 +64217,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_tree_clean_names_commit.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 628 → 629 文件、9779 → 9797 用例。
+
+## 8.491 第 595 条臂：被写进计时路径的文件，得是门禁真的在计时的那几个（044422，只读）
+
+- 04:44:22 取锁，施工盒 T+6 是 04:50:22。本轮继续按 `--mine --unread` 往下挖没被任何臂读过的列：
+  `benchmarks/results/gates/*/timed_path_proof.json` 里 `timed_path_files`（39 份、195 条）在检查器里
+  一行都没有——读这个家族的臂读的是 `timed_path_untouched` 旗、那句证明和 ledger 行的 `changed_files`。
+- 一份证明可以把一个门禁根本不计时的文件（一篇文档、一份 ledger、一个测试模块）写进「本轮计时的文件」，
+  而所有读者照样绿：这一轮自报被计量的东西，落在它那个数字根本不可能来自的路径上。
+- 本轮加第 595 条臂 `_a_timed_path_entry_is_a_file_the_gate_times_unbound`：清单里每条都必须是树里真有的
+  路径，且必须落在检查器已经为这类行定义好的计时路径上（`TIMED_ROOTS`：`mini_vllm/` 下的模块、
+  门禁驱动 `benchmarks/bench_gate.py`、它的 runner、golden 集）。实测 39 份证明、195 条，195 条都在树
+  上且在计时路径上，破 0 条，无需 grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（594 → 595 行），并加
+  `tests/test_check_release_state_timed_path_entry_timed.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 629 → 630 文件、9797 → 9815 用例。
