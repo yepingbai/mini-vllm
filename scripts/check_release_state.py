@@ -33444,6 +33444,7 @@ def main() -> int:
     bad_a_suite_stamp_names_the_offset_it_ran_in = _a_suite_stamp_names_the_offset_it_ran_in_unbound(root)
     bad_a_proposal_breaks_is_a_whole_number_it_read = _a_proposal_breaks_is_a_whole_number_it_read_unbound(root)
     bad_a_gate_less_round_did_not_burn_a_gate = _a_gate_less_round_did_not_burn_a_gate_unbound(root)
+    bad_a_dispatched_count_is_the_lanes_its_file_lists = _a_dispatched_count_is_the_lanes_its_file_lists_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33704,6 +33705,9 @@ def main() -> int:
         (not bad_a_gate_less_round_did_not_burn_a_gate,
          "a gate-less receipt states that a gate was invoked, so the round claims a gate its own directory does not hold: "
          + "; ".join(bad_a_gate_less_round_did_not_burn_a_gate)),
+        (not bad_a_dispatched_count_is_the_lanes_its_file_lists,
+         "a filing's dispatched count is not the number of lanes it lists, so the fan-out it quotes is not the one it holds: "
+         + "; ".join(bad_a_dispatched_count_is_the_lanes_its_file_lists)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37540,6 +37544,53 @@ def _a_gate_less_round_did_not_burn_a_gate_unbound(root) -> list[str]:
                 f"gates/{run}/no_gate.json: the receipt files as gate-less but states "
                 f"gate_invoked {doc['gate_invoked']!r}, so it claims a gate its own "
                 "directory does not hold and nothing was measured to claim"
+            )
+    return bad
+
+
+def _a_dispatched_count_is_the_lanes_its_file_lists_unbound(root) -> list[str]:
+    """The number of lanes a filing says it dispatched is the list it carries.
+
+    ``gates/<run>/proposals.json`` opens with the round's fan-out: ``dispatched``,
+    how many read-only lanes the lead started, and ``lanes``, the lanes that ran.
+    The arms that read this file read the proposals, their ids and their counts;
+    none compares the fan-out the filing claims against the lanes it actually
+    lists, so a filing can say eight lanes were dispatched while listing two, or
+    list eight while claiming two, and every reader of the filed proposals stays
+    green -- the round then quotes a worker count nothing in the file backs.
+
+    Read one relation per filing: a ``proposals.json`` that states an integer
+    ``dispatched`` beside a list of ``lanes`` states the length of that list.
+
+    Measured: 56 archived filings state both, every one agrees -- 0 breaks.
+
+    Not judged: a filing without ``dispatched`` or without a ``lanes`` list, a
+    count that is not an integer (a boolean is not a count), and a body that is
+    not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        run = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        dispatched = doc.get("dispatched")
+        lanes = doc.get("lanes")
+        if not isinstance(dispatched, int) or isinstance(dispatched, bool):
+            continue
+        if not isinstance(lanes, list):
+            continue
+        if dispatched != len(lanes):
+            bad.append(
+                f"gates/{run}/proposals.json: the filing says it dispatched "
+                f"{dispatched} lane(s) but lists {len(lanes)}, so the fan-out it "
+                "quotes is not the one the file holds"
             )
     return bad
 
