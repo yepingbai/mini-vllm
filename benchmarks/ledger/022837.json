@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-022837-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T02:30:00+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/022837/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：02:28:37 取锁，02:29:51 提交 `35513df2f`，按 `--mine --unread` 指出的 `pytest.json` 的 `new_tests_this_cycle` 列加第 586 条臂 `_a_new_tests_list_names_modules_the_tree_holds_unbound`（清单里每条都要能读出 tests/<module>.py 且该文件在树里存在；实测 25 份记录、74 条、全部点名树里有的模块、0 破），按 AST 重生成 docs/CHECKER_ARM_INDEX.md（585→586 行），并加 18 个用例的测试模块（本轮单独跑绿：18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 621 文件 9653 用例（上一轮 620/9635 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "022837-p1",
+ "proposals_record": "benchmarks/results/gates/022837/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the round mined the other artifact families with probe_relation.py --mine --unread (gate.json 394 leaf columns with none unread, versions 35 with none, ledger 240 with none above 40 records, pytest.json 285 with four) and took pytest.json's new_tests_this_cycle, a list 25 records state and no checker arm reads. Beside it the checker already reads new_tests (a count), new_tests_count (the difference of two totals) and the scope sentence, never the list itself, so a record can name a module that was renamed, moved or never landed while every reader of the round's own suite stays green -- the round then quotes tests nothing in the tree can run. The round lands arm 586, _a_new_tests_list_names_modules_the_tree_holds_unbound, which requires every entry in that list to name a tests/<module>.py the tree holds; measured on the archive, 25 records state the list, 74 entries between them, every entry names a module the tree holds, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "022837",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base c8b02ffc2 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:022837-p1",
+ "tl_signoff": "REJECTED"
+}
