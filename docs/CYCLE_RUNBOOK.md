@@ -63850,3 +63850,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、615 文件切片 **9545**
   用例全绿（9527 + 18）；计时路径一行没动，所以没有跑门禁，
   索引保持平面，本轮记 `no_perf_claim`。
+
+## 8.468 一份提案的 binds 必须是它数过的条数（221336，只读）
+
+- 这一轮先否掉三条（**本轮重新实测**）：每条提案都写 `binds`（**4466 条里
+  3894 条没写**，成不了不变式）、`breaks` 不超过 `binds`（**572
+  条 0 例外**，已有臂 `_a_proposal_breaks_no_more_than_it_binds` 与
+  `_a_proposal_cannot_break_more_records_than_it_binds` 读着）、整数 `binds` 大于 0（**572
+  条 0 例外、最小 3**，已有臂 `_a_proposal_binds_at_least_one_archived_record` 读着）。
+- 剩下这一条：**一份提案的 `binds` 必须是它数过的条数**。`binds` 是这一轮普查的分母——决策把它抄
+  一遍、账本 `notes` 和这一节再抄一遍、注册表还要合计它——但读这些文件的臂读的是 id、lane、标题
+  与 `breaks` 对 `binds` 的先后，**没有臂读这个分母本身是不是一个数**：写成负数、写成字符串
+  `"572"`，下游每一份拷贝都继承一个量不出来的分母。已有臂只对整数判“大于 0”，非整数它明写不判。
+  本轮实测 4466 条提案里 **572 条写了 `binds`、全部非负整数、0 例外**（最小
+  3、最大 14377）；新臂对写了 `binds` 的提案判“非负整数”，布尔、字符串、小数都不算数过的条数。
+  页面在同一次提交里从 AST 重新生成，带上这条新臂（581 行）。
+- 新增用例 18 个全绿（`tests/test_check_release_state_proposal_binds_whole_number.py`）。
+- 施工 commit `5a3d7ef7abf1c85c9902383b8d1d87beaa4a5e3b`（22:15:56 提交，T+6 是 22:19:36，22:13:36 取锁，落在盒内）。
+- 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、616 文件切片 **9563**
+  用例全绿（9545 + 18）；计时路径一行没动，所以没有跑门禁，
+  索引保持平面，本轮记 `no_perf_claim`。
