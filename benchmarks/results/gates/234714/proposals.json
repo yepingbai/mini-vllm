@@ -1,0 +1,53 @@
+{
+ "branch": "bench-dev-improved-234714-agent1",
+ "cycle": "234714",
+ "filed_at": "2026-12-29T23:47:39+08:00",
+ "proposals": [
+  {
+   "binds": 607,
+   "breaks": 42,
+   "detail": "本轮实测 607 份命令里点名了 scope 文件的 pytest.json，其中 565 份点名自己那一轮的 scope 文件，42 份点名的是别的轮次或写死的测试文件（如 040239、073020），且已有臂 `_pytest_scope_file_names_its_own_round` 读着这一列",
+   "filed_at": "2026-12-29T23:47:39+08:00",
+   "filed_clock": "23:47:39",
+   "id": "234714-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "607 份里 42 份点名别的文件，且这一列已有臂读着，不成立",
+   "rel": "gates/<run>/pytest.json 的 command -> 点名自己那一轮的 scope 文件",
+   "title": "一轮把套件记录与回执再读一遍、量到的关系两条成片不成立一条已读，按 timeout 记（只读）",
+   "why": "命令是这一轮套件可复现的唯一凭据。"
+  },
+  {
+   "binds": 1423,
+   "breaks": 997,
+   "detail": "本轮实测 1423 份 no_gate.json 里 997 份的 failure_reasons 不含 no_perf_claim（早期轮次为空或写别的理由），关系不成立",
+   "filed_at": "2026-12-29T23:47:39+08:00",
+   "filed_clock": "23:47:39",
+   "id": "234714-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1423 份里 997 份不含 no_perf_claim，关系不成立",
+   "rel": "gates/<run>/no_gate.json 的 failure_reasons -> 含 no_perf_claim",
+   "title": "没跑门禁的回执写明理由",
+   "why": "没跑门禁就要说清为什么。"
+  },
+  {
+   "binds": 43,
+   "breaks": 0,
+   "detail": "本轮实测 43 份带 published.refs_containing 的记录全部点名了自己那一轮的分支、0 例外，但 refs 到底含不含那个提交已有臂逐个解析（`_refs_containing_commit` 一族），重复",
+   "filed_at": "2026-12-29T23:47:39+08:00",
+   "filed_clock": "23:47:39",
+   "id": "234714-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "43 份 0 例外，但 refs 是否含那个提交已有臂读着，重复",
+   "rel": "gates/<run>/pytest.json 的 published.refs_containing -> 含自己那一轮的分支",
+   "title": "发布戳把那个提交留在自己那条线上",
+   "why": "戳里写的线要真的含着那个提交。"
+  }
+ ],
+ "run_id": "234714"
+}

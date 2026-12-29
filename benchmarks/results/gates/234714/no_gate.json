@@ -1,0 +1,58 @@
+{
+ "base_sha": "1098969b9eb569daf5bb68eface6769efb3eeb97",
+ "branch": "bench-dev-improved-234714-agent1",
+ "changed_files": [
+  "benchmarks/ledger/234714.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/234714/no_gate.json",
+  "benchmarks/results/gates/234714/proposals.json",
+  "benchmarks/results/gates/234714/proposals_decision.json",
+  "benchmarks/results/gates/234714/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "234714",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 23:47:14 and construction was stopped at 23:47:39, inside the T+6 box (23:53:14), with nothing landed -- the suite records and the no-gate receipts were measured directly this round and every relation they carry is already armed or false: a recorded pytest command that names a scope file names its own round's scope in 565 of 607 cases (42 name another round's scope file) and _pytest_scope_file_names_its_own_round already reads that field; a no-gate receipt does not always file no_perf_claim among its reasons (997 of 1423 file something else, often nothing); and a published stamp does name its own branch in the 43 stamps that carry refs, which the refs_containing arms already resolve against the commit"
+ ],
+ "gist": "一轮把套件记录与回执再读一遍、量到的关系两条成片不成立一条已读，按 timeout 记（只读）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a round can hold the lock and read the suite records and receipts again -- the recorded command against the scope file, the reasons a no-gate round files, the refs a publish stamp leaves -- and land none of them: one is false in 42 places, one is false in 997 places, and the third is already resolved commit by commit by the arms that read refs_containing",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "234714-p1",
+  "filed": [
+   "234714-p1",
+   "234714-p2",
+   "234714-p3"
+  ],
+  "record": "benchmarks/results/gates/234714/proposals_decision.json"
+ },
+ "reason": "construction_timeout: the lock was taken at 23:47:14 and construction was stopped at 23:47:39, inside the T+6 box (23:53:14), with nothing landed -- the suite records and the no-gate receipts were measured directly this round and every relation they carry is already armed or false: a recorded pytest command that names a scope file names its own round's scope in 565 of 607 cases (42 name another round's scope file) and _pytest_scope_file_names_its_own_round already reads that field; a no-gate receipt does not always file no_perf_claim among its reasons (997 of 1423 file something else, often nothing); and a published stamp does name its own branch in the 43 stamps that carry refs, which the refs_containing arms already resolve against the commit",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "一轮把套件记录与回执再读一遍、量到的关系两条成片不成立一条已读，按 timeout 记（234714，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/234714/pytest.json",
+  "failed": 0,
+  "files": 618,
+  "passed": 9599
+ },
+ "timed_path_proof": "`git diff --stat` against base 1098969b9 lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed, so the timed path is untouched",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
