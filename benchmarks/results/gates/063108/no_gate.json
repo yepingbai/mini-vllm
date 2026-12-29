@@ -1,0 +1,58 @@
+{
+  "base_sha": "92cb8dd6fa62bce224ed8370fd38293eb1f8bd66",
+  "branch": "bench-dev-improved-063108-agent1",
+  "changed_files": [
+    "benchmarks/ledger/063108.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/063108/no_gate.json",
+    "benchmarks/results/gates/063108/proposals.json",
+    "benchmarks/results/gates/063108/proposals_decision.json",
+    "benchmarks/results/gates/063108/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposal_census.py"
+  ],
+  "cycle": "063108",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 606 条臂：提案普查自己数的缺口要对得上（063108，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a proposal census's required count against the filed count plus the gaps it names -- a census that does not balance is a break -- so a round can no longer require one number, file another and list gaps that do not fit either",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "063108-p1",
+    "filed": [
+      "063108-p1"
+    ],
+    "record": "benchmarks/results/gates/063108/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined the census block of the round's own artifacts, which no arm read -- the arms read lane_count, proposals_received and approved beside it, but not required/filed/missing. The three are one arithmetic fact, and a census that required eight proposals, filed eight and still lists a missing lane sends a reader looking for a specialist the round never lost, while each field alone reads fine. The larger census form was measured and refused: it partitions proposals_filed over approved+deferred+rejected+dropped+honest_empty, and 8 of 22 records disagree because deferred is not disjoint from the rest (091810 sums 9 against 8), so that sum is not a number the round states. What holds is the small form: filed plus the named gaps is required. The round lands arm 606, _a_proposal_census_counts_its_own_gaps_unbound, measured on the archive: 51 censuses state all three and all 51 balance, 0 breaks, no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 606 条臂：提案普查自己数的缺口要对得上（063108，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/063108/pytest.json",
+    "failed": 0,
+    "files": 641,
+    "passed": 10013
+  },
+  "timed_path_proof": "`git diff --stat` against base 92cb8dd6f lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
