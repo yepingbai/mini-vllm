@@ -1,0 +1,58 @@
+{
+  "base_sha": "6f0f821dd6c9206913b49cbe75d841ad13500680",
+  "branch": "bench-dev-improved-052001-r2-agent1",
+  "changed_files": [
+    "benchmarks/ledger/052001-r2.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/052001-r2/no_gate.json",
+    "benchmarks/results/gates/052001-r2/proposals.json",
+    "benchmarks/results/gates/052001-r2/proposals_decision.json",
+    "benchmarks/results/gates/052001-r2/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_timed_path_intersection_subset.py"
+  ],
+  "cycle": "052001-r2",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 599 条臂：计时路径上的交集，得是这份记录自己说改过的文件（052001-r2，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the timed-path intersection against the same record's changed_files_this_cycle -- an intersection entry the record does not list is a break -- so a proof can no longer quote one round's paths beside another round's edit",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "052001-r2-p1",
+    "filed": [
+      "052001-r2-p1"
+    ],
+    "record": "benchmarks/results/gates/052001-r2/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined the two lists timed_path_proof.json writes about the same question -- timed_path_intersection, the files the round found on the timed path, and changed_files_this_cycle, the files it says it changed. The checker reads the intersection against the claim timed_path_untouched beside it, but never against the change list, so a proof can name a file on the path its own change list does not. A prettier candidate from the same family was measured and rejected as not an invariant: recomputing the intersection under TIMED_ROOTS and holding it empty whenever the record's prose says nothing it changed is on the timed path breaks 10 times (9 records say untouched while a mini_vllm/ file sits in the change list, 1 says changed on the path over an empty intersection), which would need 10 exemptions. What does hold is the subset: every entry of the intersection appears in the same record's changed_files_this_cycle. The round lands arm 599, _a_timed_path_intersection_is_files_the_record_changed_unbound, measured on the archive: 99 proofs state both lists, 0 breaks, no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 599 条臂：计时路径上的交集，得是这份记录自己说改过的文件（052001-r2，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/052001-r2/pytest.json",
+    "failed": 0,
+    "files": 634,
+    "passed": 9887
+  },
+  "timed_path_proof": "`git diff --stat` against base 6f0f821dd lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
