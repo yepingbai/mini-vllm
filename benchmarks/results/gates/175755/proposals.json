@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-175755-agent1",
+ "cycle": "175755",
+ "filed_at": "2026-12-29T17:58:53+08:00",
+ "proposals": [
+  {
+   "binds": 573,
+   "breaks": 0,
+   "detail": "本轮从 scripts/check_release_state.py 直接生成 573 条 `*_unbound` 臂的索引（行号 + 说明首行），本页与脚本同源、0 条对不上",
+   "filed_at": "2026-12-29T17:58:53+08:00",
+   "filed_clock": "17:58:53",
+   "id": "175755-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "573 条臂各一行、与脚本同源，归档第一次能在不 grep 的情况下看全所有关系",
+   "rel": "scripts/check_release_state.py 的 *_unbound 臂 -> docs/CHECKER_ARM_INDEX.md 的索引行",
+   "title": "把检查器里的只读臂做成一张索引页",
+   "why": "归档里 570 多条关系只存在于一个 36k 行脚本里，索引页让它们可读。"
+  },
+  {
+   "binds": 1983,
+   "breaks": 0,
+   "detail": "本轮实测 1983 条 gate_registry 条目的 status/decision 都在 by_status/by_decision 的键里、0 条越界，但这条关系已经被 `_gate_registry_tally_unbound` 读着，重复",
+   "filed_at": "2026-12-29T17:58:53+08:00",
+   "filed_clock": "17:58:53",
+   "id": "175755-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1983 条 0 例外，但 registry 的计数面已经把这条关系读着，重复",
+   "rel": "gate_registry.json 的 entries[].status -> by_status 的键",
+   "title": "仓储条目都落在计数面的键里",
+   "why": "计数面与条目该是同一批词。"
+  },
+  {
+   "binds": 1378,
+   "breaks": 0,
+   "detail": "本轮实测 1378 份回执的 test_suite.artifact 都指向自己那一轮、0 条越界，但已经有臂读着（:9805 起），重复",
+   "filed_at": "2026-12-29T17:58:53+08:00",
+   "filed_clock": "17:58:53",
+   "id": "175755-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1378 份 0 例外，但同一关系已有臂读着，重复",
+   "rel": "no_gate.json 的 test_suite.artifact -> 这一轮的 gates 目录",
+   "title": "回执点的是自己那一轮的套件记录",
+   "why": "回执列的该是这一轮跑出来的东西。"
+  },
+  {
+   "binds": 668,
+   "breaks": 3,
+   "detail": "本轮实测 668 份决定里有 3 份同时把同一条提案列进批准与驳回（004012、013036、023039），但这条关系已经被 `_decision_does_not_both_approve_and_reject_a_proposal` 读着，重复",
+   "filed_at": "2026-12-29T17:58:53+08:00",
+   "filed_clock": "17:58:53",
+   "id": "175755-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "3 份互相矛盾，但已有臂读着同一关系，重复",
+   "rel": "proposals_decision.json 的 approved.id -> rejected[] 的 id",
+   "title": "批准的那条不会同时被驳回",
+   "why": "一份决定不能两面都写。"
+  },
+  {
+   "binds": 288,
+   "breaks": 1,
+   "detail": "本轮实测 288 份套件记录里有 1 份（160655）加了 12 个用例却没加文件（451 份文件的基线），可见“加用例必然加文件”不是不变式",
+   "filed_at": "2026-12-29T17:58:53+08:00",
+   "filed_clock": "17:58:53",
+   "id": "175755-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "288 份里 1 份只加用例不加文件，关系不成立",
+   "rel": "pytest.json 的 new_tests -> files 相对 baseline.files 的增量",
+   "title": "加用例就会加文件",
+   "why": "新用例总要落在某个模块里。"
+  }
+ ],
+ "run_id": "175755"
+}

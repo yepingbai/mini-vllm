@@ -1,0 +1,60 @@
+{
+  "base_sha": "685b85792cb372eada0ffc9927db24375bf294aa",
+  "branch": "bench-dev-improved-175755-agent1",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "docs/CHECKER_ARM_INDEX.md",
+    "benchmarks/ledger/175755.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/175755/no_gate.json",
+    "benchmarks/results/gates/175755/proposals.json",
+    "benchmarks/results/gates/175755/proposals_decision.json",
+    "benchmarks/results/gates/175755/pytest.json"
+  ],
+  "cycle": "175755",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "把检查器里的只读臂做成一张索引页",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "the checker's read-only arms are readable in one place: the archive knows every relation it carries only by grepping a 36k-line script, so this round generates one index page from the script itself -- nothing else changed",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "175755-p1",
+    "filed": [
+      "175755-p1",
+      "175755-p2",
+      "175755-p3",
+      "175755-p4",
+      "175755-p5"
+    ],
+    "record": "benchmarks/results/gates/175755/proposals_decision.json"
+  },
+  "reason": "no_perf_claim: read-only docs round -- the checker now carries a generated index of its own read-only arms (573 rows in docs/CHECKER_ARM_INDEX.md, one per ``*_unbound`` function with its line and the first line of its docstring), written at 17:58:53 inside the T+6 box from the 17:57:55 lock; four relations screened this round were all already armed or not invariants, so the variable landed is the index page, nothing on the timed path changed, no gate was run",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "把检查器里的只读臂做成一张索引页（175755，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/175755/pytest.json",
+    "failed": 0,
+    "files": 608,
+    "passed": 9419
+  },
+  "timed_path_proof": "`git diff --stat` against base 685b85792 lists only docs/CYCLE_RUNBOOK.md, docs/CHECKER_ARM_INDEX.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
