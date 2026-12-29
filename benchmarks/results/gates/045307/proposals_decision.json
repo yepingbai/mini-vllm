@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "045307-p1",
+  "title": "第 596 条臂：那条「bench_gate 自哪一轮起没改过」的链子，得真的连到自己这一轮（045307，只读）"
+ },
+ "approved_proposal": "045307-p1",
+ "base_sha": "0d4ed638c065c496a984eeda55e15641d3cf1877",
+ "branch": "bench-dev-improved-045307-agent1",
+ "cycle": "045307",
+ "decided_at": "2026-12-30T04:53:40+08:00",
+ "filed": [
+  "045307-p1"
+ ],
+ "landed": {
+  "commit": "9352f85e6",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_bench_gate_chain.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
