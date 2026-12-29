@@ -1,0 +1,29 @@
+{
+ "approved": {
+  "id": "234714-p1",
+  "title": "一轮把套件记录与回执再读一遍、量到的关系两条成片不成立一条已读，按 timeout 记（只读）"
+ },
+ "approved_proposal": "234714-p1",
+ "base_sha": "1098969b9eb569daf5bb68eface6769efb3eeb97",
+ "branch": "bench-dev-improved-234714-agent1",
+ "cycle": "234714",
+ "decided_at": "2026-12-29T23:47:39+08:00",
+ "filed": [
+  "234714-p1",
+  "234714-p2",
+  "234714-p3"
+ ],
+ "lane_count": 3,
+ "rejected": [
+  {
+   "id": "234714-p2",
+   "reason": "1423 份里 997 份不含 no_perf_claim，关系不成立"
+  },
+  {
+   "id": "234714-p3",
+   "reason": "43 份 0 例外，但 refs 是否含那个提交已有臂读着，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
