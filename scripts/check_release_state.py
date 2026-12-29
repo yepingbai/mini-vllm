@@ -33459,6 +33459,7 @@ def main() -> int:
     bad_a_new_tests_count_is_the_growth_the_suite_shows = _a_new_tests_count_is_the_growth_the_suite_shows_unbound(root)
     bad_a_perf_bucket_reports_both_ends_of_its_ratio = _a_perf_bucket_reports_both_ends_of_its_ratio_unbound(root)
     bad_a_timed_path_intersection_is_files_the_record_changed = _a_timed_path_intersection_is_files_the_record_changed_unbound(root)
+    bad_a_lane_approved_by_the_tl_is_the_proposal_the_run_approved = _a_lane_approved_by_the_tl_is_the_proposal_the_run_approved_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33764,6 +33765,9 @@ def main() -> int:
         (not bad_a_timed_path_intersection_is_files_the_record_changed,
          "a timed path proof names files on the path its own change list does not: "
          + "; ".join(bad_a_timed_path_intersection_is_files_the_record_changed)),
+        (not bad_a_lane_approved_by_the_tl_is_the_proposal_the_run_approved,
+         "a lane the TL approved is not the proposal its run approved: "
+         + "; ".join(bad_a_lane_approved_by_the_tl_is_the_proposal_the_run_approved)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38428,6 +38432,69 @@ def _a_timed_path_intersection_is_files_the_record_changed_unbound(root) -> list
             bad.append(
                 f"{path.parent.name}/{path.name}: names {len(stray)} file(s) on the "
                 f"timed path its own change list does not: {stray[0]}"
+            )
+    return bad
+
+
+def _a_lane_approved_by_the_tl_is_the_proposal_the_run_approved_unbound(root) -> list[str]:
+    """A lane the TL approved is the proposal its own run approved.
+
+    A read-only lane files ``lane_p<N>.json`` carrying ``proposal_id``, the
+    proposal it argues for, and ``tl_decision``, what the TL did with it.  The
+    run files ``proposals_decision.json`` beside it naming ``approved_proposal``,
+    the one it took.  Read together they are one sentence, and a lane whose TL
+    decision says approved on an id the run did not approve -- or says rejected
+    on the id the run did approve -- tells a reader the opposite of what the run
+    decided, while either file reads fine alone.
+
+    Read one relation per lane: where the lane states a ``tl_decision`` and the
+    run names an approved proposal, the lane is approved exactly when its id is
+    that proposal.  A ``tl_decision`` that does not open with ``approved``,
+    ``accepted`` or ``rejected`` -- the archive writes annotations after the
+    word, as in ``REJECTED (no admissible proposal)`` or ``ACCEPTED AS METHOD
+    - ...`` -- is also a break.
+
+    Measured: 32 lanes state both sides, and all 32 agree -- 0 breaks.
+
+    Not judged: a lane that states no ``tl_decision``, a lane with no
+    ``proposal_id``, and a run whose decision file names no approved proposal.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_p*.json")):
+        lane = load(path)
+        if not isinstance(lane, dict):
+            continue
+        decision = lane.get("tl_decision")
+        if decision is None:
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        if not isinstance(decision, str):
+            continue
+        word = decision.strip().casefold()
+        if word.startswith("approved") or word.startswith("accepted"):
+            word = "approved"
+        elif word.startswith("rejected"):
+            word = "rejected"
+        else:
+            bad.append(f"{label}: tl_decision is neither approved nor rejected: {decision}")
+            continue
+        run_record = load(path.parent / "proposals_decision.json")
+        if not isinstance(run_record, dict):
+            continue
+        approved = run_record.get("approved_proposal")
+        if approved is None:
+            admitted = run_record.get("approved")
+            if isinstance(admitted, dict):
+                approved = admitted.get("id")
+        proposal_id = lane.get("proposal_id")
+        if not isinstance(approved, str) or not isinstance(proposal_id, str):
+            continue
+        if (word == "approved") != (proposal_id == approved):
+            bad.append(
+                f"{label}: says {decision} on {proposal_id} while the run approved {approved}"
             )
     return bad
 

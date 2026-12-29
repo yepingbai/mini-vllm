@@ -64302,3 +64302,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_timed_path_intersection_subset.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 633 → 634 文件、9869 → 9887 用例。
+
+## 8.496 第 600 条臂：TL 批了这条 lane，就得是这一轮批的那个提案（053001-r3，只读）
+
+- 05:30:01 取锁，施工盒 T+6 是 05:36:01。本轮挖 `lane_p<N>.json`（572 份）里检查器一行都没读的
+  `tl_decision`：lane 写着 `proposal_id`（它为哪个提案说话）和 `tl_decision`（TL 拿它怎么办），同一目录
+  `proposals_decision.json` 写着 `approved_proposal`（这一轮取的是哪一个）。三样东西说的是同一件事。
+- 检查器读了 lane 的 `verdict`、读了提案文件与裁决文件，却没读 lane 上的 `tl_decision`（全文 0 处），
+  于是一条 lane 可以写着「approved」而它指的 id 这一轮根本没批，两张单子各自读都通顺，合起来是拿
+  别人的批准配自己的提案。
+- 本轮加第 600 条臂 `_a_lane_approved_by_the_tl_is_the_proposal_the_run_approved_unbound`：lane 写了
+  `tl_decision` 且本轮点名了 `approved_proposal` 时，lane 被批当且仅当它的 `proposal_id` 就是那个提案；
+  `tl_decision` 不是 approved/rejected 也算破。实测 32 条 lane 两侧俱全，0 条破，无需 grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（599 → 600 行），并加
+  `tests/test_check_release_state_lane_tl_decision.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 634 → 635 文件、9887 → 9905 用例。
