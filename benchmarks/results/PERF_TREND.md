@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1996**
+- accepted / 总轮次：**11 / 1997**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2093,6 +2093,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1994 | `221336` | 2026-12-29T22:33:40 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a proposal's binds must be a whole number that is not negative: 572 proposals state binds, all non-negative integers, 0 breaks) plus 18 tests, green at 22:15:06 and committed at 22:15:56, inside the T+6 box from the 22:13:36 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1995 | `224227` | 2026-12-29T22:58:31 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a suite record's recorded_at must name the offset it ran in: 174 of 1907 suite records state a stamp, all of them end in an offset, 0 breaks) plus 18 tests, green at 22:44:32 and committed at 22:44:49, inside the T+6 box from the 22:42:28 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1996 | `230722` | 2026-12-29T23:23:10 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a proposal's breaks must be a whole number that is not negative: 579 proposals state breaks, all non-negative integers, 0 breaks) plus 18 tests, green at 23:07:55 and committed at 23:08:01, inside the T+6 box from the 23:07:22 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
+| 1997 | `233216` | 2026-12-29T23:33:49 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction_timeout: the lock was taken at 23:32:16 and construction was stopped at 23:33:49, inside the T+6 box (23:38:16), with nothing landed -- the proposal files, the suite records and the archive's own layout were measured directly this round and every relation they carry is already armed or false: a proposal's gist is stated in 175 artifacts with none blank (_a_..._gist already reads it), timed_path_untouched is read by the artifact/row arms (1844 true, 37 false, 6 objects), perf_index is not null for no_gate rows (1241 of 1851 early rows carry 1.0), published.final_head is not the commit the decision landed (608 pairs, 179 equal, 429 different), and a decision's base_sha resolves (1058 distinct shas, all commits) but _base_sha_is_a_commit_the_archive_holds already reads that |
 
 ## 读图规则
 

@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-233216-agent1",
+ "cycle": "233216",
+ "filed_at": "2026-12-29T23:33:49+08:00",
+ "proposals": [
+  {
+   "binds": 608,
+   "breaks": 429,
+   "detail": "本轮实测 608 份同时有 pytest.json published 与 decision approved.landed.commit 的轮次里，只有 179 份两边是同一个提交，429 份不同（施工提交与产物提交是两个），成不了不变式",
+   "filed_at": "2026-12-29T23:33:49+08:00",
+   "filed_clock": "23:33:49",
+   "id": "233216-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "608 份里 429 份两边不是同一个提交，关系不成立",
+   "rel": "gates/<run>/pytest.json 的 published.final_head -> decision 的 approved.landed.commit",
+   "title": "一轮把产物再读一遍、量到的关系四条已读或成片不成立，按 timeout 记（只读）",
+   "why": "两份记录都指向这一轮落下的提交。"
+  },
+  {
+   "binds": 1851,
+   "breaks": 1241,
+   "detail": "本轮实测 1851 行 no_gate/timeout 账本里 1241 行的 perf_index 不是 null（早期轮次写 1.0），关系不成立",
+   "filed_at": "2026-12-29T23:33:49+08:00",
+   "filed_clock": "23:33:49",
+   "id": "233216-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1851 行里 1241 行 perf_index 非空，关系不成立",
+   "rel": "benchmarks/ledger/<run>.json 的 no_gate 行 perf_index -> 为空",
+   "title": "没跑门禁的行不写性能比",
+   "why": "没有测过就没有比值。"
+  },
+  {
+   "binds": 1058,
+   "breaks": 0,
+   "detail": "本轮实测 1058 个不同的 decision base_sha 全部在本 clone 里解析成提交、0 例外，但已有臂 `_base_sha_is_a_commit_the_archive_holds` 读着这一列，重复",
+   "filed_at": "2026-12-29T23:33:49+08:00",
+   "filed_clock": "23:33:49",
+   "id": "233216-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1058 个 0 例外，但 base_sha 可解析已经有臂读着，重复",
+   "rel": "gates/<run>/proposals_decision.json 的 base_sha -> 本 clone 里解析成提交",
+   "title": "决策写的基线提交本仓库里有",
+   "why": "基线指不出来，这一轮量的就不是这个仓库的历史。"
+  },
+  {
+   "binds": 175,
+   "breaks": 0,
+   "detail": "本轮实测 175 份产物写了 gist、0 空白，但已有臂读着 gist 非空这一列，重复；timed_path_untouched 同样已有臂读着（1844 true / 37 false / 6 对象）",
+   "filed_at": "2026-12-29T23:33:49+08:00",
+   "filed_clock": "23:33:49",
+   "id": "233216-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "175 份 0 空白，但 gist 与 timed_path_untouched 都已经有臂读着，重复",
+   "rel": "no_gate.json 的 gist -> 非空白",
+   "title": "产物的摘要非空",
+   "why": "摘要是这一轮唯一一句给人看的话。"
+  }
+ ],
+ "run_id": "233216"
+}

@@ -63904,3 +63904,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 新增用例 18 个全绿（`tests/test_check_release_state_proposal_breaks_whole_number.py`）。
 - 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、618 文件切片 **9599**
   用例全绿（9581 + 18）；计时路径一行没动，所以没有跑门禁，索引保持平面，本轮记 `no_perf_claim`。
+
+## 8.471 一轮把产物再读一遍、量到的关系四条已读或成片不成立，按 timeout 记（233216，只读）
+
+- 23:32:16 取锁，施工盒 T+6 是 23:38:16。盒内把归档再摊开量了一遍，**四条关系全部落空**：
+  `published.final_head` 等于决策的 `approved.landed.commit`（**608 份里 179 份相等、429 份不同**，
+  施工提交与产物提交是两个）、`no_gate`/`timeout` 行的 `perf_index` 为空（**1851 行里 1241 行非空**，
+  早期轮次写 1.0）、决策 `base_sha` 在本 clone 里解析成提交（**1058 个 0 例外**，已有臂
+  `_base_sha_is_a_commit_the_archive_holds` 读着）、产物 `gist` 非空（**175 份 0 空白**，已有臂读着，
+  `timed_path_untouched` 同样已有臂读着：1844 true / 37 false / 6 对象）。
+- 没有可落的新变量，23:33:49 停止施工，分支上什么都没落下，按 timeout 记。
+- 计时路径一行没动（`git diff --stat` 对 7265a6b0a 只有 runbook 与本轮产物/看板），
+  未跑门禁，`perf_index` 记 1.0；套件沿用上一轮已测的 618 文件 9599 用例。
