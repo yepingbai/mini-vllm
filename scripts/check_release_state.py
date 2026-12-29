@@ -33450,6 +33450,7 @@ def main() -> int:
     bad_a_lane_filing_after_the_decision_is_declared = _a_lane_filing_after_the_decision_is_declared_unbound(root)
     bad_an_approved_lane_is_one_that_filed = _an_approved_lane_is_one_that_filed_unbound(root)
     bad_a_refused_scope_is_named_once_with_a_reason = _a_refused_scope_is_named_once_with_a_reason_unbound(root)
+    bad_a_positive_control_is_stated_not_assumed = _a_positive_control_is_stated_not_assumed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33728,6 +33729,9 @@ def main() -> int:
         (not bad_a_refused_scope_is_named_once_with_a_reason,
          "a record refuses a scope twice, or refuses one without naming it or saying why, so the door it closes is not the one it holds: "
          + "; ".join(bad_a_refused_scope_is_named_once_with_a_reason)),
+        (not bad_a_positive_control_is_stated_not_assumed,
+         "a receipt carries a positive control it never states, so the round says its evidence can move while leaving the control that proves it blank: "
+         + "; ".join(bad_a_positive_control_is_stated_not_assumed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37901,6 +37905,47 @@ def _a_refused_scope_is_named_once_with_a_reason_unbound(root) -> list[str]:
                     f"gates/{path.parent.name}/proposals_decision.json refuses the scope "
                     f"{name} without a reason"
                 )
+    return bad
+
+
+def _a_positive_control_is_stated_not_assumed_unbound(root) -> list[str]:
+    """A record that carries a positive control states one.
+
+    ``correctness_evidence`` in a no-gate receipt argues why the round's evidence can
+    move at all: the control that proves the counter, the observation that would have
+    caught a silent no-op.  The arms that read this block read the defect provenance
+    and the evidence the round quotes; none reads ``positive_control``, so a receipt
+    can carry the key with an empty string and every reader stays green -- the round
+    says it ran a control without saying which.
+
+    Read one relation per receipt: where the block carries ``positive_control``, it is
+    a non-empty string.  The field is free text by design (a paragraph, a case id, a
+    measured pair), so only its presence is judged.
+
+    Measured: 100 archived receipts carry the field, every one of them states
+    something -- 0 breaks.
+
+    Not judged: a receipt without the block or without the field, and a block that is
+    not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        block = doc.get("correctness_evidence")
+        if not isinstance(block, dict) or "positive_control" not in block:
+            continue
+        stated = block.get("positive_control")
+        if not isinstance(stated, str) or not stated.strip():
+            bad.append(
+                f"gates/{path.parent.name}/{path.name}: correctness_evidence carries a "
+                f"positive_control of {stated!r}, so the receipt says it ran a control "
+                "without saying which"
+            )
     return bad
 
 

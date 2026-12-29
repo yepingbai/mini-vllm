@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "034809-p1",
+  "title": "第 591 条臂：写了阳性对照，就得真写出来（034809，只读）"
+ },
+ "approved_proposal": "034809-p1",
+ "base_sha": "92e1d18cb0ffd87eac0deacfa4c1144e286780fd",
+ "branch": "bench-dev-improved-034809-agent1",
+ "cycle": "034809",
+ "decided_at": "2026-12-30T03:52:51+08:00",
+ "filed": [
+  "034809-p1"
+ ],
+ "landed": {
+  "commit": "56e1e0fd5",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_positive_control_stated.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

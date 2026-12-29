@@ -64144,3 +64144,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_refused_scope_named_once.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 624 → 625 文件、9707 → 9725 用例。
+
+## 8.487 第 591 条臂：写了阳性对照，就得真写出来（034809，只读）
+
+- 03:48:09 取锁，施工盒 T+6 是 03:54:09。本轮把 `probe_relation.py --mine --unread` 的阈值降到
+  ≥40 份：全档 7584 份、15206 列里只剩 14 个没人读的，`patch_sketch`（274 份，散句）、
+  `proposals.approved_round`（177 份，已量过），第三个就是 `correctness_evidence.positive_control`
+  （100 份，全是散句：证明计数器能动的对照、会抓到静默空转的那个观察）。
+- 读 `correctness_evidence` 的臂读的是缺陷出处与这一轮引用的证据，没有一条读 `positive_control`，
+  于是一份回执可以把键留着、值写成空串，所有读者照样绿：这一轮说它跑了对照，却没说是哪一个。
+  本轮加第 591 条臂 `_a_positive_control_is_stated_not_assumed_unbound`：这个块写了
+  `positive_control` 时，值必须是非空字符串（这个字段按设计是自由文本，只判有没有写）。实测 100 份
+  回执写了这个字段、全部都写了东西、0 破。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（590 → 591 行），并加
+  `tests/test_check_release_state_positive_control_stated.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 625 → 626 文件、9725 → 9743 用例。
