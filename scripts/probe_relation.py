@@ -19,6 +19,10 @@ and ``--check`` is one of:
     int              the field is a whole number (bool is not a whole number here)
     member-of:FIELD  every element of this list is also in the record's FIELD list
 
+With ``--unread`` the tool also greps the release checker for the field's own name
+and reports how many lines already mention it, because a relation that is already
+read is not a candidate no matter how cleanly it holds.
+
 Output is one line per pattern of measurements -- records read, records stating
 the field, records breaking the check, and a few breaking examples -- so the round
 can quote the numbers instead of re-deriving them.
@@ -85,6 +89,11 @@ def main(argv=None) -> int:
     parser.add_argument("--field", required=True, help="dotted path inside each record")
     parser.add_argument("--check", default="present", help="present, eq:, contains:, int, member-of:")
     parser.add_argument("--examples", type=int, default=3, help="breaking examples to name")
+    parser.add_argument(
+        "--unread",
+        action="store_true",
+        help="also report how many checker lines already mention the field",
+    )
     args = parser.parse_args(argv)
 
     paths = sorted(ROOT.glob(args.glob))
@@ -113,7 +122,20 @@ def main(argv=None) -> int:
     print(f"broke {args.check}: {broken}")
     if examples:
         print("examples: " + ", ".join(examples))
+    if args.unread:
+        print(f"checker mentions of {args.field.split('.')[-1]}: {_checker_mentions(args.field)}")
     return 0
+
+
+def _checker_mentions(field: str) -> int:
+    """Count the checker's lines that name the field, so a read column is not re-armed."""
+    checker = ROOT / "scripts" / "check_release_state.py"
+    try:
+        text = checker.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return -1
+    needle = field.split(".")[-1]
+    return sum(1 for line in text.splitlines() if needle in line)
 
 
 def _relative(path: Path) -> str:

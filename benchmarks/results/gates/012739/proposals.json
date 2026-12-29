@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-012739-agent1",
+ "cycle": "012739",
+ "filed_at": "2026-12-30T01:27:53+08:00",
+ "proposals": [
+  {
+   "binds": 3806,
+   "breaks": 1046,
+   "detail": "本轮给 scripts/probe_relation.py 加 --unread：除了读到/写了/破了几份，再报检查器里提到该字段末段的行数；上手复核 pytest.json 的 suite_size 1916 份读到、696 份写了、0 份不是整数，检查器里已有 29 行提到它",
+   "filed_at": "2026-12-30T01:27:53+08:00",
+   "filed_clock": "01:27:53",
+   "id": "012739-p1",
+   "lane": "tooling",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "scripts/probe_relation.py --unread -> 该字段在检查器里被提到多少行",
+   "title": "一轮把「这一列是不是已经被臂读着」并进量法工具：破口数之外再报检查器里提到该字段的行数（012739，只读）",
+   "why": "量到 0 破也可能早已被臂读着，两个问题要一次问完。"
+  }
+ ],
+ "run_id": "012739"
+}

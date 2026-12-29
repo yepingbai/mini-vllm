@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-012739-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T01:27:53+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/012739/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为工具轮：01:27:39 取锁，01:27:48 提交 `ed80a577a`，给 scripts/probe_relation.py 加 --unread（破口数之外再报检查器里提到该字段末段的行数）并加本节 runbook，mini_vllm/、tests/ 一行没动，计时路径未变。上手复核 pytest.json 的 suite_size：1916 份读到、696 份写了、0 份不是整数，检查器里 29 行提到它。未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件沿用上一轮已测的 618 文件 9599 用例（无新增测试模块）",
+ "perf_index": null,
+ "proposal_id": "012739-p1",
+ "proposals_record": "benchmarks/results/gates/012739/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a tooling round with no performance claim: scripts/probe_relation.py grew a --unread flag that reports, beside how many records were read, how many state the field and how many break the check, how many lines of scripts/check_release_state.py already name the field's last segment -- the other half of a round wasted on a candidate is a column the arms read long ago; re-measured on the suite records: 1916 read, 696 state suite_size, 0 break the whole-number check, and 29 checker lines already mention it. Nothing under mini_vllm/ or tests/ moved and no test module was added, so there is no gate to run and no perf_index to file",
+ "rounds": null,
+ "run_id": "012739",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 229957743 lists only docs/CYCLE_RUNBOOK.md, scripts/probe_relation.py and this round's own artifacts and boards: no file under mini_vllm/ or tests/ changed",
+ "tl_approval": "APPROVED:012739-p1",
+ "tl_signoff": "REJECTED"
+}

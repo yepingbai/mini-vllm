@@ -1,0 +1,25 @@
+{
+ "approved": {
+  "id": "012739-p1",
+  "title": "一轮把「这一列是不是已经被臂读着」并进量法工具：破口数之外再报检查器里提到该字段的行数（012739，只读）"
+ },
+ "approved_proposal": "012739-p1",
+ "base_sha": "2299577437019ec13c275133de94ca9f8625d1e1",
+ "branch": "bench-dev-improved-012739-agent1",
+ "cycle": "012739",
+ "decided_at": "2026-12-30T01:27:53+08:00",
+ "filed": [
+  "012739-p1"
+ ],
+ "landed": {
+  "commit": "ed80a577a",
+  "files": [
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/probe_relation.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
