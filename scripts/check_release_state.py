@@ -24138,6 +24138,7 @@ def _pytest_baseline_files_are_the_previous_round_suite_unbound(root) -> list[st
 
 
 DECISION_FILING_GRANDFATHERED = frozenset({"134302", "145004"})
+DECISION_ORDER_GRANDFATHERED = frozenset({"171344"})
 
 # 073020 named its lanes by topic ("m2bytes:head-blocking") and rejected those
 # names while filing round-scoped ids; the ids it rejects are not the ids it
@@ -33412,6 +33413,7 @@ def main() -> int:
     bad_a_decision_declares_the_schema_its_readers_implement = _a_decision_declares_the_schema_its_readers_implement_unbound(root)
     bad_a_receipt_quotes_the_suite_size_it_cites = _a_receipt_quotes_the_suite_size_it_cites_unbound(root)
     bad_an_accuracy_block_totals_the_golden_set = _an_accuracy_block_totals_the_golden_set_unbound(root)
+    bad_a_decision_files_the_lanes_in_the_order_they_handed_them_over = _a_decision_files_the_lanes_in_the_order_they_handed_them_over_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33639,6 +33641,7 @@ def main() -> int:
         (not bad_a_decision_declares_the_schema_its_readers_implement, "a decision declares a schema version no reader implements, so it promises a shape the checkers cannot parse: " + "; ".join(bad_a_decision_declares_the_schema_its_readers_implement)),
         (not bad_a_receipt_quotes_the_suite_size_it_cites, "a receipt quotes a file count its cited suite does not hold, so the slice it says it ran is not the slice the record describes: " + "; ".join(bad_a_receipt_quotes_the_suite_size_it_cites)),
         (not bad_an_accuracy_block_totals_the_golden_set, "an accuracy block totals a number of cases the golden set does not hold, so its n/12 claim rests on another denominator: " + "; ".join(bad_an_accuracy_block_totals_the_golden_set)),
+        (not bad_a_decision_files_the_lanes_in_the_order_they_handed_them_over, "a decision files its lanes in an order the filing does not hold, so the lane order of the round cannot be read off the ruling: " + "; ".join(bad_a_decision_files_the_lanes_in_the_order_they_handed_them_over)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -35737,6 +35740,65 @@ def _an_accuracy_block_totals_the_golden_set_unbound(root) -> list[str]:
             f"benchmarks/ledger/{path.name}: its accuracy block totals {total} cases, "
             "but every row in the archive is scored over the twelve golden cases, so "
             "its n/12 claim rests on a denominator the set does not have"
+        )
+    return bad
+
+
+def _a_decision_files_the_lanes_in_the_order_they_handed_them_over_unbound(root) -> list[str]:
+    """A decision's ``filed`` list must keep the order the lanes filed in.
+
+    ``proposals.json`` holds the round's lane proposals in the order the lanes
+    handed them over, and ``proposals_decision.json`` registers the same filing in
+    its ``filed`` list.  The arms read that list's membership, its length and its
+    uniqueness, and one of them reads the ids against the archive's -- but no arm
+    read the order, so the ruling could list the lanes in any sequence it liked:
+    a reader reconstructing the round from the decision alone would see the lanes
+    arrive in an order the filing does not show, and the approved id's place in
+    that sequence would name a lane that did not file it.
+
+    Read one relation per round whose decision files exactly the ids the archive
+    holds -- same ids, counted the same way -- and only where every id is a string:
+    the decision's sequence equals the archive's sequence.  Rounds whose two lists
+    name different ids are another arm's business (its id aliases are grandfathered
+    there), so they are not judged here.
+
+    Measured: 342 rounds file exactly the archive's ids and 341 keep its order; one
+    round (171344) moves its fifth lane to the end, and the archive only appends, so
+    it is grandfathered by id.
+
+    Not judged: a decision with no ``filed`` list or an entry that is not a string,
+    a round whose two lists disagree as sets or as multisets, and a round with no
+    ``proposals.json`` beside its decision.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run = path.parent.name
+        if run in DECISION_ORDER_GRANDFATHERED:
+            continue
+        decision = load(path)
+        if not isinstance(decision, dict):
+            continue
+        filed = decision.get("filed")
+        if not isinstance(filed, list) or not filed:
+            continue
+        if any(not isinstance(item, str) for item in filed):
+            continue
+        archive = load(path.parent / "proposals.json")
+        if not isinstance(archive, dict):
+            continue
+        ids = [item.get("id") for item in archive.get("proposals") or [] if isinstance(item, dict)]
+        ids = [item for item in ids if isinstance(item, str)]
+        if not ids or sorted(ids) != sorted(filed):
+            continue
+        if ids == filed:
+            continue
+        bad.append(
+            f"gates/{run}/proposals_decision.json files its lanes as {filed}, but the "
+            f"filing beside it holds them as {ids}: the ruling lists the lanes in an "
+            "order the round did not file them in"
         )
     return bad
 
