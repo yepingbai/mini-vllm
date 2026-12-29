@@ -64004,3 +64004,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 本轮仍只动这一个工具与本节：`mini_vllm/`、`tests/` 一行没动，计时路径未变；未跑门禁，
   `perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；套件沿用上一轮已测的 618 文件
   9599 用例（无新增测试模块）。
+
+## 8.479 一轮让量法工具自己去找候选：`--mine` 把存档里每个叶子列连同「几份写了 / 检查器提了几行」列成表（013943，只读）
+
+- 01:39:43 取锁，施工盒 T+6 是 01:45:43。候选扫描走到现在，瓶颈不再是「这条关系破几份」，而是**该看哪个字段**：
+  上一轮 `--unread` 能回答「这一列是不是早就被读着」，但仍要人先猜出字段名。本轮给
+  `scripts/probe_relation.py` 加 `--mine`：不给 `--field`，把一个 glob 下所有记录的叶子路径枚举出来，
+  逐列打印「写了它的记录数」和「检查器里提到它的行数」，`--min-records` 滤掉一次性散文键，
+  `--unread` 只留下检查器从未提过的列——只有这些列还可能是新臂。
+- 上手就证明了价值：`benchmarks/results/gates/*/no_gate.json` 读到 1893 份、挖出 3002 个叶子列，
+  其中 ≥25 份、检查器一行未提的有 12 列，头一个是 `proposals.approved_round`（130 份），
+  后面是 `correctness_evidence.positive_control`（100 份）、`test_suite.tree_clean_when_run`（36 份）、
+  `proposals_received`（35 份）、`candidates_measured_and_refused`（34 份）……以前这些列靠记忆是猜不到的。
+- 本轮仍只动这一个工具与本节：`mini_vllm/`、`tests/` 一行没动，计时路径未变；未跑门禁，
+  `perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；套件沿用上一轮已测的 618 文件
+  9599 用例（无新增测试模块）。

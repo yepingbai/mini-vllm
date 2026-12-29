@@ -8,6 +8,7 @@ covered.
 
 Usage:
     python scripts/probe_relation.py --glob PATH --field FIELD [--check KIND]
+    python scripts/probe_relation.py --mine --glob PATH [--min-records N] [--unread]
 
 ``--glob`` is a shell-style pattern resolved from the repository root, ``--field``
 is a dotted path inside each record (``proposals.record``, ``test_suite.artifact``),
@@ -22,6 +23,13 @@ and ``--check`` is one of:
 With ``--unread`` the tool also greps the release checker for the field's own name
 and reports how many lines already mention it, because a relation that is already
 read is not a candidate no matter how cleanly it holds.
+
+``--mine`` turns the tool around: instead of measuring one field the round already
+guessed, it lists every leaf field the records under ``--glob`` state, how many
+records state it, and how many checker lines name it, so the guesses come from the
+archive rather than from memory.  ``--min-records`` hides one-off prose keys and
+``--unread`` keeps only columns the checker never names -- the only ones that can
+still be a fresh arm.
 
 Output is one line per pattern of measurements -- records read, records stating
 the field, records breaking the check, and a few breaking examples -- so the round
@@ -85,8 +93,8 @@ def holds(value, check: str, record=None) -> bool:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--glob", required=True, help="shell-style pattern, resolved from the repo root")
-    parser.add_argument("--field", required=True, help="dotted path inside each record")
+    parser.add_argument("--glob", help="shell-style pattern, resolved from the repo root")
+    parser.add_argument("--field", help="dotted path inside each record")
     parser.add_argument("--check", default="present", help="present, eq:, contains:, int, member-of:")
     parser.add_argument("--examples", type=int, default=3, help="breaking examples to name")
     parser.add_argument(
@@ -94,7 +102,20 @@ def main(argv=None) -> int:
         action="store_true",
         help="also report how many checker lines already mention the field",
     )
+    parser.add_argument(
+        "--mine",
+        action="store_true",
+        help="list every leaf field under --glob with its record count and checker mentions",
+    )
+    parser.add_argument("--min-records", type=int, default=1, help="with --mine, hide fields stated fewer times")
     args = parser.parse_args(argv)
+
+    if args.mine:
+        if not args.glob:
+            parser.error("--mine needs --glob")
+        return _mine(args)
+    if not args.glob or not args.field:
+        parser.error("--glob and --field are required unless --mine is given")
 
     paths = sorted(ROOT.glob(args.glob))
     read = stated = broken = 0
@@ -124,6 +145,41 @@ def main(argv=None) -> int:
         print("examples: " + ", ".join(examples))
     if args.unread:
         print(f"checker mentions of {args.field.split('.')[-1]}: {_checker_mentions(args.field)}")
+    return 0
+
+
+def _leaf_fields(record, prefix: str = ""):
+    """Yield the dotted leaf paths of one record, so a mine can enumerate columns."""
+    if isinstance(record, dict):
+        for key, value in record.items():
+            yield from _leaf_fields(value, f"{prefix}{key}.")
+    else:
+        yield prefix.rstrip(".")
+
+
+def _mine(args) -> int:
+    """Report every column under a pattern, with coverage and checker mentions."""
+    counts: dict[str, int] = {}
+    read = 0
+    for path in sorted(ROOT.glob(args.glob)):
+        if not path.is_file():
+            continue
+        record = load(path)
+        if not isinstance(record, dict):
+            continue
+        read += 1
+        for field in set(_leaf_fields(record)):
+            counts[field] = counts.get(field, 0) + 1
+    rows = [(field, count, _checker_mentions(field)) for field, count in counts.items()]
+    rows = [row for row in rows if row[1] >= args.min_records]
+    if args.unread:
+        rows = [row for row in rows if row[2] == 0]
+    rows.sort(key=lambda row: (-row[1], row[0]))
+    print(f"read {read} record(s) matching {args.glob}")
+    print(f"mined {len(counts)} leaf field(s); {len(rows)} shown at >= {args.min_records} record(s)"
+          + (", checker never names" if args.unread else ""))
+    for field, count, mentions in rows:
+        print(f"{count:6d} {mentions:6d} {field}")
     return 0
 
 
