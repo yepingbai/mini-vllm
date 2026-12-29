@@ -33436,6 +33436,7 @@ def main() -> int:
     bad_a_arm_index_lists_every_arm = _a_arm_index_lists_every_arm_unbound(root)
     bad_a_arm_index_line_numbers_are_the_lines = _a_arm_index_line_numbers_are_the_lines_unbound(root)
     bad_a_arm_index_notes_are_the_arms_first_docstring_line = _a_arm_index_notes_are_the_arms_first_docstring_line_unbound(root)
+    bad_a_arm_index_rows_are_in_the_order_the_script_declares_them = _a_arm_index_rows_are_in_the_order_the_script_declares_them_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33686,6 +33687,7 @@ def main() -> int:
         (not bad_a_arm_index_lists_every_arm, "the checker arm index no longer lists the arms the checker carries, so the page a reader trusts undercounts the relations in the archive: " + "; ".join(bad_a_arm_index_lists_every_arm)),
         (not bad_a_arm_index_line_numbers_are_the_lines, "the checker arm index points an arm at a line it no longer starts on, so a reader who follows the page lands on code that is not the relation: " + "; ".join(bad_a_arm_index_line_numbers_are_the_lines)),
         (not bad_a_arm_index_notes_are_the_arms_first_docstring_line, "the checker arm index describes an arm with a sentence its own docstring does not open, so the page states a relation the function never claims: " + "; ".join(bad_a_arm_index_notes_are_the_arms_first_docstring_line)),
+        (not bad_a_arm_index_rows_are_in_the_order_the_script_declares_them, "the checker arm index lists its rows out of the order the script declares the arms, so the numbering stops naming where the file reads next: " + "; ".join(bad_a_arm_index_rows_are_in_the_order_the_script_declares_them)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37106,6 +37108,65 @@ def _a_arm_index_notes_are_the_arms_first_docstring_line_unbound(root) -> list[s
             f"docs/CHECKER_ARM_INDEX.md says {name} reads {note!r}, but the arm's own "
             f"docstring opens {actual!r}: the page describes a relation the function "
             "does not claim to read"
+        )
+    return bad
+
+
+def _a_arm_index_rows_are_in_the_order_the_script_declares_them_unbound(root) -> list[str]:
+    """The rows must run in the order the script declares the arms.
+
+    ``docs/CHECKER_ARM_INDEX.md`` opens by promising its rows follow the order
+    ``scripts/check_release_state.py`` declares the arms, and the ``#`` column
+    numbers them in that order.  The arms beside this one read which arms the
+    page lists, where each one starts and what it says, so a page can hold every
+    arm, on the right line, with the right note, while the rows have been sorted
+    or a row inserted at the bottom -- the numbering then says nothing about the
+    order the file is read in, and a reader who works down the page stops
+    following the script.
+
+    Read one relation per row: the arm named by row ``i`` is the ``i``-th arm the
+    script declares.
+
+    Measured: the page lists 577 arms in the order the script declares them --
+    0 breaks.
+
+    Not judged: a missing or unreadable page or script, a row that is not a table
+    row, and a row naming a function the script does not declare (the arm that
+    reads the listing reports that).
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "CHECKER_ARM_INDEX.md"
+    script = Path(root) / "scripts" / "check_release_state.py"
+    if not page.is_file() or not script.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8")
+        source = script.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return bad
+    declared: list[tuple[int, str]] = []
+    for match in re.finditer(r"^def (_[A-Za-z0-9_]+_unbound)\(", source, re.M):
+        declared.append((source.count("\n", 0, match.start()) + 1, match.group(1)))
+    if not declared:
+        return bad
+    declared.sort()
+    order = [name for _, name in declared]
+    listed = [
+        m.group(1)
+        for m in re.finditer(r"^\|\s*\d+\s*\|\s*\d+\s*\|\s*`(_[A-Za-z0-9_]+_unbound)`\s*\|", text, re.M)
+    ]
+    if not listed:
+        return bad
+    for index, name in enumerate(listed):
+        if name not in order or index >= len(order):
+            continue
+        expected = order[index]
+        if name == expected:
+            continue
+        bad.append(
+            f"docs/CHECKER_ARM_INDEX.md puts {name} in row {index + 1}, but the script "
+            f"declares {expected} there: the page no longer follows the order the file "
+            "is read in"
         )
     return bad
 
