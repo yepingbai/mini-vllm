@@ -33425,6 +33425,7 @@ def main() -> int:
     bad_a_round_runs_at_least_the_slice_it_starts_from = _a_round_runs_at_least_the_slice_it_starts_from_unbound(root)
     bad_a_record_is_stamped_after_the_clock_it_is_named_for = _a_record_is_stamped_after_the_clock_it_is_named_for_unbound(root)
     bad_a_test_module_names_an_arm_the_checker_defines = _a_test_module_names_an_arm_the_checker_defines_unbound(root)
+    bad_a_approval_cites_the_title_the_proposal_filed = _a_approval_cites_the_title_the_proposal_filed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33664,6 +33665,7 @@ def main() -> int:
         (not bad_a_round_runs_at_least_the_slice_it_starts_from, "a round runs a smaller slice than the baseline file count it subtracts, so a file left the suite without a receipt saying so: " + "; ".join(bad_a_round_runs_at_least_the_slice_it_starts_from)),
         (not bad_a_record_is_stamped_after_the_clock_it_is_named_for, "a ledger record is stamped before the clock its own run id is named for, so the row was written before the run it records was locked: " + "; ".join(bad_a_record_is_stamped_after_the_clock_it_is_named_for)),
         (not bad_a_test_module_names_an_arm_the_checker_defines, "a test module calls an arm the checker does not define, so the pair that states and pins one finding has come apart: " + "; ".join(bad_a_test_module_names_an_arm_the_checker_defines)),
+        (not bad_a_approval_cites_the_title_the_proposal_filed, "a decision approves an entry under a title the filing does not give it, so the two records of one approval name two different proposals: " + "; ".join(bad_a_approval_cites_the_title_the_proposal_filed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36454,6 +36456,83 @@ def _a_test_module_names_an_arm_the_checker_defines_unbound(root) -> list[str]:
                 f"tests/{path.name} calls {name}, which scripts/check_release_state.py "
                 "does not define, so the module pins an arm that is no longer there"
             )
+    return bad
+
+
+
+def _a_approval_cites_the_title_the_proposal_filed_unbound(root) -> list[str]:
+    """The approval cites the title the proposal filed beside it.
+
+    ``proposals_decision.json`` names the approved entry twice: by ``id`` and, inside
+    ``approved``, by ``title``.  Arms read the id against the filing, read the landing
+    files and read the approval stamp, but none read the title the approval carries
+    against the title the entry filed -- so the decision can approve ``-p1`` while
+    quoting a different proposal's title, and the two records of the same approval
+    disagree about what was approved.
+
+    Read one relation per decision that names an approved entry by id and by title,
+    where the filing holds an entry with that id and a title: the two titles are the
+    same string.
+
+    Measured: 357 decisions name their approval this way and 349 quote the title the
+    entry filed.  Eight (121123, 121851, 154705, 163707, 171344, 181235, 191000,
+    203845) carry a title the filing does not have -- earlier filings wrote the title
+    after the decision was recorded -- and the archive only appends, so they are
+    grandfathered below.
+
+    Not judged: a decision with no ``approved`` object, an approval with no id or no
+    title, a filing that does not hold the cited id, a filed entry with no title, and
+    the approval id the arms beside this one already read.
+    """
+    grandfathered = {
+        "121123",
+        "121851",
+        "154705",
+        "163707",
+        "171344",
+        "181235",
+        "191000",
+        "203845",
+    }
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run_id = path.parent.name
+        if run_id in grandfathered:
+            continue
+        decision = load(path)
+        if not isinstance(decision, dict):
+            continue
+        approved = decision.get("approved")
+        if not isinstance(approved, dict):
+            continue
+        cited_id, title = approved.get("id"), approved.get("title")
+        if not isinstance(cited_id, str) or not isinstance(title, str):
+            continue
+        filing = load(path.parent / "proposals.json")
+        if not isinstance(filing, dict):
+            continue
+        entries = filing.get("proposals")
+        if not isinstance(entries, list):
+            continue
+        filed = next(
+            (entry for entry in entries if isinstance(entry, dict) and entry.get("id") == cited_id),
+            None,
+        )
+        if not isinstance(filed, dict):
+            continue
+        filed_title = filed.get("title")
+        if not isinstance(filed_title, str):
+            continue
+        if title == filed_title:
+            continue
+        bad.append(
+            f"gates/{run_id}/proposals_decision.json approves {cited_id} under the title "
+            f"{title!r}, while the filing it cites names that entry {filed_title!r}, so the "
+            "decision and the filing record two names for one approval"
+        )
     return bad
 
 
