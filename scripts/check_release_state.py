@@ -33445,6 +33445,7 @@ def main() -> int:
     bad_a_proposal_breaks_is_a_whole_number_it_read = _a_proposal_breaks_is_a_whole_number_it_read_unbound(root)
     bad_a_gate_less_round_did_not_burn_a_gate = _a_gate_less_round_did_not_burn_a_gate_unbound(root)
     bad_a_dispatched_count_is_the_lanes_its_file_lists = _a_dispatched_count_is_the_lanes_its_file_lists_unbound(root)
+    bad_a_new_tests_list_names_modules_the_tree_holds = _a_new_tests_list_names_modules_the_tree_holds_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33708,6 +33709,9 @@ def main() -> int:
         (not bad_a_dispatched_count_is_the_lanes_its_file_lists,
          "a filing's dispatched count is not the number of lanes it lists, so the fan-out it quotes is not the one it holds: "
          + "; ".join(bad_a_dispatched_count_is_the_lanes_its_file_lists)),
+        (not bad_a_new_tests_list_names_modules_the_tree_holds,
+         "a pytest record lists added tests that name a module the tree does not hold, so the suite it quotes cannot run them: "
+         + "; ".join(bad_a_new_tests_list_names_modules_the_tree_holds)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37592,6 +37596,62 @@ def _a_dispatched_count_is_the_lanes_its_file_lists_unbound(root) -> list[str]:
                 f"{dispatched} lane(s) but lists {len(lanes)}, so the fan-out it "
                 "quotes is not the one the file holds"
             )
+    return bad
+
+
+def _a_new_tests_list_names_modules_the_tree_holds_unbound(root) -> list[str]:
+    """The tests a pytest record says it added name modules the tree holds.
+
+    Some ``pytest.json`` records list the cases this round added under
+    ``new_tests_this_cycle``.  The arms beside this one read ``new_tests`` (a
+    count), ``new_tests_count`` (the difference of two totals) and the
+    ``scope`` sentence, and never the list itself, so a record can name a module
+    that was renamed, moved or never landed and every reader of the round's own
+    suite stays green -- the round then quotes tests nothing in the tree can run.
+
+    Read one relation per entry: an entry that this record states names a
+    ``tests/<module>.py`` the archive holds.  Test ids carry the module before
+    the ``::`` case name, and some entries append a case count after the path, so
+    the path is read out of the string rather than split by hand.
+
+    Measured: 25 archived records state the list, 74 entries between them, every
+    entry names a module the tree holds -- 0 breaks.
+
+    Not judged: a record without the list, a list that is not a list, an entry
+    that is not a string (a nested list is somebody else's shape), and a body
+    that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    module = re.compile(r"(tests/[A-Za-z0-9_./-]+\.py)")
+    for path in sorted(gates.glob("*/pytest.json")):
+        run = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        listed = doc.get("new_tests_this_cycle")
+        if not isinstance(listed, list):
+            continue
+        for entry in listed:
+            if not isinstance(entry, str):
+                continue
+            found = module.search(entry)
+            if found is None:
+                bad.append(
+                    f"gates/{run}/pytest.json: the tests it added include {entry!r}, which "
+                    "names no tests/<module>.py the record can be read against"
+                )
+                continue
+            if not (Path(root) / found.group(1)).is_file():
+                bad.append(
+                    f"gates/{run}/pytest.json: the tests it added name {found.group(1)}, which "
+                    "the tree does not hold, so the suite it quotes cannot run them"
+                )
     return bad
 
 

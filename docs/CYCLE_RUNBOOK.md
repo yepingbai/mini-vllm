@@ -64050,3 +64050,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_dispatched_is_lanes.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 619 → 620 文件、9617 → 9635 用例。
+
+## 8.482 第 586 条臂：记录说这轮加了哪些用例，就得点名树里真有的模块（022837，只读）
+
+- 02:28:37 取锁，施工盒 T+6 是 02:34:37。本轮继续用 `probe_relation.py --mine --unread` 扫
+  `gates/*/gate.json`（34 份、394 列，0 个没人读）、`versions/*/*.json`（22 份、35 列，0 个）、
+  `ledger/*.json`（2007 份、240 列，≥40 份的 0 个）；`gates/*/pytest.json`（1920 份、285 列）只剩
+  4 个 ≥25 份没人读的：`baseline_note`（30）、`baseline_before_this_cycle`（25）、`flake.why_one_run`
+  （25）、`new_tests_this_cycle`（25）。
+- `new_tests_this_cycle` 是这一轮自报新增用例的清单（25 份写了，共 74 条，形如
+  `tests/test_api_server_error_envelope.py::test_...`，也有 `tests/test_gate_registry.py (20)` 这种
+  带条数的）。旁边三条臂分别读 `new_tests`（个数）、`new_tests_count`（两个总数之差）和 `scope`
+  那句话，没有一条读这份清单本身，于是一份记录可以点名一个改名了、搬走了或从来没落地的模块，
+  所有读者照样绿，这一轮引用的用例在树里跑不起来。本轮加第 586 条臂
+  `_a_new_tests_list_names_modules_the_tree_holds_unbound`：清单里每条都要能读出
+  `tests/<module>.py`，且该文件在树里存在。实测 25 份记录、74 条、全部点名树里有的模块、0 破。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（585 → 586 行），并加
+  `tests/test_check_release_state_new_tests_name_tree_modules.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 620 → 621 文件、9635 → 9653 用例。
