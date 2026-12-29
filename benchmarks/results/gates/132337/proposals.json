@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-132337-agent1",
+ "cycle": "132337",
+ "filed_at": "2026-12-29T13:40:32+08:00",
+ "proposals": [
+  {
+   "binds": 1935,
+   "breaks": 11,
+   "detail": "本轮实测 1935 份账本行同时有六位 run id 时钟与可解析 created_at，1924 份的落款时刻不早于自己的 id 时钟；11 份早于（5 份当日偏早不足一小时：135001-r5、160133、162206、163340、200137，6 份跨到次日 00:0x/00:02 才落款：232209、232842、233808、234634、235754、235932），都落进 11 行在案表",
+   "filed_at": "2026-12-29T13:40:32+08:00",
+   "filed_clock": "13:40:32",
+   "id": "132337-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1935 份里 1924 份一致、11 份要 11 行在案表，而“落款不早于自己 id 的时钟”这层没有臂读着",
+   "rel": "ledger 的 created_at 时刻 -> 该行 run id 开头的六位时钟",
+   "title": "账本行的落款，不早于它自己的 run id 时钟",
+   "why": "run id 的开头就是这一轮取锁的墙钟。落款早于它，等于这一行说自己在被记录的那一轮开始之前就写好了。"
+  },
+  {
+   "binds": 785,
+   "breaks": 97,
+   "detail": "本轮实测 785 份 pytest.json 的 published.refs_containing 有 688 份只落一个引用，97 份记了多个（001801 记了 23 个、000755 记了 3 个），成不了“只落一个引用”的不变式",
+   "filed_at": "2026-12-29T13:40:32+08:00",
+   "filed_clock": "13:40:32",
+   "id": "132337-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "785 份里 688 份只落一个引用、97 份记了多个，要一张 97 行的在案表，而引用是否存在已有臂读着",
+   "rel": "pytest.json 的 published.refs_containing -> 条目条数",
+   "title": "套件记录只在一条引用上发布",
+   "why": "发布落在哪条引用上是复现这一轮的入口。"
+  },
+  {
+   "binds": 1971,
+   "breaks": 1760,
+   "detail": "本轮实测 1971 份账本行里 211 份的 notes 点着自己的 run id，1760 份没点（notes 是自由文本，早期轮次只说这一轮做了什么），成不了不变式",
+   "filed_at": "2026-12-29T13:40:32+08:00",
+   "filed_clock": "13:40:32",
+   "id": "132337-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1971 份里 211 份写了、1760 份没写，notes 是自由文本，成不了不变式",
+   "rel": "ledger 的 notes -> 该行的 run_id",
+   "title": "账本行的备注里点着自己的轮次",
+   "why": "备注被摘进报表时，点着轮次才不会被贴错行。"
+  },
+  {
+   "binds": 1971,
+   "breaks": 0,
+   "detail": "本轮实测 gate_registry.json 的 entries 条目数 1971 与账本行数 1971 相等，但条目里没有 run/cycle/id 这类能与账本行逐条对上的键，只是条数相等，成不了逐条的不变式",
+   "filed_at": "2026-12-29T13:40:32+08:00",
+   "filed_clock": "13:40:32",
+   "id": "132337-p4",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "条目数与账本行数相等，但条目没有能与账本行逐条对上的键，只测到条数、测不到身份",
+   "rel": "gate_registry.json 的 entries 条数 -> 账本行数",
+   "title": "登记表的条目数与账本行数相等",
+   "why": "登记表是账本的索引，少一条就有一轮从索引里掉了。"
+  },
+  {
+   "binds": 442,
+   "breaks": 78,
+   "detail": "本轮实测 442 份决定里 rejected 的 reason 就是该提案在 proposals.json 里写的 reason，78 份不同（决定把理由缩写过），成不了逐字回显的不变式",
+   "filed_at": "2026-12-29T13:40:32+08:00",
+   "filed_clock": "13:40:32",
+   "id": "132337-p5",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "442 份里 364 份逐字相同、78 份是缩写，要一张 78 行的在案表，且驳回的是哪条已有臂读着",
+   "rel": "proposals_decision.json 的 rejected[].reason -> proposals.json 里该条的 reason",
+   "title": "驳回理由逐字回显提案自己写的理由",
+   "why": "同一份理由两处写，读者不该看到两种说法。"
+  }
+ ],
+ "run_id": "132337"
+}

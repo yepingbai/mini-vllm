@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 598,
+  "passed": 9238
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope132337.txt)",
+ "cycle": "132337",
+ "failed": 0,
+ "files": 599,
+ "new_tests": 18,
+ "passed": 9256,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "41fa721814846b2b1af8ac6699dca95bcc6765b4",
+  "final_tree": "50774e95b7fc446b8a0e93163552cdda33626b7e",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-132337-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T13:40:32+08:00",
+ "scope": "the 598 files round 124410 ran plus tests/test_check_release_state_record_stamp_clock.py, which round 132337 added; this round changed no source or test file",
+ "suite_size": 9256
+}
