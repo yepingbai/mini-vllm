@@ -33427,6 +33427,7 @@ def main() -> int:
     bad_a_test_module_names_an_arm_the_checker_defines = _a_test_module_names_an_arm_the_checker_defines_unbound(root)
     bad_a_approval_cites_the_title_the_proposal_filed = _a_approval_cites_the_title_the_proposal_filed_unbound(root)
     bad_a_decision_files_every_proposal_its_round_filed = _a_decision_files_every_proposal_its_round_filed_unbound(root)
+    bad_a_decision_is_stamped_on_the_day_its_filing_was_written = _a_decision_is_stamped_on_the_day_its_filing_was_written_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33668,6 +33669,7 @@ def main() -> int:
         (not bad_a_test_module_names_an_arm_the_checker_defines, "a test module calls an arm the checker does not define, so the pair that states and pins one finding has come apart: " + "; ".join(bad_a_test_module_names_an_arm_the_checker_defines)),
         (not bad_a_approval_cites_the_title_the_proposal_filed, "a decision approves an entry under a title the filing does not give it, so the two records of one approval name two different proposals: " + "; ".join(bad_a_approval_cites_the_title_the_proposal_filed)),
         (not bad_a_decision_files_every_proposal_its_round_filed, "a round filed a proposal its own decision does not list, so the decision read a filing that is not the one the lanes handed over: " + "; ".join(bad_a_decision_files_every_proposal_its_round_filed)),
+        (not bad_a_decision_is_stamped_on_the_day_its_filing_was_written, "a round decides on a different calendar day than the filing it read, so the decision and the proposals it rules on sit on two dates: " + "; ".join(bad_a_decision_is_stamped_on_the_day_its_filing_was_written)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36599,6 +36601,54 @@ def _a_decision_files_every_proposal_its_round_filed_unbound(root) -> list[str]:
                 f"gates/{run_id}/proposals.json files the proposal {proposal_id!r}, which "
                 f"gates/{run_id}/proposals_decision.json does not list as filed"
             )
+    return bad
+
+
+def _a_decision_is_stamped_on_the_day_its_filing_was_written_unbound(root) -> list[str]:
+    """A decision and the filing it reads are stamped on one calendar day.
+
+    A round writes ``proposals.json`` at ``filed_at`` and then rules on it in
+    ``proposals_decision.json`` at ``decided_at``.  The arm beside this one reads
+    the two stamps in order (a decision is not earlier than its filing) and the
+    other clocks in the archive are read against the run id or against the hour,
+    but nothing reads the day: a decision taken a day or a month after the lanes
+    handed their proposals over still passes the ordering arm, and the two records
+    of one round then sit on two dates.
+
+    Read one relation per round that states both stamps: the calendar day of
+    ``decided_at`` is the calendar day of ``filed_at``.
+
+    Measured: 350 rounds state both stamps and every decision is stamped on the
+    day its filing was written.
+
+    Not judged: a round missing either stamp, a stamp that does not parse, and
+    the ordering relation the arm beside this one reads.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run_id = path.parent.name
+        decision = load(path)
+        if not isinstance(decision, dict):
+            continue
+        decided = _stamp(decision.get("decided_at"))
+        if decided is None:
+            continue
+        filing = load(path.parent / "proposals.json")
+        if not isinstance(filing, dict):
+            continue
+        filed = _stamp(filing.get("filed_at"))
+        if filed is None:
+            continue
+        if decided.date() == filed.date():
+            continue
+        bad.append(
+            f"gates/{run_id}/proposals_decision.json is decided on "
+            f"{decided.date().isoformat()}, while the filing it rules on "
+            f"gates/{run_id}/proposals.json was written on {filed.date().isoformat()}"
+        )
     return bad
 
 
