@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-213542-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T21:56:37+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/213542/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：一份提案文件至少要提一条提案（890 份带提案列表的 proposals.json 都至少提了一条、0 份空；此前没有臂读这一列，空列表照样能被记下来，决策照样能写出批准，归档只剩审过没有提了什么）；同轮否掉提案编号带轮次前缀（4378 条里 2308 条早期短名）、同一文件内部 id 不重复（1060 份 0 重复，已有臂读着）、对象写法 run_id 对目录名（494 份 0 例外，已有臂读着）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "213542-p1",
+ "proposals_record": "benchmarks/results/gates/213542/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a proposal file must file at least one proposal: 890 files carry a list, 0 carry an empty one) plus 18 tests, green at 21:37:39 and committed at 21:37:56, inside the T+6 box from the 21:35:43 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "213542",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module, the arm index page and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:213542-p1",
+ "tl_signoff": "REJECTED"
+}

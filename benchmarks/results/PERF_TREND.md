@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1992**
+- accepted / 总轮次：**11 / 1993**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2089,6 +2089,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1990 | `202318` | 2026-12-29T20:40:28 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (every rejection in the archive states a reason with words in it: 1163 rejections read, 0 empty) plus 18 tests, green at 20:23:56 and committed at 20:24:05, inside the T+6 box from the 20:23:18 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1991 | `204909` | 2026-12-29T20:51:29 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction_timeout: the lock was taken at 20:49:09 and construction was stopped at 20:51:29, inside the T+6 box (20:55:09), with nothing landed -- the archived field names were screened for anything no arm reads yet (measured_entries_that_move, recorded_false_unmeasured, true_to_false, boundary_run_id, b8_delta, prefill_delta, head_sha, head_subject, exempt_run_ids), and the four relations those names sit on were then measured in the live gate registry: the three transition counters are literal zeros (0/0/0 -- a constant, nothing to read), summary.entries against len(entries) is 1990/0 and already armed by _gate_registry_totals_its_entries, summary.measured_entries against the entries whose metrics say measured is 93/0 and already armed by _gate_registry_summary_matches_its_status_table, and summary.moves against the rows whose status is recorded_true_unmeasured is 23/0 -- the same summary-versus-status-table family that arm already reads |
 | 1992 | `211301` | 2026-12-29T21:15:45 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction_timeout: the lock was taken at 21:13:01 and construction was stopped at 21:15:45, inside the T+6 box (21:19:01), with nothing landed -- the proposal files were measured directly this round and every relation they carry is already armed or false: the ids inside a proposals.json are prefixed with their round in 2070 of 4378 cases (2308 early slugs break it), per-file id uniqueness holds (1060 files, 0 duplicates) but _proposal_ids_unique already reads it, the 494 object-shaped files whose run_id names their directory agree 494/0 but _gate_dir_run_identity already reads that field, and the archive holds two layouts (837 objects, 223 bare lists) so 'every proposals.json is an object' has 223 counterexamples |
+| 1993 | `213542` | 2026-12-29T21:56:37 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a proposal file must file at least one proposal: 890 files carry a list, 0 carry an empty one) plus 18 tests, green at 21:37:39 and committed at 21:37:56, inside the T+6 box from the 21:35:43 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 
 ## 读图规则
 

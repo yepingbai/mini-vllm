@@ -33439,6 +33439,7 @@ def main() -> int:
     bad_a_arm_index_rows_are_in_the_order_the_script_declares_them = _a_arm_index_rows_are_in_the_order_the_script_declares_them_unbound(root)
     bad_a_arm_index_rows_are_numbered_from_one_without_gaps = _a_arm_index_rows_are_numbered_from_one_without_gaps_unbound(root)
     bad_a_rejected_proposal_files_a_reason_in_words = _a_rejected_proposal_files_a_reason_in_words_unbound(root)
+    bad_a_proposal_file_files_at_least_one_proposal = _a_proposal_file_files_at_least_one_proposal_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33692,6 +33693,7 @@ def main() -> int:
         (not bad_a_arm_index_rows_are_in_the_order_the_script_declares_them, "the checker arm index lists its rows out of the order the script declares the arms, so the numbering stops naming where the file reads next: " + "; ".join(bad_a_arm_index_rows_are_in_the_order_the_script_declares_them)),
         (not bad_a_arm_index_rows_are_numbered_from_one_without_gaps, "the checker arm index numbers its rows with a gap or a repeat, so a quoted row number no longer names a place in the list: " + "; ".join(bad_a_arm_index_rows_are_numbered_from_one_without_gaps)),
         (not bad_a_rejected_proposal_files_a_reason_in_words, "a rejected proposal files an empty reason, so the archive says a candidate lost and never why: " + "; ".join(bad_a_rejected_proposal_files_a_reason_in_words)),
+        (not bad_a_proposal_file_files_at_least_one_proposal, "a proposal file files no proposal at all, so the lane record of a round reads as empty: " + "; ".join(bad_a_proposal_file_files_at_least_one_proposal)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37267,6 +37269,53 @@ def _a_rejected_proposal_files_a_reason_in_words_unbound(root) -> list[str]:
                 f"gates/{run}/proposals_decision.json: {label} is rejected with an "
                 "empty reason, so the archive records that it lost and never why"
             )
+    return bad
+
+
+def _a_proposal_file_files_at_least_one_proposal_unbound(root) -> list[str]:
+    """A proposal file must file at least one proposal.
+
+    ``proposals.json`` is the lane record: it is the document a reader opens to
+    learn what a round considered, and the decision that follows can only
+    approve something it finds there.  The arms that read the proposal file read
+    the ids inside it, the lanes they were filed from and the approval that
+    names one of them; none of them judged a file that files nothing at all, so
+    a round could carry a proposal record whose list is empty and every reader
+    downstream would believe the round filed proposals while the record holds
+    none.
+    The archive wrote this file in two shapes: an object carrying a
+    ``proposals`` list, and a bare list of proposals.  The shared ``load``
+    reader answers every non-object with ``{}``, so the bare-list shape is read
+    here from the file's own text; both shapes are then read the same way, and a
+    file that carries no list at all states nothing.
+    Measured: 890 proposal files carry a list and all 890 file at least one
+    proposal.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        run = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(doc, list):
+            proposals = doc
+        elif isinstance(doc, dict):
+            proposals = doc.get("proposals")
+        else:
+            continue
+        if not isinstance(proposals, list):
+            continue
+        if proposals:
+            continue
+        bad.append(
+            f"gates/{run}/proposals.json: the record files no proposal at all, so "
+            "a round that says it considered candidates leaves an empty lane record "
+            "and the decision beside it can approve nothing"
+        )
     return bad
 
 

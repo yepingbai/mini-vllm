@@ -1,0 +1,42 @@
+{
+ "approved": {
+  "id": "213542-p1",
+  "landed": {
+   "commit": "40bf7234c0f2d6841e17a0e71e77ff1cc9858be8",
+   "files": [
+    "scripts/check_release_state.py",
+    "docs/CHECKER_ARM_INDEX.md",
+    "tests/test_check_release_state_proposal_file_lists_proposals.py"
+   ]
+  },
+  "title": "一份提案文件至少要提一条提案"
+ },
+ "approved_proposal": "213542-p1",
+ "base_sha": "f82512eb66896e978ac143eb8506393db3901231",
+ "branch": "bench-dev-improved-213542-agent1",
+ "cycle": "213542",
+ "decided_at": "2026-12-29T21:56:37+08:00",
+ "filed": [
+  "213542-p1",
+  "213542-p2",
+  "213542-p3",
+  "213542-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "213542-p2",
+   "reason": "4378 条里 2308 条是短名，关系不成立"
+  },
+  {
+   "id": "213542-p3",
+   "reason": "1060 份 0 重复，但同一文件内的 id 唯一已经有臂读着，重复"
+  },
+  {
+   "id": "213542-p4",
+   "reason": "494 份 0 例外，但 run_id 对目录名已经有臂读着，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
