@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "054001-r2-p1",
+  "title": "第 601 条臂：TL 批了的 lane，自己写的精度风险得是「没有」（054001-r2，只读）"
+ },
+ "approved_proposal": "054001-r2-p1",
+ "base_sha": "0e0e44d3205e9b7da3b94082cded5a8ad761f6c8",
+ "branch": "bench-dev-improved-054001-r2-agent1",
+ "cycle": "054001-r2",
+ "decided_at": "2026-12-30T05:42:09+08:00",
+ "filed": [
+  "054001-r2-p1"
+ ],
+ "landed": {
+  "commit": "667c665ad",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_lane_accuracy_risk.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
