@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-213542-agent1",
+ "cycle": "213542",
+ "filed_at": "2026-12-29T21:56:37+08:00",
+ "proposals": [
+  {
+   "binds": 890,
+   "breaks": 0,
+   "detail": "本轮实测 890 份 proposals.json 带提案列表，每份都至少提了一条、0 份空列表，而“列表非空”此前没有臂读着（`_proposals_ids_unique` 的说明里明写它不判空列表）",
+   "filed_at": "2026-12-29T21:56:37+08:00",
+   "filed_clock": "21:56:37",
+   "id": "213542-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "890 份 0 份空列表，而空列表此前没有臂读着，空记录会让归档只说审过却什么都没提",
+   "rel": "gates/<run>/proposals.json 的提案列表 -> 至少一条",
+   "title": "一份提案文件至少要提一条提案",
+   "why": "提案文件是这一轮唯一的候选记录。"
+  },
+  {
+   "binds": 4378,
+   "breaks": 2308,
+   "detail": "本轮实测 1060 份提案文件里 4378 条提案 id，只有 2070 条带自己那一轮的轮次前缀，2308 条是早期轮次的短名（如 024002 的 cpu-kv-pool-formula），要一张 2308 行的在案表，读不成不变式",
+   "filed_at": "2026-12-29T21:56:37+08:00",
+   "filed_clock": "21:56:37",
+   "id": "213542-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "4378 条里 2308 条是短名，关系不成立",
+   "rel": "gates/<run>/proposals.json 的 proposals[].id -> 带自己那一轮的轮次前缀",
+   "title": "提案编号带自己那一轮的前缀",
+   "why": "编号应当指得出它是哪一轮写的。"
+  },
+  {
+   "binds": 1060,
+   "breaks": 0,
+   "detail": "本轮实测 1060 份提案文件内部各自的 id 无一重复（0 份），但这条关系已经有臂读着（`_proposals_ids_unique`），重复",
+   "filed_at": "2026-12-29T21:56:37+08:00",
+   "filed_clock": "21:56:37",
+   "id": "213542-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1060 份 0 重复，但同一文件内的 id 唯一已经有臂读着，重复",
+   "rel": "gates/<run>/proposals.json 内部的 proposals[].id -> 同一份文件里不重复",
+   "title": "一份提案文件里的编号不重复",
+   "why": "同一轮里一个编号只该指一条提案。"
+  },
+  {
+   "binds": 494,
+   "breaks": 0,
+   "detail": "本轮实测 494 份按对象写的 proposals.json 的 run_id 都等于自己所在的目录名、0 条不一致，但这条关系已经有臂读着（`_gate_dir_run_identity`），重复",
+   "filed_at": "2026-12-29T21:56:37+08:00",
+   "filed_clock": "21:56:37",
+   "id": "213542-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "494 份 0 例外，但 run_id 对目录名已经有臂读着，重复",
+   "rel": "gates/<run>/proposals.json 的 run_id -> 它所在的目录名",
+   "title": "提案文件自己说它是哪一轮写的",
+   "why": "文件里的轮次应当就是它放在谁的目录里。"
+  }
+ ],
+ "run_id": "213542"
+}
