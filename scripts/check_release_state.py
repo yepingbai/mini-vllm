@@ -33442,6 +33442,7 @@ def main() -> int:
     bad_a_proposal_file_files_at_least_one_proposal = _a_proposal_file_files_at_least_one_proposal_unbound(root)
     bad_a_proposal_binds_is_a_whole_number_it_read = _a_proposal_binds_is_a_whole_number_it_read_unbound(root)
     bad_a_suite_stamp_names_the_offset_it_ran_in = _a_suite_stamp_names_the_offset_it_ran_in_unbound(root)
+    bad_a_proposal_breaks_is_a_whole_number_it_read = _a_proposal_breaks_is_a_whole_number_it_read_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33698,6 +33699,7 @@ def main() -> int:
         (not bad_a_proposal_file_files_at_least_one_proposal, "a proposal file files no proposal at all, so the lane record of a round reads as empty: " + "; ".join(bad_a_proposal_file_files_at_least_one_proposal)),
         (not bad_a_proposal_binds_is_a_whole_number_it_read, "a proposal prices its census over something that is not a count, so the denominator every later reader divides by is not a measurement: " + "; ".join(bad_a_proposal_binds_is_a_whole_number_it_read)),
         (not bad_a_suite_stamp_names_the_offset_it_ran_in, "a suite record stamps an instant that names no offset, so the time it ran cannot be ordered against the rows it is compared with: " + "; ".join(bad_a_suite_stamp_names_the_offset_it_ran_in)),
+        (not bad_a_proposal_breaks_is_a_whole_number_it_read, "a proposal reds a count that is not a number of records, so the flags it reports were never measured: " + "; ".join(bad_a_proposal_breaks_is_a_whole_number_it_read)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37436,6 +37438,61 @@ def _a_suite_stamp_names_the_offset_it_ran_in_unbound(root) -> list[str]:
                 "no offset, so the instant it records parses as naive time and "
                 "cannot be ordered against the stamps it is compared with"
             )
+    return bad
+
+
+def _a_proposal_breaks_is_a_whole_number_it_read_unbound(root) -> list[str]:
+    """A proposal's ``breaks`` must be a whole number of records it red.
+
+    ``gates/<run>/proposals.json`` files each candidate with two counts:
+    ``binds``, the archived records the rule was read against, and ``breaks``,
+    the ones it reds.  The arms that read the pair compare the two numbers and
+    skip a count that is not an integer, so a proposal can file its flags as the
+    string that spells the number, or as a negative number, and every arm that
+    reads the census stays green while the decision and the runbook quote a
+    count nothing was measured over.  The ``binds`` side of the pair is read;
+    this is the other half.
+
+    Read one relation per proposal: a proposal that states ``breaks`` states a
+    whole number that is not negative.  A boolean is not a count, and neither is
+    a string or a fraction.
+
+    Measured: 579 archived proposals state ``breaks``, and every one of them is
+    a non-negative integer -- 0 breaks.
+
+    Not judged: a proposal without ``breaks``, and ``breaks`` against ``binds``,
+    which existing arms already read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        run = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(doc, list):
+            proposals = doc
+        elif isinstance(doc, dict):
+            proposals = doc.get("proposals")
+        else:
+            continue
+        if not isinstance(proposals, list):
+            continue
+        for position, entry in enumerate(proposals, start=1):
+            if not isinstance(entry, dict) or "breaks" not in entry:
+                continue
+            value = entry["breaks"]
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                pid = entry.get("id")
+                label = pid if isinstance(pid, str) else f"#{position}"
+                bad.append(
+                    f"gates/{run}/proposals.json: {label} red {value!r} records, which "
+                    "is not a whole number anything was counted, so the count the "
+                    "decision and the runbook quote was never measured"
+                )
     return bad
 
 

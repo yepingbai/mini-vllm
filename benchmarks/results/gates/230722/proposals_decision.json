@@ -1,0 +1,37 @@
+{
+ "approved": {
+  "id": "230722-p1",
+  "landed": {
+   "commit": "e46d93863b36dc7e9efd79b85ced068ffab6abf4",
+   "files": [
+    "scripts/check_release_state.py",
+    "docs/CHECKER_ARM_INDEX.md",
+    "tests/test_check_release_state_proposal_breaks_whole_number.py"
+   ]
+  },
+  "title": "一份提案的 breaks 也必须是一个数过的条数"
+ },
+ "approved_proposal": "230722-p1",
+ "base_sha": "66b1705cf2baf060a282338d4f982f64e521d408",
+ "branch": "bench-dev-improved-230722-agent1",
+ "cycle": "230722",
+ "decided_at": "2026-12-29T23:23:10+08:00",
+ "filed": [
+  "230722-p1",
+  "230722-p2",
+  "230722-p3"
+ ],
+ "lane_count": 3,
+ "rejected": [
+  {
+   "id": "230722-p2",
+   "reason": "1907 份里 1733 份没写 recorded_at，关系不成立"
+  },
+  {
+   "id": "230722-p3",
+   "reason": "579 条 0 空白，但 rel 非空已经有臂读着，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
