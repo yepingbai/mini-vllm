@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-204909-agent1",
+ "cycle": "204909",
+ "filed_at": "2026-12-29T20:51:29+08:00",
+ "proposals": [
+  {
+   "binds": 3,
+   "breaks": 3,
+   "detail": "本轮实测 gate_registry.json 里三个转移计数 measured_entries_that_move=0、true_to_false=0、by_status.recorded_false_unmeasured=0，三个都是字面零——量出来还是零，读它等于读一个常量，成不了关系",
+   "filed_at": "2026-12-29T20:51:29+08:00",
+   "filed_clock": "20:51:29",
+   "id": "204909-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "三个计数都是字面零，读它等于读常量，成不了不变式",
+   "rel": "gate_registry.json 的 summary.measured_entries_that_move / summary.true_to_false / by_status.recorded_false_unmeasured -> 它们的实际取值为零",
+   "title": "一轮扫了没人读的字段名、量到的四条关系是三个常量零加一条已读，按 timeout 记（只读）",
+   "why": "转移计数只有在真发生转移时才有话可说。"
+  },
+  {
+   "binds": 1990,
+   "breaks": 0,
+   "detail": "本轮实测 gate_registry.json 的 summary.entries 与 entries 列表长度对读，1990 对 1990、0 条不一致，但这条关系已经有臂读着（`_gate_registry_totals_its_entries`），重复",
+   "filed_at": "2026-12-29T20:51:29+08:00",
+   "filed_clock": "20:51:29",
+   "id": "204909-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1990 份 0 例外，但 summary.entries 与列表长度已经有臂读着，重复",
+   "rel": "gate_registry.json 的 summary.entries -> entries 列表的长度",
+   "title": "登记表的条目数就是它列的行数",
+   "why": "汇总说的条数应当就是表里有多少行。"
+  },
+  {
+   "binds": 1990,
+   "breaks": 0,
+   "detail": "本轮实测 summary.measured_entries=93 与 metrics 字段写作 measured 的条目数 93 对读，0 条不一致（其余 1886 条为 null、11 条为空），但 summary 与状态表的一致性已经有臂读着（`_gate_registry_summary_matches_its_status_table`），重复",
+   "filed_at": "2026-12-29T20:51:29+08:00",
+   "filed_clock": "20:51:29",
+   "id": "204909-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "93 对 93、0 例外，但汇总与状态表的一致性已经有臂读着，重复",
+   "rel": "gate_registry.json 的 summary.measured_entries -> metrics 写作 measured 的条目数",
+   "title": "汇总说测过多少条，表里就有多少条标着测过",
+   "why": "测过的条目应当在表里立得住。"
+  },
+  {
+   "binds": 1990,
+   "breaks": 0,
+   "detail": "本轮实测 summary.moves=23 与状态写作 recorded_true_unmeasured 的条目数 23 对读，0 条不一致，但这就是汇总对状态表的求和，同一条关系已经有臂读着，重复",
+   "filed_at": "2026-12-29T20:51:29+08:00",
+   "filed_clock": "20:51:29",
+   "id": "204909-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "23 对 23、0 例外，但同一张表的求和已经有臂读着，重复",
+   "rel": "gate_registry.json 的 summary.moves -> 状态为 recorded_true_unmeasured 的条目数",
+   "title": "汇总里的位移数就是状态表里那一格",
+   "why": "汇总的每个数都应当能在表里数出来。"
+  }
+ ],
+ "run_id": "204909"
+}

@@ -1,0 +1,59 @@
+{
+ "base_sha": "4cfba341ff860068a3ee736b0169989eaff73282",
+ "branch": "bench-dev-improved-204909-agent1",
+ "changed_files": [
+  "benchmarks/ledger/204909.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/204909/no_gate.json",
+  "benchmarks/results/gates/204909/proposals.json",
+  "benchmarks/results/gates/204909/proposals_decision.json",
+  "benchmarks/results/gates/204909/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "204909",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 20:49:09 and construction was stopped at 20:51:29, inside the T+6 box (20:55:09), with nothing landed -- the archived field names were screened for anything no arm reads yet (measured_entries_that_move, recorded_false_unmeasured, true_to_false, boundary_run_id, b8_delta, prefill_delta, head_sha, head_subject, exempt_run_ids), and the four relations those names sit on were then measured in the live gate registry: the three transition counters are literal zeros (0/0/0 -- a constant, nothing to read), summary.entries against len(entries) is 1990/0 and already armed by _gate_registry_totals_its_entries, summary.measured_entries against the entries whose metrics say measured is 93/0 and already armed by _gate_registry_summary_matches_its_status_table, and summary.moves against the rows whose status is recorded_true_unmeasured is 23/0 -- the same summary-versus-status-table family that arm already reads"
+ ],
+ "gist": "一轮扫了没人读的字段名、量到的四条关系是三个常量零加一条已读，按 timeout 记（只读）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a round can take the lock, screen the archive for field names no arm reads yet, measure the four relations those names sit on inside the box and land none of them, because three of the numbers are constant zeros and the fourth is one more column of a table an arm already sums; the round records that instead of publishing a duplicate arm",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "204909-p1",
+  "filed": [
+   "204909-p1",
+   "204909-p2",
+   "204909-p3",
+   "204909-p4"
+  ],
+  "record": "benchmarks/results/gates/204909/proposals_decision.json"
+ },
+ "reason": "construction_timeout: the lock was taken at 20:49:09 and construction was stopped at 20:51:29, inside the T+6 box (20:55:09), with nothing landed -- the archived field names were screened for anything no arm reads yet (measured_entries_that_move, recorded_false_unmeasured, true_to_false, boundary_run_id, b8_delta, prefill_delta, head_sha, head_subject, exempt_run_ids), and the four relations those names sit on were then measured in the live gate registry: the three transition counters are literal zeros (0/0/0 -- a constant, nothing to read), summary.entries against len(entries) is 1990/0 and already armed by _gate_registry_totals_its_entries, summary.measured_entries against the entries whose metrics say measured is 93/0 and already armed by _gate_registry_summary_matches_its_status_table, and summary.moves against the rows whose status is recorded_true_unmeasured is 23/0 -- the same summary-versus-status-table family that arm already reads",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "一轮扫了没人读的字段名、量到的四条关系是三个常量零加一条已读，按 timeout 记（204909，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/204909/pytest.json",
+  "failed": 0,
+  "files": 614,
+  "passed": 9527
+ },
+ "timed_path_proof": "`git diff --stat` against base 4cfba341f lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed, so the timed path is untouched",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

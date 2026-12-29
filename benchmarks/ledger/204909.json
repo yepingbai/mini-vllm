@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-204909-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T20:51:29+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 20:49:09 and construction was stopped at 20:51:29, inside the T+6 box (20:55:09), with nothing landed -- the archived field names were screened for anything no arm reads yet (measured_entries_that_move, recorded_false_unmeasured, true_to_false, boundary_run_id, b8_delta, prefill_delta, head_sha, head_subject, exempt_run_ids), and the four relations those names sit on were then measured in the live gate registry: the three transition counters are literal zeros (0/0/0 -- a constant, nothing to read), summary.entries against len(entries) is 1990/0 and already armed by _gate_registry_totals_its_entries, summary.measured_entries against the entries whose metrics say measured is 93/0 and already armed by _gate_registry_summary_matches_its_status_table, and summary.moves against the rows whose status is recorded_true_unmeasured is 23/0 -- the same summary-versus-status-table family that arm already reads"
+ ],
+ "gate_artifact": "benchmarks/results/gates/204909/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮按 timeout 记：20:49:09 取锁，施工盒 20:55:09 到期前已确认无可落变量。盒内先按名字扫了归档里没被任何臂读过的字段（measured_entries_that_move、recorded_false_unmeasured、true_to_false、boundary_run_id、b8_delta、prefill_delta、head_sha、head_subject、exempt_run_ids），再量它们所在的关系：三个转移计数是字面零（0/0/0，读它等于读常量）、summary.entries 对 entries 长度（1990/0，已有臂读着）、summary.measured_entries 对 metrics 写作 measured 的条目数（93/0，已有臂读着）、summary.moves 对状态 recorded_true_unmeasured 的条目数（23/0，同一张状态表的求和，已有臂读着）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 记 1.0",
+ "perf_index": 1.0,
+ "proposal_id": "204909-p1",
+ "proposals_record": "benchmarks/results/gates/204909/proposals.json",
+ "provenance": null,
+ "reason": "construction_timeout: the lock was taken at 20:49:09 and construction was stopped at 20:51:29, inside the T+6 box (20:55:09), with nothing landed -- the archived field names were screened for anything no arm reads yet (measured_entries_that_move, recorded_false_unmeasured, true_to_false, boundary_run_id, b8_delta, prefill_delta, head_sha, head_subject, exempt_run_ids), and the four relations those names sit on were then measured in the live gate registry: the three transition counters are literal zeros (0/0/0 -- a constant, nothing to read), summary.entries against len(entries) is 1990/0 and already armed by _gate_registry_totals_its_entries, summary.measured_entries against the entries whose metrics say measured is 93/0 and already armed by _gate_registry_summary_matches_its_status_table, and summary.moves against the rows whose status is recorded_true_unmeasured is 23/0 -- the same summary-versus-status-table family that arm already reads",
+ "rounds": null,
+ "run_id": "204909",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 4cfba341f lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed",
+ "tl_approval": "APPROVED:204909-p1",
+ "tl_signoff": "REJECTED"
+}
