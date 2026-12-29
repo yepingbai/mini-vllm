@@ -1,0 +1,60 @@
+{
+  "base_sha": "2df4f94ad4d7592dd4fa40547d8f4e148295010d",
+  "branch": "bench-dev-improved-224227-agent1",
+  "changed_files": [
+    "benchmarks/ledger/224227.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/224227/no_gate.json",
+    "benchmarks/results/gates/224227/proposals.json",
+    "benchmarks/results/gates/224227/proposals_decision.json",
+    "benchmarks/results/gates/224227/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "docs/CHECKER_ARM_INDEX.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_stamp_offset.py"
+  ],
+  "cycle": "224227",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "套件记录的时间戳要带时区",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "the arms that read clocks read the order of the stamps a round leaves, never whether a stamp carries a zone, so a suite record can write its finish time as a naive local string and every comparison downstream silently re-reads that instant in whatever zone the reader sits in, which moves the round against rows written elsewhere without any file looking wrong",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "224227-p1",
+    "filed": [
+      "224227-p1",
+      "224227-p2",
+      "224227-p3"
+    ],
+    "record": "benchmarks/results/gates/224227/proposals_decision.json"
+  },
+  "reason": "no_perf_claim: read-only tooling round -- one checker arm (a suite record's recorded_at must name the offset it ran in: 174 of 1907 suite records state a stamp, all of them end in an offset, 0 breaks) plus 18 tests, green at 22:44:32 and committed at 22:44:49, inside the T+6 box from the 22:42:28 lock; the page was regenerated in the same commit so it carries the new arm (582 rows), the full checker reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "套件记录的时间戳要带时区（224227，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/224227/pytest.json",
+    "failed": 0,
+    "files": 617,
+    "passed": 9581
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module, the arm index page and the round's own artifacts; scripts/check_release_state.py gained one read-only arm reading whether a suite record's recorded_at names the offset it ran in, its helper, its wiring line and its report message.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

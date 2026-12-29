@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1994**
+- accepted / 总轮次：**11 / 1995**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2091,6 +2091,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1992 | `211301` | 2026-12-29T21:15:45 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction_timeout: the lock was taken at 21:13:01 and construction was stopped at 21:15:45, inside the T+6 box (21:19:01), with nothing landed -- the proposal files were measured directly this round and every relation they carry is already armed or false: the ids inside a proposals.json are prefixed with their round in 2070 of 4378 cases (2308 early slugs break it), per-file id uniqueness holds (1060 files, 0 duplicates) but _proposal_ids_unique already reads it, the 494 object-shaped files whose run_id names their directory agree 494/0 but _gate_dir_run_identity already reads that field, and the archive holds two layouts (837 objects, 223 bare lists) so 'every proposals.json is an object' has 223 counterexamples |
 | 1993 | `213542` | 2026-12-29T21:56:37 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a proposal file must file at least one proposal: 890 files carry a list, 0 carry an empty one) plus 18 tests, green at 21:37:39 and committed at 21:37:56, inside the T+6 box from the 21:35:43 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1994 | `221336` | 2026-12-29T22:33:40 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a proposal's binds must be a whole number that is not negative: 572 proposals state binds, all non-negative integers, 0 breaks) plus 18 tests, green at 22:15:06 and committed at 22:15:56, inside the T+6 box from the 22:13:36 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
+| 1995 | `224227` | 2026-12-29T22:58:31 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a suite record's recorded_at must name the offset it ran in: 174 of 1907 suite records state a stamp, all of them end in an offset, 0 breaks) plus 18 tests, green at 22:44:32 and committed at 22:44:49, inside the T+6 box from the 22:42:28 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 
 ## 读图规则
 
