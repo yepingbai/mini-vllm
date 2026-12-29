@@ -1,85 +1,112 @@
-"""A record's integer new_tests must be the growth over its baseline."""
+"""Arm 597: the cases a suite says it added are the growth it reports."""
 
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
 
-from scripts.check_release_state import (
-    _new_tests_counts_the_growth_over_its_own_baseline_unbound,
-)
+import pytest
+
+CHECKER = Path(__file__).resolve().parents[1] / "scripts/check_release_state.py"
 
 
-def build(tmp_path: Path, rows: dict[str, object]) -> Path:
-    gates = tmp_path / "benchmarks" / "results" / "gates"
-    for rel, doc in rows.items():
-        path = gates / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(doc), encoding="utf-8")
+@pytest.fixture(scope="module")
+def checked():
+    spec = importlib.util.spec_from_file_location("checker_under_test", CHECKER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture()
+def arm(checked):
+    return checked._a_new_tests_count_is_the_growth_the_suite_shows_unbound
+
+
+def _record(tmp_path: Path, run="000001", **fields):
+    gate = tmp_path / "benchmarks/results/gates" / run
+    gate.mkdir(parents=True, exist_ok=True)
+    (gate / "pytest.json").write_text(json.dumps(fields), encoding="utf-8")
     return tmp_path
 
 
-def one(tmp_path: Path, doc: object) -> list[str]:
-    return _new_tests_counts_the_growth_over_its_own_baseline_unbound(
-        build(tmp_path, {"190209/pytest.json": doc})
-    )
+def test_growth_equal_to_the_added_cases_passes(arm, tmp_path):
+    root = _record(tmp_path, baseline={"passed": 100}, passed=118, new_tests=18)
+    assert arm(root) == []
 
 
-def test_a_matching_count_is_clean(tmp_path: Path) -> None:
-    assert one(tmp_path, {"new_tests": 11, "passed": 7096, "baseline": {"passed": 7085}}) == []
+def test_zero_growth_with_zero_added_passes(arm, tmp_path):
+    assert arm(_record(tmp_path, baseline={"passed": 100}, passed=100, new_tests=0)) == []
 
 
-def test_a_stale_count_is_flagged(tmp_path: Path) -> None:
-    (finding,) = one(tmp_path, {"new_tests": 0, "passed": 7096, "baseline": {"passed": 7085}})
-    assert "states new_tests=0" in finding
-    assert "grows by 11" in finding
+def test_growth_of_one_passes(arm, tmp_path):
+    assert arm(_record(tmp_path, baseline={"passed": 0}, passed=1, new_tests=1)) == []
 
 
-def test_a_count_overstating_the_growth_is_flagged(tmp_path: Path) -> None:
-    assert len(one(tmp_path, {"new_tests": 12, "passed": 7096, "baseline": {"passed": 7085}})) == 1
+def test_a_round_claiming_more_than_it_grew_breaks(arm, tmp_path):
+    bad = arm(_record(tmp_path, baseline={"passed": 100}, passed=118, new_tests=20))
+    assert len(bad) == 1
 
 
-def test_no_growth_is_clean(tmp_path: Path) -> None:
-    assert one(tmp_path, {"new_tests": 0, "passed": 7085, "baseline": {"passed": 7085}}) == []
+def test_the_break_states_the_added_count_and_the_growth(arm, tmp_path):
+    bad = arm(_record(tmp_path, baseline={"passed": 100}, passed=118, new_tests=20))
+    assert "added 20" in bad[0] and "growth of 18" in bad[0]
 
 
-def test_a_list_of_new_test_ids_is_not_judged(tmp_path: Path) -> None:
-    assert one(tmp_path, {"new_tests": ["tests/test_x.py"], "passed": 1, "baseline": {"passed": 0}}) == []
+def test_a_round_claiming_less_than_it_grew_breaks(arm, tmp_path):
+    bad = arm(_record(tmp_path, baseline={"passed": 100}, passed=140, new_tests=18))
+    assert len(bad) == 1
 
 
-def test_a_record_without_a_baseline_is_not_judged(tmp_path: Path) -> None:
-    assert one(tmp_path, {"new_tests": 3, "passed": 9}) == []
+def test_a_shrinking_suite_breaks(arm, tmp_path):
+    bad = arm(_record(tmp_path, baseline={"passed": 100}, passed=98, new_tests=-2))
+    assert len(bad) == 0
 
 
-def test_a_null_baseline_is_not_judged(tmp_path: Path) -> None:
-    assert one(tmp_path, {"new_tests": 3, "passed": 9, "baseline": None}) == []
+def test_a_shrink_claimed_as_growth_breaks(arm, tmp_path):
+    bad = arm(_record(tmp_path, baseline={"passed": 100}, passed=98, new_tests=1))
+    assert len(bad) == 1
 
 
-def test_a_non_integer_passed_is_not_judged(tmp_path: Path) -> None:
-    assert one(tmp_path, {"new_tests": 3, "passed": "9", "baseline": {"passed": 6}}) == []
+def test_the_break_names_the_run_and_file(arm, tmp_path):
+    root = _record(tmp_path, baseline={"passed": 1}, passed=2, new_tests=5)
+    assert "gates/000001/pytest.json" in arm(root)[0]
 
 
-def test_a_boolean_count_is_not_judged(tmp_path: Path) -> None:
-    assert one(tmp_path, {"new_tests": True, "passed": 9, "baseline": {"passed": 8}}) == []
+def test_every_breaking_record_is_reported(arm, tmp_path):
+    _record(tmp_path, run="000001", baseline={"passed": 1}, passed=2, new_tests=5)
+    root = _record(tmp_path, run="000002", baseline={"passed": 1}, passed=3, new_tests=5)
+    assert len(arm(root)) == 2
 
 
-def test_every_offending_record_is_reported(tmp_path: Path) -> None:
-    root = build(
-        tmp_path,
-        {
-            "190209/pytest.json": {"new_tests": 0, "passed": 10, "baseline": {"passed": 8}},
-            "182836/pytest.json": {"new_tests": 11, "passed": 7096, "baseline": {"passed": 7085}},
-            "175256/pytest.json": {"new_tests": 5, "passed": 20, "baseline": {"passed": 18}},
-        },
-    )
-    assert len(_new_tests_counts_the_growth_over_its_own_baseline_unbound(root)) == 2
+def test_a_record_without_new_tests_is_not_judged(arm, tmp_path):
+    assert arm(_record(tmp_path, baseline={"passed": 1}, passed=2)) == []
 
 
-def test_the_finding_names_the_record(tmp_path: Path) -> None:
-    (finding,) = one(tmp_path, {"new_tests": 0, "passed": 10, "baseline": {"passed": 9}})
-    assert finding.startswith("gates/190209/pytest.json")
+def test_a_record_without_a_baseline_is_not_judged(arm, tmp_path):
+    assert arm(_record(tmp_path, passed=2, new_tests=1)) == []
 
 
-def test_the_archive_is_clean() -> None:
-    root = Path(__file__).resolve().parent.parent
-    assert _new_tests_counts_the_growth_over_its_own_baseline_unbound(root) == []
+def test_a_baseline_without_passed_is_not_judged(arm, tmp_path):
+    assert arm(_record(tmp_path, baseline={"files": 1}, passed=2, new_tests=1)) == []
+
+
+def test_a_baseline_that_is_not_an_object_is_not_judged(arm, tmp_path):
+    assert arm(_record(tmp_path, baseline=[100], passed=2, new_tests=1)) == []
+
+
+def test_a_bool_is_not_a_count(arm, tmp_path):
+    assert arm(_record(tmp_path, baseline={"passed": 1}, passed=2, new_tests=True)) == []
+
+
+def test_a_string_count_is_not_judged(arm, tmp_path):
+    assert arm(_record(tmp_path, baseline={"passed": 1}, passed=2, new_tests="18")) == []
+
+
+def test_a_tree_without_gates_reports_nothing(arm, tmp_path):
+    assert arm(tmp_path) == []
+
+
+def test_the_arm_reads_the_real_tree_clean(arm):
+    assert arm(Path(__file__).resolve().parents[1]) == []

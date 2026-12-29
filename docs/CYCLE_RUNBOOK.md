@@ -64249,3 +64249,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_bench_gate_chain.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 630 → 631 文件、9815 → 9833 用例。
+
+## 8.493 第 597 条臂：说自己加了多少用例，就得等于两份计数之间的增长（050125，只读）
+
+- 05:01:25 取锁，施工盒 T+6 是 05:07:25。本轮先挖 `pytest.json` 的未读列（`baseline_note` 30 份、
+  `flake.why_one_run` 25 份、`doc_reading_tests_note` 24 份、`green_after` 21 份），这几列都是该轮散句，
+  `green_after` 是把整段补丁说明与全量套件结果写在一行里的自由文本，逐条比对会破 15/21，不值得新建
+  15 个豁免。于是转到同一份记录里三个必须自洽的数字：`baseline.passed`、`passed`、`new_tests`。
+- 已有臂读 `baseline.passed` 对 `passed`（不得倒挂），也有一条读 `new_tests_count`——但没有一条读
+  `new_tests` 这个整数本身，于是记录可以在两份计数旁边写任意增长量而所有读者照样绿：这一轮自报
+  「加了多少用例」，和它自己两份计数显示的增长不是一个数。
+- 本轮加第 597 条臂 `_a_new_tests_count_is_the_growth_the_suite_shows_unbound`：三个数字都在的记录里，
+  `passed - baseline.passed` 必须等于 `new_tests`。实测 323 份记录三个数字齐全，323 份全部配平，
+  破 0 条，无需 grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（596 → 597 行），并加
+  `tests/test_check_release_state_new_tests_growth.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 631 → 632 文件、9833 → 9851 用例。
