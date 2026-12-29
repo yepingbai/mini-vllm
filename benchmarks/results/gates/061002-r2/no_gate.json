@@ -1,0 +1,58 @@
+{
+  "base_sha": "4c152bdcb0e48b8e88e73cdb21cff9612e28e7cd",
+  "branch": "bench-dev-improved-061002-r2-agent1",
+  "changed_files": [
+    "benchmarks/ledger/061002-r2.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/061002-r2/no_gate.json",
+    "benchmarks/results/gates/061002-r2/proposals.json",
+    "benchmarks/results/gates/061002-r2/proposals_decision.json",
+    "benchmarks/results/gates/061002-r2/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_lane_number.py"
+  ],
+  "cycle": "061002-r2",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 604 条臂：lane 自己写的编号，就是文件名里的编号（061002-r2，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a lane's own number against the number in its file name -- an integer lane that disagrees with lane_p<N>.json is a break -- so a record can no longer name a lane its own path does not",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "061002-r2-p1",
+    "filed": [
+      "061002-r2-p1"
+    ],
+    "record": "benchmarks/results/gates/061002-r2/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined the lane field of the 544 lane_p<N>.json files, which the arms of that family never read -- they read verdict, proposal_id, tl_decision and accuracy_risk, but not the lane's own number. The file name and the field state the same fact, and a record numbered 3 inside a file called lane_p5.json names a lane its path does not, while either half alone reads fine. Four prettier candidates were measured and rejected as not invariants: patch_sketch emptiness (20 of 274 need exemptions), below_bar against perf_index_max (20 of 88 disagree), transcribed against ceiling_estimate (33 self-described as transcribed carry no number), and timed_path_untouched beside timed_path_evidence. What holds is the number: where the file is named lane_p<digits>.json and the record states lane as an integer, that integer is the file's number, its topic-name form in the older lanes not judged. The round lands arm 604, _a_lane_number_is_the_number_in_its_file_name_unbound, measured on the archive: 160 lanes state the number and all 160 agree with their file name, 0 breaks, no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 604 条臂：lane 自己写的编号，就是文件名里的编号（061002-r2，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/061002-r2/pytest.json",
+    "failed": 0,
+    "files": 639,
+    "passed": 9977
+  },
+  "timed_path_proof": "`git diff --stat` against base 4c152bdcb lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

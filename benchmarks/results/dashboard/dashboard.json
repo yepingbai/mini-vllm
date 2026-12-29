@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-30T06:01:03+0800",
+ "generated_at": "2026-12-30T06:11:28+0800",
  "git": {
-  "branch": "bench-dev-improved-060002-agent1",
-  "head_sha": "f87f8b5a",
-  "head_subject": "checker: arm 603 reads the word a timed-path claim carries as evidence"
+  "branch": "bench-dev-improved-061002-r2-agent1",
+  "head_sha": "17a43143",
+  "head_subject": "checker: arm 604 reads a lane's number against its file name"
  },
  "summary": {
-  "cycles": 2025,
+  "cycles": 2026,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24311,6 +24311,18 @@
    "n": 2025,
    "run_id": "060002",
    "created_at": "2026-12-30T06:00:58+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2026,
+   "run_id": "061002-r2",
+   "created_at": "2026-12-30T06:10:48+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
