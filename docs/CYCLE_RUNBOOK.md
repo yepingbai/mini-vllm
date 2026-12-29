@@ -63884,6 +63884,6 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 新增用例 18 个全绿（`tests/test_check_release_state_suite_stamp_offset.py`）。
 - 施工 commit `6b5afebd99ba7613e55b40c425568bd50f04062a`（22:44:49 提交，T+6 是 22:48:28，
   22:42:28 取锁，落在盒内）。
-- 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、617 文件切片 **PASSED_PLACEHOLDER**
-  用例全绿；计时路径
+- 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、617 文件切片 **9581**
+  用例全绿（9563 + 18）；计时路径
   一行没动，所以没有跑门禁，索引保持平面，本轮记 `no_perf_claim`。

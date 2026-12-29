@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-29T22:33:47+0800",
+ "generated_at": "2026-12-29T22:58:34+0800",
  "git": {
-  "branch": "bench-dev-improved-221336-agent1",
-  "head_sha": "5a3d7ef7",
-  "head_subject": "round 221336: read whether a proposal prices a census over a count"
+  "branch": "bench-dev-improved-224227-agent1",
+  "head_sha": "8732c3c5",
+  "head_subject": "round 224227: read whether a suite stamp names its offset"
  },
  "summary": {
-  "cycles": 1994,
+  "cycles": 1995,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23939,6 +23939,18 @@
    "n": 1994,
    "run_id": "221336",
    "created_at": "2026-12-29T22:33:40+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1995,
+   "run_id": "224227",
+   "created_at": "2026-12-29T22:58:31+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

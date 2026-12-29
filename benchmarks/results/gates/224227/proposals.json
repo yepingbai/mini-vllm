@@ -1,0 +1,53 @@
+{
+ "branch": "bench-dev-improved-224227-agent1",
+ "cycle": "224227",
+ "filed_at": "2026-12-29T22:58:31+08:00",
+ "proposals": [
+  {
+   "binds": 174,
+   "breaks": 0,
+   "detail": "本轮实测 1907 份 pytest.json 里 174 份写了 recorded_at，全部以 Z 或数字偏移结尾、0 例外；读钟的臂读的是这些戳的先后，没有臂读戳本身带不带时区",
+   "filed_at": "2026-12-29T22:58:31+08:00",
+   "filed_clock": "22:58:31",
+   "id": "224227-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "174 份 0 例外，而戳带不带时区此前没有臂读着，无偏移的戳排不到同一条时间线上",
+   "rel": "gates/<run>/pytest.json 的 recorded_at -> 结尾带 Z 或数字偏移",
+   "title": "套件记录的时间戳要带时区",
+   "why": "没有偏移的时刻和带偏移的行排不到一条时间线上。"
+  },
+  {
+   "binds": 1907,
+   "breaks": 1733,
+   "detail": "本轮实测 1907 份 pytest.json 里只有 174 份写 recorded_at，1733 份没写，要一张 1733 行的在案表，读不成不变式",
+   "filed_at": "2026-12-29T22:58:31+08:00",
+   "filed_clock": "22:58:31",
+   "id": "224227-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1907 份里 1733 份没写 recorded_at，关系不成立",
+   "rel": "gates/<run>/pytest.json 的 recorded_at -> 每份都写",
+   "title": "每份套件记录都盖时间戳",
+   "why": "没盖戳的套件记录说不出它是哪一刻跑的。"
+  },
+  {
+   "binds": 174,
+   "breaks": 0,
+   "detail": "本轮实测 174 份写 recorded_at 的记录里 0 例早于决策的 decided_at，但这条先后已经有臂读着，重复",
+   "filed_at": "2026-12-29T22:58:31+08:00",
+   "filed_clock": "22:58:31",
+   "id": "224227-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "174 份 0 例外，但套件戳对决策戳的先后已有臂读着，重复",
+   "rel": "gates/<run>/pytest.json 的 recorded_at -> 不早于 decided_at",
+   "title": "套件戳不早于决策戳",
+   "why": "套件是决策之后才跑的。"
+  }
+ ],
+ "run_id": "224227"
+}
