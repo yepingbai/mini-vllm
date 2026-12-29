@@ -33432,6 +33432,7 @@ def main() -> int:
     bad_a_suite_record_names_test_modules = _a_suite_record_names_test_modules_unbound(root)
     bad_a_receipt_cites_only_its_own_gate_dir = _a_receipt_cites_only_its_own_gate_dir_unbound(root)
     bad_a_landed_files_cite_only_its_own_gate_dir = _a_landed_files_cite_only_its_own_gate_dir_unbound(root)
+    bad_a_decision_files_ids_stamped_by_its_own_round = _a_decision_files_ids_stamped_by_its_own_round_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33678,6 +33679,7 @@ def main() -> int:
         (not bad_a_suite_record_names_test_modules, "a suite record lists a module that is not a test module the suite could have run, so the count it reports is a claim about files a test run would not collect: " + "; ".join(bad_a_suite_record_names_test_modules)),
         (not bad_a_receipt_cites_only_its_own_gate_dir, "a receipt lists a gate path that belongs to another round, so the evidence it files was produced by a cycle that is not the one it certifies: " + "; ".join(bad_a_receipt_cites_only_its_own_gate_dir)),
         (not bad_a_landed_files_cite_only_its_own_gate_dir, "a decision lands a gate path that belongs to another round, so the files it certifies as built include evidence a different cycle produced: " + "; ".join(bad_a_landed_files_cite_only_its_own_gate_dir)),
+        (not bad_a_decision_files_ids_stamped_by_its_own_round, "a decision files a proposal id stamped by another round, so the set it lists as decided is not the set its own round filed: " + "; ".join(bad_a_decision_files_ids_stamped_by_its_own_round)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36874,6 +36876,55 @@ def _a_landed_files_cite_only_its_own_gate_dir_unbound(root) -> list[str]:
             bad.append(
                 f"gates/{run_id}/proposals_decision.json lands {entry!r}, which belongs "
                 f"to round {other}: the round certifies files another cycle wrote"
+            )
+    return bad
+
+
+def _a_decision_files_ids_stamped_by_its_own_round_unbound(root) -> list[str]:
+    """A decision files proposal ids stamped with the round that decided them.
+
+    Proposal ids in the archive carry the clock of the round that filed them --
+    ``171441-p1``, ``024003-r2-p1`` -- and several arms depend on that: the lane
+    arm reads the id a lane carries under ``proposal``, the row's arm reads it
+    against its receipt, and the filing arm reads the set a decision lists.  None
+    of them reads the round the id stamps on the list a decision keeps, so a
+    decision can file an id stamped by the round before it and still list a set
+    that matches its own filing whenever the two rounds filed the same count.
+
+    Read one relation per filed id: where an entry in ``filed`` begins with a
+    six-digit round stamp, that stamp is the stamp of the round folder that holds
+    the decision, whatever retry suffix the folder carries.
+
+    Measured: 1932 filed ids carry a round stamp, and every one of them names the
+    round that decided it -- 0 breaks.
+
+    Not judged: a decision with no ``filed`` list, an entry that is not text, an
+    id with no round stamp in front (1636 of the 3568 filed ids are written that
+    way), and the ids the arms beside this one read on lanes, rows, and filings.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    stamp = re.compile(r"^(\d{6})-")
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run_id = path.parent.name
+        own = run_id.split("-")[0]
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        listed = doc.get("filed")
+        if not isinstance(listed, list):
+            continue
+        for entry in listed:
+            if not isinstance(entry, str):
+                continue
+            match = stamp.match(entry)
+            if not match or match.group(1) == own:
+                continue
+            bad.append(
+                f"gates/{run_id}/proposals_decision.json files {entry!r}, stamped by "
+                f"round {match.group(1)}: the decision lists a proposal another cycle wrote"
             )
     return bad
 

@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1981**
+- accepted / 总轮次：**11 / 1982**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2078,6 +2078,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1979 | `160440` | 2026-12-29T16:23:18 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a suite record lists test modules: 32 records read, all 4176 entries are tests/ modules) plus 18 tests, green at 16:06:25 and committed at 16:06:32, inside the T+6 box from the 16:04:40 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1980 | `163028` | 2026-12-29T16:46:36 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a receipt lists only its own gate directory: 6847 gate paths read, 8 in 5 grandfathered rounds name another round) plus 18 tests, green at 16:31:34 and committed at 16:31:42, inside the T+6 box from the 16:30:28 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1981 | `165336` | 2026-12-29T17:07:44 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (landed files cite only its own gate directory: 674 gate paths read, all of them its own round) plus 18 tests, green at 16:54:18 and committed at 16:54:25, inside the T+6 box from the 16:53:36 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
+| 1982 | `171441` | 2026-12-29T17:36:47 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a decision files ids stamped by its own round: 1932 filed ids carry a six-digit round stamp, all of them this round's) plus 18 tests, green at 17:16:12 and committed at 17:16:43, inside the T+6 box from the 17:14:41 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 
 ## 读图规则
 

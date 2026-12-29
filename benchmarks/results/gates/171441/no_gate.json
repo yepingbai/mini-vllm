@@ -1,0 +1,61 @@
+{
+ "base_sha": "10273fe12ed517bdc3760165032c1898f26e4981",
+ "branch": "bench-dev-improved-171441-agent1",
+ "changed_files": [
+  "benchmarks/ledger/171441.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/171441/no_gate.json",
+  "benchmarks/results/gates/171441/proposals.json",
+  "benchmarks/results/gates/171441/proposals_decision.json",
+  "benchmarks/results/gates/171441/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_decision_ids_stamp_own_round.py"
+ ],
+ "cycle": "171441",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "决定列的提案编号都是自己那一轮盖的章",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a decision can list a proposal id another round filed and still read clean, because one arm reads the ids a lane carries, another reads the row's id against its receipt, and a third compares the set to the filing that round wrote -- but none of them reads the round the id itself stamps on the decision -- so a decision in one round can file an id stamped by the round before it whenever the two rounds filed the same number of proposals",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "171441-p1",
+  "filed": [
+   "171441-p1",
+   "171441-p2",
+   "171441-p3",
+   "171441-p4",
+   "171441-p5"
+  ],
+  "record": "benchmarks/results/gates/171441/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 17:16:12 (a decision files ids stamped by its own round: 1932 filed ids carry a six-digit round stamp, all of them this round's) and the construction commit landed at 17:16:43, inside the T+6 box from the 17:14:41 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "决定列的提案编号都是自己那一轮盖的章（171441，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/171441/pytest.json",
+  "failed": 0,
+  "files": 608,
+  "passed": 9419
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

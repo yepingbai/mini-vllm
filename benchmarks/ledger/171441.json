@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-171441-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T17:36:47+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/171441/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：决定列的提案编号都是自己那一轮盖的章（3568 条被列出的编号里 1932 条带六位轮次章、全部是自己这一轮的章、0 条越界，不需要在案表；旁边的臂读的是 lane 的 proposal、行与回执、以及集合对不对得上，编号自己盖的章没有臂读着）；同轮否掉回执的基线就是它旁边的决定写的基线（1040 份 0 例外，已有臂读着）、套件 scope 点名的上一轮就是链上的上一轮（29 段里 2 段对不上，且取决于合并拓扑）、lane 带的提案点名它所在的那一轮（15 份 0 例外，已有臂读着）、决定列的编号以完整目录名开头（1932 条里 47 条不以完整目录名开头，全是重试后缀目录，规则太紧）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "171441-p1",
+ "proposals_record": "benchmarks/results/gates/171441/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a decision files ids stamped by its own round: 1932 filed ids carry a six-digit round stamp, all of them this round's) plus 18 tests, green at 17:16:12 and committed at 17:16:43, inside the T+6 box from the 17:14:41 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "171441",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:171441-p1",
+ "tl_signoff": "REJECTED"
+}
