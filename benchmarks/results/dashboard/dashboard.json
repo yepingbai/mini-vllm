@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-30T02:07:02+0800",
+ "generated_at": "2026-12-30T02:18:26+0800",
  "git": {
-  "branch": "bench-dev-improved-015204-agent1",
-  "head_sha": "972d243a",
-  "head_subject": "checker: a gate-less receipt must not state that a gate was invoked (arm 584)"
+  "branch": "bench-dev-improved-021650-agent1",
+  "head_sha": "7e8090ff",
+  "head_subject": "checker: a filing's dispatched count must be the lanes it lists (arm 585)"
  },
  "summary": {
-  "cycles": 2006,
+  "cycles": 2007,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24083,6 +24083,18 @@
    "n": 2006,
    "run_id": "015204",
    "created_at": "2026-12-30T02:06:54+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2007,
+   "run_id": "021650",
+   "created_at": "2026-12-30T02:18:20+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
