@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1961**
+- accepted / 总轮次：**11 / 1962**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2058,6 +2058,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1959 | `060945` | 2026-12-29T06:27:25 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a decision declares the schema its readers implement: 161 decisions state a version, all say 1) plus 18 tests, green at 06:10:34 and committed at 06:10:36, inside the T+6 box from the 06:09:45 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1960 | `064322` | 2026-12-29T07:05:36 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a receipt quotes the suite size it cites: 147 quotes compared, 0 disagree) plus 18 tests, green at 06:43:43 and committed at 06:43:45, inside the T+6 box from the 06:43:22 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1961 | `072447` | 2026-12-29T07:50:13 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (an accuracy block totals the twelve golden cases: 128 totals compared, 0 disagree) plus 18 tests, green at 07:26:11 and committed at 07:26:27, inside the T+6 box from the 07:24:47 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
+| 1962 | `080336` | 2026-12-29T08:27:03 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a decision files the lanes in the order they filed: 342 rulings compared, 341 agree, 171344 grandfathered) plus 18 tests, green at 08:04:04 and committed at 08:04:20, inside the T+6 box from the 08:03:36 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 
 ## 读图规则
 
