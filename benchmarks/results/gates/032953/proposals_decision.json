@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "032953-p1",
+  "title": "第 590 条臂：被拒的那条线，得点名一次并说清为什么（032953，只读）"
+ },
+ "approved_proposal": "032953-p1",
+ "base_sha": "28e935631107e273318c1e98493a0ba8cee469ed",
+ "branch": "bench-dev-improved-032953-agent1",
+ "cycle": "032953",
+ "decided_at": "2026-12-30T03:34:26+08:00",
+ "filed": [
+  "032953-p1"
+ ],
+ "landed": {
+  "commit": "3ae0266cd",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_refused_scope_named_once.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
