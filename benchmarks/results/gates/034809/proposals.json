@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-034809-agent1",
+ "cycle": "034809",
+ "filed_at": "2026-12-30T03:52:51+08:00",
+ "proposals": [
+  {
+   "binds": 100,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread（阈值降到 ≥40 份）指出的 correctness_evidence.positive_control 加第 591 条臂 `_a_positive_control_is_stated_not_assumed_unbound`：块里写了这个字段时值必须是非空字符串（自由文本，只判有没有写）；实测 100 份回执、全部都写了东西、0 破；同时按 AST 重生成臂索引 590→591 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T03:52:51+08:00",
+   "filed_clock": "03:52:51",
+   "id": "034809-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "correctness_evidence.positive_control -> 是否写了非空字符串",
+   "title": "第 591 条臂：写了阳性对照，就得真写出来（034809，只读）",
+   "why": "说跑了阳性对照却留空串，读者只能信记录自己的一面之词。"
+  }
+ ],
+ "run_id": "034809"
+}

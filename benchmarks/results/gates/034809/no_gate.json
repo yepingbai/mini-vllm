@@ -1,0 +1,58 @@
+{
+  "base_sha": "92e1d18cb0ffd87eac0deacfa4c1144e286780fd",
+  "branch": "bench-dev-improved-034809-agent1",
+  "changed_files": [
+    "benchmarks/ledger/034809.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/034809/no_gate.json",
+    "benchmarks/results/gates/034809/proposals.json",
+    "benchmarks/results/gates/034809/proposals_decision.json",
+    "benchmarks/results/gates/034809/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_positive_control_stated.py"
+  ],
+  "cycle": "034809",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 591 条臂：写了阳性对照，就得真写出来（034809，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the positive control a receipt says it ran -- a stated control must say which one -- so a round can no longer keep the key and leave the control that proves its evidence blank",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "034809-p1",
+    "filed": [
+      "034809-p1"
+    ],
+    "record": "benchmarks/results/gates/034809/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round lowered the mining threshold to 40 records over every gate artifact (7584 records, 15206 leaf columns, 14 unread) and took correctness_evidence.positive_control, which 100 receipts state and no arm reads. The block argues why a round's evidence can move at all -- the control that proves the counter, the observation that would have caught a silent no-op -- and the arms that read it read the defect provenance and the quoted evidence, never this field, so a receipt can carry the key with an empty string while every reader stays green: the round says it ran a control without saying which. The round lands arm 591, _a_positive_control_is_stated_not_assumed_unbound, which requires a stated positive_control to be a non-empty string (the field is free text by design, so only its presence is judged); measured on the archive, 100 receipts carry the field, every one states something, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 591 条臂：写了阳性对照，就得真写出来（034809，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/034809/pytest.json",
+    "failed": 0,
+    "files": 626,
+    "passed": 9743
+  },
+  "timed_path_proof": "`git diff --stat` against base 92e1d18cb lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
