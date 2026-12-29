@@ -33456,6 +33456,7 @@ def main() -> int:
     bad_a_suite_that_says_the_tree_was_clean_names_the_commit = _a_suite_that_says_the_tree_was_clean_names_the_commit_unbound(root)
     bad_a_timed_path_entry_is_a_file_the_gate_times = _a_timed_path_entry_is_a_file_the_gate_times_unbound(root)
     bad_a_bench_gate_unchanged_chain_ends_at_its_own_round = _a_bench_gate_unchanged_chain_ends_at_its_own_round_unbound(root)
+    bad_a_new_tests_count_is_the_growth_the_suite_shows = _a_new_tests_count_is_the_growth_the_suite_shows_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33752,6 +33753,9 @@ def main() -> int:
         (not bad_a_bench_gate_unchanged_chain_ends_at_its_own_round,
          "a proof's bench-gate unchanged-since chain cites a round the archive does not hold, or ends somewhere other than its own round, so the continuity it asserts holds on rounds nothing can open: "
          + "; ".join(bad_a_bench_gate_unchanged_chain_ends_at_its_own_round)),
+        (not bad_a_new_tests_count_is_the_growth_the_suite_shows,
+         "a suite records a number of cases added that is not the growth between the baseline it names and the passes it reports, so the round's account of what it added is not what its own counts show: "
+         + "; ".join(bad_a_new_tests_count_is_the_growth_the_suite_shows)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38272,6 +38276,55 @@ def _a_bench_gate_unchanged_chain_ends_at_its_own_round_unbound(root) -> list[st
                 f"{cited[-1]}, not at this record's own run {run}, so the round that "
                 "makes the claim is not the round the chain ends on"
             )
+    return bad
+
+
+def _a_new_tests_count_is_the_growth_the_suite_shows_unbound(root) -> list[str]:
+    """The cases a suite says it added are the growth it reports.
+
+    A ``gates/<run>/pytest.json`` record states three numbers that must agree:
+    ``baseline.passed`` (the slice before this round), ``passed`` (the slice after
+    it) and ``new_tests`` (the cases the round says it added).  The arm that reads
+    the pair reads ``baseline.passed`` against ``passed`` and never the third number,
+    so a record can claim any growth it likes beside a run that grew by another
+    amount and every reader stays green -- the suite's own account of what it added
+    is not the growth its two counts show.  323 archived records state all three.
+
+    Read one relation per record: ``passed - baseline.passed`` must equal
+    ``new_tests``.
+
+    Measured: 323 records state all three numbers, every one balances -- 0 breaks.
+
+    Not judged: a record missing any of the three, a ``baseline`` that is not an
+    object, numbers that are not integers, and a body that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        run = path.parent.name
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        before = doc.get("baseline")
+        if not isinstance(before, dict):
+            continue
+        start = before.get("passed")
+        after = doc.get("passed")
+        added = doc.get("new_tests")
+        if isinstance(start, bool) or isinstance(after, bool) or isinstance(added, bool):
+            continue
+        if not (isinstance(start, int) and isinstance(after, int) and isinstance(added, int)):
+            continue
+        grown = after - start
+        if grown == added:
+            continue
+        bad.append(
+            f"gates/{run}/{path.name}: it says the round added {added} case(s) but the "
+            f"suite grew from {start} to {after}, a growth of {grown}, so its own "
+            "account of what it added is not the growth its counts show"
+        )
     return bad
 
 

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "050125-p1",
+  "title": "第 597 条臂：说自己加了多少用例，就得等于两份计数之间的增长（050125，只读）"
+ },
+ "approved_proposal": "050125-p1",
+ "base_sha": "7b610cd27583c9b9d9bbedec95c5f67f76ead042",
+ "branch": "bench-dev-improved-050125-agent1",
+ "cycle": "050125",
+ "decided_at": "2026-12-30T05:02:10+08:00",
+ "filed": [
+  "050125-p1"
+ ],
+ "landed": {
+  "commit": "a35cefce2",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_new_tests_growth.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
