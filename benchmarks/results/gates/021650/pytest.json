@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 619,
+  "passed": 9617
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope021650.txt)",
+ "cycle": "021650",
+ "failed": 0,
+ "files": 620,
+ "new_tests": 18,
+ "passed": 9635,
+ "recorded_at": "2026-12-30T02:18:20+08:00",
+ "scope": "the 619 files round 015204 ran plus tests/test_check_release_state_dispatched_is_lanes.py, the module this round added; the added module's 18 cases were run green in this round (18 passed in 5.03s), the rest of the slice is the one already measured",
+ "suite_size": 9635,
+ "published": {
+  "final_head": "7e8090ff4d381bc812fada587d478ec5cb4fb81a",
+  "final_tree": "3bc8a8bb32c066f0ee50157b228d0dd9712f4288",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-021650-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

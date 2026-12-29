@@ -64035,3 +64035,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_gate_less_claims_no_gate.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 618 → 619 文件、9599 → 9617 用例。
+
+## 8.481 第 585 条臂：一份提案文件说派了几路，就得真列出几路（021650，只读）
+
+- 02:16:50 取锁，施工盒 T+6 是 02:22:50。本轮把 `probe_relation.py --mine` 扫到另外三个家族：
+  `pytest.json`（285 列，≥60 份却没人读的 0 个）、`proposals_decision.json`（1339 列，7 个）、
+  `proposals.json`（770 列，1 个：`dispatched`，61 份）、`ledger/*.json`（240 列，0 个）。
+- `proposals.json` 开头是这一轮的扇出：`dispatched`（领班开了几路只读 worker）和 `lanes`（实际跑的
+  那几路）。读这份文件的臂都读提案本身、提案 id 与计数，没有一条把「说派了几路」和「列了几路」对上，
+  于是一份文件可以声称派了 8 路却只列 2 路（或反过来），所有读者照样绿，本轮引用的 worker 数没有
+  文件撑腰。本轮加第 585 条臂 `_a_dispatched_count_is_the_lanes_its_file_lists_unbound`：文件里
+  `dispatched` 是整数且 `lanes` 是列表时，两者必须相等。实测 56 份两个都写、全部相等、0 破。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（584 → 585 行），并加
+  `tests/test_check_release_state_dispatched_is_lanes.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 619 → 620 文件、9617 → 9635 用例。
