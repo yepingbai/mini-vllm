@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-051006-agent1",
+ "cycle": "051006",
+ "filed_at": "2026-12-30T05:11:07+08:00",
+ "proposals": [
+  {
+   "binds": 37,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 挖 gate*.json 的 perf 桶（baseline_tok_s / candidate_tok_s，检查器一行都没读），并量掉两个不成立的候选（perf_index 不是 decode_b8 两端之比，18 份里 10 份对不上；b8_baseline_tok_s 与 perf.decode_b8.baseline_tok_s 没有任何一份同时写），加第 598 条臂 `_a_perf_bucket_reports_both_ends_of_its_ratio_unbound`：桶里只要出现一端就必须两端都有；实测 18 份记录共 37 个桶，凡报一端者皆报两端，破 0 条，无需 grandfather 集；同时按 AST 重生成臂索引 597→598 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T05:11:07+08:00",
+   "filed_clock": "05:11:07",
+   "id": "051006-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "gate*.json 的 perf.<bucket>.candidate_tok_s / baseline_tok_s -> 另一端是否也在同一个桶里",
+   "title": "第 598 条臂：报了一端的桶，另一端也得报（051006，只读）",
+   "why": "只报一端的吞吐数读不成它声称的变化，比例的另一端没人写下来。"
+  }
+ ],
+ "run_id": "051006"
+}

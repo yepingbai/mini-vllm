@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "051006-p1",
+  "title": "第 598 条臂：报了一端的桶，另一端也得报（051006，只读）"
+ },
+ "approved_proposal": "051006-p1",
+ "base_sha": "d3dbe2c6fc4f11cde8577e1e2bb775625f058b8a",
+ "branch": "bench-dev-improved-051006-agent1",
+ "cycle": "051006",
+ "decided_at": "2026-12-30T05:11:07+08:00",
+ "filed": [
+  "051006-p1"
+ ],
+ "landed": {
+  "commit": "2d1d9e6ec",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_perf_bucket_pairing.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

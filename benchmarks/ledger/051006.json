@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-051006-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T05:11:07+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/051006/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：05:10:06 取锁，05:11:01 提交 `2d1d9e6ec`，按 `--mine --unread` 挖 `gate*.json` 的 `perf` 桶（`baseline_tok_s` / `candidate_tok_s` 检查器一行都没读），并量掉两个不成立的候选（`perf_index` 不是 `decode_b8` 两端之比，18 份里 10 份对不上；`b8_baseline_tok_s` 与 `perf.decode_b8.baseline_tok_s` 没有任何一份记录同时写），加第 598 条臂 `_a_perf_bucket_reports_both_ends_of_its_ratio_unbound`（桶里出现一端就必须两端都有；实测 18 份记录、37 个桶、破 0 条），按 AST 重生成 docs/CHECKER_ARM_INDEX.md（597→598 行），并加 18 个用例的测试模块（本轮单独跑绿：18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 633 文件 9869 用例（上一轮 632/9851 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "051006-p1",
+ "proposals_record": "benchmarks/results/gates/051006/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the round mined the perf buckets of the 37 gate records, whose baseline_tok_s and candidate_tok_s fields no arm in the checker reads -- the arms of this family read perf_index and the decision built on it. Two prettier candidates were measured and rejected as not invariants: perf_index is not the decode_b8 ratio (10 of 18 records disagree, it is not decided by that bucket alone), and b8_baseline_tok_s and perf.decode_b8.baseline_tok_s are never both written by any record (0 comparable). What does hold is the pairing inside a bucket: a bucket states both ends of the ratio it is about, so one that reports a candidate throughput with no baseline, or a baseline with no candidate, leaves the ratio unreadable while every reader stays green. The round lands arm 598, _a_perf_bucket_reports_both_ends_of_its_ratio_unbound, which requires a bucket carrying either end to carry both; measured on the archive, 18 records state perf buckets, 37 buckets between them, every one that reports an end reports both -- 0 breaks and no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "051006",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base d3dbe2c6f lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:051006-p1",
+ "tl_signoff": "REJECTED"
+}

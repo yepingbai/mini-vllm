@@ -1,0 +1,58 @@
+{
+  "base_sha": "d3dbe2c6fc4f11cde8577e1e2bb775625f058b8a",
+  "branch": "bench-dev-improved-051006-agent1",
+  "changed_files": [
+    "benchmarks/ledger/051006.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/051006/no_gate.json",
+    "benchmarks/results/gates/051006/proposals.json",
+    "benchmarks/results/gates/051006/proposals_decision.json",
+    "benchmarks/results/gates/051006/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_perf_bucket_pairing.py"
+  ],
+  "cycle": "051006",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 598 条臂：报了一端的桶，另一端也得报（051006，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the two ends of the ratio a gate record's perf bucket states -- a bucket reporting one end without the other is a break -- so a number can no longer stand without the base it is measured against",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "051006-p1",
+    "filed": [
+      "051006-p1"
+    ],
+    "record": "benchmarks/results/gates/051006/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined the perf buckets of the 37 gate records, whose baseline_tok_s and candidate_tok_s fields no arm in the checker reads -- the arms of this family read perf_index and the decision built on it. Two prettier candidates were measured and rejected as not invariants: perf_index is not the decode_b8 ratio (10 of 18 records disagree, it is not decided by that bucket alone), and b8_baseline_tok_s and perf.decode_b8.baseline_tok_s are never both written by any record (0 comparable). What does hold is the pairing inside a bucket: a bucket states both ends of the ratio it is about, so one that reports a candidate throughput with no baseline, or a baseline with no candidate, leaves the ratio unreadable while every reader stays green. The round lands arm 598, _a_perf_bucket_reports_both_ends_of_its_ratio_unbound, which requires a bucket carrying either end to carry both; measured on the archive, 18 records state perf buckets, 37 buckets between them, every one that reports an end reports both -- 0 breaks and no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 598 条臂：报了一端的桶，另一端也得报（051006，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/051006/pytest.json",
+    "failed": 0,
+    "files": 633,
+    "passed": 9869
+  },
+  "timed_path_proof": "`git diff --stat` against base d3dbe2c6f lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

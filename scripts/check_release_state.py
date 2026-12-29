@@ -33457,6 +33457,7 @@ def main() -> int:
     bad_a_timed_path_entry_is_a_file_the_gate_times = _a_timed_path_entry_is_a_file_the_gate_times_unbound(root)
     bad_a_bench_gate_unchanged_chain_ends_at_its_own_round = _a_bench_gate_unchanged_chain_ends_at_its_own_round_unbound(root)
     bad_a_new_tests_count_is_the_growth_the_suite_shows = _a_new_tests_count_is_the_growth_the_suite_shows_unbound(root)
+    bad_a_perf_bucket_reports_both_ends_of_its_ratio = _a_perf_bucket_reports_both_ends_of_its_ratio_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33756,6 +33757,9 @@ def main() -> int:
         (not bad_a_new_tests_count_is_the_growth_the_suite_shows,
          "a suite records a number of cases added that is not the growth between the baseline it names and the passes it reports, so the round's account of what it added is not what its own counts show: "
          + "; ".join(bad_a_new_tests_count_is_the_growth_the_suite_shows)),
+        (not bad_a_perf_bucket_reports_both_ends_of_its_ratio,
+         "a gate record's perf bucket reports one end of its ratio and not the other, so the number it carries cannot be read as the change it claims: "
+         + "; ".join(bad_a_perf_bucket_reports_both_ends_of_its_ratio)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38325,6 +38329,57 @@ def _a_new_tests_count_is_the_growth_the_suite_shows_unbound(root) -> list[str]:
             f"suite grew from {start} to {after}, a growth of {grown}, so its own "
             "account of what it added is not the growth its counts show"
         )
+    return bad
+
+
+def _a_perf_bucket_reports_both_ends_of_its_ratio_unbound(root) -> list[str]:
+    """A bucket that reports a candidate throughput also reports its baseline.
+
+    A gate record's ``perf`` object holds one bucket per measured shape
+    (``decode_b8``, ``decode_b1``, ``prefill_512``), and each bucket states a
+    ``candidate_tok_s`` and a ``baseline_tok_s`` -- the two ends the ratio is made of.
+    No arm reads either end: the arms of this family read ``perf_index`` and the
+    decision built on it, so a bucket can report a candidate number with no baseline
+    beside it and every reader stays green -- the ratio the record is about has an
+    end nobody wrote down, and the number cannot be read as the change it claims.
+
+    Read one relation per bucket: a bucket that carries either end must carry both.
+
+    Measured: 18 archived gate records state ``perf`` buckets, 37 buckets between
+    them, every one that reports an end reports both -- 0 breaks.
+
+    Not judged: a ``perf`` that is not an object, a bucket that is not an object, a
+    bucket carrying neither end, and a body that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/gate*.json")):
+        run = path.parent.name
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        perf = doc.get("perf")
+        if not isinstance(perf, dict):
+            continue
+        for name in sorted(perf):
+            bucket = perf[name]
+            if not isinstance(bucket, dict):
+                continue
+            has_candidate = "candidate_tok_s" in bucket
+            has_baseline = "baseline_tok_s" in bucket
+            if not (has_candidate or has_baseline):
+                continue
+            if has_candidate and has_baseline:
+                continue
+            missing = "baseline_tok_s" if has_candidate else "candidate_tok_s"
+            present = "candidate_tok_s" if has_candidate else "baseline_tok_s"
+            bad.append(
+                f"gates/{run}/{path.name}: perf.{name} reports {present} and no "
+                f"{missing}, so the bucket states one end of the ratio it is about and "
+                "leaves the other end unwritten"
+            )
     return bad
 
 
