@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-163028-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T16:46:36+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/163028/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：回执只列自己那一轮的证据（6847 条回执列出的 gates 路径里 8 条落在别的轮次，051401、070002 两条、113341、194006 两条、201005 两条，都是照抄上一轮的清单，早期轮次只追加，按在案表处理；旁边的臂只读 ledger 行的清单，回执自己的清单没有臂读着）；同轮否掉轮次目录里只有四份标准记录（8085 个文件里 1562 个是别的格式）、ledger 行只列自己那一轮的证据（9 条越界，已有臂读着）、套件记录列的都是测试模块（上一轮的臂已读着）、决定报的条数是提案记录里的条数（上一轮的臂已读着）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "163028-p1",
+ "proposals_record": "benchmarks/results/gates/163028/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a receipt lists only its own gate directory: 6847 gate paths read, 8 in 5 grandfathered rounds name another round) plus 18 tests, green at 16:31:34 and committed at 16:31:42, inside the T+6 box from the 16:30:28 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "163028",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:163028-p1",
+ "tl_signoff": "REJECTED"
+}

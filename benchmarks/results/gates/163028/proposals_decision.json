@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "163028-p1",
+  "landed": {
+   "commit": "249d580d5da1437aab68c02a76a3dc2cb931e413",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_receipt_cites_own_gate_dir.py"
+   ]
+  },
+  "title": "回执只列自己那一轮的证据"
+ },
+ "approved_proposal": "163028-p1",
+ "base_sha": "1b144182fccf813c3bbde1637a5dc97870325aec",
+ "branch": "bench-dev-improved-163028-agent1",
+ "cycle": "163028",
+ "decided_at": "2026-12-29T16:46:36+08:00",
+ "filed": [
+  "163028-p1",
+  "163028-p2",
+  "163028-p3",
+  "163028-p4",
+  "163028-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "163028-p2",
+   "reason": "8085 个里 1562 个是别的格式，档案本来就允许多种证据文件，读不成不变式"
+  },
+  {
+   "id": "163028-p3",
+   "reason": "9 条越界，但同一关系已经在 ledger 行上读着，重复"
+  },
+  {
+   "id": "163028-p4",
+   "reason": "4176 条全部是测试模块、0 条例外，但上一轮的臂已经读着同一条关系，重复"
+  },
+  {
+   "id": "163028-p5",
+   "reason": "361 份里 1 份对不上，但上一轮的臂已经读着同一条关系并在案表里列着 052240，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-163028-agent1",
+ "cycle": "163028",
+ "filed_at": "2026-12-29T16:46:36+08:00",
+ "proposals": [
+  {
+   "binds": 6847,
+   "breaks": 8,
+   "detail": "本轮实测 6847 条回执列出的 gates 路径里有 8 条落在别的轮次（051401、070002 两条、113341、194006 两条、201005 两条，都是照抄上一轮的清单），早期轮次只追加，按在案表处理",
+   "filed_at": "2026-12-29T16:46:36+08:00",
+   "filed_clock": "16:46:36",
+   "id": "163028-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "6847 条里 8 条越界、只有 5 个轮次，一条在案表就够；而回执自己的清单没有臂读着——旁边的臂只读 ledger 行的那份清单",
+   "rel": "no_gate.json 的 changed_files -> 这一轮自己的 gates/<run>/ 目录",
+   "title": "回执只列自己那一轮的证据",
+   "why": "回执是这一轮的结论，它列的每一份证据都该是这一轮自己写下的。"
+  },
+  {
+   "binds": 8085,
+   "breaks": 1562,
+   "detail": "本轮实测 8085 个 gates 目录里的文件有 1562 个不在 no_gate/proposals/proposals_decision/pytest 这四份里（raw.json、comparison.json、timed_path_proof.json、lane_p*.json 等），要一张 1562 行的在案表",
+   "filed_at": "2026-12-29T16:46:36+08:00",
+   "filed_clock": "16:46:36",
+   "id": "163028-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "8085 个里 1562 个是别的格式，档案本来就允许多种证据文件，读不成不变式",
+   "rel": "gates/<run>/ 目录里的文件名 -> 四份标准记录",
+   "title": "轮次目录里只有四份标准记录",
+   "why": "目录里的文件该是读得懂的记录。"
+  },
+  {
+   "binds": 6848,
+   "breaks": 9,
+   "detail": "本轮实测 6848 条回执列出的 gates 路径里有 9 条落在别的目录（含 gates/aa_calibration 这种不是轮次的共享目录），但这条关系已经在 ledger 行的清单上读着（`_row_changed_files_gate_dir`），重复",
+   "filed_at": "2026-12-29T16:46:36+08:00",
+   "filed_clock": "16:46:36",
+   "id": "163028-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "9 条越界，但同一关系已经在 ledger 行上读着，重复",
+   "rel": "ledger 行的 changed_files -> 这一轮自己的 gates/<run>/ 目录",
+   "title": "ledger 行只列自己那一轮的证据",
+   "why": "行是这一轮的账，列的该是这一轮写的。"
+  },
+  {
+   "binds": 4176,
+   "breaks": 0,
+   "detail": "本轮实测 32 份列了文件的套件记录、共 4176 条路径，全部落在 tests/ 下且以 .py 结尾、0 条例外，但这条关系已经有臂读着（上一轮的 `_a_suite_record_names_test_modules`），重复",
+   "filed_at": "2026-12-29T16:46:36+08:00",
+   "filed_clock": "16:46:36",
+   "id": "163028-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "4176 条全部是测试模块、0 条例外，但上一轮的臂已经读着同一条关系，重复",
+   "rel": "pytest.json 的 files 列表 -> tests/ 下的 .py 模块",
+   "title": "套件记录列的都是测试模块",
+   "why": "套件记录说的是跑过的用例。"
+  },
+  {
+   "binds": 361,
+   "breaks": 1,
+   "detail": "本轮实测 361 份同时写了 lane_count 与提案记录的轮次里 360 份对得上、1 份（052240）记了八条却报三条，但这条关系已经有臂读着（上一轮的 `_a_lane_count_counts_the_proposals_the_filing_holds`），重复",
+   "filed_at": "2026-12-29T16:46:36+08:00",
+   "filed_clock": "16:46:36",
+   "id": "163028-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "361 份里 1 份对不上，但上一轮的臂已经读着同一条关系并在案表里列着 052240，重复",
+   "rel": "proposals_decision.json 的 lane_count -> proposals.json 的提案条数",
+   "title": "决定报的条数是它读的提案记录里的条数",
+   "why": "决定是在提案记录上写的。"
+  }
+ ],
+ "run_id": "163028"
+}
