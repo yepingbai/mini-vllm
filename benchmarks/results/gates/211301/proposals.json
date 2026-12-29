@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-211301-agent1",
+ "cycle": "211301",
+ "filed_at": "2026-12-29T21:15:45+08:00",
+ "proposals": [
+  {
+   "binds": 4378,
+   "breaks": 2308,
+   "detail": "本轮实测 1060 份 proposals.json 里 4378 条提案 id，只有 2070 条带自己那一轮的轮次前缀，2308 条是早期轮次的短名（如 024002 的 cpu-kv-pool-formula），离不变式太远",
+   "filed_at": "2026-12-29T21:15:45+08:00",
+   "filed_clock": "21:15:45",
+   "id": "211301-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "4378 条里 2308 条是短名，要一张 2308 行的在案表，读不成不变式",
+   "rel": "gates/<run>/proposals.json 的 proposals[].id -> 它带自己那一轮的轮次前缀",
+   "title": "一轮扫了没人读的字段名、量到的四条关系是三个常量零加一条已读，按 timeout 记（只读）",
+   "why": "提案的编号应当指得出它是哪一轮写的。"
+  },
+  {
+   "binds": 1060,
+   "breaks": 0,
+   "detail": "本轮实测 1060 份提案文件内部各自的 id 无一重复（0 份），但这条关系已经有臂读着（`_proposal_ids_unique`），重复",
+   "filed_at": "2026-12-29T21:15:45+08:00",
+   "filed_clock": "21:15:45",
+   "id": "211301-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1060 份 0 重复，但同一文件里的 id 唯一已经有臂读着，重复",
+   "rel": "gates/<run>/proposals.json 内部的 proposals[].id -> 同一份文件里不重复",
+   "title": "一份提案文件里的编号不重复",
+   "why": "同一轮里一个编号只该指一条提案。"
+  },
+  {
+   "binds": 494,
+   "breaks": 0,
+   "detail": "本轮实测 494 份按对象写的 proposals.json 的 run_id 都等于自己所在的目录名、0 条不一致，但这条关系已经有臂读着（`_gate_dir_run_identity`），重复",
+   "filed_at": "2026-12-29T21:15:45+08:00",
+   "filed_clock": "21:15:45",
+   "id": "211301-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "494 份 0 例外，但 run_id 对目录名已经有臂读着，重复",
+   "rel": "gates/<run>/proposals.json 的 run_id -> 它所在的目录名",
+   "title": "提案文件自己说它是哪一轮写的",
+   "why": "文件里的轮次应当就是它放在谁的目录里。"
+  },
+  {
+   "binds": 1060,
+   "breaks": 223,
+   "detail": "本轮实测归档里 1060 份提案文件分成两种写法：837 份是带字段的对象、223 份是裸列表，所以‘每份提案文件都是一个对象’在 223 份上不成立，成不了不变式",
+   "filed_at": "2026-12-29T21:15:45+08:00",
+   "filed_clock": "21:15:45",
+   "id": "211301-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "223 份是裸列表，‘都是对象’在它们身上不成立",
+   "rel": "gates/<run>/proposals.json 的顶层形状 -> 一律是带字段的对象",
+   "title": "每份提案文件都是一个对象",
+   "why": "同一类记录应当用同一种写法。"
+  }
+ ],
+ "run_id": "211301"
+}
