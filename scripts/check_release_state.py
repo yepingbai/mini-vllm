@@ -33463,6 +33463,7 @@ def main() -> int:
     bad_a_lane_the_tl_approved_declares_no_accuracy_risk = _a_lane_the_tl_approved_declares_no_accuracy_risk_unbound(root)
     bad_a_flake_block_that_reports_a_result_reports_a_word = _a_flake_block_that_reports_a_result_reports_a_word_unbound(root)
     bad_a_timed_path_claim_that_carries_evidence_carries_a_word = _a_timed_path_claim_that_carries_evidence_carries_a_word_unbound(root)
+    bad_a_lane_number_is_the_number_in_its_file_name = _a_lane_number_is_the_number_in_its_file_name_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33780,6 +33781,9 @@ def main() -> int:
         (not bad_a_timed_path_claim_that_carries_evidence_carries_a_word,
          "a timed-path claim carries evidence that is not a word: "
          + "; ".join(bad_a_timed_path_claim_that_carries_evidence_carries_a_word)),
+        (not bad_a_lane_number_is_the_number_in_its_file_name,
+         "a lane numbers itself something other than its file name: "
+         + "; ".join(bad_a_lane_number_is_the_number_in_its_file_name)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38656,6 +38660,48 @@ def _a_timed_path_claim_that_carries_evidence_carries_a_word_unbound(root) -> li
                 bad.append(
                     f"{path.parent.name}/{path.name}: timed_path_evidence is not a word: {evidence!r}"
                 )
+    return bad
+
+
+def _a_lane_number_is_the_number_in_its_file_name_unbound(root) -> list[str]:
+    """A lane's number is the number in its file name.
+
+    A read-only lane files ``lane_p<N>.json`` and, in 160 of them, repeats the
+    number inside as ``lane``.  The file name and the field are two statements
+    of the same fact, and a lane numbered 3 in a file called ``lane_p5.json``
+    is a lane a reader cannot cite: the record and the path name different
+    lanes, and each read alone looks fine.
+
+    Read one relation per lane: where the file is named ``lane_p<N>.json`` and
+    the record states ``lane`` as an integer, that integer is N.
+
+    Measured: 160 lanes state the number and all 160 agree with their file
+    name -- 0 breaks.
+
+    Not judged: a file whose name does not end in ``lane_p<digits>.json``
+    (``lane_p1insitu.json`` and the like), a ``lane`` written as a word (the
+    older lanes name their topic there), a boolean, and a lane that states no
+    number.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_p*.json")):
+        match = re.fullmatch(r"lane_p(\d+)\.json", path.name)
+        if match is None:
+            continue
+        lane = load(path)
+        if not isinstance(lane, dict):
+            continue
+        stated = lane.get("lane")
+        if isinstance(stated, bool) or not isinstance(stated, int):
+            continue
+        number = int(match.group(1))
+        if stated != number:
+            bad.append(
+                f"{path.parent.name}/{path.name}: states lane {stated} in a file named lane_p{number}"
+            )
     return bad
 
 
