@@ -1,0 +1,29 @@
+{
+ "approved": {
+  "id": "004454-p1",
+  "title": "一轮把卷号、驳回与批准不相交、schema_version 三处量到卷末：分别已被两条臂读着、414 份里 3 份不成立、本就按族混写，按 timeout 记（只读）"
+ },
+ "approved_proposal": "004454-p1",
+ "base_sha": "0fe8dd40b3d83be5ed5ba75fc165e8d841cc2eb1",
+ "branch": "bench-dev-improved-004454-agent1",
+ "cycle": "004454",
+ "decided_at": "2026-12-30T00:45:17+08:00",
+ "filed": [
+  "004454-p1",
+  "004454-p2",
+  "004454-p3"
+ ],
+ "lane_count": 3,
+ "rejected": [
+  {
+   "id": "004454-p2",
+   "reason": "本就按族混写，且已有臂对照，重复"
+  },
+  {
+   "id": "004454-p3",
+   "reason": "卷号已有两条臂读着，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
