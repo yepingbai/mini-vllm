@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "071141-p1",
+  "title": "线程放置探针的 distinct_cpus 就是 placement 的 cpu 集，按 timeout 记（071141，只读）"
+ },
+ "approved_proposal": "071141-p1",
+ "base_sha": "1e934fb8a6f81253ab2b739308ca1ad9f3c37ba4",
+ "branch": "bench-dev-improved-071141-agent1",
+ "cycle": "071141",
+ "decided_at": "2026-12-30T07:23:57+08:00",
+ "filed": [
+  "071141-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

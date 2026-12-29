@@ -1,0 +1,55 @@
+{
+  "base_sha": "1e934fb8a6f81253ab2b739308ca1ad9f3c37ba4",
+  "branch": "bench-dev-improved-071141-agent1",
+  "changed_files": [
+    "benchmarks/ledger/071141.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/071141/no_gate.json",
+    "benchmarks/results/gates/071141/proposals.json",
+    "benchmarks/results/gates/071141/proposals_decision.json",
+    "benchmarks/results/gates/071141/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "cycle": "071141",
+  "decision": "rejected",
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "gist": "线程放置探针的 distinct_cpus 就是 placement 的 cpu 集，按 timeout 记（071141，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "no variable landed: the candidate was one read-only checker arm reading a placement probe's distinct_cpus against the cpus its placement shows, measured clean on 32 probes, and it was discarded when the timebox ran out before the construction commit",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "071141-p1",
+    "filed": [
+      "071141-p1"
+    ],
+    "record": "benchmarks/results/gates/071141/proposals_decision.json"
+  },
+  "reason": "construction_timeout: the lock was taken at 07:11:41 and the T+6 box ran out at 07:17:41 with nothing committed -- the round measured one relation that holds, a thread-placement probe's distinct_cpus being the set of cpus its placement shows (32 probes state both fields and all 32 agree, 0 breaks), and wrote the arm, its 18 tests and the index bump, but the construction commit only landed at 07:23:12, five minutes past the box, so construction was stopped and the branch taken back to its base. Nothing under mini_vllm/, scripts/ or tests/ changed; no gate ran, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "线程放置探针的 distinct_cpus 就是 placement 的 cpu 集，按 timeout 记（071141，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/071141/pytest.json",
+    "failed": 0,
+    "files": 644,
+    "passed": 10067
+  },
+  "timed_path_proof": "`git diff --stat` against base 1e934fb8a lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
