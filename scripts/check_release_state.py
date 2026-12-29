@@ -33467,6 +33467,7 @@ def main() -> int:
     bad_a_failed_test_list_names_the_count_it_reports = _a_failed_test_list_names_the_count_it_reports_unbound(root)
     bad_a_proposal_census_counts_its_own_gaps = _a_proposal_census_counts_its_own_gaps_unbound(root)
     bad_a_proposal_ledger_counts_the_lanes_that_returned_nothing = _a_proposal_ledger_counts_the_lanes_that_returned_nothing_unbound(root)
+    bad_a_lane_verdict_table_approves_at_most_one_lane = _a_lane_verdict_table_approves_at_most_one_lane_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33796,6 +33797,9 @@ def main() -> int:
         (not bad_a_proposal_ledger_counts_the_lanes_that_returned_nothing,
          "a proposal ledger does not count the lanes that returned nothing: "
          + "; ".join(bad_a_proposal_ledger_counts_the_lanes_that_returned_nothing)),
+        (not bad_a_lane_verdict_table_approves_at_most_one_lane,
+         "a lane verdict table approves more than one variable: "
+         + "; ".join(bad_a_lane_verdict_table_approves_at_most_one_lane)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38856,6 +38860,48 @@ def _a_proposal_ledger_counts_the_lanes_that_returned_nothing_unbound(root) -> l
             bad.append(
                 f"{path.parent.name}/proposals.json: returned {returned} of "
                 f"{len(lanes)} lanes and names {len(absent)} that returned nothing"
+            )
+    return bad
+
+
+def _a_lane_verdict_table_approves_at_most_one_lane_unbound(root) -> list[str]:
+    """A round's verdict table blesses at most one lane.
+
+    A cycle may change one performance variable, so its ``lane_verdicts`` table
+    -- one verdict per dispatched lane -- can carry at most one verdict that
+    begins with ``APPROVED``.  Two approved lanes in one table are two
+    variables in one round, and the record reads as a single-variable cycle
+    while the table beside it blesses both.
+
+    Read one relation per table: where ``lane_verdicts`` is an object and its
+    values are words, the ones beginning ``APPROVED`` number at most one.
+
+    Measured: 38 tables carry 36 approvals between them -- 36 tables bless
+    exactly one lane and 2 bless none -- and no table blesses two, 0 breaks.
+
+    Not judged: a value written as a number or a structure rather than a word,
+    a table that states no verdict at all, and whether the approved lane's
+    verdict names the proposal the run filed (arm 600 reads that decision).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        table = doc.get("lane_verdicts")
+        if not isinstance(table, dict):
+            continue
+        approved = [
+            lane for lane, verdict in table.items()
+            if isinstance(verdict, str) and verdict.strip().upper().startswith("APPROVED")
+        ]
+        if len(approved) > 1:
+            bad.append(
+                f"{path.parent.name}/{path.name}: lane_verdicts approves {len(approved)} lanes "
+                f"({', '.join(sorted(approved)[:3])})"
             )
     return bad
 

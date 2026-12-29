@@ -64436,3 +64436,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_proposal_ledger.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 641 → 642 文件、10013 → 10031 用例。
+
+## 8.504 第 608 条臂：一张 lane 判决表最多批准一路（065232，只读）
+
+- 06:52:32 取锁，施工盒 T+6 是 06:58:32。本轮挖 `lane_verdicts`（38 份产物写了它，检查器读了
+  `tl_decision`、`approved_proposal`、`proposal_id` 这些单点，没读整张表）：表里每一路一个判决词，
+  一轮只改一个性能变量，所以以 `APPROVED` 开头的词最多一个。两个 APPROVED 就是一轮两个变量，记录
+  自称单变量轮，旁边的表却同时批了两路。
+- 顺手量掉同表另外两个关系：表长度对 `lane_count`/`lanes`（38 份全对，但那是另一个事实，本轮不混进
+  来）、`approved_proposal` 的 id 是否在表里（3 份对不上，215217/203837/225740 的批准 id 用的是
+  `p-...` 形式，表键是 `laneH-...`，两套命名，不能判）。
+- 本轮加第 608 条臂 `_a_lane_verdict_table_approves_at_most_one_lane_unbound`：`lane_verdicts` 是
+  对象、值为词时，以 `APPROVED` 开头的值至多一个。实测 38 张表共 36 个批准（36 张各批一路、2 张一个
+  没批），没有一张批两路，0 条破，无需 grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（607 → 608 行），并加
+  `tests/test_check_release_state_lane_verdict_table.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 642 → 643 文件、10031 → 10049 用例。
