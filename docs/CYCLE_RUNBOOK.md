@@ -63978,3 +63978,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 本轮只动文档（00:57:39 提交 `cea8c5f62`）：`mini_vllm/`、`scripts/`、`tests/` 一行没动，计时路径未变；
   未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；套件沿用上一轮已测的
   618 文件 9599 用例。
+
+## 8.477 一轮把「一条关系成不成立」的量法做成只读工具：给模式、给字段、给判据，直接报读到多少、写了多少、破多少（011318，只读）
+
+- 01:13:18 取锁，施工盒 T+6 是 01:19:18。前几轮每轮都在重写一次性探针脚本来量某个字段，
+  量完又扔掉；本轮把这件重复的事收进 `scripts/probe_relation.py`：`--glob` 给记录模式、
+  `--field` 给点号路径、`--check` 给判据（`present` / `eq:` / `contains:` / `int` /
+  `member-of:`），直接打印读到多少份、写了该字段多少份、破多少份、破的前几例。工具只读，
+  不进门禁、不动计时路径。
+- 上手先用它复核两条旧结论，读数与手写探针一致：`no_gate.json` 的 `failure_reasons` 含
+  `no_perf_claim` —— 1891 份回执里 1429 份写了原因、1046 份不含（假关系，作臂要 grandfather
+  集合）；`pytest.json` 的 `suite_size` 是整数 —— 1915 份里 695 份写了、0 份破（真关系，但
+  已有臂读着）。
+- 本轮只加这一个工具与本节：`mini_vllm/`、`tests/` 一行没动，计时路径未变；未跑门禁，
+  `perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；套件沿用上一轮已测的 618 文件
+  9599 用例（本轮没有新增测试模块）。

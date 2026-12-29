@@ -1,0 +1,56 @@
+{
+  "base_sha": "881f0c1224c9429cbf231893198524ac70b427c7",
+  "branch": "bench-dev-improved-011318-agent1",
+  "changed_files": [
+    "benchmarks/ledger/011318.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/011318/no_gate.json",
+    "benchmarks/results/gates/011318/proposals.json",
+    "benchmarks/results/gates/011318/proposals_decision.json",
+    "benchmarks/results/gates/011318/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/probe_relation.py"
+  ],
+  "cycle": "011318",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一轮把「一条关系成不成立」的量法收成只读工具：给模式、给字段、给判据，直接报读到多少、写了多少、破多少（011318，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the round lands the measurement itself as a tool -- a glob, a field and a check in, records-read / stated / broken out -- so the next candidate relation is decided in seconds rather than by another throwaway script",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "011318-p1",
+    "filed": [
+      "011318-p1"
+    ],
+    "record": "benchmarks/results/gates/011318/proposals_decision.json"
+  },
+  "reason": "construction landed a tooling round with no performance claim: scripts/probe_relation.py takes a record glob, a dotted field and a check (present / eq: / contains: / int / member-of:) and prints how many records were read, how many state the field, how many break, and the first few breaking examples, so a round can tell a contract from a grandfather set in one read-only pass instead of rewriting a throwaway probe; the tool reproduces both prior measurements exactly (1891 no-gate receipts read, 1429 state failure_reasons, 1046 lack no_perf_claim; 1915 suite records read, 695 state suite_size, 0 break the whole-number check). Nothing under mini_vllm/ or tests/ moved and no test module was added, so there is no gate to run and no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "一轮把「一条关系成不成立」的量法收成只读工具：给模式、给字段、给判据，直接报读到多少、写了多少、破多少（011318，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/011318/pytest.json",
+    "failed": 0,
+    "files": 618,
+    "passed": 9599
+  },
+  "timed_path_proof": "`git diff --stat` against base 881f0c122 lists only docs/CYCLE_RUNBOOK.md, scripts/probe_relation.py and this round's own artifacts and boards: no file under mini_vllm/ or tests/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
