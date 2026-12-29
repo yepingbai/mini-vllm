@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-154006-agent1",
+ "cycle": "154006",
+ "filed_at": "2026-12-29T15:57:23+08:00",
+ "proposals": [
+  {
+   "binds": 361,
+   "breaks": 1,
+   "detail": "本轮实测 361 份同时写了 lane_count 与提案记录的轮次，360 份的条数就是它读的提案记录里的条数、1 份（052240）记了八条却报三条，早期转写不全，按在案表处理",
+   "filed_at": "2026-12-29T15:57:23+08:00",
+   "filed_clock": "15:57:23",
+   "id": "154006-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "361 份里 360 份对得上、只有 1 份是早期转写不全，一条在案表就够；而“条数对不对”这层没有臂读着——旁边的臂只把条数对着决定自己列的 filed，从头不打开提案记录",
+   "rel": "proposals_decision.json 的 lane_count -> proposals.json 的 proposals 条数",
+   "title": "决定报的条数是它读的提案记录里的条数",
+   "why": "决定是在提案记录上写的，报的条数该是那份记录里的条数；对不上，读者就不知道这一轮到底交上来几条。"
+  },
+  {
+   "binds": 1143,
+   "breaks": 3,
+   "detail": "本轮实测 1143 份同时写了提案记录 filed_at 与决定 filed_at 的轮次里有 3 份对不上（034305 等），成不了不变式",
+   "filed_at": "2026-12-29T15:57:23+08:00",
+   "filed_clock": "15:57:23",
+   "id": "154006-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1143 份里 3 份对不上，而在案表 `PROPOSAL_FILED_AT_GRANDFATHERED` 已经把这三份列着，重复",
+   "rel": "proposals_decision.json 的 filed_at -> proposals.json 的 filed_at",
+   "title": "决定记的开始时刻就是提案记录的开始时刻",
+   "why": "一份决定说的开始时刻该是它读的那份记录的。"
+  },
+  {
+   "binds": 594,
+   "breaks": 5,
+   "detail": "本轮实测 594 份写了 filed_clock 的轮次里有 5 份钟点与 filed_at 的钟点对不上（121123 等），成不了不变式",
+   "filed_at": "2026-12-29T15:57:23+08:00",
+   "filed_clock": "15:57:23",
+   "id": "154006-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "594 份里 5 份对不上，而在案表 `PROPOSAL_CLOCK_STAMP_GRANDFATHERED` 已经把这几份列着，重复",
+   "rel": "提案记录的 filed_clock -> 同一条记录的 filed_at（钟点）",
+   "title": "提案记录报的钟点就是它自己记的开始时刻的钟点",
+   "why": "同一条记录里两个时钟该说同一个时刻。"
+  },
+  {
+   "binds": 221,
+   "breaks": 0,
+   "detail": "本轮实测 221 份提案记录里的 cycle 全部等于 run_id、0 份反向，但这条关系已经有臂读着（`_gate_document_cycle_unbound` 把每个轮次目录里 JSON 的 cycle 对着目录名读），重复",
+   "filed_at": "2026-12-29T15:57:23+08:00",
+   "filed_clock": "15:57:23",
+   "id": "154006-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "221 份全部对得上、0 份反向，但 `_gate_document_cycle_unbound` 已经把 cycle 对着目录名读着，重复",
+   "rel": "proposals.json 的 cycle -> run_id",
+   "title": "提案记录说自己是哪一轮的",
+   "why": "记录说自己属于哪一轮，才能顺着目录读下去。"
+  },
+  {
+   "binds": 494,
+   "breaks": 0,
+   "detail": "本轮实测 494 条带 binds/breaks 的提案里 breaks 全部不大于 binds、0 份反向，但这条关系已经有两条臂读着（`_a_proposal_cannot_break_more_records_than_it_binds`、`_a_proposal_breaks_no_more_than_it_binds`），重复",
+   "filed_at": "2026-12-29T15:57:23+08:00",
+   "filed_clock": "15:57:23",
+   "id": "154006-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "494 条全部 0 反向，但已经有两条臂读着同一条关系，重复",
+   "rel": "提案的 breaks -> 同一条提案的 binds",
+   "title": "提案报的破数不超过它盯的条数",
+   "why": "盯的比破的少，这个数就没有意义。"
+  }
+ ],
+ "run_id": "154006"
+}

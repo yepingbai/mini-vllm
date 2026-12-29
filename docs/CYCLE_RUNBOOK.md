@@ -63579,3 +63579,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、603 文件切片 **9328**
   用例全绿（9310 + 18）；计时路径一行没动，所以没有跑门禁、
   索引保持平面，本轮记 `no_perf_claim`。
+
+## 8.452 决定报的条数是它读的提案记录里的条数（154006，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：决定的 `filed_at` 该就是提案记录的 `filed_at`
+  （**1143 份里 3 份对不上**，在案表 `PROPOSAL_FILED_AT_GRANDFATHERED` 已经列着）、提案记录的
+  `filed_clock` 该是它自己 `filed_at` 的钟点（**594 份里 5 份对不上**，在案表
+  `PROPOSAL_CLOCK_STAMP_GRANDFATHERED` 已经列着）、提案记录的 `cycle` 该等于 `run_id`
+  （**221 份全部对得上**，但 `_gate_document_cycle_unbound` 已经把 cycle 对着目录名读着）、
+  提案报的破数不超过它盯的条数（**494 条全部 0 反向**，但已经有两条臂读着）。
+- 剩下这一条：**决定报的条数是它读的提案记录里的条数**。一轮把提案交在 `proposals.json` 里，
+  写决定时在 `proposals_decision.json` 记下 `lane_count`。旁边的臂把 `lane_count` 对着**决定自己
+  列的 `filed`** 读，另一条读**提案备注开头的条数**，**但没有一条打开提案记录**——于是决定可以报
+  一个提案记录里没有的条数，而它自己的 `filed` 与它自己一致，这一轮就报了一个没有车道填过的
+  尺寸，档案里没有任何一处说。361 份轮次这样记，**360 份对得上、1 份（052240）记了八条却报三条**
+  ——早期转写不全，按在案表处理。
+- 新增用例 19 个全绿（`tests/test_check_release_state_lane_count_matches_filing.py`）。
+- 施工 commit `dc6cfbed7983e6f07ec6f31e20cdfcada82b1b1f`（15:41:37 提交，T+6 是 15:46:06，15:40:06 取锁，落在盒内）。
+- 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、604 文件切片 **9347**
+  用例全绿（9328 + 19）；计时路径一行没动，所以没有跑门禁、
+  索引保持平面，本轮记 `no_perf_claim`。
