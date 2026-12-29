@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-104922-agent1",
+ "cycle": "104922",
+ "filed_at": "2026-12-29T11:03:49+08:00",
+ "proposals": [
+  {
+   "binds": 138,
+   "breaks": 0,
+   "detail": "本轮实测 140 份 pytest.json 带 scope 自述句，其中 138 份的 no_gate 回执列了 tests/ 下的新增用例文件，138 份都把该文件名写在自述句里（0 破）；旁边的臂读这句里的文件数、读 scope_file 路径、读读它的命令行、读 scope_note 的散文，但没有一条把自述句与本轮自己报的新增用例文件对读",
+   "filed_at": "2026-12-29T11:03:49+08:00",
+   "filed_clock": "11:03:49",
+   "id": "104922-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "138 份 0 破、不要任何在案表，而“自述句要点出本轮加的用例文件”这层没有臂读着",
+   "rel": "pytest.json 的 scope 自述句 -> no_gate.json 的 changed_files 里的 tests/ 文件",
+   "title": "把切片撑大的那个用例文件出现在这段切片自述里",
+   "why": "自述句是记录告诉读者“这段切片是怎么来的”的唯一一句话；它漏掉本轮加的用例文件，跟着这句话复现的人跑的就是一段不含新用例的套件。"
+  },
+  {
+   "binds": 1533,
+   "breaks": 1063,
+   "detail": "本轮实测 1533 份 decisions 里 rejected 的条数等于 filed 减一，1063 份不等（早期轮次 filed 记的是车道数、rejected 只记理由），成不了不变式",
+   "filed_at": "2026-12-29T11:03:49+08:00",
+   "filed_clock": "11:03:49",
+   "id": "104922-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1533 份里 1063 份（000001 等）两处口径不同，要一张上千行的在案表",
+   "rel": "proposals_decision.json 的 rejected 条数 -> filed 条数减一",
+   "title": "只批一条，其余都进了驳回名单",
+   "why": "决定说“只拿一条”，驳回名单就是它没拿的那些。"
+  },
+  {
+   "binds": 1725,
+   "breaks": 363,
+   "detail": "本轮实测 1725 份 no_gate 的 test_suite.artifact 指向本轮自己的 pytest.json，363 份指向别处（早期轮次写相对名或另一轮的路径），成不了不变式",
+   "filed_at": "2026-12-29T11:03:49+08:00",
+   "filed_clock": "11:03:49",
+   "id": "104922-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1725 份里 363 份（000002、000137 等）路径写法不同，要一张 363 行的在案表",
+   "rel": "no_gate.json 的 test_suite.artifact -> benchmarks/results/gates/<id>/pytest.json",
+   "title": "回执的套件证据指着本轮自己的记录",
+   "why": "Evidence 要能顺着一行路径回到本轮的套件记录。"
+  },
+  {
+   "binds": 583,
+   "breaks": 427,
+   "detail": "本轮实测 583 份 pytest.json 的 published.final_head 与决定里 landed.commit 相同，427 份不同（早期轮次的 published 记的是另一轮的提交），成不了不变式",
+   "filed_at": "2026-12-29T11:03:49+08:00",
+   "filed_clock": "11:03:49",
+   "id": "104922-p4",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "583 份里 427 份（000137、000230 等）两处提交不同，要一张 427 行的在案表",
+   "rel": "pytest.json 的 published.final_head -> proposals_decision.json 的 approved.landed.commit",
+   "title": "套件记录发布的提交就是决定登记的落点",
+   "why": "两处都在说这一轮的代码落在哪个提交上。"
+  },
+  {
+   "binds": 633,
+   "breaks": 57,
+   "detail": "本轮实测 633 份 pytest.json 的 published.refs_containing 含回执的分支，57 份不含（早期轮次发布印记记的是别的 ref），成不了不变式",
+   "filed_at": "2026-12-29T11:03:49+08:00",
+   "filed_clock": "11:03:49",
+   "id": "104922-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "633 份里 57 份（000158、001654 等）ref 不同，要一张 57 行的在案表",
+   "rel": "pytest.json 的 published.refs_containing -> no_gate.json 的 branch",
+   "title": "发布印记点的 ref 就是本轮的工作分支",
+   "why": "印记说提交在哪些 ref 上，回执说本轮在哪条分支施工。"
+  }
+ ],
+ "run_id": "104922"
+}

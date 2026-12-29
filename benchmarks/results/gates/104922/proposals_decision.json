@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "104922-p1",
+  "landed": {
+   "commit": "f68534982402dd1058f938b9012273690333c49d",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_scope_names_added_module.py"
+   ]
+  },
+  "title": "把切片撑大的那个用例文件出现在这段切片自述里"
+ },
+ "approved_proposal": "104922-p1",
+ "base_sha": "8d1b99516b2b0585b13e9a34fd7dd88fd6cb32b3",
+ "branch": "bench-dev-improved-104922-agent1",
+ "cycle": "104922",
+ "decided_at": "2026-12-29T11:03:49+08:00",
+ "filed": [
+  "104922-p1",
+  "104922-p2",
+  "104922-p3",
+  "104922-p4",
+  "104922-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "104922-p2",
+   "reason": "1533 份里 1063 份（000001 等）两处口径不同，要一张上千行的在案表"
+  },
+  {
+   "id": "104922-p3",
+   "reason": "1725 份里 363 份（000002、000137 等）路径写法不同，要一张 363 行的在案表"
+  },
+  {
+   "id": "104922-p4",
+   "reason": "583 份里 427 份（000137、000230 等）两处提交不同，要一张 427 行的在案表"
+  },
+  {
+   "id": "104922-p5",
+   "reason": "633 份里 57 份（000158、001654 等）ref 不同，要一张 57 行的在案表"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
