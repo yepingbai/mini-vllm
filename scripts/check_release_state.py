@@ -33465,6 +33465,7 @@ def main() -> int:
     bad_a_timed_path_claim_that_carries_evidence_carries_a_word = _a_timed_path_claim_that_carries_evidence_carries_a_word_unbound(root)
     bad_a_lane_number_is_the_number_in_its_file_name = _a_lane_number_is_the_number_in_its_file_name_unbound(root)
     bad_a_failed_test_list_names_the_count_it_reports = _a_failed_test_list_names_the_count_it_reports_unbound(root)
+    bad_a_proposal_census_counts_its_own_gaps = _a_proposal_census_counts_its_own_gaps_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33788,6 +33789,9 @@ def main() -> int:
         (not bad_a_failed_test_list_names_the_count_it_reports,
          "a pytest record lists a different number of failed tests than it counts: "
          + "; ".join(bad_a_failed_test_list_names_the_count_it_reports)),
+        (not bad_a_proposal_census_counts_its_own_gaps,
+         "a proposal census does not count its own gaps: "
+         + "; ".join(bad_a_proposal_census_counts_its_own_gaps)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38747,6 +38751,63 @@ def _a_failed_test_list_names_the_count_it_reports_unbound(root) -> list[str]:
                 f"{path.parent.name}/pytest.json: failed_tests names {len(names)} "
                 f"case(s) beside failed={stated}"
             )
+    return bad
+
+
+def _a_proposal_census_counts_its_own_gaps_unbound(root) -> list[str]:
+    """A proposal census's required count is the filed count plus its gaps.
+
+    A cycle's census states ``required``, ``filed`` and ``missing`` -- how many
+    proposals the round asked for, how many arrived, and which never did.  The
+    three are one arithmetic fact, and a census that required eight, filed
+    eight and still lists a missing lane sends a reader looking for a
+    specialist the round did not lose, while each field read alone looks fine.
+
+    Read one relation per census: where ``required`` and ``filed`` are numbers
+    and ``missing`` is a list, ``filed`` plus the length of ``missing`` is
+    ``required``.
+
+    Measured: 51 censuses state all three and all 51 balance -- 0 breaks.
+
+    Not judged: a census with no ``missing`` list, a count written as a word,
+    a boolean, and the larger census form, whose outcome counts partition a
+    different total (``deferred`` there is not disjoint from the rest, so the
+    sum it would need is not a number the round states).
+    """
+    bad: list[str] = []
+
+    def census_blocks(node, where: str):
+        if isinstance(node, dict):
+            if "required" in node and "filed" in node:
+                yield where, node
+            for key, value in node.items():
+                yield from census_blocks(value, f"{where}/{key}")
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                yield from census_blocks(value, f"{where}/{index}")
+
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for where, block in census_blocks(doc, ""):
+            required = block.get("required")
+            filed = block.get("filed")
+            missing = block.get("missing")
+            if isinstance(required, bool) or not isinstance(required, int):
+                continue
+            if isinstance(filed, bool) or not isinstance(filed, int):
+                continue
+            if not isinstance(missing, list):
+                continue
+            if filed + len(missing) != required:
+                bad.append(
+                    f"{path.parent.name}/{path.name}{where}: census requires {required} "
+                    f"but filed {filed} and names {len(missing)} missing"
+                )
     return bad
 
 

@@ -64401,3 +64401,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_failed_test_list.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 639 → 640 文件、9977 → 9995 用例。
+
+## 8.502 第 606 条臂：提案普查自己数的缺口要对得上（063108，只读）
+
+- 06:31:08 取锁，施工盒 T+6 是 06:37:08。本轮挖 `census` 块（40 份产物写了它，检查器读了
+  `lane_count`、`proposals_received`、`approved` 这些旁证，没读 `required`/`filed`/`missing` 这组
+  三件套）：小号写法是 `{"required": 8, "filed": 8, "missing": []}`，本质是一条算术——本轮要求几份
+  提案、到了几份、哪几路没交；一份要求 8 份、交了 8 份却还列着一路 missing，读的人会去找一个本轮
+  根本没丢的 specialist，三个字段各自读都通顺。
+- 顺手量掉同族的另一个写法：大号 census 用
+  `approved + deferred + rejected + dropped + honest_empty` 去分摊 `proposals_filed`，22 份里 8 份
+  对不上——那里的 `deferred` 与其余几项并不互斥（091810 的 1+6+0+1+1=9 对 8），所以它不是一个能判的
+  数字，本轮不碰。
+- 本轮加第 606 条臂 `_a_proposal_census_counts_its_own_gaps_unbound`：`required`/`filed` 是数字且
+  `missing` 是清单时，`filed + len(missing) == required`。实测 51 个 census 块，0 条破，无需
+  grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（605 → 606 行），并加
+  `tests/test_check_release_state_proposal_census.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 640 → 641 文件、9995 → 10013 用例。
