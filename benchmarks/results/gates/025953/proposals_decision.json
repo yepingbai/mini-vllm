@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "025953-p1",
+  "title": "第 588 条臂：在 TL 决定之后才交提案的 lane，记录必须自己声明（025953，只读）"
+ },
+ "approved_proposal": "025953-p1",
+ "base_sha": "eb1cfd9c60337792529e90374df50badf64b191e",
+ "branch": "bench-dev-improved-025953-agent1",
+ "cycle": "025953",
+ "decided_at": "2026-12-30T03:01:04+08:00",
+ "filed": [
+  "025953-p1"
+ ],
+ "landed": {
+  "commit": "b1e4c37b6",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_late_filing_declared.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
