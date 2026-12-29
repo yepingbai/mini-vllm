@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-052001-r2-agent1",
+ "cycle": "052001-r2",
+ "filed_at": "2026-12-30T05:22:04+08:00",
+ "proposals": [
+  {
+   "binds": 99,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 挖 timed_path_proof.json 的 timed_path_intersection 与 changed_files_this_cycle（检查器只读交集与 timed_path_untouched 是否自洽，没读交集与旁边那份改动清单是否自洽），并量掉一个不成立的候选（按 TIMED_ROOTS 重算交集并要求散文分支一致，9 份说没碰计时路径却躺着 mini_vllm/ 文件、1 份说改在路径上却交集为空，共 10 条破，需 10 个豁免，弃用），加第 599 条臂 `_a_timed_path_intersection_is_files_the_record_changed_unbound`：交集里每个文件都必须出现在同一份记录的 changed_files_this_cycle；实测 99 份记录同时写了两张单子，破 0 条，无需 grandfather 集；同时按 AST 重生成臂索引 598→599 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T05:22:04+08:00",
+   "filed_clock": "05:22:04",
+   "id": "052001-r2-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "timed_path_proof.json 的 timed_path_intersection[] -> 同一份记录的 changed_files_this_cycle[] 是否包含它",
+   "title": "第 599 条臂：计时路径上的交集，得是这份记录自己说改过的文件（052001-r2，只读）",
+   "why": "交集点名了一个文件，同一份记录的改动清单里却没有它，两张单子各自读都通顺，合起来是拿这一轮的文件配上一轮的话。"
+  }
+ ],
+ "run_id": "052001-r2"
+}

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-30T05:11:12+0800",
+ "generated_at": "2026-12-30T05:22:09+0800",
  "git": {
-  "branch": "bench-dev-improved-051006-agent1",
-  "head_sha": "2d1d9e6e",
-  "head_subject": "cycle 051006: checker arm 598, perf bucket reports both ends of its ratio (read-only)"
+  "branch": "bench-dev-improved-052001-r2-agent1",
+  "head_sha": "4d5b1dca",
+  "head_subject": "checker: arm 599 reads the timed path intersection against the change list"
  },
  "summary": {
-  "cycles": 2020,
+  "cycles": 2021,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24251,6 +24251,18 @@
    "n": 2020,
    "run_id": "051006",
    "created_at": "2026-12-30T05:11:07+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2021,
+   "run_id": "052001-r2",
+   "created_at": "2026-12-30T05:22:04+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
