@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "084025-p1",
+  "landed": {
+   "commit": "717332a6c8274f96e2fc9d367687572aafb781b1",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_rejects_in_filed_order.py"
+   ]
+  },
+  "title": "决定记录里的 rejected 名单按 filed 的先后顺序点名"
+ },
+ "approved_proposal": "084025-p1",
+ "base_sha": "a9b7ea51e756b4a28f87b61b7f06af0cfb670bfa",
+ "branch": "bench-dev-improved-084025-agent1",
+ "cycle": "084025",
+ "decided_at": "2026-12-29T09:08:17+08:00",
+ "filed": [
+  "084025-p1",
+  "084025-p2",
+  "084025-p3",
+  "084025-p4",
+  "084025-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "084025-p2",
+   "reason": "1422 份里 72 份 G0/G1 不是 true（早期没写），要一张 72 行的在案表"
+  },
+  {
+   "id": "084025-p3",
+   "reason": "剥掉 -rN 后缀后 532 份 0 破，但 command 对它引的 scope 已由既有三条臂读着"
+  },
+  {
+   "id": "084025-p4",
+   "reason": "275 份 0 破，但被两条既有臂夹着，单独读不出一条新关系"
+  },
+  {
+   "id": "084025-p5",
+   "reason": "341 份里 1 份（000755 超时轮）files 比 baseline.files 还小，要一张 1 行的在案表"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
