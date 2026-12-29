@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-29T20:14:40+0800",
+ "generated_at": "2026-12-29T20:40:32+0800",
  "git": {
-  "branch": "bench-dev-improved-195824-agent1",
-  "head_sha": "5faa5b9c",
-  "head_subject": "round 195824: read the row numbers of the checker arm index"
+  "branch": "bench-dev-improved-202318-agent1",
+  "head_sha": "f945c7ae",
+  "head_subject": "round 202318: read the reasons filed with rejected proposals"
  },
  "summary": {
-  "cycles": 1989,
+  "cycles": 1990,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23879,6 +23879,18 @@
    "n": 1989,
    "run_id": "195824",
    "created_at": "2026-12-29T20:14:36+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1990,
+   "run_id": "202318",
+   "created_at": "2026-12-29T20:40:28+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

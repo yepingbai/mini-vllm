@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 613,
+  "passed": 9509
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope202318.txt)",
+ "cycle": "202318",
+ "failed": 0,
+ "files": 614,
+ "new_tests": 18,
+ "passed": 9527,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "f945c7ae3b5bb12553f32a969dad2233b0fd8ecf",
+  "final_tree": "261143efd41bef87ec1c01d4b24573e6c74fb52f",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-202318-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T20:40:28+08:00",
+ "scope": "the 613 files round 195824 ran plus tests/test_check_release_state_rejection_reason_words.py, which round 202318 added; this round changed the checker and its page, no source file moved",
+ "suite_size": 9527
+}

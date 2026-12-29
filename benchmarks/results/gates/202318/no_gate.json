@@ -1,0 +1,61 @@
+{
+  "base_sha": "4467019ddcceb246fe5b093559d2a2f3613c7ffc",
+  "branch": "bench-dev-improved-202318-agent1",
+  "changed_files": [
+    "benchmarks/ledger/202318.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/202318/no_gate.json",
+    "benchmarks/results/gates/202318/proposals.json",
+    "benchmarks/results/gates/202318/proposals_decision.json",
+    "benchmarks/results/gates/202318/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "docs/CHECKER_ARM_INDEX.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_rejection_reason_words.py"
+  ],
+  "cycle": "202318",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "被否掉的提案要留下理由",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "a rejection is recorded with a reason, and nothing reads that sentence: file an empty one and the candidate still disappears, the count of rejections still adds up, and the only place the archive says why it lost says nothing -- a round can bury a candidate it did not want to explain",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "202318-p1",
+    "filed": [
+      "202318-p1",
+      "202318-p2",
+      "202318-p3",
+      "202318-p4"
+    ],
+    "record": "benchmarks/results/gates/202318/proposals_decision.json"
+  },
+  "reason": "no_perf_claim: read-only tooling round -- one checker arm and its 18 tests were green at 20:23:56 (every rejection in the archive states a reason with words in it: 1163 rejections read, 0 empty) and the construction commit landed at 20:24:05, inside the T+6 box from the 20:23:18 lock; the page was regenerated in the same commit so it carries the new arm, the full checker reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "被否掉的提案要留下理由（202318，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/202318/pytest.json",
+    "failed": 0,
+    "files": 614,
+    "passed": 9527
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module, the arm index page and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
