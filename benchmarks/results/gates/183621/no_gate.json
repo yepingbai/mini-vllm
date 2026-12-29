@@ -1,0 +1,61 @@
+{
+  "base_sha": "d7ab8030e69ee8665df991383e6785b71f6467e0",
+  "branch": "bench-dev-improved-183621-agent1",
+  "changed_files": [
+    "benchmarks/ledger/183621.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/183621/no_gate.json",
+    "benchmarks/results/gates/183621/proposals.json",
+    "benchmarks/results/gates/183621/proposals_decision.json",
+    "benchmarks/results/gates/183621/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "docs/CHECKER_ARM_INDEX.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_arm_index_lines.py"
+  ],
+  "cycle": "183621",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "索引页的行号就是这条臂真正在哪一行",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "the page says which line an arm starts on, and nothing reads that number: an edit above an arm moves it down while the row keeps the old line, so a reader who follows the page lands on whatever now sits there -- the index stops being a way into the code and becomes a way into the wrong code",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "183621-p1",
+    "filed": [
+      "183621-p1",
+      "183621-p2",
+      "183621-p3",
+      "183621-p4"
+    ],
+    "record": "benchmarks/results/gates/183621/proposals_decision.json"
+  },
+  "reason": "no_perf_claim: read-only tooling round -- one checker arm and its 18 tests were green at 18:38:05 (the arm index puts every arm on the line it starts on: the 575 rows read against the 575 *_unbound functions the script declares, 0 drifted) and the construction commit landed at 18:38:43, inside the T+6 box from the 18:36:21 lock; the page was regenerated in the same commit so it carries the new arm, the full checker reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "索引页的行号就是这条臂真正在哪一行（183621，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/183621/pytest.json",
+    "failed": 0,
+    "files": 610,
+    "passed": 9455
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module, the arm index page and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

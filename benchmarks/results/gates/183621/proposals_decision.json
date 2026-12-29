@@ -1,0 +1,42 @@
+{
+ "approved": {
+  "id": "183621-p1",
+  "landed": {
+   "commit": "995295fa5bde86da99f80f53a8fceb6de422aebd",
+   "files": [
+    "scripts/check_release_state.py",
+    "docs/CHECKER_ARM_INDEX.md",
+    "tests/test_check_release_state_arm_index_lines.py"
+   ]
+  },
+  "title": "索引页的行号就是这条臂真正在哪一行"
+ },
+ "approved_proposal": "183621-p1",
+ "base_sha": "d7ab8030e69ee8665df991383e6785b71f6467e0",
+ "branch": "bench-dev-improved-183621-agent1",
+ "cycle": "183621",
+ "decided_at": "2026-12-29T18:55:59+08:00",
+ "filed": [
+  "183621-p1",
+  "183621-p2",
+  "183621-p3",
+  "183621-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "183621-p2",
+   "reason": "575 行 0 条不一致，但同一页上的第二个关系，一轮只改一个变量"
+  },
+  {
+   "id": "183621-p3",
+   "reason": "1985 条 0 例外，但计数面已经把这条关系读着，重复"
+  },
+  {
+   "id": "183621-p4",
+   "reason": "289 份里 1 份只加用例不加文件，关系不成立"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

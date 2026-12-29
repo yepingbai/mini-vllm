@@ -33434,6 +33434,7 @@ def main() -> int:
     bad_a_landed_files_cite_only_its_own_gate_dir = _a_landed_files_cite_only_its_own_gate_dir_unbound(root)
     bad_a_decision_files_ids_stamped_by_its_own_round = _a_decision_files_ids_stamped_by_its_own_round_unbound(root)
     bad_a_arm_index_lists_every_arm = _a_arm_index_lists_every_arm_unbound(root)
+    bad_a_arm_index_line_numbers_are_the_lines = _a_arm_index_line_numbers_are_the_lines_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33682,6 +33683,7 @@ def main() -> int:
         (not bad_a_landed_files_cite_only_its_own_gate_dir, "a decision lands a gate path that belongs to another round, so the files it certifies as built include evidence a different cycle produced: " + "; ".join(bad_a_landed_files_cite_only_its_own_gate_dir)),
         (not bad_a_decision_files_ids_stamped_by_its_own_round, "a decision files a proposal id stamped by another round, so the set it lists as decided is not the set its own round filed: " + "; ".join(bad_a_decision_files_ids_stamped_by_its_own_round)),
         (not bad_a_arm_index_lists_every_arm, "the checker arm index no longer lists the arms the checker carries, so the page a reader trusts undercounts the relations in the archive: " + "; ".join(bad_a_arm_index_lists_every_arm)),
+        (not bad_a_arm_index_line_numbers_are_the_lines, "the checker arm index points an arm at a line it no longer starts on, so a reader who follows the page lands on code that is not the relation: " + "; ".join(bad_a_arm_index_line_numbers_are_the_lines)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36984,6 +36986,59 @@ def _a_arm_index_lists_every_arm_unbound(root) -> list[str]:
         bad.append(
             f"docs/CHECKER_ARM_INDEX.md lists {name}, which scripts/check_release_state.py does not declare: "
             "the page names a relation that is not there"
+        )
+    return bad
+
+
+def _a_arm_index_line_numbers_are_the_lines_unbound(root) -> list[str]:
+    """The line a row gives for an arm must be the line it starts on.
+
+    ``docs/CHECKER_ARM_INDEX.md`` gives every arm a line number: an arm is how a
+    reader jumps from the page to the code, and the row that says ``line 1234``
+    is only useful while that arm really starts there.  The arm beside this one
+    reads which arms the page lists, and the docs round that writes the page reads
+    nothing else about it, so a page can keep the right arm names while every line
+    number in it has drifted -- an edit above an arm moves it down and the row
+    still points at whatever now sits on the old line.
+
+    Read one relation per row: the number the page gives for an arm is the line
+    ``scripts/check_release_state.py`` declares that function on.
+
+    Measured: the page gives 575 arms a line number, and every number is the line
+    the arm starts on -- 0 breaks.
+
+    Not judged: a missing or unreadable page or script, a row that is not a table
+    row, a row naming a function the script does not declare (the arm beside this
+    one reports that), and the prose above the table.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "CHECKER_ARM_INDEX.md"
+    script = Path(root) / "scripts" / "check_release_state.py"
+    if not page.is_file() or not script.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8")
+        source = script.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return bad
+    declared = {}
+    for match in re.finditer(r"^def (_[A-Za-z0-9_]+_unbound)\(", source, re.M):
+        declared[match.group(1)] = source.count("\n", 0, match.start()) + 1
+    if not declared:
+        return bad
+    for row in re.finditer(
+        r"^\|\s*\d+\s*\|\s*(\d+)\s*\|\s*`(_[A-Za-z0-9_]+_unbound)`\s*\|", text, re.M
+    ):
+        stated, name = int(row.group(1)), row.group(2)
+        if name not in declared:
+            continue
+        actual = declared[name]
+        if stated == actual:
+            continue
+        bad.append(
+            f"docs/CHECKER_ARM_INDEX.md puts {name} on line {stated}, but "
+            f"scripts/check_release_state.py declares it on line {actual}: the page "
+            "sends a reader to whatever now sits on the old line"
         )
     return bad
 
