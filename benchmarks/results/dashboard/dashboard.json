@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-29T13:40:37+0800",
+ "generated_at": "2026-12-29T14:01:59+0800",
  "git": {
-  "branch": "bench-dev-improved-132337-agent1",
-  "head_sha": "41fa7218",
-  "head_subject": "bench(132337): read a ledger row against the clock its run id is named for"
+  "branch": "bench-dev-improved-134723-agent1",
+  "head_sha": "d057daaa",
+  "head_subject": "bench(134723): read a test module against the arm it calls"
  },
  "summary": {
-  "cycles": 1972,
+  "cycles": 1973,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23675,6 +23675,18 @@
    "n": 1972,
    "run_id": "132337",
    "created_at": "2026-12-29T13:40:32+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1973,
+   "run_id": "134723",
+   "created_at": "2026-12-29T14:01:55+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

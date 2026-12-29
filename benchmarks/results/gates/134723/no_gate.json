@@ -1,0 +1,61 @@
+{
+ "base_sha": "4b7d661ffc75a4b0edccfcdaa58ef2f153c84d30",
+ "branch": "bench-dev-improved-134723-agent1",
+ "changed_files": [
+  "benchmarks/ledger/134723.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/134723/no_gate.json",
+  "benchmarks/results/gates/134723/proposals.json",
+  "benchmarks/results/gates/134723/proposals_decision.json",
+  "benchmarks/results/gates/134723/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_module_names_its_arm.py"
+ ],
+ "cycle": "134723",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "每组用例都点着检查器里还在的那个臂",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a test module can call an arm the checker no longer defines and still read clean, because one arm reads that each arm is computed and reported and another reads that a module named in a round stays in the slice, but none reads the module against the arm it calls -- so the two halves of one finding, the arm that states the relation and the module that pins its cases, can come apart with nothing in the archive saying so",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "134723-p1",
+  "filed": [
+   "134723-p1",
+   "134723-p2",
+   "134723-p3",
+   "134723-p4",
+   "134723-p5"
+  ],
+  "record": "benchmarks/results/gates/134723/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 13:53:52 (a ledger row is stamped at or after the clock its run id is named for: 1935 records compared, the 11 early stamps in the recorded set) and the construction commit landed at 13:48:05, inside the T+6 box from the 13:47:23 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "115 个调用检查器臂的用例模块，都点着检查器还在的臂（134723，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/134723/pytest.json",
+  "failed": 0,
+  "files": 600,
+  "passed": 9274
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

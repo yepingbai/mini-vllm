@@ -33424,6 +33424,7 @@ def main() -> int:
     bad_a_baseline_passes_one_test_per_file = _a_baseline_passes_one_test_per_file_unbound(root)
     bad_a_round_runs_at_least_the_slice_it_starts_from = _a_round_runs_at_least_the_slice_it_starts_from_unbound(root)
     bad_a_record_is_stamped_after_the_clock_it_is_named_for = _a_record_is_stamped_after_the_clock_it_is_named_for_unbound(root)
+    bad_a_test_module_names_an_arm_the_checker_defines = _a_test_module_names_an_arm_the_checker_defines_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33662,6 +33663,7 @@ def main() -> int:
         (not bad_a_baseline_passes_one_test_per_file, "a round states a baseline that passes fewer tests than the files it cites, so the suite it subtracts from its own run is one no run could have produced: " + "; ".join(bad_a_baseline_passes_one_test_per_file)),
         (not bad_a_round_runs_at_least_the_slice_it_starts_from, "a round runs a smaller slice than the baseline file count it subtracts, so a file left the suite without a receipt saying so: " + "; ".join(bad_a_round_runs_at_least_the_slice_it_starts_from)),
         (not bad_a_record_is_stamped_after_the_clock_it_is_named_for, "a ledger record is stamped before the clock its own run id is named for, so the row was written before the run it records was locked: " + "; ".join(bad_a_record_is_stamped_after_the_clock_it_is_named_for)),
+        (not bad_a_test_module_names_an_arm_the_checker_defines, "a test module calls an arm the checker does not define, so the pair that states and pins one finding has come apart: " + "; ".join(bad_a_test_module_names_an_arm_the_checker_defines)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36410,6 +36412,48 @@ def _a_record_is_stamped_after_the_clock_it_is_named_for_unbound(root) -> list[s
             f"{digits[0:2]}:{digits[2:4]}:{digits[4:6]} clock its own run id is named for, "
             "so the row says it was filed before the run it records was locked"
         )
+    return bad
+
+
+
+def _a_test_module_names_an_arm_the_checker_defines_unbound(root) -> list[str]:
+    """A test module exercises an arm the checker still defines.
+
+    Every arm lands with a module under ``tests/`` that calls it, so the module and
+    the arm are two halves of one finding: the arm states the relation, the module
+    pins the cases.  One arm reads that each arm is computed and reported; another
+    reads that a module named in a round stays in the slice.  None reads the pair
+    the other way round -- the module against the arm it calls -- so an arm renamed
+    in the checker leaves its module pointing at a name that is gone, and the pair
+    only fails later, at import time, in whoever's run reaches that file first.
+
+    Read one relation per ``tests/*.py`` that calls ``crs._..._unbound``: every
+    name it calls this way is defined in ``scripts/check_release_state.py``.
+
+    Measured: 115 modules call an arm this way and every one of them names an arm
+    the checker defines, so the arm has no grandfather set.
+
+    Not judged: a module that calls no arm this way, the arms themselves, and the
+    wiring and report lines the arm beside this one already reads.
+    """
+    bad: list[str] = []
+    base = Path(root)
+    checker = base / "scripts" / "check_release_state.py"
+    modules = base / "tests"
+    if not checker.is_file() or not modules.is_dir():
+        return bad
+    source = checker.read_text(encoding="utf-8", errors="replace")
+    defined = set(re.findall(r"(?m)^def (_[A-Za-z0-9_]+_unbound)\(", source))
+    for path in sorted(modules.glob("*.py")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        called = set(re.findall(r"crs\.(_[A-Za-z0-9_]+_unbound)", text))
+        for name in sorted(called):
+            if name in defined:
+                continue
+            bad.append(
+                f"tests/{path.name} calls {name}, which scripts/check_release_state.py "
+                "does not define, so the module pins an arm that is no longer there"
+            )
     return bad
 
 

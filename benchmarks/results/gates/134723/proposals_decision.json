@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "134723-p1",
+  "landed": {
+   "commit": "d057daaa1a809e7655b85a4d6387f069b7d1bc88",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_module_names_its_arm.py"
+   ]
+  },
+  "title": "每组用例都点着检查器里还在的那个臂"
+ },
+ "approved_proposal": "134723-p1",
+ "base_sha": "4b7d661ffc75a4b0edccfcdaa58ef2f153c84d30",
+ "branch": "bench-dev-improved-134723-agent1",
+ "cycle": "134723",
+ "decided_at": "2026-12-29T14:01:55+08:00",
+ "filed": [
+  "134723-p1",
+  "134723-p2",
+  "134723-p3",
+  "134723-p4",
+  "134723-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "134723-p2",
+   "reason": "785 份里 689 份只落一个引用、97 份记了多个，要一张 97 行的在案表，而引用是否存在已有臂读着"
+  },
+  {
+   "id": "134723-p3",
+   "reason": "1972 份里 211 份写了、1761 份没写，notes 是自由文本，成不了不变式"
+  },
+  {
+   "id": "134723-p4",
+   "reason": "条目数与账本行数相等，但条目没有能与账本行逐条对上的键，只测到条数、测不到身份"
+  },
+  {
+   "id": "134723-p5",
+   "reason": "446 份里 368 份逐字相同、78 份是缩写，要一张 78 行的在案表，且驳回的是哪条已有臂读着"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
