@@ -1,0 +1,25 @@
+{
+ "approved": {
+  "id": "005719-p1",
+  "title": "一轮把只读检查路线的站位与落臂门槛写成文档：五百八十三条臂已逐列读过回执，三条量过又否掉的关系带破口数记档（005719，只读）"
+ },
+ "approved_proposal": "005719-p1",
+ "base_sha": "21c035f5441d0967b4a2e6fcb81cdae2b96753a4",
+ "branch": "bench-dev-improved-005719-agent1",
+ "cycle": "005719",
+ "decided_at": "2026-12-30T00:57:39+08:00",
+ "filed": [
+  "005719-p1"
+ ],
+ "landed": {
+  "commit": "cea8c5f62",
+  "files": [
+   "docs/CHECKER_ROUTE_STATUS.md",
+   "docs/CYCLE_RUNBOOK.md"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
