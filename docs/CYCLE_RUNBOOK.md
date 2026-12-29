@@ -64126,3 +64126,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_approved_lane_filed.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 623 → 624 文件、9689 → 9707 用例。
+
+## 8.486 第 590 条臂：被拒的那条线，得点名一次并说清为什么（032953，只读）
+
+- 03:29:52 取锁，施工盒 T+6 是 03:35:52。本轮把 `probe_relation.py --mine --unread` 放大到
+  `gates/*/*.json` 全量（7580 份、15206 列）：≥60 份没人读的只剩 `patch_sketch`（274 份，散句）、
+  `proposals.approved_round`（177 份，已量过）与 `correctness_evidence.positive_control`（100 份）。
+  单家族里 `proposals_decision.json` 的 `rejected_scope`（39 份）记的是整条线级别的拒绝。
+- `rejected_scope` 是「这一轮把哪条线关掉」的清单，每条带这条线的 `id` 和拒它的 `reason`。读这份文件
+  的臂读批准的/拒绝的提案、它们的钟点和计数，没有一条读这张表，于是一份记录可以把同一条线拒两次，
+  或者写一条没有理由的拒绝，所有读者照样绿：这一轮说自己关了门，却没说是哪扇、为什么——而一扇关掉
+  的门要带的就是这两样。本轮加第 590 条臂
+  `_a_refused_scope_is_named_once_with_a_reason_unbound`：`rejected_scope` 是非空列表时，每条都得是
+  带非空字符串 `id` 的记录、同一条线不得拒两次、每条都得带非空字符串 `reason`。实测 39 份记录、
+  全部各拒一次且都写了理由、0 破。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（589 → 590 行），并加
+  `tests/test_check_release_state_refused_scope_named_once.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 624 → 625 文件、9707 → 9725 用例。
