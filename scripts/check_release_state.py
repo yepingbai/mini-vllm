@@ -33460,6 +33460,7 @@ def main() -> int:
     bad_a_perf_bucket_reports_both_ends_of_its_ratio = _a_perf_bucket_reports_both_ends_of_its_ratio_unbound(root)
     bad_a_timed_path_intersection_is_files_the_record_changed = _a_timed_path_intersection_is_files_the_record_changed_unbound(root)
     bad_a_lane_approved_by_the_tl_is_the_proposal_the_run_approved = _a_lane_approved_by_the_tl_is_the_proposal_the_run_approved_unbound(root)
+    bad_a_lane_the_tl_approved_declares_no_accuracy_risk = _a_lane_the_tl_approved_declares_no_accuracy_risk_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33768,6 +33769,9 @@ def main() -> int:
         (not bad_a_lane_approved_by_the_tl_is_the_proposal_the_run_approved,
          "a lane the TL approved is not the proposal its run approved: "
          + "; ".join(bad_a_lane_approved_by_the_tl_is_the_proposal_the_run_approved)),
+        (not bad_a_lane_the_tl_approved_declares_no_accuracy_risk,
+         "a lane the TL approved declares an accuracy risk its own filing names: "
+         + "; ".join(bad_a_lane_the_tl_approved_declares_no_accuracy_risk)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38496,6 +38500,50 @@ def _a_lane_approved_by_the_tl_is_the_proposal_the_run_approved_unbound(root) ->
             bad.append(
                 f"{label}: says {decision} on {proposal_id} while the run approved {approved}"
             )
+    return bad
+
+
+def _a_lane_the_tl_approved_declares_no_accuracy_risk_unbound(root) -> list[str]:
+    """A lane the TL approved declares no accuracy risk.
+
+    A read-only lane's ``lane_p<N>.json`` states ``accuracy_risk``, what its
+    change could do to the tokens, and ``tl_decision``, what the TL did with it.
+    Approving a lane that itself says the change can move greedy tokens is a
+    decision its own filing argues against; no arm reads ``accuracy_risk`` at
+    all, so the two fields never meet.
+
+    Read one relation per lane: where the lane states both as strings and the
+    decision opens with ``approved`` or ``accepted``, the risk must open with
+    ``none``, ``low``, ``no accuracy risk`` or ``zero``.
+
+    Measured: 30 lanes state both, and every approved lane declares one of those
+    -- 0 breaks.
+
+    Not judged: a lane that states one field without the other, a field that is
+    not a string, and a decision that is not an approval.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    benign = ("none", "low", "no accuracy risk", "zero")
+    for path in sorted(gates.glob("*/lane_p*.json")):
+        lane = load(path)
+        if not isinstance(lane, dict):
+            continue
+        decision = lane.get("tl_decision")
+        risk = lane.get("accuracy_risk")
+        if not isinstance(decision, str) or not isinstance(risk, str):
+            continue
+        word = decision.strip().casefold()
+        if not (word.startswith("approved") or word.startswith("accepted")):
+            continue
+        if risk.strip().casefold().startswith(benign):
+            continue
+        bad.append(
+            f"{path.parent.name}/{path.name}: approved while declaring accuracy risk: "
+            f"{risk.strip()[:60]}"
+        )
     return bad
 
 
