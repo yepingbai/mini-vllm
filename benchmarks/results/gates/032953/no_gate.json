@@ -1,0 +1,58 @@
+{
+  "base_sha": "28e935631107e273318c1e98493a0ba8cee469ed",
+  "branch": "bench-dev-improved-032953-agent1",
+  "changed_files": [
+    "benchmarks/ledger/032953.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/032953/no_gate.json",
+    "benchmarks/results/gates/032953/proposals.json",
+    "benchmarks/results/gates/032953/proposals_decision.json",
+    "benchmarks/results/gates/032953/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_refused_scope_named_once.py"
+  ],
+  "cycle": "032953",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 590 条臂：被拒的那条线，得点名一次并说清为什么（032953，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the scopes a decision record refuses -- each must be named once and carry a reason -- so a round can no longer close a door without saying which one or why",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "032953-p1",
+    "filed": [
+      "032953-p1"
+    ],
+    "record": "benchmarks/results/gates/032953/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined every gate artifact with probe_relation.py --mine --unread (7580 records, 15206 leaf columns, three unread above 60 records: patch_sketch prose, an already-armed field, and correctness_evidence.positive_control) and took proposals_decision.json's rejected_scope, a list 39 records state and no arm reads. The list closes a whole line of work above the per-proposal level, one entry per scope carrying its id and the reason it was turned down; the arms that read this file read the approved and rejected proposals, their clocks and their counts, never this list, so a record can refuse the same scope twice or state a refusal with an empty reason while every reader stays green -- the round says it closed a door without saying which one or why. The round lands arm 590, _a_refused_scope_is_named_once_with_a_reason_unbound, which requires each entry to name its scope once with a non-empty id and carry a non-empty reason; measured on the archive, 39 records state the list, all 39 name each scope once and write a reason, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 590 条臂：被拒的那条线，得点名一次并说清为什么（032953，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/032953/pytest.json",
+    "failed": 0,
+    "files": 625,
+    "passed": 9725
+  },
+  "timed_path_proof": "`git diff --stat` against base 28e935631 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

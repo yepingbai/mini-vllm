@@ -33449,6 +33449,7 @@ def main() -> int:
     bad_a_baseline_count_is_not_above_the_total = _a_baseline_count_is_not_above_the_total_unbound(root)
     bad_a_lane_filing_after_the_decision_is_declared = _a_lane_filing_after_the_decision_is_declared_unbound(root)
     bad_an_approved_lane_is_one_that_filed = _an_approved_lane_is_one_that_filed_unbound(root)
+    bad_a_refused_scope_is_named_once_with_a_reason = _a_refused_scope_is_named_once_with_a_reason_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33724,6 +33725,9 @@ def main() -> int:
         (not bad_an_approved_lane_is_one_that_filed,
          "a filing approves a lane that is not among the lanes it says filed, so the round is approved on a proposal nobody handed in: "
          + "; ".join(bad_an_approved_lane_is_one_that_filed)),
+        (not bad_a_refused_scope_is_named_once_with_a_reason,
+         "a record refuses a scope twice, or refuses one without naming it or saying why, so the door it closes is not the one it holds: "
+         + "; ".join(bad_a_refused_scope_is_named_once_with_a_reason)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37834,6 +37838,69 @@ def _an_approved_lane_is_one_that_filed_unbound(root) -> list[str]:
             f"gates/{path.parent.name}/proposals.json approves {taken}, but the lanes that "
             f"filed are {', '.join(sorted(names)) or 'none'}"
         )
+    return bad
+
+
+def _a_refused_scope_is_named_once_with_a_reason_unbound(root) -> list[str]:
+    """A record that refuses a scope names it once and says why.
+
+    Some ``gates/<run>/proposals_decision.json`` records close a round by refusing a
+    whole line of work above the per-proposal level, under ``rejected_scope``: one
+    entry per scope, each carrying the scope's ``id`` and the ``reason`` it was
+    turned down.  The arms that read this file read the approved and rejected
+    proposals, their clocks and their counts -- nothing reads this list, so a record
+    can refuse the same scope twice, or state a refusal with an empty reason, and
+    every reader stays green: the round says it closed a door without saying which
+    one or why, which is the one thing a closed door has to carry.
+
+    Read one relation per record: where ``rejected_scope`` is a non-empty list, every
+    entry is a record with a non-empty string ``id``, no scope is refused twice, and
+    every entry carries a non-empty string ``reason``.
+
+    Measured: 39 archived records state the list, all 39 name each scope once and
+    give every refusal a reason -- 0 breaks.
+
+    Not judged: a record without the list or with an empty one, and a body that is
+    not a JSON object (a list-shaped body is another reader's business).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        scopes = doc.get("rejected_scope")
+        if not isinstance(scopes, list) or not scopes:
+            continue
+        seen: list[str] = []
+        for entry in scopes:
+            if not isinstance(entry, dict):
+                bad.append(
+                    f"gates/{path.parent.name}/proposals_decision.json refuses a scope "
+                    f"stated as {entry!r}, not a record naming it"
+                )
+                continue
+            name = entry.get("id")
+            reason = entry.get("reason")
+            if not isinstance(name, str) or not name.strip():
+                bad.append(
+                    f"gates/{path.parent.name}/proposals_decision.json refuses a scope "
+                    "without naming it"
+                )
+                continue
+            if name in seen:
+                bad.append(
+                    f"gates/{path.parent.name}/proposals_decision.json refuses the scope "
+                    f"{name} twice"
+                )
+            seen.append(name)
+            if not isinstance(reason, str) or not reason.strip():
+                bad.append(
+                    f"gates/{path.parent.name}/proposals_decision.json refuses the scope "
+                    f"{name} without a reason"
+                )
     return bad
 
 
