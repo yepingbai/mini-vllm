@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-30T00:13:07+0800",
+ "generated_at": "2026-12-30T00:25:18+0800",
  "git": {
-  "branch": "bench-dev-improved-001234-agent1",
-  "head_sha": "94ff8794",
-  "head_subject": "fix cycle 234714 scope: cite the test module the slice holds (checker: scope names no test module)"
+  "branch": "bench-dev-improved-002453-agent1",
+  "head_sha": "c6614153",
+  "head_subject": "merge cycle 001234 (timeout, read-only)"
  },
  "summary": {
-  "cycles": 1999,
+  "cycles": 2000,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23999,6 +23999,18 @@
    "n": 1999,
    "run_id": "001234",
    "created_at": "2026-12-30T00:13:03+08:00",
+   "decision": "timeout",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2000,
+   "run_id": "002453",
+   "created_at": "2026-12-30T00:25:14+08:00",
    "decision": "timeout",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
