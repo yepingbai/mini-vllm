@@ -64468,3 +64468,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_branch_triage_group.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 643 → 644 文件、10049 → 10067 用例。
+
+## 8.506 线程放置探针的 distinct_cpus 就是 placement 的 cpu 集，按 timeout 记（071141，只读）
+
+- 分支 `bench-dev-improved-071141-agent1`，基线 `1e934fb8a6f81253ab2b739308ca1ad9f3c37ba4`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 07:11:41 取锁，T+6 盒 07:17:41。盒内量到一条成立的关系、把臂与用例都写完了，但**施工提交
+  07:23:12 才落下**，超盒 5 分 31 秒——时间盒按字面算，所以停止施工：这条臂连同它的 18 个用例、
+  臂索引的 609→610 行一起撤掉，分支回到基线，什么都没落地，按 timeout 记。
+- 盒内量到的东西记在这里，别浪费：线程放置探针把 `placement`（每线程一条，值是它被看到的 cpu）与
+  `distinct_cpus`（它自称线程碰到的 cpu 清单）并排落盘，清单应当是这份映射取值的集合——列 17 个而
+  placement 里有第 18 个，会让读者绕开这轮真正用过的 cpu，而两个字段单独看都没毛病。
+  实测 32 个探针同时写了这两个字段，32 个都相符，0 条破，无需 grandfather 集；`threads_seen`
+  在这 32 个里也都等于 placement 的条目数（0 条破），但那是另一句陈述，没入臂。
+- 这一轮没有落地源码、测试或检查器改动，所以套件切片与计数沿用上一轮已测的 644 文件 10067 用例；
+  `mini_vllm/` 与计时路径一行没动（`git diff --stat` 对基线只有本文件与自己的产物），未跑门禁，
+  `perf_index` 记 null，`failure_reasons` 为 `construction_timeout`。
+- 下一轮别把整片套件排在施工提交前面：施工提交必须在盒内先落，套件是提交之后的事。

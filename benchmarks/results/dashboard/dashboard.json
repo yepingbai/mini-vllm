@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-30T07:03:04+0800",
+ "generated_at": "2026-12-30T07:24:03+0800",
  "git": {
-  "branch": "bench-dev-improved-070148-agent1",
-  "head_sha": "57d3a6aa",
-  "head_subject": "checker: arm 609 reads a branch triage group against its lists"
+  "branch": "bench-dev-improved-071141-agent1",
+  "head_sha": "1e934fb8",
+  "head_subject": "merge cycle 070148: checker arm 609 (branch triage group counts)"
  },
  "summary": {
-  "cycles": 2031,
+  "cycles": 2032,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24384,6 +24384,18 @@
    "run_id": "070148",
    "created_at": "2026-12-30T07:02:58+08:00",
    "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2032,
+   "run_id": "071141",
+   "created_at": "2026-12-30T07:23:57+08:00",
+   "decision": "timeout",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,

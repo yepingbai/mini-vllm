@@ -1,0 +1,25 @@
+{
+ "baseline": {
+  "files": 644,
+  "passed": 10067
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope071141.txt)",
+ "cycle": "071141",
+ "failed": 0,
+ "files": 644,
+ "new_tests": 0,
+ "passed": 10067,
+ "recorded_at": "2026-12-30T07:23:57+08:00",
+ "scope": "the same 644 files round 070148 ran, including tests/test_check_release_state_branch_triage_group.py, which round 070148 added; this round landed no source, test or checker change -- the arm and its tests were written inside the box but discarded when the construction commit landed past T+6 -- so the slice and its count are the ones already measured",
+ "suite_size": 10067,
+ "published": {
+  "final_head": "1e934fb8a6f81253ab2b739308ca1ad9f3c37ba4",
+  "final_tree": "4c050aad2ddcd14c38ee0e5b74d134121923295d",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-071141-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

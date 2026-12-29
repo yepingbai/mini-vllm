@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-071141-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T07:23:57+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "gate_artifact": "benchmarks/results/gates/071141/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮按 timeout 记：07:11:41 取锁，T+6 盒 07:17:41，施工提交 07:23:12 才落下（超盒 5 分 31 秒），于是停止施工、分支回基线，什么都没落地。盒内量到一条成立的关系：放置探针的 `distinct_cpus` 应当是 `placement` 取值的去重升序——实测 32 个探针同时写了这两个字段、32 个都相符、0 条破，同 record 的 `threads_seen` 对 placement 条目数也 32 个全等（0 条破，另一句陈述，没入臂）；臂与 18 个用例盒内已写完并跑绿（18 passed），随 timeout 一起撤掉。mini_vllm/、scripts/、tests/ 一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 construction_timeout；套件写 644 文件 10067 用例，是上一轮已测的切片与计数（本轮无落地改动，new_tests 为 0）",
+ "perf_index": null,
+ "proposal_id": "071141-p1",
+ "proposals_record": "benchmarks/results/gates/071141/proposals.json",
+ "provenance": null,
+ "reason": "construction_timeout: the lock was taken at 07:11:41 and the T+6 box ran out at 07:17:41 with nothing committed -- the round measured one relation that holds, a thread-placement probe's distinct_cpus being the set of cpus its placement shows (32 probes state both fields and all 32 agree, 0 breaks), and wrote the arm, its 18 tests and the index bump, but the construction commit only landed at 07:23:12, five minutes past the box, so construction was stopped and the branch taken back to its base. Nothing under mini_vllm/, scripts/ or tests/ changed; no gate ran, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "071141",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 1e934fb8a lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed",
+ "tl_approval": "APPROVED:071141-p1",
+ "tl_signoff": "REJECTED"
+}
