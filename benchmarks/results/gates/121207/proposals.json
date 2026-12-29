@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-121207-agent1",
+ "cycle": "121207",
+ "filed_at": "2026-12-29T12:27:01+08:00",
+ "proposals": [
+  {
+   "binds": 350,
+   "breaks": 0,
+   "detail": "本轮实测 350 份 pytest.json 的 baseline 同时写了 files 与 passed，350 份的 passed 都不小于 files（0 破），不需要在案表",
+   "filed_at": "2026-12-29T12:27:01+08:00",
+   "filed_clock": "12:27:01",
+   "id": "121207-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "350 份 0 破、不需要在案表，而 receipt 那条（test_suite 的 passed >= files）对同一关系只读本轮自己跑的套件，基线的两项计数没人对读过",
+   "rel": "pytest.json 的 baseline.passed -> pytest.json 的 baseline.files",
+   "title": "基线自己也得每个文件至少过一个用例",
+   "why": "基线是本轮报增长的那条底线；若它写的是一个通过数盖不住文件数的套件，那份套件跑不出来，增长速度就建在它上面，而单看这份记录处处都对得上。"
+  },
+  {
+   "binds": 349,
+   "breaks": 1,
+   "detail": "本轮实测 349 份 pytest.json 的 files 不小于 baseline.files，1 份（000755 的 576 对 577）反向，切片缩了一行，要 1 行在案表",
+   "filed_at": "2026-12-29T12:27:01+08:00",
+   "filed_clock": "12:27:01",
+   "id": "121207-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "349 份里 1 份（000755）切片比基线还小，要 1 行在案表；与 p1 同源，本轮只取 p1",
+   "rel": "pytest.json 的 files -> 它自己的 baseline.files",
+   "title": "本轮跑的切片不小于它声明的基线",
+   "why": "切片只增不减，缩了就是有一份用例文件从套件里掉了。"
+  },
+  {
+   "binds": 306,
+   "breaks": 37,
+   "detail": "本轮实测 306 份 proposals.json 的 filed_at 与决定里的 decided_at 是同一个时间戳，37 份决定比提交晚几秒（080902 晚 5 秒等），成不了同戳的不变式",
+   "filed_at": "2026-12-29T12:27:01+08:00",
+   "filed_clock": "12:27:01",
+   "id": "121207-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "306 份同戳、37 份晚几秒，要一张 37 行的在案表，而这个先后已由别的臂读着",
+   "rel": "proposals.json 的 filed_at -> proposals_decision.json 的 decided_at",
+   "title": "决定与提交打的是同一个时间戳",
+   "why": "同一次读盘写出的两份记录，时间戳该一样。"
+  },
+  {
+   "binds": 356,
+   "breaks": 1,
+   "detail": "本轮实测 356 份决定里 filed 的条数等于 proposals.json 里提案的条数，1 份（052240）不等，成不了不变式；条目不重复那一层已有臂读着",
+   "filed_at": "2026-12-29T12:27:01+08:00",
+   "filed_clock": "12:27:01",
+   "id": "121207-p4",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "356 份里 1 份（052240）不等，且“每条只列一次”已有臂读着，收益不如 p1",
+   "rel": "proposals_decision.json 的 filed 条数 -> proposals.json 的提案条数",
+   "title": "决定列出的提案条数就是本轮提交的条数",
+   "why": "决定是这一轮所有车道的收口，漏列一条就等于有一条没被读过。"
+  },
+  {
+   "binds": 1414,
+   "breaks": 314,
+   "detail": "本轮实测 1414 份 no_gate 的 test_suite 两项计数与它引的 pytest.json 相同，314 份不同（早期轮次的 test_suite 记的是另一次切片），成不了不变式",
+   "filed_at": "2026-12-29T12:27:01+08:00",
+   "filed_clock": "12:27:01",
+   "id": "121207-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1414 份里 314 份（000002-r2、000230 等）两处计数不同，要一张 314 行的在案表",
+   "rel": "no_gate.json 的 test_suite -> 该轮 pytest.json 的 files/passed",
+   "title": "回执里的套件计数就是它引的那份切片记录的计数",
+   "why": "回执与套件记录说的是同一次跑，两处计数不同就有一处是错的。"
+  }
+ ],
+ "run_id": "121207"
+}
