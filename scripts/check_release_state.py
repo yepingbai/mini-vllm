@@ -33417,6 +33417,7 @@ def main() -> int:
     bad_a_decision_rejects_in_the_order_the_lanes_filed = _a_decision_rejects_in_the_order_the_lanes_filed_unbound(root)
     bad_every_suite_file_contributes_a_passing_test = _every_suite_file_contributes_a_passing_test_unbound(root)
     bad_every_archived_row_files_the_same_weights = _every_archived_row_files_the_same_weights_unbound(root)
+    bad_a_decision_names_the_proposal_it_approved = _a_decision_names_the_proposal_it_approved_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33648,6 +33649,7 @@ def main() -> int:
         (not bad_a_decision_rejects_in_the_order_the_lanes_filed, "a decision rejects its lanes in an order the filing does not hold, so the rejected list is not a subsequence of the round it answers: " + "; ".join(bad_a_decision_rejects_in_the_order_the_lanes_filed)),
         (not bad_every_suite_file_contributes_a_passing_test, "a receipt counts more test files than tests it passed, so a file in its slice ran nothing that passed: " + "; ".join(bad_every_suite_file_contributes_a_passing_test)),
         (not bad_every_archived_row_files_the_same_weights, "a ledger row files a checkpoint digest the archive's other rows do not, so the round was measured on different weights: " + "; ".join(bad_every_archived_row_files_the_same_weights)),
+        (not bad_a_decision_names_the_proposal_it_approved, "a decision names a different proposal in approved_proposal than the id it approved, so the round taken is two proposals to two readers: " + "; ".join(bad_a_decision_names_the_proposal_it_approved)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -35960,6 +35962,59 @@ def _every_archived_row_files_the_same_weights_unbound(root) -> list[str]:
             f"benchmarks/ledger/{path.name}: its model block files sha256 {digest}, but the "
             f"archive files {expected} for the checkpoint it measures: the row was taken on "
             "weights the rounds beside it were not"
+        )
+    return bad
+
+
+def _a_decision_names_the_proposal_it_approved_unbound(root) -> list[str]:
+    """A decision's ``approved_proposal`` must be the id its approval names.
+
+    ``proposals_decision.json`` records which lane's proposal the TL took in an
+    ``approved`` object whose ``id`` is that proposal, and states the same choice a
+    second time in ``approved_proposal``.  The arms read the approved id back
+    against the decision's ``filed`` list, against the aggregate beside it and
+    against the ledger row that quotes it, and they read ``approved_proposal`` for
+    the wording of the approval -- but no arm read the two spellings of the choice
+    against each other, so a decision can approve one proposal under ``approved.id``
+    and name another in ``approved_proposal`` while every membership check passes:
+    the two fields are the only place a reader is told what the round took, and a
+    reader who trusts the prose id opens the aggregate and finds a different lane.
+
+    Read one relation per decision whose ``approved`` is an object with a string
+    ``id`` and whose ``approved_proposal`` is a string: the two name the same
+    proposal.
+
+    Measured: 204 decisions state both spellings, and every one of them names the
+    same proposal twice -- 0 breaks.
+
+    Not judged: a decision whose ``approved`` is an id rather than an object, an
+    ``approved_proposal`` that is absent, null or not a string (older rounds state
+    it as prose, which the wording arm reads), and a blank one, and the aggregate
+    membership the arm beside this one already holds.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        decision = load(path)
+        if not isinstance(decision, dict):
+            continue
+        approved = decision.get("approved")
+        if not isinstance(approved, dict):
+            continue
+        named = approved.get("id")
+        if not isinstance(named, str) or not named.strip():
+            continue
+        stated = decision.get("approved_proposal")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        if stated.strip() == named.strip():
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/proposals_decision.json approves {named.strip()!r} but "
+            f"names {stated.strip()!r} in approved_proposal: the round it took is two proposals "
+            "to the two readers of the decision"
         )
     return bad
 

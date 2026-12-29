@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-101830-agent1",
+ "cycle": "101830",
+ "filed_at": "2026-12-29T10:35:33+08:00",
+ "proposals": [
+  {
+   "binds": 204,
+   "breaks": 0,
+   "detail": "本轮实测 204 份 proposals_decision.json 既写了 approved.id 字符串、又写了 approved_proposal 字符串，204 份两处是同一个 id（0 破）；旁边的臂把 approved.id 对着 filed、对着聚合文件、对着账本行读，也读 approved_proposal 的措辞，但没有一条把两处写法互相对读",
+   "filed_at": "2026-12-29T10:35:33+08:00",
+   "filed_clock": "10:35:33",
+   "id": "101830-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "204 份两处写法一致、0 破、不要任何在案表，而“两处点的是同一条提案”这层没有臂读着",
+   "rel": "proposals_decision.json 的 approved.id -> 同一个文件的 approved_proposal",
+   "title": "决定的两处写法点的是同一条被批准的提案",
+   "why": "两处字段是决定告诉读者“本轮拿了哪条提案”的全部信息；一处换了名字，信那处的读者打开聚合就看见另一条车道。"
+  },
+  {
+   "binds": 1767,
+   "breaks": 310,
+   "detail": "本轮实测 1767 份 no_gate 记录的 changed_files 里都有一条 benchmarks/ledger/ 开头的路径，310 份没有（早期轮次把账本行另记），成不了不变式",
+   "filed_at": "2026-12-29T10:35:33+08:00",
+   "filed_clock": "10:35:33",
+   "id": "101830-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1767 份里 310 份（000003 等）没有自己的账本行，要一张 310 行的在案表",
+   "rel": "no_gate.json 的 changed_files -> 含本轮 benchmarks/ledger/<id>.json",
+   "title": "回执的改动清单含本轮自己的账本行",
+   "why": "账本行是这一轮交出去的东西，清单漏了它，读者就以为这轮没记账。"
+  },
+  {
+   "binds": 407,
+   "breaks": 0,
+   "detail": "本轮实测 407 份 proposals.json 的 branch 与邻座 proposals_decision.json 的 branch 相同（0 破），但已由 :23582 的既有臂按同一对字段读着",
+   "filed_at": "2026-12-29T10:35:33+08:00",
+   "filed_clock": "10:35:33",
+   "id": "101830-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "407 份 0 破，但既有臂 :23582 已经读过同一对 branch 字段，重复臂不加判断力",
+   "rel": "proposals.json 的 branch -> proposals_decision.json 的 branch",
+   "title": "一份提案与判它的决定记在同一条分支上",
+   "why": "同一轮的两份记录该说同一条分支。"
+  },
+  {
+   "binds": 270,
+   "breaks": 2,
+   "detail": "本轮实测 270 份 pytest.json 的 new_tests 与 files/baseline.files 同步，2 份（000755、160655）files 与 baseline.files 相等却记了非零 new_tests，要一张 2 行的在案表",
+   "filed_at": "2026-12-29T10:35:33+08:00",
+   "filed_clock": "10:35:33",
+   "id": "101830-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "270 份里 2 份（000755 超时轮、160655）不同步，要一张 2 行的在案表",
+   "rel": "pytest.json 的 new_tests 是否为零 -> files 是否等于 baseline.files",
+   "title": "没加文件就没有新用例",
+   "why": "切片没变长，套件就不该多出用例。"
+  },
+  {
+   "binds": 1660,
+   "breaks": 74,
+   "detail": "本轮实测 1660 份回执的 decision 与账本行的 decision 相同，74 份不同（早期轮次两处各写各的），成不了不变式",
+   "filed_at": "2026-12-29T10:35:33+08:00",
+   "filed_clock": "10:35:33",
+   "id": "101830-p5",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1660 份里 74 份（000002 等）两处的 decision 不同，要一张 74 行的在案表",
+   "rel": "no_gate.json/gate.json 的 decision -> benchmarks/ledger/<id>.json 的 decision",
+   "title": "回执的判决词就是账本行的判决词",
+   "why": "回执与账本行是同一轮的两处记述，判决词不一致就没有一个可信的结论。"
+  }
+ ],
+ "run_id": "101830"
+}

@@ -63347,3 +63347,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、592 文件切片 **9130**
   用例全绿（9112 + 18）；计时路径一行没动，所以没有跑门禁、
   索引保持平面，本轮记 `no_perf_claim`。
+
+## 8.440 204 份决定的两处写法点的是同一条被批准的提案（101830，只读）
+
+- 这一轮先否掉四条（**本轮重新实测**）：`no_gate` 记录的 `changed_files` 该含本轮自己的
+  账本行（1767 份里 **310 份**没有，早期轮次把账本行另记）、`proposals.json` 的 `branch`
+  该等于邻座决定的 `branch`（407 份 **0 破**，但既有臂 `:23582` 已经读过同一对字段）、
+  `pytest.json` 的 `new_tests` 该与 `files`/`baseline.files` 同步（270 份里 **2 份**
+  000755 超时轮、160655 不同步）、回执的 `decision` 就是账本行的 `decision`
+  （1660 份里 **74 份**不同，早期两处各写各的）。
+- 剩下这一条：**决定的两处写法点的是同一条被批准的提案**。204 份
+  `proposals_decision.json` 既写了 `approved.id` 又写了 `approved_proposal`，204 份
+  两处是同一个 id，**0 破**。旁边的臂把 `approved.id` 对着 `filed`、对着聚合文件、
+  对着账本行读，也读 `approved_proposal` 的措辞，**但没有一条把两处写法互相对读**：
+  两处字段是决定告诉读者“本轮拿了哪条提案”的全部信息，一处换了名字，信那处的读者
+  打开聚合就看见另一条车道。
+- 新增用例 18 个全绿（`tests/test_check_release_state_approval_names_one_proposal.py`）。
+- 施工 commit `1c0d428d6932c38f2739554e39d6451a9cb82d01`（10:19:14，T+6 是 10:24:31，10:18:31 取锁，落在盒内）。
+- 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、593 文件切片 **9148**
+  用例全绿（9130 + 18）；计时路径一行没动，所以没有跑门禁、
+  索引保持平面，本轮记 `no_perf_claim`。

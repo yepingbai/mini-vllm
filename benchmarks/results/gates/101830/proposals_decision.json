@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "101830-p1",
+  "landed": {
+   "commit": "1c0d428d6932c38f2739554e39d6451a9cb82d01",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_approval_names_one_proposal.py"
+   ]
+  },
+  "title": "决定的两处写法点的是同一条被批准的提案"
+ },
+ "approved_proposal": "101830-p1",
+ "base_sha": "5478456422a6b79cc6831597603e7ed6ac440334",
+ "branch": "bench-dev-improved-101830-agent1",
+ "cycle": "101830",
+ "decided_at": "2026-12-29T10:35:33+08:00",
+ "filed": [
+  "101830-p1",
+  "101830-p2",
+  "101830-p3",
+  "101830-p4",
+  "101830-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "101830-p2",
+   "reason": "1767 份里 310 份（000003 等）没有自己的账本行，要一张 310 行的在案表"
+  },
+  {
+   "id": "101830-p3",
+   "reason": "407 份 0 破，但既有臂 :23582 已经读过同一对 branch 字段，重复臂不加判断力"
+  },
+  {
+   "id": "101830-p4",
+   "reason": "270 份里 2 份（000755 超时轮、160655）不同步，要一张 2 行的在案表"
+  },
+  {
+   "id": "101830-p5",
+   "reason": "1660 份里 74 份（000002 等）两处的 decision 不同，要一张 74 行的在案表"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
