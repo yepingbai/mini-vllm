@@ -33430,6 +33430,7 @@ def main() -> int:
     bad_a_decision_is_stamped_on_the_day_its_filing_was_written = _a_decision_is_stamped_on_the_day_its_filing_was_written_unbound(root)
     bad_a_lane_count_counts_the_proposals_the_filing_holds = _a_lane_count_counts_the_proposals_the_filing_holds_unbound(root)
     bad_a_suite_record_names_test_modules = _a_suite_record_names_test_modules_unbound(root)
+    bad_a_receipt_cites_only_its_own_gate_dir = _a_receipt_cites_only_its_own_gate_dir_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33674,6 +33675,7 @@ def main() -> int:
         (not bad_a_decision_is_stamped_on_the_day_its_filing_was_written, "a round decides on a different calendar day than the filing it read, so the decision and the proposals it rules on sit on two dates: " + "; ".join(bad_a_decision_is_stamped_on_the_day_its_filing_was_written)),
         (not bad_a_lane_count_counts_the_proposals_the_filing_holds, "a decision counts a different number of lanes than the filing it read holds, so the number the round reports is not the one its lanes handed over: " + "; ".join(bad_a_lane_count_counts_the_proposals_the_filing_holds)),
         (not bad_a_suite_record_names_test_modules, "a suite record lists a module that is not a test module the suite could have run, so the count it reports is a claim about files a test run would not collect: " + "; ".join(bad_a_suite_record_names_test_modules)),
+        (not bad_a_receipt_cites_only_its_own_gate_dir, "a receipt lists a gate path that belongs to another round, so the evidence it files was produced by a cycle that is not the one it certifies: " + "; ".join(bad_a_receipt_cites_only_its_own_gate_dir)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36753,6 +36755,69 @@ def _a_suite_record_names_test_modules_unbound(root) -> list[str]:
             bad.append(
                 f"gates/{path.parent.name}/pytest.json lists {name!r}, which is not a "
                 "test module a suite run would collect"
+            )
+    return bad
+
+
+RECEIPT_GATE_PATH_GRANDFATHERED = frozenset(
+    {"051401", "070002", "113341", "194006", "201005"}
+)
+
+
+def _a_receipt_cites_only_its_own_gate_dir_unbound(root) -> list[str]:
+    """A receipt's gate paths belong to the round that filed it.
+
+    ``gates/<run>/no_gate.json`` carries ``changed_files``, the receipt's own
+    account of what the cycle wrote.  The arm beside this one reads the same
+    field on the ledger row, but the receipt is the artifact a reviewer opens
+    first, and nothing read its lists -- so a receipt can copy the round before
+    it and edit only part of the paths, and it then files evidence another cycle
+    produced while every path it names still exists.
+
+    Read one relation per listed gate path: where an entry names
+    ``benchmarks/results/gates/<dir>/...`` and ``<dir>`` is a round the archive
+    holds (a six-digit run id, optionally with a retry suffix), ``<dir>`` is the
+    directory the receipt itself is filed in.
+
+    Measured: 6847 gate paths are listed by receipts, and 8 of them in 5 rounds
+    name another round -- 051401, 070002 (twice), 113341, 194006 (twice) and
+    201005 (twice) copied the previous round's list.  The archive only appends,
+    so they are grandfathered by round id.  A shared calibration directory
+    (``gates/aa_calibration``) is not a round and is not judged.
+
+    Not judged: a receipt with no ``changed_files``, an entry that is not text,
+    a path outside ``benchmarks/results/gates/``, a directory that is not a round
+    id and has no gate directory of its own, and the ledger rows the arm beside
+    this one reads.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    pattern = re.compile(r"^benchmarks/results/gates/([^/]+)/")
+    run_pattern = re.compile(r"^\d{6}(?:-r\d+)?$")
+    for path in sorted(gates.glob("*/no_gate.json")):
+        run_id = path.parent.name
+        if run_id in RECEIPT_GATE_PATH_GRANDFATHERED:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        listed = doc.get("changed_files")
+        if not isinstance(listed, list):
+            continue
+        for entry in listed:
+            if not isinstance(entry, str):
+                continue
+            match = pattern.match(entry)
+            if not match or match.group(1) == run_id:
+                continue
+            other = match.group(1)
+            if not run_pattern.match(other):
+                continue
+            bad.append(
+                f"gates/{run_id}/no_gate.json lists {entry!r}, which belongs to round "
+                f"{other}: the receipt files evidence another cycle produced"
             )
     return bad
 
