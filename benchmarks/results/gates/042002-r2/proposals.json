@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-042002-r2-agent1",
+ "cycle": "042002-r2",
+ "filed_at": "2026-12-30T04:22:20+08:00",
+ "proposals": [
+  {
+   "binds": 42,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 指出的 proposals_decision.json 的 decision_precedes_b1 加第 593 条臂 `_a_decision_declared_to_precede_b1_is_not_later_unbound`：旗必须是 bool，为 true 且两个钟点都是钟点串时 decided_clock 不得晚于 b1_clock，为 false 时 decision_precedes_b1_note 必须非空；实测 42 份裁决、11 份两个钟点都在（0 份晚于 B1）、4 份写 false 且各自带说明，破 0 条，无需 grandfather 集；同时按 AST 重生成臂索引 592→593 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T04:22:20+08:00",
+   "filed_clock": "04:22:20",
+   "id": "042002-r2-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "proposals_decision.json 的 decision_precedes_b1 -> 同一份记录里 decided_clock 与 b1_clock 的先后（以及 false 时的说明）",
+   "title": "第 593 条臂：说裁决先于 B1，就得让同一份记录里的钟点也这么说（042002，只读）",
+   "why": "自报「裁决先于 B1」而同一份记录的钟点说更晚，这一轮断言的次序就不可信。"
+  }
+ ],
+ "run_id": "042002-r2"
+}

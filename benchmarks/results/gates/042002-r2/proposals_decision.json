@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "042002-r2-p1",
+  "title": "第 593 条臂：说裁决先于 B1，就得让同一份记录里的钟点也这么说（042002，只读）"
+ },
+ "approved_proposal": "042002-r2-p1",
+ "base_sha": "1e888b234ad690842dba49fbb0eb539ccf2f38d9",
+ "branch": "bench-dev-improved-042002-r2-agent1",
+ "cycle": "042002-r2",
+ "decided_at": "2026-12-30T04:22:20+08:00",
+ "filed": [
+  "042002-r2-p1"
+ ],
+ "landed": {
+  "commit": "8f86fe240",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_decision_precedes_b1.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
