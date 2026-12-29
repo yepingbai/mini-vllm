@@ -33421,6 +33421,7 @@ def main() -> int:
     bad_a_scope_names_the_module_the_round_added = _a_scope_names_the_module_the_round_added_unbound(root)
     bad_a_slice_names_the_round_whose_suite_it_extended = _a_slice_names_the_round_whose_suite_it_extended_unbound(root)
     bad_a_baseline_passed_is_the_previous_round_suite = _a_baseline_passed_is_the_previous_round_suite_unbound(root)
+    bad_a_baseline_passes_one_test_per_file = _a_baseline_passes_one_test_per_file_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33656,6 +33657,7 @@ def main() -> int:
         (not bad_a_scope_names_the_module_the_round_added, "a round that adds a test module does not name it in the scope its suite ran under, so the slice is recorded as unexplained to the reader of the record: " + "; ".join(bad_a_scope_names_the_module_the_round_added)),
         (not bad_a_slice_names_the_round_whose_suite_it_extended, "a slice sentence cites a previous round whose own record shows a different suite size, so the slice it says it extended is not the slice that round ran: " + "; ".join(bad_a_slice_names_the_round_whose_suite_it_extended)),
         (not bad_a_baseline_passed_is_the_previous_round_suite, "a round starts its baseline from the file count the previous round ran but states a passing count that round did not record, so the growth it reports is measured against a suite nobody ran: " + "; ".join(bad_a_baseline_passed_is_the_previous_round_suite)),
+        (not bad_a_baseline_passes_one_test_per_file, "a round states a baseline that passes fewer tests than the files it cites, so the suite it subtracts from its own run is one no run could have produced: " + "; ".join(bad_a_baseline_passes_one_test_per_file)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36227,6 +36229,56 @@ def _a_baseline_passed_is_the_previous_round_suite_unbound(root) -> list[str]:
         measured_passed = doc.get("passed")
         if isinstance(measured_passed, int) and not isinstance(measured_passed, bool):
             prior_passed = measured_passed
+    return bad
+
+
+def _a_baseline_passes_one_test_per_file_unbound(root) -> list[str]:
+    """A stated baseline has to pass at least one test per file it cites.
+
+    The receipt arm reads ``test_suite.passed`` against ``test_suite.files``: a
+    slice cannot pass fewer tests than it ran files.  ``pytest.json`` states the
+    same two counts about the suite the round starts from, in ``baseline.files``
+    and ``baseline.passed``, and no arm asked the question there -- the arms read
+    the file count against the round before, the passing count inside the record,
+    and the receipts own counts.  So a record can claim it started from a baseline
+    of 594 files that passed 12 tests: a baseline no run could have produced, while
+    the growth the round reports is still subtracted from it.
+
+    Read one relation per record whose ``baseline`` states both counts as counts:
+    the baseline passing count is at least the baseline file count.
+
+    Measured: 350 records state both a baseline file count and a baseline passing
+    count, and every one of them starts from at least one passing test per file --
+    0 breaks.
+
+    Not judged: a receipt with no ``baseline`` block, a baseline that states no
+    integer ``files`` or no integer ``passed``, a count that is a boolean or not a
+    count, and the baseline counts the arms beside this one already read against
+    the round before.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        floor = doc.get("baseline")
+        if not isinstance(floor, dict):
+            continue
+        files, passed = floor.get("files"), floor.get("passed")
+        if isinstance(files, bool) or isinstance(passed, bool):
+            continue
+        if not isinstance(files, int) or not isinstance(passed, int):
+            continue
+        if passed >= files:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/pytest.json says its baseline is files={files} but "
+            f"that suite passed only passed={passed} tests, so the suite it subtracts from "
+            "its own run is one no run could have produced -- a file in it passed nothing"
+        )
     return bad
 
 
