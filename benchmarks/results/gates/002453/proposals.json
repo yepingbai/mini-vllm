@@ -1,0 +1,53 @@
+{
+ "branch": "bench-dev-improved-002453-agent1",
+ "cycle": "002453",
+ "filed_at": "2026-12-30T00:25:14+08:00",
+ "proposals": [
+  {
+   "binds": 336,
+   "breaks": 0,
+   "detail": "本轮实测 336 份 no_gate.json 写了 runbook_heading，与 docs/CYCLE_RUNBOOK.md 的对照关系已被 21 处臂读着（含「非空单行、无首尾空白、全档不重复」那条），205 份标题与卷内正文不是逐字相等，属截断/改写而非缺陷",
+   "filed_at": "2026-12-30T00:25:14+08:00",
+   "filed_clock": "00:25:14",
+   "id": "002453-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "21 处臂已读这一列，且 205 份非逐字相等属改写不是缺陷",
+   "rel": "gates/<run>/no_gate.json 的 runbook_heading -> docs/CYCLE_RUNBOOK.md 的段标题",
+   "title": "一轮把回执里最后两条关系量到卷末：runbook 标题已被 21 处臂读着，套件引用写没写进 changed_files 在 1406 份里 15 份不成立，按 timeout 记（只读）",
+   "why": "回执指的那一段要真的在卷里。"
+  },
+  {
+   "binds": 1406,
+   "breaks": 15,
+   "detail": "本轮实测 1406 份同时写了 test_suite.artifact 与 changed_files 的回执里，15 份的套件不在自己的 changed_files 里（192142、002002-r2、211602 等），1% 不成立，落成臂只能靠十五轮的 grandfather 集合兜",
+   "filed_at": "2026-12-30T00:25:14+08:00",
+   "filed_clock": "00:25:14",
+   "id": "002453-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1406 份里 15 份不成立，是 grandfather 集合不是契约",
+   "rel": "gates/<run>/no_gate.json 的 test_suite.artifact -> 在自己的 changed_files 里",
+   "title": "回执点名的套件是自己动过的文件",
+   "why": "点名的套件应当是这一轮写下来的。"
+  },
+  {
+   "binds": 1406,
+   "breaks": 0,
+   "detail": "套件引用本身是否落在自己那一轮的目录里，已有臂 `_artifact_suite_citation` 逐个界定（1082 份 0 破起步），本轮不再重复",
+   "filed_at": "2026-12-30T00:25:14+08:00",
+   "filed_clock": "00:25:14",
+   "id": "002453-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "已有臂界定引用落点，重复",
+   "rel": "gates/<run>/no_gate.json 的 test_suite.artifact -> 落在自己那一轮的目录里",
+   "title": "套件引用落在自己那一轮",
+   "why": "引用不能指向别的轮次。"
+  }
+ ],
+ "run_id": "002453"
+}

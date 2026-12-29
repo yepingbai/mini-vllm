@@ -1,0 +1,58 @@
+{
+ "base_sha": "c6614153faac73400bb5cd1991cc22cad44a1bdc",
+ "branch": "bench-dev-improved-002453-agent1",
+ "changed_files": [
+  "benchmarks/ledger/002453.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/002453/no_gate.json",
+  "benchmarks/results/gates/002453/proposals.json",
+  "benchmarks/results/gates/002453/proposals_decision.json",
+  "benchmarks/results/gates/002453/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "002453",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 00:24:53 and construction was stopped at 00:25:14, inside the T+6 box (00:30:53), with nothing landed -- two relations were measured to the last record and neither is landable: the runbook heading a receipt states is read 21 times by the checker already (the arm that requires it to be its own section's title, non-blank, one line, unique across the archive, now holding over 336 records), and the suite an artifact cites being listed among its own changed_files breaks in 15 of the 1406 artifacts that state both (eg 192142, 002002-r2, 211602), a 1% false relation that would need a fifteen-run grandfather set rather than a contract; the locality arm _artifact_suite_citation already bounds where that citation may point"
+ ],
+ "gist": "一轮把回执里最后两条关系量到卷末：runbook 标题已被 21 处臂读着，套件引用写没写进 changed_files 在 1406 份里 15 份不成立，按 timeout 记（只读）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a round can measure two last relations in the receipt family and land neither -- the runbook heading is armed 21 ways already and the suite-cited-in-changed_files relation is false in 15 of 1406 records, which is a grandfather set, not a contract, so the round has no variable of its own",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "002453-p1",
+  "filed": [
+   "002453-p1",
+   "002453-p2",
+   "002453-p3"
+  ],
+  "record": "benchmarks/results/gates/002453/proposals_decision.json"
+ },
+ "reason": "construction_timeout: the lock was taken at 00:24:53 and construction was stopped at 00:25:14, inside the T+6 box (00:30:53), with nothing landed -- two relations were measured to the last record and neither is landable: the runbook heading a receipt states is read 21 times by the checker already (the arm that requires it to be its own section's title, non-blank, one line, unique across the archive, now holding over 336 records), and the suite an artifact cites being listed among its own changed_files breaks in 15 of the 1406 artifacts that state both (eg 192142, 002002-r2, 211602), a 1% false relation that would need a fifteen-run grandfather set rather than a contract; the locality arm _artifact_suite_citation already bounds where that citation may point",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "一轮把回执里最后两条关系量到卷末：runbook 标题已被 21 处臂读着，套件引用写没写进 changed_files 在 1406 份里 15 份不成立（002453，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/002453/pytest.json",
+  "failed": 0,
+  "files": 618,
+  "passed": 9599
+ },
+ "timed_path_proof": "`git diff --stat` against base c6614153f lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed, so the timed path is untouched",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

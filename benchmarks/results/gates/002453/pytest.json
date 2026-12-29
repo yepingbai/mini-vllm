@@ -1,0 +1,25 @@
+{
+ "baseline": {
+  "files": 618,
+  "passed": 9599
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope002453.txt)",
+ "cycle": "002453",
+ "failed": 0,
+ "files": 618,
+ "new_tests": 0,
+ "passed": 9599,
+ "recorded_at": "2026-12-30T00:25:14+08:00",
+ "scope": "the same 618 files round 001234 ran, including tests/test_check_release_state_proposal_breaks_whole_number.py, which round 230722 added; this round landed no source, test or checker change, so the slice and its count are the ones already measured",
+ "suite_size": 9599,
+ "published": {
+  "final_head": "c6614153faac73400bb5cd1991cc22cad44a1bdc",
+  "final_tree": "227d3a8180d79f73046d3698f4ab8b0b0c9b5b95",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-002453-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

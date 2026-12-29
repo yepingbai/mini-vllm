@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-002453-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T00:25:14+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 00:24:53 and construction was stopped at 00:25:14, inside the T+6 box (00:30:53), with nothing landed -- two relations were measured to the last record and neither is landable: the runbook heading a receipt states is read 21 times by the checker already (the arm that requires it to be its own section's title, non-blank, one line, unique across the archive, now holding over 336 records), and the suite an artifact cites being listed among its own changed_files breaks in 15 of the 1406 artifacts that state both (eg 192142, 002002-r2, 211602), a 1% false relation that would need a fifteen-run grandfather set rather than a contract; the locality arm _artifact_suite_citation already bounds where that citation may point"
+ ],
+ "gate_artifact": "benchmarks/results/gates/002453/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮按 timeout 记：00:24:53 取锁，施工盒 00:30:53 到期前量完回执族最后两条关系。runbook 标题与卷内正文的关系已被 21 处臂读着（336 份 0 破，205 份非逐字相等属改写）；test_suite.artifact 是否在自己的 changed_files 里 1406 份里 15 份不成立（192142、002002-r2、211602 等），是 grandfather 集合不是契约；套件引用落点已有臂 _artifact_suite_citation 界定。本轮为只读轮，计时路径未动，未跑门禁，perf_index 记 1.0",
+ "perf_index": 1.0,
+ "proposal_id": "002453-p1",
+ "proposals_record": "benchmarks/results/gates/002453/proposals.json",
+ "provenance": null,
+ "reason": "construction_timeout: the lock was taken at 00:24:53 and construction was stopped at 00:25:14, inside the T+6 box (00:30:53), with nothing landed -- two relations were measured to the last record and neither is landable: the runbook heading a receipt states is read 21 times by the checker already (the arm that requires it to be its own section's title, non-blank, one line, unique across the archive, now holding over 336 records), and the suite an artifact cites being listed among its own changed_files breaks in 15 of the 1406 artifacts that state both (eg 192142, 002002-r2, 211602), a 1% false relation that would need a fifteen-run grandfather set rather than a contract; the locality arm _artifact_suite_citation already bounds where that citation may point",
+ "rounds": null,
+ "run_id": "002453",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base c6614153f lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed",
+ "tl_approval": "APPROVED:002453-p1",
+ "tl_signoff": "REJECTED"
+}
