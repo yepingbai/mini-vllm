@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-005719-agent1",
+ "cycle": "005719",
+ "filed_at": "2026-12-30T00:57:39+08:00",
+ "proposals": [
+  {
+   "binds": 583,
+   "breaks": 0,
+   "detail": "本轮不加臂：把站位写成 docs/CHECKER_ROUTE_STATUS.md——583 条臂逐列读着回执各族，三条量到卷末又否掉的关系（套件命令点名的 scope、没跑门禁的理由、发布戳里的 refs）连同判据一起记档，落臂门槛写成「每份写了该字段的记录都成立」",
+   "filed_at": "2026-12-30T00:57:39+08:00",
+   "filed_clock": "00:57:39",
+   "id": "005719-p1",
+   "lane": "docs",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只写文档，不加臂",
+   "rel": "docs/CHECKER_ROUTE_STATUS.md -> 检查路线的站位与落臂门槛",
+   "title": "一轮把只读检查路线的站位与落臂门槛写成文档：五百八十三条臂已逐列读过回执，三条量过又否掉的关系带破口数记档（005719，只读）",
+   "why": "连续几轮在同一批列上量到同一结论，需要写下来免得重测。"
+  }
+ ],
+ "run_id": "005719"
+}

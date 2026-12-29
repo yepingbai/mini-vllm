@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-005719-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T00:57:39+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/005719/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为文档轮：00:57:18 取锁，01:03:18 前提交 `cea8c5f62`，只加 docs/CHECKER_ROUTE_STATUS.md 与本段 runbook，mini_vllm/、scripts/、tests/ 一行没动，计时路径未变。文档记录只读检查路线的站位（583 条臂逐列读过回执各族）与三条量过又否掉的关系（套件命令点名的 scope、没跑门禁的理由、发布戳里的 refs），并把落臂门槛写成「每份写了该字段的记录都成立」。未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件沿用上一轮已测的 618 文件 9599 用例",
+ "perf_index": null,
+ "proposal_id": "005719-p1",
+ "proposals_record": "benchmarks/results/gates/005719/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a documentation round with no performance claim: docs/CHECKER_ROUTE_STATUS.md records where the read-only checker route stands -- 583 arms read the receipt families column by column, and the three relations measured to the last record this session (a suite command naming its own round's scope file, a no-gate receipt naming the reason it did not gate, a publish stamp's refs containing the commit) are declined with their break counts and the reason: a relation that is false in a handful of records is a grandfather set, not a contract, and a grandfather set that exists only to buy an arm encodes a defect as permission. Nothing under mini_vllm/, scripts/ or tests/ moved, so there is no gate to run and no perf_index to file",
+ "rounds": null,
+ "run_id": "005719",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 21c035f54 lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed",
+ "tl_approval": "APPROVED:005719-p1",
+ "tl_signoff": "REJECTED"
+}
