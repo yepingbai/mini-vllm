@@ -33426,6 +33426,7 @@ def main() -> int:
     bad_a_record_is_stamped_after_the_clock_it_is_named_for = _a_record_is_stamped_after_the_clock_it_is_named_for_unbound(root)
     bad_a_test_module_names_an_arm_the_checker_defines = _a_test_module_names_an_arm_the_checker_defines_unbound(root)
     bad_a_approval_cites_the_title_the_proposal_filed = _a_approval_cites_the_title_the_proposal_filed_unbound(root)
+    bad_a_decision_files_every_proposal_its_round_filed = _a_decision_files_every_proposal_its_round_filed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33666,6 +33667,7 @@ def main() -> int:
         (not bad_a_record_is_stamped_after_the_clock_it_is_named_for, "a ledger record is stamped before the clock its own run id is named for, so the row was written before the run it records was locked: " + "; ".join(bad_a_record_is_stamped_after_the_clock_it_is_named_for)),
         (not bad_a_test_module_names_an_arm_the_checker_defines, "a test module calls an arm the checker does not define, so the pair that states and pins one finding has come apart: " + "; ".join(bad_a_test_module_names_an_arm_the_checker_defines)),
         (not bad_a_approval_cites_the_title_the_proposal_filed, "a decision approves an entry under a title the filing does not give it, so the two records of one approval name two different proposals: " + "; ".join(bad_a_approval_cites_the_title_the_proposal_filed)),
+        (not bad_a_decision_files_every_proposal_its_round_filed, "a round filed a proposal its own decision does not list, so the decision read a filing that is not the one the lanes handed over: " + "; ".join(bad_a_decision_files_every_proposal_its_round_filed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36535,6 +36537,69 @@ def _a_approval_cites_the_title_the_proposal_filed_unbound(root) -> list[str]:
         )
     return bad
 
+
+
+def _a_decision_files_every_proposal_its_round_filed_unbound(root) -> list[str]:
+    """A decision lists every proposal the round actually filed.
+
+    A round writes ``proposals.json`` with the proposals its lanes handed over,
+    then ``proposals_decision.json`` with ``filed``: the ids the decision maker
+    read out of that filing.  The arms that read a decision check that ``filed``
+    is unique, that ``lane_count`` counts it, that ``refuted`` stays inside it
+    and that the approval names one of it -- but none reads the filing itself
+    against that list.  A proposal can be handed over and never reach the
+    decision, and the record would show a lane whose proposal no decision ever
+    saw.
+
+    Read one relation per round that states both: every id in the round's
+    ``proposals.json`` appears in the decision's ``filed`` list.
+
+    Measured: 1372 proposals are filed this way and 1356 are listed.  Sixteen
+    (rounds 134302 and 145004) were transcribed after the decision was written,
+    so their ids never entered ``filed``; the archive only appends, so they are
+    grandfathered below.
+
+    Not judged: a round with no decision, a decision with no ``filed`` list, and
+    the ``refuted``/``lane_count`` relations the arms beside this one read.
+    """
+    grandfathered = {
+        "134302",
+        "145004",
+    }
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run_id = path.parent.name
+        if run_id in grandfathered:
+            continue
+        decision = load(path)
+        if not isinstance(decision, dict):
+            continue
+        filed = decision.get("filed")
+        if not isinstance(filed, list):
+            continue
+        known = {entry for entry in filed if isinstance(entry, str)}
+        filing = load(path.parent / "proposals.json")
+        if not isinstance(filing, dict):
+            continue
+        entries = filing.get("proposals")
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            proposal_id = entry.get("id")
+            if not isinstance(proposal_id, str) or not proposal_id:
+                continue
+            if proposal_id in known:
+                continue
+            bad.append(
+                f"gates/{run_id}/proposals.json files the proposal {proposal_id!r}, which "
+                f"gates/{run_id}/proposals_decision.json does not list as filed"
+            )
+    return bad
 
 
 if __name__ == "__main__":
