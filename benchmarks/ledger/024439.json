@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-024439-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T02:46:04+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/024439/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：02:44:39 取锁，02:45:46 提交 `c039a6c35`，按 `--mine --unread` 指出的 `pytest.json` 的 `baseline_before_this_cycle` 标量加第 587 条臂 `_a_baseline_count_is_not_above_the_total_unbound`（两个都是整数时，声明的前置基线不得大于同记录报的 passed，相等合法；实测 25 份记录、全部不小于、0 破），按 AST 重生成 docs/CHECKER_ARM_INDEX.md（586→587 行），并加 18 个用例的测试模块（本轮单独跑绿：18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 622 文件 9671 用例（上一轮 621/9653 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "024439-p1",
+ "proposals_record": "benchmarks/results/gates/024439/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the round mined the artifact families with probe_relation.py --mine --unread and pytest.json still held three columns nothing reads at 25 records or more -- baseline_note and flake.why_one_run are prose, and baseline_before_this_cycle is a bare integer 25 records state. Beside it the checker reads the baseline mapping, predicted, the file list and the counts bound to the ledger row, never this scalar, so a record can state it inherited 900 cases, report 890 after adding a module, and every reader stays green -- the number saying where the round began is the one number nothing compares with the one it ended on. The round lands arm 587, _a_baseline_count_is_not_above_the_total_unbound, which requires an integer baseline to be no larger than the passed count the same record reports, equality allowed; measured on the archive, 25 records state the scalar, all report at least the baseline they name, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "024439",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 84d711418 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:024439-p1",
+ "tl_signoff": "REJECTED"
+}
