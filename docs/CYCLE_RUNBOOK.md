@@ -64485,3 +64485,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `mini_vllm/` 与计时路径一行没动（`git diff --stat` 对基线只有本文件与自己的产物），未跑门禁，
   `perf_index` 记 null，`failure_reasons` 为 `construction_timeout`。
 - 下一轮别把整片套件排在施工提交前面：施工提交必须在盒内先落，套件是提交之后的事。
+
+## 8.507 073245 arm 610 线程放置探针的 distinct_cpus 就是 placement 的 cpu 集（补落）
+
+- 分支 `bench-dev-improved-073245-agent1`，基线 `8d3a2ac8505c97939d1b5f9f3a89f3db2ab49bcc`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 上一轮 071141 盒内已把这条臂写完并跑绿，只是施工提交落在 T+6 盒外 5 分 31 秒，按 timeout 撤掉了
+  （见 8.506）；本轮把它原样补落，臂名与量法不变。
+- 新臂 `_a_placement_probe_lists_the_cpus_it_placed_unbound`（第 610 个）：线程放置探针把 `placement`
+  （每线程一条，值是它被看到的 cpu）与 `distinct_cpus`（它自称线程碰到的 cpu 清单）并排落盘；清单应当
+  是这份映射取值的集合——列 17 个而 placement 里有第 18 个，会让读者绕开这轮真正用过的 cpu，而两个
+  字段单独看都没毛病。只读一条关系：`placement` 是整数 cpu 的对象、`distinct_cpus` 是清单时，后者必须
+  等于前者取值的去重升序。实测 32 个探针同时写了这两个字段，32 个都相符，0 条破，无需 grandfather 集。
+- 不判：`placement` 值不是整数的探针、`distinct_cpus` 不是清单的探针，以及 `threads_seen`；本轮也测了
+  它在这 32 个里都等于 placement 的条目数（0 条破），但那是另一句陈述，不入此臂。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（609 → 610 行），并加
+  `tests/test_check_release_state_placement_cpus.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 644 → 645 文件、10067 → 10085 用例。
