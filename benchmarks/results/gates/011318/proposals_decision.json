@@ -1,0 +1,25 @@
+{
+ "approved": {
+  "id": "011318-p1",
+  "title": "一轮把「一条关系成不成立」的量法收成只读工具：给模式、给字段、给判据，直接报读到多少、写了多少、破多少（011318，只读）"
+ },
+ "approved_proposal": "011318-p1",
+ "base_sha": "881f0c1224c9429cbf231893198524ac70b427c7",
+ "branch": "bench-dev-improved-011318-agent1",
+ "cycle": "011318",
+ "decided_at": "2026-12-30T01:13:45+08:00",
+ "filed": [
+  "011318-p1"
+ ],
+ "landed": {
+  "commit": "9429f9e98",
+  "files": [
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/probe_relation.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

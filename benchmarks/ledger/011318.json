@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-011318-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T01:13:45+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/011318/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为工具轮：01:13:18 取锁，01:13:36 提交 `9429f9e98`，只加 scripts/probe_relation.py 与本节 runbook，mini_vllm/、tests/ 一行没动，计时路径未变。工具给 --glob/--field/--check 报读到多少、写了多少、破多少，上手续跑两条旧结论复核一致（no_gate failure_reasons 1891/1429/1046 破；pytest suite_size 1915/695/0 破）。未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件沿用上一轮已测的 618 文件 9599 用例（无新增测试模块）",
+ "perf_index": null,
+ "proposal_id": "011318-p1",
+ "proposals_record": "benchmarks/results/gates/011318/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a tooling round with no performance claim: scripts/probe_relation.py takes a record glob, a dotted field and a check (present / eq: / contains: / int / member-of:) and prints how many records were read, how many state the field, how many break, and the first few breaking examples, so a round can tell a contract from a grandfather set in one read-only pass instead of rewriting a throwaway probe; the tool reproduces both prior measurements exactly (1891 no-gate receipts read, 1429 state failure_reasons, 1046 lack no_perf_claim; 1915 suite records read, 695 state suite_size, 0 break the whole-number check). Nothing under mini_vllm/ or tests/ moved and no test module was added, so there is no gate to run and no perf_index to file",
+ "rounds": null,
+ "run_id": "011318",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 881f0c122 lists only docs/CYCLE_RUNBOOK.md, scripts/probe_relation.py and this round's own artifacts and boards: no file under mini_vllm/ or tests/ changed",
+ "tl_approval": "APPROVED:011318-p1",
+ "tl_signoff": "REJECTED"
+}

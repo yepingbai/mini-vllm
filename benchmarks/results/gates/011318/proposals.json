@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-011318-agent1",
+ "cycle": "011318",
+ "filed_at": "2026-12-30T01:13:45+08:00",
+ "proposals": [
+  {
+   "binds": 3806,
+   "breaks": 1046,
+   "detail": "本轮落 scripts/probe_relation.py 这一个只读工具（给 --glob/--field/--check，报读到/写了/破了几份）；上手续跑两条旧结论复核：no_gate 的 failure_reasons 1891 份读到、1429 份写了、1046 份不含 no_perf_claim；pytest 的 suite_size 1915 份读到、695 份写了、0 份不是整数",
+   "filed_at": "2026-12-30T01:13:45+08:00",
+   "filed_clock": "01:13:45",
+   "id": "011318-p1",
+   "lane": "tooling",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "scripts/probe_relation.py -> 一条关系的覆盖与破口读数",
+   "title": "一轮把「一条关系成不成立」的量法收成只读工具：给模式、给字段、给判据，直接报读到多少、写了多少、破多少（011318，只读）",
+   "why": "每轮重写探针，量完就扔，需要收成工具。"
+  }
+ ],
+ "run_id": "011318"
+}
