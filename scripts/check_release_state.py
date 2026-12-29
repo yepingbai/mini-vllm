@@ -33418,6 +33418,7 @@ def main() -> int:
     bad_every_suite_file_contributes_a_passing_test = _every_suite_file_contributes_a_passing_test_unbound(root)
     bad_every_archived_row_files_the_same_weights = _every_archived_row_files_the_same_weights_unbound(root)
     bad_a_decision_names_the_proposal_it_approved = _a_decision_names_the_proposal_it_approved_unbound(root)
+    bad_a_scope_names_the_module_the_round_added = _a_scope_names_the_module_the_round_added_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33650,6 +33651,7 @@ def main() -> int:
         (not bad_every_suite_file_contributes_a_passing_test, "a receipt counts more test files than tests it passed, so a file in its slice ran nothing that passed: " + "; ".join(bad_every_suite_file_contributes_a_passing_test)),
         (not bad_every_archived_row_files_the_same_weights, "a ledger row files a checkpoint digest the archive's other rows do not, so the round was measured on different weights: " + "; ".join(bad_every_archived_row_files_the_same_weights)),
         (not bad_a_decision_names_the_proposal_it_approved, "a decision names a different proposal in approved_proposal than the id it approved, so the round taken is two proposals to two readers: " + "; ".join(bad_a_decision_names_the_proposal_it_approved)),
+        (not bad_a_scope_names_the_module_the_round_added, "a round that adds a test module does not name it in the scope its suite ran under, so the slice is recorded as unexplained to the reader of the record: " + "; ".join(bad_a_scope_names_the_module_the_round_added)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36016,6 +36018,63 @@ def _a_decision_names_the_proposal_it_approved_unbound(root) -> list[str]:
             f"names {stated.strip()!r} in approved_proposal: the round it took is two proposals "
             "to the two readers of the decision"
         )
+    return bad
+
+
+def _a_scope_names_the_module_the_round_added_unbound(root) -> list[str]:
+    """A round that adds a test module names it in the scope its suite ran under.
+
+    ``pytest.json`` carries a ``scope`` sentence that says which slice the command
+    listed -- on the rounds that add a module, the previous slice plus the module
+    this round added.  The arms beside this one read the count in that sentence, the
+    scope file path, the command that read it and the prose of ``scope_note``, but
+    none read the sentence against the test module the round itself reports adding:
+    the words that explain the slice and the file that grew the slice are never
+    compared, so a record can state a scope that leaves out the very module it added
+    while every count still adds up, and a reader following the sentence would run a
+    suite that does not contain the new tests.
+
+    Read one relation per record whose ``scope`` is a non-blank string and whose
+    receipt lists a ``tests/`` file: every test module the round reports adding is
+    named in that sentence, by its base name.
+
+    Measured: 140 records carry a scope sentence and 138 of them list a test module
+    they added; all 138 name it, 0 breaks.
+
+    Not judged: a record with no scope sentence, a blank or non-string one, a record
+    whose receipt is missing or is not an object, a ``changed_files`` that is not a
+    list, an entry that is not a string or does not sit under ``tests/``, and a round
+    that adds no test module (its sentence has no module to name).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        run_id = path.parent.name
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        scope = doc.get("scope")
+        if not isinstance(scope, str) or not scope.strip():
+            continue
+        receipt = load(gates / run_id / "no_gate.json")
+        if not isinstance(receipt, dict):
+            continue
+        changed = receipt.get("changed_files")
+        if not isinstance(changed, list):
+            continue
+        for entry in changed:
+            if not isinstance(entry, str) or not entry.strip().startswith("tests/"):
+                continue
+            name = os.path.basename(entry.strip())
+            if name in scope:
+                continue
+            bad.append(
+                f"gates/{run_id}/pytest.json states the scope {scope.strip()!r} but the round "
+                f"added {entry.strip()}, so the sentence never names the module that grew the "
+                "slice"
+            )
     return bad
 
 
