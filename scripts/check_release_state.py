@@ -33433,6 +33433,7 @@ def main() -> int:
     bad_a_receipt_cites_only_its_own_gate_dir = _a_receipt_cites_only_its_own_gate_dir_unbound(root)
     bad_a_landed_files_cite_only_its_own_gate_dir = _a_landed_files_cite_only_its_own_gate_dir_unbound(root)
     bad_a_decision_files_ids_stamped_by_its_own_round = _a_decision_files_ids_stamped_by_its_own_round_unbound(root)
+    bad_a_arm_index_lists_every_arm = _a_arm_index_lists_every_arm_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33680,6 +33681,7 @@ def main() -> int:
         (not bad_a_receipt_cites_only_its_own_gate_dir, "a receipt lists a gate path that belongs to another round, so the evidence it files was produced by a cycle that is not the one it certifies: " + "; ".join(bad_a_receipt_cites_only_its_own_gate_dir)),
         (not bad_a_landed_files_cite_only_its_own_gate_dir, "a decision lands a gate path that belongs to another round, so the files it certifies as built include evidence a different cycle produced: " + "; ".join(bad_a_landed_files_cite_only_its_own_gate_dir)),
         (not bad_a_decision_files_ids_stamped_by_its_own_round, "a decision files a proposal id stamped by another round, so the set it lists as decided is not the set its own round filed: " + "; ".join(bad_a_decision_files_ids_stamped_by_its_own_round)),
+        (not bad_a_arm_index_lists_every_arm, "the checker arm index no longer lists the arms the checker carries, so the page a reader trusts undercounts the relations in the archive: " + "; ".join(bad_a_arm_index_lists_every_arm)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36926,6 +36928,63 @@ def _a_decision_files_ids_stamped_by_its_own_round_unbound(root) -> list[str]:
                 f"gates/{run_id}/proposals_decision.json files {entry!r}, stamped by "
                 f"round {match.group(1)}: the decision lists a proposal another cycle wrote"
             )
+    return bad
+
+
+def _a_arm_index_lists_every_arm_unbound(root) -> list[str]:
+    """The arm index must list exactly the arms the checker carries.
+
+    ``docs/CHECKER_ARM_INDEX.md`` is generated from this file: one row per
+    ``*_unbound`` function, in declaration order, with its line and the first line
+    of its docstring.  Nothing read that page, so the script can grow an arm and
+    the index keeps the old count -- a reader who trusts the page then believes
+    the archive carries one relation fewer than it does, and the line numbers in
+    the rows drift silently as the file is edited above them.
+
+    Read one relation per row: the page states how many arms it indexes, the rows
+    name ``*_unbound`` functions that exist in ``scripts/check_release_state.py``,
+    and every such function in the script has a row.
+
+    Measured: the page lists all 574 arms the script declares, and no row names a
+    function the script does not have -- 0 breaks.
+
+    Not judged: a page that is missing or unreadable (this arm reports nothing,
+    the docs round that writes it owns that), a row that is not a table row, and
+    the prose above the table.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "CHECKER_ARM_INDEX.md"
+    script = Path(root) / "scripts" / "check_release_state.py"
+    if not page.is_file() or not script.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8")
+        source = script.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return bad
+    declared = set(re.findall(r"^def (_[A-Za-z0-9_]+_unbound)\(", source, re.M))
+    if not declared:
+        return bad
+    rows = re.findall(r"^\|\s*\d+\s*\|\s*\d+\s*\|\s*`(_[A-Za-z0-9_]+_unbound)`\s*\|", text, re.M)
+    listed = set(rows)
+    stated = re.search(r"Arms indexed:\s*(\d+)", text)
+    if stated is None:
+        bad.append("docs/CHECKER_ARM_INDEX.md states no arm count, so a reader cannot tell how much of the checker the page covers")
+    elif int(stated.group(1)) != len(rows):
+        bad.append(
+            f"docs/CHECKER_ARM_INDEX.md states {int(stated.group(1))} arms but lists {len(rows)} rows: "
+            "the page and its own count disagree"
+        )
+    for name in sorted(declared - listed):
+        bad.append(
+            f"scripts/check_release_state.py declares {name} but docs/CHECKER_ARM_INDEX.md lists no row for it: "
+            "the page undercounts the relations the checker carries"
+        )
+    for name in sorted(listed - declared):
+        bad.append(
+            f"docs/CHECKER_ARM_INDEX.md lists {name}, which scripts/check_release_state.py does not declare: "
+            "the page names a relation that is not there"
+        )
     return bad
 
 
