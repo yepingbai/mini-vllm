@@ -33422,6 +33422,7 @@ def main() -> int:
     bad_a_slice_names_the_round_whose_suite_it_extended = _a_slice_names_the_round_whose_suite_it_extended_unbound(root)
     bad_a_baseline_passed_is_the_previous_round_suite = _a_baseline_passed_is_the_previous_round_suite_unbound(root)
     bad_a_baseline_passes_one_test_per_file = _a_baseline_passes_one_test_per_file_unbound(root)
+    bad_a_round_runs_at_least_the_slice_it_starts_from = _a_round_runs_at_least_the_slice_it_starts_from_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33658,6 +33659,7 @@ def main() -> int:
         (not bad_a_slice_names_the_round_whose_suite_it_extended, "a slice sentence cites a previous round whose own record shows a different suite size, so the slice it says it extended is not the slice that round ran: " + "; ".join(bad_a_slice_names_the_round_whose_suite_it_extended)),
         (not bad_a_baseline_passed_is_the_previous_round_suite, "a round starts its baseline from the file count the previous round ran but states a passing count that round did not record, so the growth it reports is measured against a suite nobody ran: " + "; ".join(bad_a_baseline_passed_is_the_previous_round_suite)),
         (not bad_a_baseline_passes_one_test_per_file, "a round states a baseline that passes fewer tests than the files it cites, so the suite it subtracts from its own run is one no run could have produced: " + "; ".join(bad_a_baseline_passes_one_test_per_file)),
+        (not bad_a_round_runs_at_least_the_slice_it_starts_from, "a round runs a smaller slice than the baseline file count it subtracts, so a file left the suite without a receipt saying so: " + "; ".join(bad_a_round_runs_at_least_the_slice_it_starts_from)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36278,6 +36280,61 @@ def _a_baseline_passes_one_test_per_file_unbound(root) -> list[str]:
             f"gates/{path.parent.name}/pytest.json says its baseline is files={files} but "
             f"that suite passed only passed={passed} tests, so the suite it subtracts from "
             "its own run is one no run could have produced -- a file in it passed nothing"
+        )
+    return bad
+
+
+def _a_round_runs_at_least_the_slice_it_starts_from_unbound(root) -> list[str]:
+    """A round cannot run a slice smaller than the baseline it subtracts.
+
+    ``pytest.json`` states two slice sizes: ``files``, what the round ran, and
+    ``baseline.files``, what it starts from.  The arms read the baseline file count
+    against the round before, read the round's own counts against its receipt, and
+    read the baseline counts against each other -- but none asked whether the round
+    ran at least the files it says it started from.  A round can therefore shrink
+    its slice by a file and still read clean: the baseline says 307 files, the run
+    says 306, and every neighbouring count agrees because both numbers are read
+    only against their own peers.
+
+    Read one relation per record that states both sizes as counts: ``files`` is at
+    least ``baseline.files``.
+
+    Measured: 351 records state both sizes and 350 of them run at least the slice
+    they start from.  One (000755) runs 576 files against a baseline of 577, and
+    the archive only appends, so it is grandfathered below.
+
+    Not judged: a receipt with no ``baseline`` block, a ``files`` or
+    ``baseline.files`` that is absent, null, a boolean or not a count, and the
+    counts the arms beside this one already read against their peers.
+    """
+    grandfathered = {
+        "000755",
+    }
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        run_id = path.parent.name
+        if run_id in grandfathered:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        floor = doc.get("baseline")
+        if not isinstance(floor, dict):
+            continue
+        base_files, ran = floor.get("files"), doc.get("files")
+        if isinstance(base_files, bool) or isinstance(ran, bool):
+            continue
+        if not isinstance(base_files, int) or not isinstance(ran, int):
+            continue
+        if ran >= base_files:
+            continue
+        bad.append(
+            f"gates/{run_id}/pytest.json says it started from {base_files} files but ran "
+            f"only files={ran}, so the slice it reports is smaller than the baseline it "
+            "subtracts from it"
         )
     return bad
 
