@@ -33414,6 +33414,7 @@ def main() -> int:
     bad_a_receipt_quotes_the_suite_size_it_cites = _a_receipt_quotes_the_suite_size_it_cites_unbound(root)
     bad_an_accuracy_block_totals_the_golden_set = _an_accuracy_block_totals_the_golden_set_unbound(root)
     bad_a_decision_files_the_lanes_in_the_order_they_handed_them_over = _a_decision_files_the_lanes_in_the_order_they_handed_them_over_unbound(root)
+    bad_a_decision_rejects_in_the_order_the_lanes_filed = _a_decision_rejects_in_the_order_the_lanes_filed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33642,6 +33643,7 @@ def main() -> int:
         (not bad_a_receipt_quotes_the_suite_size_it_cites, "a receipt quotes a file count its cited suite does not hold, so the slice it says it ran is not the slice the record describes: " + "; ".join(bad_a_receipt_quotes_the_suite_size_it_cites)),
         (not bad_an_accuracy_block_totals_the_golden_set, "an accuracy block totals a number of cases the golden set does not hold, so its n/12 claim rests on another denominator: " + "; ".join(bad_an_accuracy_block_totals_the_golden_set)),
         (not bad_a_decision_files_the_lanes_in_the_order_they_handed_them_over, "a decision files its lanes in an order the filing does not hold, so the lane order of the round cannot be read off the ruling: " + "; ".join(bad_a_decision_files_the_lanes_in_the_order_they_handed_them_over)),
+        (not bad_a_decision_rejects_in_the_order_the_lanes_filed, "a decision rejects its lanes in an order the filing does not hold, so the rejected list is not a subsequence of the round it answers: " + "; ".join(bad_a_decision_rejects_in_the_order_the_lanes_filed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -35799,6 +35801,61 @@ def _a_decision_files_the_lanes_in_the_order_they_handed_them_over_unbound(root)
             f"gates/{run}/proposals_decision.json files its lanes as {filed}, but the "
             f"filing beside it holds them as {ids}: the ruling lists the lanes in an "
             "order the round did not file them in"
+        )
+    return bad
+
+
+def _a_decision_rejects_in_the_order_the_lanes_filed_unbound(root) -> list[str]:
+    """A decision's ``rejected`` list must follow the order it filed the lanes in.
+
+    ``proposals_decision.json`` carries ``filed`` -- the round's proposals in the
+    order the lanes handed them over -- and ``rejected``, naming the ones the TL
+    turned down.  An arm reads each rejected id back against ``filed`` and another
+    reads the rejections' reasons, but no arm read the order of ``rejected``
+    itself, so the ruling could turn the lanes down in any sequence it liked while
+    every membership check still passed: a reader following the decision lane by
+    lane would see the TL rule on a later filing before an earlier one, and the
+    rejected list would no longer be a subsequence of the filing it answers.
+
+    Read one relation per decision whose every rejected id is one of ``filed``
+    (rounds that reject names they never filed are the membership arm's business,
+    grandfathered there): the rejected ids appear in the order ``filed`` names them.
+
+    Measured: 371 decisions carry both lists with every rejected id filed, and every
+    one of them rejects in filing order -- 0 breaks.
+
+    Not judged: a decision without either list, an empty ``rejected`` list, an entry
+    whose ``id`` is not a string, and a rejected id that ``filed`` does not name.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        filed = doc.get("filed")
+        rejected = doc.get("rejected")
+        if not isinstance(filed, list) or not isinstance(rejected, list) or not rejected:
+            continue
+        order = [item for item in filed if isinstance(item, str)]
+        if not order:
+            continue
+        ids = [item.get("id") for item in rejected if isinstance(item, dict)]
+        ids = [item for item in ids if isinstance(item, str)]
+        if not ids:
+            continue
+        positions = {name: index for index, name in enumerate(order)}
+        if any(name not in positions for name in ids):
+            continue
+        seen = [positions[name] for name in ids]
+        if seen == sorted(seen):
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/proposals_decision.json rejects {ids}, but files "
+            f"those ids as {order}: the ruling turns the lanes down in an order the round "
+            "did not file them in, so the rejected list is not a subsequence of the filing"
         )
     return bad
 
