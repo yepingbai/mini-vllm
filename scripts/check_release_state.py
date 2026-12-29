@@ -33447,6 +33447,7 @@ def main() -> int:
     bad_a_dispatched_count_is_the_lanes_its_file_lists = _a_dispatched_count_is_the_lanes_its_file_lists_unbound(root)
     bad_a_new_tests_list_names_modules_the_tree_holds = _a_new_tests_list_names_modules_the_tree_holds_unbound(root)
     bad_a_baseline_count_is_not_above_the_total = _a_baseline_count_is_not_above_the_total_unbound(root)
+    bad_a_lane_filing_after_the_decision_is_declared = _a_lane_filing_after_the_decision_is_declared_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33716,6 +33717,9 @@ def main() -> int:
         (not bad_a_baseline_count_is_not_above_the_total,
          "a pytest record says the suite held more cases before the round than it reports after, so the growth it counts cannot be the suite it measured: "
          + "; ".join(bad_a_baseline_count_is_not_above_the_total)),
+        (not bad_a_lane_filing_after_the_decision_is_declared,
+         "a lane's proposal clock is later than the decision it was meant to inform and the record does not declare it late, so the ordering the lane protocol rests on is not the one the file holds: "
+         + "; ".join(bad_a_lane_filing_after_the_decision_is_declared)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37700,6 +37704,79 @@ def _a_baseline_count_is_not_above_the_total_unbound(root) -> list[str]:
                 f"gates/{path.parent.name}/pytest.json reports {total} passing test(s) "
                 f"after stating a baseline of {started}, so its own suite shrank while "
                 "the record still counts what it added"
+            )
+    return bad
+
+
+def _a_lane_filing_after_the_decision_is_declared_unbound(root) -> list[str]:
+    """A lane that filed after the TL decided is named in the record's late list.
+
+    ``gates/<run>/proposals_decision.json`` stamps each lane's filing clock under
+    ``filed_clocks`` and the moment the TL decided under ``decided_at``.  The arms
+    that read this file bind the approved proposal to the receipts, the rejected
+    list to the filed one and the filed clocks to their own shape -- none compares
+    a lane clock with the decision clock, so a record can show a worker handing in
+    its proposal minutes after the decision it is supposed to inform and every
+    reader stays green: the ordering the whole lane protocol rests on is the one
+    pair nothing reads.
+
+    Read one relation per lane: a clock later than the decision's own clock must
+    be declared, i.e. some ``late_filed`` entry names that lane.  The record states
+    that list for exactly this case, so filing after the decision is not a defect
+    when the record says so -- silence is.  Lanes that filed before, or at the same
+    second as, the decision are not judged.
+
+    Measured: 304 lane clocks across the archive compare with a decision clock, 1
+    lane filed after its decision (023757 lane4) and the record names it in
+    ``late_filed`` -- 0 undeclared.
+
+    Not judged: a record with no ``filed_clocks`` or a value that is not a mapping,
+    a lane value that is not a string or carries no ``HH:MM:SS``, and a record
+    whose ``decided_at`` is missing or carries no clock (older receipts wrote a
+    bare date).  A ``late_filed`` that is absent, ``None`` or a name that is not a
+    string declares nothing.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    clock = re.compile(r"(\d\d:\d\d:\d\d)")
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        clocks = doc.get("filed_clocks")
+        if not isinstance(clocks, dict):
+            continue
+        decided = doc.get("decided_at")
+        if not isinstance(decided, str):
+            continue
+        found = clock.search(decided)
+        if found is None:
+            continue
+        moment = found.group(1)
+        late = doc.get("late_filed")
+        declared: list[str] = []
+        if isinstance(late, list):
+            declared = [entry for entry in late if isinstance(entry, str)]
+        elif isinstance(late, dict):
+            declared = [str(key) for key in late]
+        elif isinstance(late, str):
+            declared = [late]
+        for lane, stamp in sorted(clocks.items()):
+            if not isinstance(stamp, str):
+                continue
+            handed = clock.search(stamp)
+            if handed is None:
+                continue
+            if handed.group(1) <= moment:
+                continue
+            if any(str(lane) in entry for entry in declared):
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/proposals_decision.json: lane {lane} filed at "
+                f"{handed.group(1)}, after the decision at {moment}, and the record's "
+                "late_filed does not name it"
             )
     return bad
 

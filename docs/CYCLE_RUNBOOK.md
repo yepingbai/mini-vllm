@@ -64089,3 +64089,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_baseline_not_above_total.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 621 → 622 文件、9653 → 9671 用例。
+
+## 8.484 第 588 条臂：在 TL 决定之后才交提案的 lane，记录必须自己声明（025953，只读）
+
+- 02:59:52 取锁，施工盒 T+6 是 03:05:52。本轮把 `probe_relation.py --mine --unread` 扩到
+  `gates/*/comparison.json`（74 份、160 列，≥20 份没人读的 0 个）、`gates/*/accuracy.json`
+  （132 份、38 列，0 个）、`gates/*/provenance.json`（没有这个文件名）；`proposals_decision.json`
+  （1579 份、1339 列）里 ≥30 份没人读的 22 个，除散句与已拒项外，`filed_clocks.lane1..7`
+  （各 38 份）是每路 worker 交提案的时刻。
+- `filed_clocks` 记每一路交提案的钟点，`decided_at` 记 TL 落定的时刻。读这份文件的臂把批准的提案绑到
+  回执、把拒绝清单绑到提案清单、把钟点绑到格式，没有一条把某一路的提案钟点和决定钟点对上，于是一份
+  记录可以显示某路 worker 在其「本该影响」的决定落定之后几分钟才交提案，所有读者照样绿：整条
+  lane 协议赖以成立的先后顺序，恰恰是没人读的那一对。本轮加第 588 条臂
+  `_a_lane_filing_after_the_decision_is_declared_unbound`：某路钟点晚于决定钟点时，记录的
+  `late_filed` 必须点名这一路（这正是该字段存在的场合，所以晚交本身不是缺陷，不声明才是）。
+  实测全档 304 个 lane 钟点与决定钟点可比，1 路晚于决定（023757 的 lane4），记录用
+  `023757-lane4-a110-subset` 声明了它，未声明 0 条。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（587 → 588 行），并加
+  `tests/test_check_release_state_late_filing_declared.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 622 → 623 文件、9671 → 9689 用例。
