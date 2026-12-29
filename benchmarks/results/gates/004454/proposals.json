@@ -1,0 +1,53 @@
+{
+ "branch": "bench-dev-improved-004454-agent1",
+ "cycle": "004454",
+ "filed_at": "2026-12-30T00:45:17+08:00",
+ "proposals": [
+  {
+   "binds": 414,
+   "breaks": 3,
+   "detail": "本轮实测 414 份同时写了 rejected/filed/approved_proposal 的裁定里，3 份的驳回 id 与批准 id 相交或不在 filed 里（004012、013036、023039），要落成臂得新开一个三轮 grandfather 集合，把三处缺陷写成许可",
+   "filed_at": "2026-12-30T00:45:17+08:00",
+   "filed_clock": "00:45:17",
+   "id": "004454-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "414 份里 3 份不成立，落成臂等于把缺陷写进 grandfather 集合",
+   "rel": "gates/<run>/proposals_decision.json 的 rejected[].id -> 与 approved 不相交且都在 filed 里",
+   "title": "一轮把卷号、驳回与批准不相交、schema_version 三处量到卷末：分别已被两条臂读着、414 份里 3 份不成立、本就按族混写，按 timeout 记（只读）",
+   "why": "一份裁定不能既驳回又批准同一份提案。"
+  },
+  {
+   "binds": 6252,
+   "breaks": 0,
+   "detail": "本轮实测 6252 份门禁记录里 schema_version 按族混写（gate/no_gate 多为 1、部分 2、早期无此字段），一致性已有臂 `_a_lane_stamps_the_schema_version_its_round_states` 拿它与自己那一轮的戳对照",
+   "filed_at": "2026-12-30T00:45:17+08:00",
+   "filed_clock": "00:45:17",
+   "id": "004454-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "本就按族混写，且已有臂对照，重复",
+   "rel": "gates/<run>/*.json 的 schema_version -> 与自己那一轮盖的戳一致",
+   "title": "记录按自己那一轮的形状写",
+   "why": "形状版本要跟自己那一轮对得上。"
+  },
+  {
+   "binds": 4,
+   "breaks": 0,
+   "detail": "本轮新写的 8.472 至 8.474 三段编号仍落在既有两条卷号臂（_runbook_heading_sequence、_runbook_numbering_is_append_only）的读法里，缺口仍只有 7.524 到 7.527 一处",
+   "filed_at": "2026-12-30T00:45:17+08:00",
+   "filed_clock": "00:45:17",
+   "id": "004454-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "卷号已有两条臂读着，重复",
+   "rel": "docs/CYCLE_RUNBOOK.md 的 ## 8.NNN 编号 -> 只增、不重、缺口可解释",
+   "title": "卷号只增不重",
+   "why": "卷是追加的，编号不能重写。"
+  }
+ ],
+ "run_id": "004454"
+}
