@@ -33446,6 +33446,7 @@ def main() -> int:
     bad_a_gate_less_round_did_not_burn_a_gate = _a_gate_less_round_did_not_burn_a_gate_unbound(root)
     bad_a_dispatched_count_is_the_lanes_its_file_lists = _a_dispatched_count_is_the_lanes_its_file_lists_unbound(root)
     bad_a_new_tests_list_names_modules_the_tree_holds = _a_new_tests_list_names_modules_the_tree_holds_unbound(root)
+    bad_a_baseline_count_is_not_above_the_total = _a_baseline_count_is_not_above_the_total_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33712,6 +33713,9 @@ def main() -> int:
         (not bad_a_new_tests_list_names_modules_the_tree_holds,
          "a pytest record lists added tests that name a module the tree does not hold, so the suite it quotes cannot run them: "
          + "; ".join(bad_a_new_tests_list_names_modules_the_tree_holds)),
+        (not bad_a_baseline_count_is_not_above_the_total,
+         "a pytest record says the suite held more cases before the round than it reports after, so the growth it counts cannot be the suite it measured: "
+         + "; ".join(bad_a_baseline_count_is_not_above_the_total)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37652,6 +37656,51 @@ def _a_new_tests_list_names_modules_the_tree_holds_unbound(root) -> list[str]:
                     f"gates/{run}/pytest.json: the tests it added name {found.group(1)}, which "
                     "the tree does not hold, so the suite it quotes cannot run them"
                 )
+    return bad
+
+
+def _a_baseline_count_is_not_above_the_total_unbound(root) -> list[str]:
+    """A round cannot say the suite held more cases before it than it reports after.
+
+    ``gates/<run>/pytest.json`` sometimes writes the suite size it inherited as a
+    bare integer, ``baseline_before_this_cycle``, beside the ``passed`` count it
+    measured.  Every arm that reads this file reads the ``baseline`` mapping, the
+    prediction, the file list or the counts bound to the ledger row -- none reads
+    this scalar, so a record can state it started from 900 cases, report 890 after
+    adding a module, and the whole round stays green: the number that says where
+    the round began is the one number nothing compares with the one it ended on.
+
+    Read one relation: where both are integers, the stated baseline may not be
+    larger than the total the same record reports.  Equal is fine -- a round that
+    adds nothing and re-measures the same suite files the number it began with.
+
+    Measured: 25 archived records state the scalar beside a total, and every one
+    of them reports at least the baseline it names -- 0 breaks.
+
+    Not judged: a record without the scalar, a scalar that is not an integer (a
+    boolean is one in Python and would compare as 1), a total that is missing or
+    not an integer, and a body that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        started = doc.get("baseline_before_this_cycle")
+        total = doc.get("passed")
+        if isinstance(started, bool) or not isinstance(started, int):
+            continue
+        if isinstance(total, bool) or not isinstance(total, int):
+            continue
+        if started > total:
+            bad.append(
+                f"gates/{path.parent.name}/pytest.json reports {total} passing test(s) "
+                f"after stating a baseline of {started}, so its own suite shrank while "
+                "the record still counts what it added"
+            )
     return bad
 
 

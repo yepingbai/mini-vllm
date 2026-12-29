@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-024439-agent1",
+ "cycle": "024439",
+ "filed_at": "2026-12-30T02:46:04+08:00",
+ "proposals": [
+  {
+   "binds": 25,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 指出的 pytest.json 的 baseline_before_this_cycle 标量加第 587 条臂 `_a_baseline_count_is_not_above_the_total_unbound`：两个都是整数时，声明的前置基线不得大于同记录报的 passed（相等合法）；实测 25 份记录、全部不小于、0 破；同时按 AST 重生成臂索引 586→587 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T02:46:04+08:00",
+   "filed_clock": "02:46:04",
+   "id": "024439-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "pytest.json 的 baseline_before_this_cycle 标量 -> 同一份记录的 passed 总数",
+   "title": "第 587 条臂：记录说这轮之前有多少用例，就不能比它报的总数还多（024439，只读）",
+   "why": "说从哪开始的数和说到哪结束的数没人对过，缩水的套件照样能自报增长。"
+  }
+ ],
+ "run_id": "024439"
+}

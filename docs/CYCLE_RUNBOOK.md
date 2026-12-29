@@ -64069,3 +64069,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_new_tests_name_tree_modules.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 620 → 621 文件、9635 → 9653 用例。
+
+## 8.483 第 587 条臂：记录说这轮之前有多少用例，就不能比它报的总数还多（024439，只读）
+
+- 02:44:39 取锁，施工盒 T+6 是 02:50:39。本轮继续用 `probe_relation.py --mine --unread` 扫：
+  `gates/*/pytest.json`（1921 份、285 列）只剩 3 个 ≥25 份没人读的：`baseline_note`（30，散句）、
+  `baseline_before_this_cycle`（25，整数）、`flake.why_one_run`（25，散句）；`proposals_decision.json`
+  （1578 份、1339 列）里 ≥25 份没人读的 26 个，除已量过的 `proposals.approved_round`、
+  `code_existed_at_decision_time`、`decision_precedes_b1` 外，`carried.*`（49/48/44/41 份）与
+  `landed-commit-pending` 都是自述散句，`late_filed`/`rejected_scope`（39 份）与已拒的提案臂重叠。
+- `baseline_before_this_cycle` 是这一轮继承的套件规模，单独写成裸整数（25 份写了，如 133419 写 326、
+  同记录 `passed` 327）。读 `pytest.json` 的臂读的是 `baseline` 映射、`predicted`、文件清单和绑到
+  ledger 行的计数，没有一条读这个标量，于是一份记录可以写「上一轮 900」，再报「加了模块之后 890」，
+  整轮照样绿：说「从哪开始」的那个数，恰恰是和「到哪结束」那个数没人对过的数。本轮加第 587 条臂
+  `_a_baseline_count_is_not_above_the_total_unbound`：两个都是整数时，声明的前置基线不得大于同记录
+  报的 `passed`（相等合法：不加用例重测同一批文件就是原地不动）。实测 25 份记录、全部报的总数不小于
+  它自己写的基线、0 破。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（586 → 587 行），并加
+  `tests/test_check_release_state_baseline_not_above_total.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 621 → 622 文件、9653 → 9671 用例。
