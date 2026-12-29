@@ -1,0 +1,58 @@
+{
+  "base_sha": "f08595fbeea3f03840cfa1644d04560da83939b6",
+  "branch": "bench-dev-improved-065232-agent1",
+  "changed_files": [
+    "benchmarks/ledger/065232.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/065232/no_gate.json",
+    "benchmarks/results/gates/065232/proposals.json",
+    "benchmarks/results/gates/065232/proposals_decision.json",
+    "benchmarks/results/gates/065232/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_lane_verdict_table.py"
+  ],
+  "cycle": "065232",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 608 条臂：一张 lane 判决表最多批准一路（065232，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that counts the APPROVED verdicts in a round's lane_verdicts table and refuses a second -- two blessed lanes are two variables in one round -- so a single-variable cycle can no longer approve two lanes and still call itself single-variable",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "065232-p1",
+    "filed": [
+      "065232-p1"
+    ],
+    "record": "benchmarks/results/gates/065232/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined lane_verdicts, the verdict table a round files beside its decision, which no arm read whole -- the arms read tl_decision, approved_proposal and proposal_id one lane at a time, but never asked how many lanes the table blesses. One round changes one performance variable, so a table may begin at most one verdict with APPROVED; two approved lanes are two variables in one round, and the record goes on describing itself as a single-variable cycle. Two neighbours were measured and refused: the table's length against lane_count (38 of 38 agree, but that is a different fact and the round keeps one variable), and the approved id against the table's keys (3 of 38 disagree because the approved ids use the p- form while the keys use laneH- form, so the two names cannot be compared). What holds is the cardinality: at most one APPROVED per table. The round lands arm 608, _a_lane_verdict_table_approves_at_most_one_lane_unbound, measured on the archive: 38 tables carry 36 approvals -- 36 bless exactly one lane and 2 bless none, none blesses two -- 0 breaks, no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 608 条臂：一张 lane 判决表最多批准一路（065232，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/065232/pytest.json",
+    "failed": 0,
+    "files": 643,
+    "passed": 10049
+  },
+  "timed_path_proof": "`git diff --stat` against base f08595fbe lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
