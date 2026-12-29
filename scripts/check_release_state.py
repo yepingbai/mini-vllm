@@ -33452,6 +33452,7 @@ def main() -> int:
     bad_a_refused_scope_is_named_once_with_a_reason = _a_refused_scope_is_named_once_with_a_reason_unbound(root)
     bad_a_positive_control_is_stated_not_assumed = _a_positive_control_is_stated_not_assumed_unbound(root)
     bad_a_declared_change_is_a_path_the_tree_holds = _a_declared_change_is_a_path_the_tree_holds_unbound(root)
+    bad_a_decision_declared_to_precede_b1_is_not_later = _a_decision_declared_to_precede_b1_is_not_later_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33736,6 +33737,9 @@ def main() -> int:
         (not bad_a_declared_change_is_a_path_the_tree_holds,
          "a proof names a path it says it changed outside the timed path and the tree holds no such path, so the change it cites cannot be opened: "
          + "; ".join(bad_a_declared_change_is_a_path_the_tree_holds)),
+        (not bad_a_decision_declared_to_precede_b1_is_not_later,
+         "a decision declares it came before B1 while the clocks it writes say it came after, or declares it did not and never says how, so the ordering the record asserts is not the one its own timestamps hold: "
+         + "; ".join(bad_a_decision_declared_to_precede_b1_is_not_later)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38002,6 +38006,85 @@ def _a_declared_change_is_a_path_the_tree_holds_unbound(root) -> list[str]:
                 f"gates/{run}/{path.name}: it says it changed {entry} outside the timed "
                 "path, but the tree holds no such path, so the proof cites a change "
                 "nothing can open"
+            )
+    return bad
+
+
+def _a_decision_declared_to_precede_b1_is_not_later_unbound(root) -> list[str]:
+    """A decision that says it came before B1 names clocks that say the same thing.
+
+    Some ``gates/<run>/proposals_decision.json`` records carry
+    ``decision_precedes_b1``, the round's own statement of the ordering between the
+    TL's decision and the first construction commit.  Its neighbours
+    ``decided_clock`` and ``b1_clock`` are the two clocks that ordering is made of,
+    and no arm reads the flag against them: a record can declare it decided before
+    B1 while the two clocks it writes down say the decision came after, and every
+    reader stays green -- the ordering the round asserts is contradicted by the
+    timestamps the same record carries.  A ``false`` is the honest alternative, so it
+    must say why rather than stand bare.
+
+    Read two relations: the flag is a bool; when it is ``true`` and both clocks are
+    clock strings the decision clock is not later than the B1 clock, and when it is
+    ``false`` a non-empty ``decision_precedes_b1_note`` explains the ordering.
+
+    Measured: 42 archived decisions state the flag, 11 carry both clocks (0 of them
+    later than B1) and 4 declare it false, each with its note -- 0 breaks.
+
+    Not judged: a record without the flag, a ``true`` missing either clock (the
+    record makes no comparison), a clock that is not a clock string, and a body that
+    is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def minutes(value):
+        if not isinstance(value, str):
+            return None
+        match = re.fullmatch(r"\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*", value)
+        if match is None:
+            return None
+        return (
+            int(match.group(1)) * 3600
+            + int(match.group(2)) * 60
+            + int(match.group(3) or 0)
+        )
+
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run = path.parent.name
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        if "decision_precedes_b1" not in doc:
+            continue
+        declared = doc.get("decision_precedes_b1")
+        if not isinstance(declared, bool):
+            bad.append(
+                f"gates/{run}/{path.name}: decision_precedes_b1 is {declared!r}, not a "
+                "bool, so the ordering the record states is not a statement anything "
+                "can read"
+            )
+            continue
+        if declared:
+            decided = minutes(doc.get("decided_clock"))
+            first = minutes(doc.get("b1_clock"))
+            if decided is None or first is None:
+                continue
+            if decided > first:
+                bad.append(
+                    f"gates/{run}/{path.name}: it says the decision precedes B1, but the "
+                    f"decided clock {doc.get('decided_clock')} is later than the B1 clock "
+                    f"{doc.get('b1_clock')}, so the ordering the record asserts is "
+                    "contradicted by the clocks the same record carries"
+                )
+            continue
+        note = doc.get("decision_precedes_b1_note")
+        if not isinstance(note, str) or not note.strip():
+            bad.append(
+                f"gates/{run}/{path.name}: it declares the decision does not precede B1 "
+                "and never says how the ordering came about, so the one record that "
+                "could explain it stays silent"
             )
     return bad
 

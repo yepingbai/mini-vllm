@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-042002-r2-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T04:22:20+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/042002-r2/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：04:20:02 取锁，04:22:08 提交 `8f86fe240`，按 `--mine --unread` 指出的 `proposals_decision.json` 的 `decision_precedes_b1` 加第 593 条臂 `_a_decision_declared_to_precede_b1_is_not_later_unbound`（旗必须是 bool；为 true 且两个钟点都是钟点串时 decided_clock 不得晚于 b1_clock；为 false 时 decision_precedes_b1_note 必须非空；实测 42 份裁决、11 份两个钟点都在、4 份 false 各带说明，破 0 条），按 AST 重生成 docs/CHECKER_ARM_INDEX.md（592→593 行），并加 18 个用例的测试模块（本轮单独跑绿：18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 628 文件 9779 用例（上一轮 627/9761 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "042002-r2-p1",
+ "proposals_record": "benchmarks/results/gates/042002-r2/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the round mined the remaining unread columns at 40 records or more and took decision_precedes_b1, the boolean 42 proposals_decision records use to state whether the TL's decision came before the first construction commit. The clocks that ordering is made of -- decided_clock and b1_clock -- sit beside it in the same record, and no arm reads the flag against them: the arms of this family read proposals.approved_round, filed_clocks and the carried lists, never this flag, so a record can declare the decision preceded B1 while the two clocks it writes down say the decision came later and every reader stays green -- the ordering the record asserts is contradicted by the timestamps the same record carries. A false is the honest alternative, so it must say why rather than stand bare. The round lands arm 593, _a_decision_declared_to_precede_b1_is_not_later_unbound, which requires the flag to be a bool, requires the decision clock not to be later than the B1 clock when it is true and both clocks are clock strings, and requires a non-empty decision_precedes_b1_note when it is false; measured on the archive, 42 decisions state the flag, 11 carry both clocks (none later than B1) and 4 declare it false, each with its note -- 0 breaks and no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "042002-r2",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 1e888b234 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:042002-r2-p1",
+ "tl_signoff": "REJECTED"
+}

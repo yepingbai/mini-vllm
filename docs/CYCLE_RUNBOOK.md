@@ -64178,3 +64178,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_declared_change_on_tree.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 626 → 627 文件、9743 → 9761 用例。
+
+## 8.489 第 593 条臂：说裁决先于 B1，就得让同一份记录里的钟点也这么说（042002，只读）
+
+- 04:20:02 取锁，施工盒 T+6 是 04:26:02。本轮继续 ≥40 份的未读列：`carried.*` 一族
+  （`landed-commit-pending` 49 份、`unbounded-approval-rows` 48 份、`inflight-recordless-dir` 44 份、
+  `unchecked-contract-dtype` 41 份）都是该轮散句与已量过的清单族，`proposals.approved_round`（47 份）
+  已量过会破 130/130 的深散文；`decision_precedes_b1`（42 份）是这一轮自报「裁决与第一笔施工提交谁在前」
+  的布尔旗。
+- 读这个家族的臂读 `proposals.approved_round`、`filed_clocks`、`carried.*`，没有一条把这条旗和它旁边
+  那两个钟点——`decided_clock` 与 `b1_clock`——对起来读，于是一份记录可以嘴上说「裁决先于 B1」，
+  而它自己写下的两个钟点说裁决更晚，所有读者照样绿：记录断言的次序被同一份记录的时戳反驳。`false`
+  是诚实的那一种写法，所以它必须说清来由，而不是空着。
+- 本轮加第 593 条臂 `_a_decision_declared_to_precede_b1_is_not_later_unbound`：旗必须是 bool；
+  为 `true` 且两个钟点都是钟点串时 `decided_clock` 不得晚于 `b1_clock`；为 `false` 时
+  `decision_precedes_b1_note` 必须非空。实测 42 份裁决、11 份两个钟点都在（其中 0 份晚于 B1）、
+  4 份写 `false` 且各自带说明，破 0 条，无需 grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（592 → 593 行），并加
+  `tests/test_check_release_state_decision_precedes_b1.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 627 → 628 文件、9761 → 9779 用例。
