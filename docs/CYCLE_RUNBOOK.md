@@ -64160,3 +64160,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_positive_control_stated.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 625 → 626 文件、9725 → 9743 用例。
+
+## 8.488 第 592 条臂：说自己在计时路径外改过什么，就得是树里真有的路径（040634，只读）
+
+- 04:06:34 取锁，施工盒 T+6 是 04:12:34。本轮继续 ≥40 份的未读列：`b1_clock`（52 份）、
+  `tl_decision`（48 份）、`tl_verdict`（41 份）都是该轮散句与已量过的钟点族，`proposals_received`
+  （55 份）是计数；`changed_outside_timed_path`（43 份，全在 `timed_path_proof.json` 里）是这一轮
+  自报「在计时路径之外改了哪些文件/目录」的清单（共 122 条）。
+- 读这个家族的臂读 `timed_path_untouched` 旗和那句证明，没有一条读这张清单本身，于是一份证明可以
+  点名一个改名了、搬走了或从来没落地的模块，而所有读者照样绿：这一轮自报的改动里就有一条树里打不开
+  的路径。本轮加第 592 条臂 `_a_declared_change_is_a_path_the_tree_holds_unbound`：清单里每条字符串
+  都必须是树里真有的路径（文件或目录——归档的证明两种都写：一个模块，和一道门禁自己的结果目录）。
+  实测 43 份证明、122 条、121 条在树上，唯一不在的是 123951 点名的
+  `tests/test_check_evidence_accuracy_certificate_identity.py`，按「该记录早于本条臂」新建
+  `CHANGED_OUTSIDE_TIMED_PATH_GRANDFATHERED = {"123951"}` 记档，未豁免破 0 条。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（591 → 592 行），并加
+  `tests/test_check_release_state_declared_change_on_tree.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 626 → 627 文件、9743 → 9761 用例。
