@@ -1,0 +1,58 @@
+{
+  "base_sha": "0d859b68935de37d0f9233fb1c05b470bf753e75",
+  "branch": "bench-dev-improved-070148-agent1",
+  "changed_files": [
+    "benchmarks/ledger/070148.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/070148/no_gate.json",
+    "benchmarks/results/gates/070148/proposals.json",
+    "benchmarks/results/gates/070148/proposals_decision.json",
+    "benchmarks/results/gates/070148/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_branch_triage_group.py"
+  ],
+  "cycle": "070148",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 609 条臂：分支清点的每组数字就是它列的 branch（070148，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a branch triage group's count against the branches and run ids it lists -- a group whose three statements disagree is a break -- so a sweep can no longer claim it examined a branch it never names",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "070148-p1",
+    "filed": [
+      "070148-p1"
+    ],
+    "record": "benchmarks/results/gates/070148/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round swept every artifact for an unread number that should equal the length of an unread list beside it, and the one that held is the branch triage group. A stale-branch sweep files groups, each stating n_branches beside the branches it examined and the run ids their names carry -- three statements of one fact. A group that says it examined seven branches while listing six sends a reader looking for a branch the triage never looked at, while the number read alone looks fine. Two neighbours in the same file were measured and refused: the sweep's top-level total (093001 states 356 against 82 listed branches) counts the whole sweep rather than one signature's group and lists no run ids, and n_branches against signature (44 of 54 disagree, since one signature is not one branch). What holds is the group: its count is its branches and its run ids. The round lands arm 609, _a_branch_triage_group_count_is_its_branches_unbound, measured on the archive: 54 groups state all three and all 54 agree, 0 breaks, no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 609 条臂：分支清点的每组数字就是它列的 branch（070148，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/070148/pytest.json",
+    "failed": 0,
+    "files": 644,
+    "passed": 10067
+  },
+  "timed_path_proof": "`git diff --stat` against base 0d859b689 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

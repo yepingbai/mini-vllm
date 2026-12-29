@@ -64453,3 +64453,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_lane_verdict_table.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 642 → 643 文件、10031 → 10049 用例。
+
+## 8.505 第 609 条臂：分支清点的每组数字就是它列的 branch（070148，只读）
+
+- 07:01:48 取锁，施工盒 T+6 是 07:07:48。本轮用「数字对 len(清单)」的机械扫描挖 `branch_triage.json`
+  的组块：每组写着 `n_branches`、`branches`、`run_ids` 三样，是同一个事实的三种写法。一组自称查了
+  7 条分支却只列 6 条，读的人会去找一条这轮清点根本没看过的分支，数字单独看完全正常。
+- 顺手量掉同文件的两个候选：顶层 `n_branches`（093001 写 356）对 `branches`（82 条），那是整轮扫的
+  总数不是某一签名的组，且顶层没有 `run_ids`，不判；`n_branches` 对 `signature`（54 份里 44 份对不上，
+  一个签名不等于一条分支），也不判。
+- 本轮加第 609 条臂 `_a_branch_triage_group_count_is_its_branches_unbound`：`n_branches` 是数字、
+  `branches` 与 `run_ids` 都是清单时，三者必须相等。实测 54 个组块，0 条破，无需 grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（608 → 609 行），并加
+  `tests/test_check_release_state_branch_triage_group.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 643 → 644 文件、10049 → 10067 用例。

@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-070148-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T07:02:58+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/070148/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：07:01:48 取锁，07:02:52 提交 `57d3a6aaa`，用「数字对 len(清单)」的机械扫描挖 `branch_triage.json` 的组块（每组写 `n_branches`、`branches`、`run_ids` 三样），并量掉同文件两个候选（顶层 `n_branches`，093001 写 356 对 82 条 `branches`，是整轮总数不是某一签名的组、顶层没有 `run_ids`；`n_branches` 对 `signature`，54 份里 44 份对不上），加第 609 条臂 `_a_branch_triage_group_count_is_its_branches_unbound`（`n_branches` 是数字、`branches` 与 `run_ids` 都是清单时三者相等；实测 54 个组块、破 0 条），按 AST 重生成 docs/CHECKER_ARM_INDEX.md（608→609 行），并加 18 个用例的测试模块（本轮单独跑绿：18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 644 文件 10067 用例（上一轮 643/10049 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "070148-p1",
+ "proposals_record": "benchmarks/results/gates/070148/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the round swept every artifact for an unread number that should equal the length of an unread list beside it, and the one that held is the branch triage group. A stale-branch sweep files groups, each stating n_branches beside the branches it examined and the run ids their names carry -- three statements of one fact. A group that says it examined seven branches while listing six sends a reader looking for a branch the triage never looked at, while the number read alone looks fine. Two neighbours in the same file were measured and refused: the sweep's top-level total (093001 states 356 against 82 listed branches) counts the whole sweep rather than one signature's group and lists no run ids, and n_branches against signature (44 of 54 disagree, since one signature is not one branch). What holds is the group: its count is its branches and its run ids. The round lands arm 609, _a_branch_triage_group_count_is_its_branches_unbound, measured on the archive: 54 groups state all three and all 54 agree, 0 breaks, no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "070148",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 0d859b689 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:070148-p1",
+ "tl_signoff": "REJECTED"
+}

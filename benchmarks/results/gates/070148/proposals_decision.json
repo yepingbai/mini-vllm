@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "070148-p1",
+  "title": "第 609 条臂：分支清点的每组数字就是它列的 branch（070148，只读）"
+ },
+ "approved_proposal": "070148-p1",
+ "base_sha": "0d859b68935de37d0f9233fb1c05b470bf753e75",
+ "branch": "bench-dev-improved-070148-agent1",
+ "cycle": "070148",
+ "decided_at": "2026-12-30T07:02:58+08:00",
+ "filed": [
+  "070148-p1"
+ ],
+ "landed": {
+  "commit": "57d3a6aaa",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_branch_triage_group.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
