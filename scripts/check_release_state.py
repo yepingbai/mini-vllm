@@ -33454,6 +33454,7 @@ def main() -> int:
     bad_a_declared_change_is_a_path_the_tree_holds = _a_declared_change_is_a_path_the_tree_holds_unbound(root)
     bad_a_decision_declared_to_precede_b1_is_not_later = _a_decision_declared_to_precede_b1_is_not_later_unbound(root)
     bad_a_suite_that_says_the_tree_was_clean_names_the_commit = _a_suite_that_says_the_tree_was_clean_names_the_commit_unbound(root)
+    bad_a_timed_path_entry_is_a_file_the_gate_times = _a_timed_path_entry_is_a_file_the_gate_times_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33744,6 +33745,9 @@ def main() -> int:
         (not bad_a_suite_that_says_the_tree_was_clean_names_the_commit,
          "a suite says the tree was clean when it ran but names no commit it was clean at, so the state it certified cannot be named: "
          + "; ".join(bad_a_suite_that_says_the_tree_was_clean_names_the_commit)),
+        (not bad_a_timed_path_entry_is_a_file_the_gate_times,
+         "a proof puts a file on the timed path that the tree lacks or the gate does not time, so the round names a file its own number could not have come from: "
+         + "; ".join(bad_a_timed_path_entry_is_a_file_the_gate_times)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38146,6 +38150,61 @@ def _a_suite_that_says_the_tree_was_clean_names_the_commit_unbound(root) -> list
             f"but the head it names is {head!r}, not a full commit sha, so the tree "
             "that was clean cannot be named"
         )
+    return bad
+
+
+def _a_timed_path_entry_is_a_file_the_gate_times_unbound(root) -> list[str]:
+    """The files a proof puts on the timed path are files the gate actually times.
+
+    Some ``gates/<run>/timed_path_proof.json`` records list, under
+    ``timed_path_files``, the files the round says the gate measured -- 39 records,
+    195 entries.  The arms of this family read the proof sentence and
+    ``timed_path_untouched``; none reads this list, so a proof can put a file on the
+    timed path that the gate never times -- a docs page, a ledger, a test module --
+    and every reader stays green, while the round's own account of what it measured
+    names something outside the path the number came from.
+
+    Read two relations per entry: the entry must be a path the tree holds, and it
+    must lie on the timed path as this checker already defines it for these rows
+    (``TIMED_ROOTS``: a module under ``mini_vllm/``, the gate driver
+    ``benchmarks/bench_gate.py``, its runner, or the golden set).
+
+    Measured: 39 archived proofs state the list, 195 entries between them, all 195
+    are on the tree and on the timed path -- 0 breaks, no grandfather set.
+
+    Not judged: a proof without the list, a value that is not a list, an entry that
+    is not a string, and a body that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    base = Path(root)
+    for path in sorted(gates.glob("*/timed_path_proof.json")):
+        run = path.parent.name
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        listed = doc.get("timed_path_files")
+        if not isinstance(listed, list):
+            continue
+        for entry in listed:
+            if not isinstance(entry, str):
+                continue
+            if not (base / entry).exists():
+                bad.append(
+                    f"gates/{run}/{path.name}: it puts {entry} on the timed path, but "
+                    "the tree holds no such file"
+                )
+                continue
+            if any(entry == root_name or entry.startswith(root_name + "/")
+                   for root_name in TIMED_ROOTS):
+                continue
+            bad.append(
+                f"gates/{run}/{path.name}: it puts {entry} on the timed path, but the "
+                "gate does not time that path, so the round names a file its own "
+                "throughput number could not have come from"
+            )
     return bad
 
 
