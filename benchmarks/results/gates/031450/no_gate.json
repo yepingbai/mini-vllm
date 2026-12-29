@@ -1,0 +1,58 @@
+{
+  "base_sha": "93e2f093a9e4112b4251a426975aa7c2fd185153",
+  "branch": "bench-dev-improved-031450-agent1",
+  "changed_files": [
+    "benchmarks/ledger/031450.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/031450/no_gate.json",
+    "benchmarks/results/gates/031450/proposals.json",
+    "benchmarks/results/gates/031450/proposals_decision.json",
+    "benchmarks/results/gates/031450/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_approved_lane_filed.py"
+  ],
+  "cycle": "031450",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 589 条臂：被批准的那一路，得是交过提案的那一路（031450，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the lane a filing says it approved against the lanes that filing says filed -- the approved lane must be one of them -- so a round can no longer be approved on a lane that handed in nothing",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "031450-p1",
+    "filed": [
+      "031450-p1"
+    ],
+    "record": "benchmarks/results/gates/031450/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined ledger/*.json (240 leaf columns, one unread above 20 records) and proposals.json (770 columns, two: a list that is empty, and approved_lane at 21 records) and took approved_lane, which no arm reads. The older filing shape writes approved_lane -- the lane whose proposal the TL took -- beside filed_lanes, the lanes that handed one in; the arms that read this file bind the approved proposal to the decision and count the lanes and never tie the approved lane back to the list of lanes that filed, so a filing can credit lane7 while the only lanes that filed are lane1 and lane2 and every reader stays green -- the round is approved on a lane that never handed anything in. The round lands arm 589, _an_approved_lane_is_one_that_filed_unbound, which requires a string approved_lane to be named by an entry of a filed_lanes list (a lane name or a record carrying one); measured on the archive, 15 filings state both, every approved lane is one that filed, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 589 条臂：被批准的那一路，得是交过提案的那一路（031450，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/031450/pytest.json",
+    "failed": 0,
+    "files": 624,
+    "passed": 9707
+  },
+  "timed_path_proof": "`git diff --stat` against base 93e2f093a lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
