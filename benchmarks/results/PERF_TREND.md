@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1984**
+- accepted / 总轮次：**11 / 1985**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2081,6 +2081,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1982 | `171441` | 2026-12-29T17:36:47 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a decision files ids stamped by its own round: 1932 filed ids carry a six-digit round stamp, all of them this round's) plus 18 tests, green at 17:16:12 and committed at 17:16:43, inside the T+6 box from the 17:14:41 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1983 | `174543` | 2026-12-29T17:48:06 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction_timeout: the lock was taken at 17:45:43 and construction was stopped at 17:48:06, inside the T+6 box (17:51:43), with nothing landed -- six relations were measured this round and every one of them was already armed or too far from true: a receipt's test_suite.artifact naming its own gate directory (1378/0, already armed), the receipt gist against the decision's approved title (161 judged, 131 pairs differ -- not an invariant), the receipt's proposals.filed against the decision's filed list (668/4, order only, already armed by _receipt_files_the_proposals_the_round_wrote), the numbers in the pytest scope sentence (29/1, and the scope's own round is already armed), regenerated_artifacts_by_publish existing on the tree (6182/0, already armed), and exactly one one_variable proposal per filing (656 judged, 632 filings break it -- not an invariant) |
 | 1984 | `175755` | 2026-12-29T17:58:53 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only docs round -- the checker now carries a generated index of its own read-only arms (573 rows in docs/CHECKER_ARM_INDEX.md, one per ``*_unbound`` function with its line and the first line of its docstring), written at 17:58:53 inside the T+6 box from the 17:57:55 lock; four relations screened this round were all already armed or not invariants, so the variable landed is the index page, nothing on the timed path changed, no gate was run |
+| 1985 | `180649` | 2026-12-29T18:29:02 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (the arm index lists every arm: 574 rows read against the 574 *_unbound functions the script declares, 0 missing and 0 extra) plus 18 tests, green at 18:07:29 and committed at 18:07:35, inside the T+6 box from the 18:06:49 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 
 ## 读图规则
 
