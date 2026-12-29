@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1988**
+- accepted / 总轮次：**11 / 1989**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2085,6 +2085,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1986 | `183621` | 2026-12-29T18:55:59 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (the arm index puts every arm on the line it starts on: 575 rows read against the 575 *_unbound functions the script declares, 0 drifted) plus 18 tests, green at 18:38:05 and committed at 18:38:43, inside the T+6 box from the 18:36:21 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1987 | `190516` | 2026-12-29T19:22:39 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (the arm index describes every arm with the first line of its own docstring: 576 rows read against the 576 *_unbound functions the script declares, 0 drifted) plus 18 tests, green at 19:06:14 and committed at 19:06:27, inside the T+6 box from the 19:05:16 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1988 | `193113` | 2026-12-29T19:49:41 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (the arm index lists its rows in the order the script declares the arms: 577 rows read against the 577 *_unbound functions the script declares, 0 out of place) plus 18 tests, green at 19:32:04 and committed at 19:32:13, inside the T+6 box from the 19:31:13 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
+| 1989 | `195824` | 2026-12-29T20:14:36 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (the arm index numbers its rows from one without a gap: the 578 rows carry 1..578, 0 breaks) plus 18 tests, green at 19:58:57 and committed at 19:59:12, inside the T+6 box from the 19:58:24 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 
 ## 读图规则
 
