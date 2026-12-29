@@ -33435,6 +33435,7 @@ def main() -> int:
     bad_a_decision_files_ids_stamped_by_its_own_round = _a_decision_files_ids_stamped_by_its_own_round_unbound(root)
     bad_a_arm_index_lists_every_arm = _a_arm_index_lists_every_arm_unbound(root)
     bad_a_arm_index_line_numbers_are_the_lines = _a_arm_index_line_numbers_are_the_lines_unbound(root)
+    bad_a_arm_index_notes_are_the_arms_first_docstring_line = _a_arm_index_notes_are_the_arms_first_docstring_line_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33684,6 +33685,7 @@ def main() -> int:
         (not bad_a_decision_files_ids_stamped_by_its_own_round, "a decision files a proposal id stamped by another round, so the set it lists as decided is not the set its own round filed: " + "; ".join(bad_a_decision_files_ids_stamped_by_its_own_round)),
         (not bad_a_arm_index_lists_every_arm, "the checker arm index no longer lists the arms the checker carries, so the page a reader trusts undercounts the relations in the archive: " + "; ".join(bad_a_arm_index_lists_every_arm)),
         (not bad_a_arm_index_line_numbers_are_the_lines, "the checker arm index points an arm at a line it no longer starts on, so a reader who follows the page lands on code that is not the relation: " + "; ".join(bad_a_arm_index_line_numbers_are_the_lines)),
+        (not bad_a_arm_index_notes_are_the_arms_first_docstring_line, "the checker arm index describes an arm with a sentence its own docstring does not open, so the page states a relation the function never claims: " + "; ".join(bad_a_arm_index_notes_are_the_arms_first_docstring_line)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37039,6 +37041,71 @@ def _a_arm_index_line_numbers_are_the_lines_unbound(root) -> list[str]:
             f"docs/CHECKER_ARM_INDEX.md puts {name} on line {stated}, but "
             f"scripts/check_release_state.py declares it on line {actual}: the page "
             "sends a reader to whatever now sits on the old line"
+        )
+    return bad
+
+
+def _a_arm_index_notes_are_the_arms_first_docstring_line_unbound(root) -> list[str]:
+    """The note a row carries must be the first line of that arm's docstring.
+
+    ``docs/CHECKER_ARM_INDEX.md`` gives every arm a note: the page exists so a
+    reader can find the relation that would catch a defect without opening 575
+    functions, and the note is the only place the page says what an arm reads.
+    The arms beside this one read which arms the page lists and where each one
+    starts, so a page can keep the right names on the right lines while the notes
+    say something the arm no longer says -- an arm whose docstring is rewritten
+    leaves the page describing a relation that is not there.
+
+    Read one relation per row: the note the page gives for an arm is the first
+    line of that function's docstring.
+
+    Measured: the page gives 576 arms a note, and every note is the first line of
+    the docstring beside it -- 0 breaks.
+
+    Not judged: a missing or unreadable page or script, a row that is not a table
+    row, a row naming a function the script does not declare (the arm that reads
+    the listing reports that), and an arm whose docstring has no first line.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "CHECKER_ARM_INDEX.md"
+    script = Path(root) / "scripts" / "check_release_state.py"
+    if not page.is_file() or not script.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8")
+        source = script.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return bad
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return bad
+    first_line = {}
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef) or not node.name.endswith("_unbound"):
+            continue
+        doc = ast.get_docstring(node) or ""
+        for line in doc.strip().splitlines():
+            if line.strip():
+                first_line[node.name] = line.strip()
+                break
+    if not first_line:
+        return bad
+    for row in re.finditer(
+        r"^\|\s*\d+\s*\|\s*\d+\s*\|\s*`(_[A-Za-z0-9_]+_unbound)`\s*\|\s*(.*?)\s*\|$",
+        text,
+        re.M,
+    ):
+        name, note = row.group(1), row.group(2).replace("\\|", "|")
+        if name not in first_line:
+            continue
+        actual = first_line[name]
+        if note == actual:
+            continue
+        bad.append(
+            f"docs/CHECKER_ARM_INDEX.md says {name} reads {note!r}, but the arm's own "
+            f"docstring opens {actual!r}: the page describes a relation the function "
+            "does not claim to read"
         )
     return bad
 

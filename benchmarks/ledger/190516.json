@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-190516-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T19:22:39+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/190516/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：索引页的说明就是那条臂自己的第一句（576 行的说明列全部等于该臂 docstring 首个非空行、0 条不一致；上一轮只读了清单和行号，说明列没人读，rewrite 一句 docstring 页面就开始描述一条函数并不认领的关系）；同轮否掉仓储条目 status 落在计数面键里（1986 条 0 例外，已有臂读着）、加用例必然加文件（291 份里 1 份只加用例不加文件）、清单与行号（上一轮已各有一条臂读着）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "190516-p1",
+ "proposals_record": "benchmarks/results/gates/190516/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (the arm index describes every arm with the first line of its own docstring: 576 rows read against the 576 *_unbound functions the script declares, 0 drifted) plus 18 tests, green at 19:06:14 and committed at 19:06:27, inside the T+6 box from the 19:05:16 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "190516",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module, the arm index page and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:190516-p1",
+ "tl_signoff": "REJECTED"
+}

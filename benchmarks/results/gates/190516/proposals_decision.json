@@ -1,0 +1,42 @@
+{
+ "approved": {
+  "id": "190516-p1",
+  "landed": {
+   "commit": "43051de4809de989210b9c388625f8c0080276f5",
+   "files": [
+    "scripts/check_release_state.py",
+    "docs/CHECKER_ARM_INDEX.md",
+    "tests/test_check_release_state_arm_index_notes.py"
+   ]
+  },
+  "title": "索引页的说明就是那条臂自己的第一句"
+ },
+ "approved_proposal": "190516-p1",
+ "base_sha": "09b952f46ba5a624c4bede10646443a69a0a7653",
+ "branch": "bench-dev-improved-190516-agent1",
+ "cycle": "190516",
+ "decided_at": "2026-12-29T19:22:39+08:00",
+ "filed": [
+  "190516-p1",
+  "190516-p2",
+  "190516-p3",
+  "190516-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "190516-p2",
+   "reason": "1986 条 0 例外，但计数面已经把这条关系读着，重复"
+  },
+  {
+   "id": "190516-p3",
+   "reason": "291 份里 1 份只加用例不加文件，关系不成立"
+  },
+  {
+   "id": "190516-p4",
+   "reason": "576 行 0 例外，但上一轮已有两条臂分别读着清单和行号，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
