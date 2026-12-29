@@ -33443,6 +33443,7 @@ def main() -> int:
     bad_a_proposal_binds_is_a_whole_number_it_read = _a_proposal_binds_is_a_whole_number_it_read_unbound(root)
     bad_a_suite_stamp_names_the_offset_it_ran_in = _a_suite_stamp_names_the_offset_it_ran_in_unbound(root)
     bad_a_proposal_breaks_is_a_whole_number_it_read = _a_proposal_breaks_is_a_whole_number_it_read_unbound(root)
+    bad_a_gate_less_round_did_not_burn_a_gate = _a_gate_less_round_did_not_burn_a_gate_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33700,6 +33701,9 @@ def main() -> int:
         (not bad_a_proposal_binds_is_a_whole_number_it_read, "a proposal prices its census over something that is not a count, so the denominator every later reader divides by is not a measurement: " + "; ".join(bad_a_proposal_binds_is_a_whole_number_it_read)),
         (not bad_a_suite_stamp_names_the_offset_it_ran_in, "a suite record stamps an instant that names no offset, so the time it ran cannot be ordered against the rows it is compared with: " + "; ".join(bad_a_suite_stamp_names_the_offset_it_ran_in)),
         (not bad_a_proposal_breaks_is_a_whole_number_it_read, "a proposal reds a count that is not a number of records, so the flags it reports were never measured: " + "; ".join(bad_a_proposal_breaks_is_a_whole_number_it_read)),
+        (not bad_a_gate_less_round_did_not_burn_a_gate,
+         "a gate-less receipt states that a gate was invoked, so the round claims a gate its own directory does not hold: "
+         + "; ".join(bad_a_gate_less_round_did_not_burn_a_gate)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37493,6 +37497,50 @@ def _a_proposal_breaks_is_a_whole_number_it_read_unbound(root) -> list[str]:
                     "is not a whole number anything was counted, so the count the "
                     "decision and the runbook quote was never measured"
                 )
+    return bad
+
+
+def _a_gate_less_round_did_not_burn_a_gate_unbound(root) -> list[str]:
+    """A record that files as gate-less must not state that a gate was invoked.
+
+    ``gates/<run>/no_gate.json`` is the receipt a round files when no gate was
+    burned: rejected for having no performance claim, or for landing a read-only
+    variable, so there is no ``gate.json`` beside it and no ``perf_index`` to
+    quote.  The same receipts spell out the ledger row, the suite slice and the
+    branch, and 32 of them say so in a ``gate_invoked`` flag -- a flag nothing
+    reads: the arms that open the ``gate.json`` family never see a ``no_gate``
+    receipt, and the arms that read ``no_gate`` records read the decision, the
+    branch and the suite.  A receipt can therefore state that a gate was invoked
+    while its own directory holds none, and every arm stays green.
+
+    Read one relation per gate-less receipt: a receipt that states
+    ``gate_invoked`` states it false.  Only the ``no_gate.json`` family is judged,
+    because a real gate receipt may honestly state true.
+
+    Measured: 32 archived gate-less receipts state ``gate_invoked``, all of them
+    false -- 0 breaks.
+
+    Not judged: a receipt without the flag, and the ``gate.json`` family, where
+    the flag is true by definition.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/no_gate.json")):
+        run = path.parent.name
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict) or "gate_invoked" not in doc:
+            continue
+        if doc["gate_invoked"] is not False:
+            bad.append(
+                f"gates/{run}/no_gate.json: the receipt files as gate-less but states "
+                f"gate_invoked {doc['gate_invoked']!r}, so it claims a gate its own "
+                "directory does not hold and nothing was measured to claim"
+            )
     return bad
 
 

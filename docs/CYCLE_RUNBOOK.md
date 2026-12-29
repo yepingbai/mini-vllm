@@ -64019,3 +64019,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 本轮仍只动这一个工具与本节：`mini_vllm/`、`tests/` 一行没动，计时路径未变；未跑门禁，
   `perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；套件沿用上一轮已测的 618 文件
   9599 用例（无新增测试模块）。
+
+## 8.480 一条新臂：门禁没打的回执不许说自己打过门禁（015204，只读）
+
+- 01:52:04 取锁，施工盒 T+6 是 01:58:04。上一轮落的 `probe_relation.py --mine` 立刻兑现：它把
+  `benchmarks/results/gates/*/no_gate.json` 里 3002 个叶子列连同「几份写了 / 检查器提了几行」列出来，
+  其中 12 列 ≥25 份而检查器一行未提，头一个是 `gate_invoked`（32 份）。
+- 这 32 份回执全是 `no_gate`：它们声称本轮没打门禁（拒绝的理由是 `no_perf_claim` 或只读变量落地），
+  目录里也确实没有 `gate.json`，但回执里写着 `gate_invoked: false` 这个**没人读的旗**：读 `gate.json`
+  家族的臂看不到 `no_gate` 回执，读 `no_gate` 的臂只读 decision / branch / suite，于是回执可以一边
+  声称没打门禁、一边把旗翻成 true，所有臂仍是绿的。本轮加第 584 条臂
+  `_a_gate_less_round_did_not_burn_a_gate_unbound`：只判 `no_gate.json` 家族里写了 `gate_invoked`
+  的回执，值必须是 false（真门禁回执可以如实写 true，不判）。实测 32 份写旗、全部 false、0 破。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（583 → 584 行），并加
+  `tests/test_check_release_state_gate_less_claims_no_gate.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 618 → 619 文件、9599 → 9617 用例。
