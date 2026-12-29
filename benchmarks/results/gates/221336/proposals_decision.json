@@ -1,0 +1,42 @@
+{
+ "approved": {
+  "id": "221336-p1",
+  "landed": {
+   "commit": "5a3d7ef7abf1c85c9902383b8d1d87beaa4a5e3b",
+   "files": [
+    "scripts/check_release_state.py",
+    "docs/CHECKER_ARM_INDEX.md",
+    "tests/test_check_release_state_proposal_binds_whole_number.py"
+   ]
+  },
+  "title": "一份提案的 binds 必须是它数过的条数"
+ },
+ "approved_proposal": "221336-p1",
+ "base_sha": "78853061f21b7d022a66ee4addf332478d55c4d3",
+ "branch": "bench-dev-improved-221336-agent1",
+ "cycle": "221336",
+ "decided_at": "2026-12-29T22:33:40+08:00",
+ "filed": [
+  "221336-p1",
+  "221336-p2",
+  "221336-p3",
+  "221336-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "221336-p2",
+   "reason": "4466 条里 3894 条没写 binds，关系不成立"
+  },
+  {
+   "id": "221336-p3",
+   "reason": "572 条 0 例外，但 breaks 不超过 binds 已有两条臂读着，重复"
+  },
+  {
+   "id": "221336-p4",
+   "reason": "572 条 0 例外，但正数这一列已有臂读着，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
