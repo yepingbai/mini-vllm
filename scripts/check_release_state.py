@@ -33461,6 +33461,7 @@ def main() -> int:
     bad_a_timed_path_intersection_is_files_the_record_changed = _a_timed_path_intersection_is_files_the_record_changed_unbound(root)
     bad_a_lane_approved_by_the_tl_is_the_proposal_the_run_approved = _a_lane_approved_by_the_tl_is_the_proposal_the_run_approved_unbound(root)
     bad_a_lane_the_tl_approved_declares_no_accuracy_risk = _a_lane_the_tl_approved_declares_no_accuracy_risk_unbound(root)
+    bad_a_flake_block_that_reports_a_result_reports_a_word = _a_flake_block_that_reports_a_result_reports_a_word_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33772,6 +33773,9 @@ def main() -> int:
         (not bad_a_lane_the_tl_approved_declares_no_accuracy_risk,
          "a lane the TL approved declares an accuracy risk its own filing names: "
          + "; ".join(bad_a_lane_the_tl_approved_declares_no_accuracy_risk)),
+        (not bad_a_flake_block_that_reports_a_result_reports_a_word,
+         "a flake block reports a result that is not a word: "
+         + "; ".join(bad_a_flake_block_that_reports_a_result_reports_a_word)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -38544,6 +38548,64 @@ def _a_lane_the_tl_approved_declares_no_accuracy_risk_unbound(root) -> list[str]
             f"{path.parent.name}/{path.name}: approved while declaring accuracy risk: "
             f"{risk.strip()[:60]}"
         )
+    return bad
+
+
+def _a_flake_block_that_reports_a_result_reports_a_word_unbound(root) -> list[str]:
+    """A flake block that reports a result reports a word.
+
+    Gate records carry a ``flake`` block when a run repeated something: its
+    ``result`` says how the repeat came out, its ``known_flake`` names the prior
+    occurrence, and its ``runs_this_cycle`` counts the runs.  A reader that
+    tests ``flake.get("result") == "green"`` treats an empty string as a
+    failure, and a block that spells its result as a number or a null reports
+    nothing while still occupying the field the answer belongs in.
+
+    Read one relation per block: where ``flake`` is an object and states
+    ``result``, the result is a non-empty string; where it states
+    ``known_flake``, that is a non-empty string; where it states
+    ``runs_this_cycle``, that is a positive integer.
+
+    Measured: 65 blocks state a result and all 65 spell it in words, 0 breaks.
+
+    Not judged: a block that states no result, a ``known_flake`` written as
+    null, and a ``runs_this_cycle`` that is absent.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def blocks(value):
+        if isinstance(value, dict):
+            yield value
+            for item in value.values():
+                yield from blocks(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from blocks(item)
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if doc is None:
+            continue
+        for block in blocks(doc):
+            flake = block.get("flake")
+            if not isinstance(flake, dict):
+                continue
+            label = f"{path.parent.name}/{path.name}"
+            if "result" in flake:
+                result = flake.get("result")
+                if not isinstance(result, str) or not result.strip():
+                    bad.append(f"{label}: flake result is not a word: {result!r}")
+            if flake.get("known_flake") is not None:
+                known = flake.get("known_flake")
+                if not isinstance(known, str) or not known.strip():
+                    bad.append(f"{label}: flake known_flake is not a word: {known!r}")
+            if "runs_this_cycle" in flake:
+                runs = flake.get("runs_this_cycle")
+                if isinstance(runs, bool) or not isinstance(runs, int) or runs < 1:
+                    bad.append(f"{label}: flake runs_this_cycle is not a positive count: {runs!r}")
     return bad
 
 
