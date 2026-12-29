@@ -64335,3 +64335,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_lane_accuracy_risk.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 635 → 636 文件、9905 → 9923 用例。
+
+## 8.498 第 602 条臂：写了 flake 结果的块，结果得是一个词（055002-r2，只读）
+
+- 05:50:02 取锁，施工盒 T+6 是 05:56:02。本轮挖 65 个 `flake` 块（检查器读 flake 家族的哪几个臂都没读
+  `result` / `known_flake` / `runs_this_cycle` 的写法）：读的人拿 `flake.get("result") == "green"` 判断，
+  空串就被当成失败；把结果写成数字或 null 的块，占着答案的位置却什么也没回答。
+- 顺手量掉三个更漂亮的候选，都不成立：门禁记录里所有 `*_clock` 字段的格式（1228 个里 16 个是空串，
+  破 16）、`why_one_run` / `why_two_runs` 与 `runs_this_cycle` 的对应（64 个块里 27 条对不上）、
+  `b1_clock` 与 `decided_clock` 的先后（12 份可对里 1 份倒挂），都要豁免，弃用。
+- 本轮加第 602 条臂 `_a_flake_block_that_reports_a_result_reports_a_word_unbound`：`flake` 是对象且写了
+  `result` 时，结果必须是非空字符串；写了非 null 的 `known_flake` 时，同样必须是非空字符串；写了
+  `runs_this_cycle` 时必须是正整数。实测 65 个块，0 条破，无需 grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（601 → 602 行），并加
+  `tests/test_check_release_state_flake_result_word.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 636 → 637 文件、9923 → 9941 用例。
