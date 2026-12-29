@@ -33419,6 +33419,7 @@ def main() -> int:
     bad_every_archived_row_files_the_same_weights = _every_archived_row_files_the_same_weights_unbound(root)
     bad_a_decision_names_the_proposal_it_approved = _a_decision_names_the_proposal_it_approved_unbound(root)
     bad_a_scope_names_the_module_the_round_added = _a_scope_names_the_module_the_round_added_unbound(root)
+    bad_a_slice_names_the_round_whose_suite_it_extended = _a_slice_names_the_round_whose_suite_it_extended_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33652,6 +33653,7 @@ def main() -> int:
         (not bad_every_archived_row_files_the_same_weights, "a ledger row files a checkpoint digest the archive's other rows do not, so the round was measured on different weights: " + "; ".join(bad_every_archived_row_files_the_same_weights)),
         (not bad_a_decision_names_the_proposal_it_approved, "a decision names a different proposal in approved_proposal than the id it approved, so the round taken is two proposals to two readers: " + "; ".join(bad_a_decision_names_the_proposal_it_approved)),
         (not bad_a_scope_names_the_module_the_round_added, "a round that adds a test module does not name it in the scope its suite ran under, so the slice is recorded as unexplained to the reader of the record: " + "; ".join(bad_a_scope_names_the_module_the_round_added)),
+        (not bad_a_slice_names_the_round_whose_suite_it_extended, "a slice sentence cites a previous round whose own record shows a different suite size, so the slice it says it extended is not the slice that round ran: " + "; ".join(bad_a_slice_names_the_round_whose_suite_it_extended)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36075,6 +36077,69 @@ def _a_scope_names_the_module_the_round_added_unbound(root) -> list[str]:
                 f"added {entry.strip()}, so the sentence never names the module that grew the "
                 "slice"
             )
+    return bad
+
+
+def _a_slice_names_the_round_whose_suite_it_extended_unbound(root) -> list[str]:
+    """A slice sentence cites a previous round by the suite size that round ran.
+
+    ``pytest.json`` explains its slice as "the N files round X ran plus the module
+    this round added".  The arms beside this one read the count against this round's
+    own ``files``/``baseline``, read the scope file path and the command that read
+    it, and read the sentence against the module the round added -- but none opens
+    the round the sentence names: the citation is taken on trust, so a record can
+    say it extended a slice of N files that round never ran, and a reader
+    reconstructing the slice from the sentence inherits the wrong size while every
+    count on this record still adds up.
+
+    Read one relation per record whose ``scope`` is a string that names "the N files
+    round X ran": that round's own ``pytest.json`` states ``files`` = N.
+
+    Measured: 15 records cite a round by name, 14 of them cite the size that round's
+    record actually ran, and 1 (020536, which cites round 010218 for 579 files while
+    that record says 578) is grandfathered below.
+
+    Not judged: a record whose scope names no round (the sentence usually says "the
+    previous round" without an id, which the count arm reads), a scope that is not a
+    string, a cited round whose record is missing or states no integer ``files``, and
+    a record in the grandfather set above.
+    """
+    grandfathered = {
+        "020536",
+    }
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    cited = re.compile(r"the (\d+) files round ([A-Za-z0-9-]+) ran")
+    for path in sorted(gates.glob("*/pytest.json")):
+        run_id = path.parent.name
+        if run_id in grandfathered:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        scope = doc.get("scope")
+        if not isinstance(scope, str) or not scope.strip():
+            continue
+        found = cited.search(scope)
+        if found is None:
+            continue
+        stated = int(found.group(1))
+        other = found.group(2)
+        before = load(gates / other / "pytest.json")
+        if not isinstance(before, dict):
+            continue
+        ran = before.get("files")
+        if not isinstance(ran, int) or isinstance(ran, bool):
+            continue
+        if ran == stated:
+            continue
+        bad.append(
+            f"gates/{run_id}/pytest.json says it extended the {stated} files round "
+            f"{other} ran, but that round states files={ran}: the slice this round "
+            "built on is not the slice the sentence cites"
+        )
     return bad
 
 
