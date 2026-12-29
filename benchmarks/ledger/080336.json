@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-080336-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T08:27:03+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/080336/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：决定记录的 filed 名单保持各车道交件的先后次序（342 份与提案归档同一组 id，341 份保序，171344 挪位、按 id 在案；旁边的臂读成员、长度、去重，但没有一条读次序）；同轮否掉 command 点本轮 scope（532 份 7 份是 -rN 复跑目录、剥离后 0 破，既有三条臂已读）、提案 filed_at 对决定戳（275 份 0 破、被两条臂夹着）、scope 数字对 baseline.files（133 份 7 破）、基线不大于套件（341 份 1 破 000755）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "080336-p1",
+ "proposals_record": "benchmarks/results/gates/080336/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a decision files the lanes in the order they filed: 342 rulings compared, 341 agree, 171344 grandfathered) plus 18 tests, green at 08:04:04 and committed at 08:04:20, inside the T+6 box from the 08:03:36 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "080336",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:080336-p1",
+ "tl_signoff": "REJECTED"
+}

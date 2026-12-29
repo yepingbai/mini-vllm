@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 588,
+  "passed": 9058
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope080336.txt)",
+ "cycle": "080336",
+ "failed": 0,
+ "files": 589,
+ "new_tests": 18,
+ "passed": 9076,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "7d52138b6bd1505389e0521204e2cc0df9ba12b6",
+  "final_tree": "2593f11f16f5b15953de83fb1993661027cb8ae0",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-080336-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T08:27:03+08:00",
+ "scope": "the 588 files round 072447 ran plus tests/test_check_release_state_decision_files_lanes_in_order.py, which round 080336 added; this round changed no source or test file",
+ "suite_size": 9076
+}
