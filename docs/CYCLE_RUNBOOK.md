@@ -63807,3 +63807,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、614 文件切片 **9527**
   用例全绿（9509 + 18）；计时路径一行没动，所以没有跑门禁、
   索引保持平面，本轮记 `no_perf_claim`。
+
+## 8.465 一轮扫了没人读的字段名、量到的四条关系是三个常量零加一条已读，按 timeout 记（204909，只读）
+
+- 20:49:09 取锁，施工盒 T+6 是 20:55:09。盒内先按名字扫了一遍归档里从没被任何臂读过的字段
+  （`measured_entries_that_move`、`recorded_false_unmeasured`、`true_to_false`、`boundary_run_id`、
+  `b8_delta`、`prefill_delta`、`head_sha`、`head_subject`、`exempt_run_ids`），再把它们所在的关系现测，
+  **四条全部落空**：三个转移计数是**字面零**（0/0/0，读它等于读常量）、`summary.entries` 对
+  `entries` 列表长度（**1990 对 1990、0 条不一致**，已有臂读着）、`summary.measured_entries` 对
+  `metrics` 写作 measured 的条目数（**93 对 93、0 条不一致**——其余 1886 条 null、11 条空——已有臂
+  读着）、`summary.moves` 对状态写作 `recorded_true_unmeasured` 的条目数（**23 对 23、0 条不一致**，
+  就是同一张状态表的求和，已有臂读着）。
+- 没有可落的新变量，20:51:29 停止施工，分支上什么都没落下，按 timeout 记。
+- 计时路径一行没动（`git diff --stat` 对 4cfba341f 只有 runbook 与本轮产物/看板），
+  未跑门禁，`perf_index` 记 1.0；套件沿用上一轮已测的 614 文件 9527 用例。
