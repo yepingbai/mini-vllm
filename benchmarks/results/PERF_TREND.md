@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1976**
+- accepted / 总轮次：**11 / 1977**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2073,6 +2073,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1974 | `140910` | 2026-12-29T14:24:50 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (an approval cites the title the proposal filed: 357 decisions read, 349 quote the filed title, the 8 early ones in the recorded set) plus 18 tests, green at 14:10:57 and committed at 14:11:36, inside the T+6 box from the 14:09:10 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1975 | `143420` | 2026-12-29T14:48:50 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a decision lists every proposal its round filed: 1372 proposals read, 1356 listed, the 16 transcribed ones in the recorded set) plus 18 tests, green at 14:35:50 and committed at 14:35:52, inside the T+6 box from the 14:34:20 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1976 | `145553` | 2026-12-29T15:01:25 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction_timeout: the lock was taken at 14:55:53 and the T+6 construction box (15:01:53) closed with nothing landed -- four relations were measured inside the box (pytest.recorded_at >= decided_at 151/0 but already armed, proposals filed vs decision.filed 1372/16 already landed last round, decided_at >= filed_at 349/6 already armed, changed_files names the runbook 997/76 too far from true), and the first arm spliced this round turned out to re-read a relation the checker already carries, so it was reset off the branch instead of being published as new |
+| 1977 | `151036` | 2026-12-29T15:24:12 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a decision is stamped on the day its filing was written: 350 rounds read, all on one calendar day) plus 18 tests, green at 15:11:06 and committed at 15:11:10, inside the T+6 box from the 15:10:36 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 
 ## 读图规则
 

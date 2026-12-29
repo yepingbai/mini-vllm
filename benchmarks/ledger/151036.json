@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-151036-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T15:24:12+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/151036/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：决定与它读的提案记录落在同一个日历日（350 份同时写 filed_at 与 decided_at 的轮次，决定的日历日与提案记录的日历日全部相同、0 份跨日，不需要在案表；旁边的臂只读两个时刻的先后，档案里别的时钟对着 run id 或钟点读，没有一条读日期）；同轮否掉 changed_files 点名本轮 proposals.json（1778 份里 855 份没点）、每个轮次目录里有 no_gate.json（1941 个里76 个没有）、提案破数不超过盯的条数（494 条 0 反向但已有两条臂读着）、决定不早于提案（349 份里 6 份更早，已有臂读着）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "151036-p1",
+ "proposals_record": "benchmarks/results/gates/151036/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a decision is stamped on the day its filing was written: 350 rounds read, all on one calendar day) plus 18 tests, green at 15:11:06 and committed at 15:11:10, inside the T+6 box from the 15:10:36 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "151036",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:151036-p1",
+ "tl_signoff": "REJECTED"
+}

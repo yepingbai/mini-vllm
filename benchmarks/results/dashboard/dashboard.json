@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-29T15:01:29+0800",
+ "generated_at": "2026-12-29T15:24:16+0800",
  "git": {
-  "branch": "bench-dev-improved-145553-agent1",
-  "head_sha": "f1596463",
-  "head_subject": "merge(143420): read-only arm -- a decision lists every proposal its round filed"
+  "branch": "bench-dev-improved-151036-agent1",
+  "head_sha": "32cbf6a6",
+  "head_subject": "bench(151036): arm checks a decision is stamped on the day its filing was written"
  },
  "summary": {
-  "cycles": 1976,
+  "cycles": 1977,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -23725,6 +23725,18 @@
    "created_at": "2026-12-29T15:01:25+08:00",
    "decision": "timeout",
    "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1977,
+   "run_id": "151036",
+   "created_at": "2026-12-29T15:24:12+08:00",
+   "decision": "rejected",
+   "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
    "b8": null,
