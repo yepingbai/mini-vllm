@@ -33438,6 +33438,7 @@ def main() -> int:
     bad_a_arm_index_notes_are_the_arms_first_docstring_line = _a_arm_index_notes_are_the_arms_first_docstring_line_unbound(root)
     bad_a_arm_index_rows_are_in_the_order_the_script_declares_them = _a_arm_index_rows_are_in_the_order_the_script_declares_them_unbound(root)
     bad_a_arm_index_rows_are_numbered_from_one_without_gaps = _a_arm_index_rows_are_numbered_from_one_without_gaps_unbound(root)
+    bad_a_rejected_proposal_files_a_reason_in_words = _a_rejected_proposal_files_a_reason_in_words_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33690,6 +33691,7 @@ def main() -> int:
         (not bad_a_arm_index_notes_are_the_arms_first_docstring_line, "the checker arm index describes an arm with a sentence its own docstring does not open, so the page states a relation the function never claims: " + "; ".join(bad_a_arm_index_notes_are_the_arms_first_docstring_line)),
         (not bad_a_arm_index_rows_are_in_the_order_the_script_declares_them, "the checker arm index lists its rows out of the order the script declares the arms, so the numbering stops naming where the file reads next: " + "; ".join(bad_a_arm_index_rows_are_in_the_order_the_script_declares_them)),
         (not bad_a_arm_index_rows_are_numbered_from_one_without_gaps, "the checker arm index numbers its rows with a gap or a repeat, so a quoted row number no longer names a place in the list: " + "; ".join(bad_a_arm_index_rows_are_numbered_from_one_without_gaps)),
+        (not bad_a_rejected_proposal_files_a_reason_in_words, "a rejected proposal files an empty reason, so the archive says a candidate lost and never why: " + "; ".join(bad_a_rejected_proposal_files_a_reason_in_words)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -37213,6 +37215,58 @@ def _a_arm_index_rows_are_numbered_from_one_without_gaps_unbound(root) -> list[s
             "counts rows that are not there, so a number no longer names a place in "
             "the list"
         )
+    return bad
+
+
+def _a_rejected_proposal_files_a_reason_in_words_unbound(root) -> list[str]:
+    """A rejected proposal must file a reason with words in it.
+
+    ``gates/<run>/proposals_decision.json`` records every proposal the round did
+    not approve in ``rejected``, each with an ``id`` and a ``reason``.  The arms
+    that read this file read that the rejections are filings of their own round,
+    that they run in the order they were filed, and that the failure reasons a
+    receipt carries are unique; no arm reads the ``reason`` sentence itself, so a
+    rejection can be filed with an empty one -- the candidate then disappears with
+    the count of rejections still adding up, and the only place the archive says
+    why it lost says nothing.
+
+    Read one relation per rejection: a rejection that states ``reason`` states a
+    reason with words in it.
+
+    Measured: 1163 archived rejections state a reason, and every one of them has
+    words in it -- 0 breaks.
+
+    Not judged: a rejection without ``reason`` and a reason that is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        rejected = doc.get("rejected")
+        if not isinstance(rejected, list):
+            continue
+        run = path.parent.name
+        for item in rejected:
+            if not isinstance(item, dict):
+                continue
+            reason = item.get("reason")
+            if not isinstance(reason, str):
+                continue
+            if reason.strip():
+                continue
+            pid = item.get("id")
+            label = pid if isinstance(pid, str) else "?"
+            bad.append(
+                f"gates/{run}/proposals_decision.json: {label} is rejected with an "
+                "empty reason, so the archive records that it lost and never why"
+            )
     return bad
 
 
