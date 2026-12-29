@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-132337-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T13:40:32+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/132337/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：账本行的落款不早于它自己 run id 开头的时钟（1935 份同时有六位时钟与可解析 created_at，1924 份落款在自己的时钟上或之后，11 份早于它——5 份当日偏早不足一小时、6 份跨到次日 00:0x 才落款，落进 11 行在案表；旁边的臂把 created_at 对读决定时钟、把提案对读自己的落款，没有一条把落款对读 id 自己的时钟）；同轮否掉 published.refs_containing 只落一个引用（785 份里 688 一个、97 多个）、账本 notes 里点着自己的 run id（1971 份里 211 写 1760 没写）、gate_registry 条目数与账本行数相等（1971 对 1971，但条目没有能与账本行逐条对上的键）、驳回理由逐字回显提案理由（442 份里 364 同 78 异）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "132337-p1",
+ "proposals_record": "benchmarks/results/gates/132337/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a ledger row is stamped at or after the clock its run id is named for: 1935 records compared, the 11 early stamps in the recorded set) plus 18 tests, green at 13:26:41 and committed at 13:26:53, inside the T+6 box from the 13:23:37 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "132337",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:132337-p1",
+ "tl_signoff": "REJECTED"
+}

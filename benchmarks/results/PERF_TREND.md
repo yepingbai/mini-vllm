@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1971**
+- accepted / 总轮次：**11 / 1972**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2068,6 +2068,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1969 | `113259` | 2026-12-29T11:50:42 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a baseline that starts from the files the previous round ran states that round's passing count: 348 adjacent pairs compared, the 4 off-count pairs in the recorded set) plus 18 tests, green at 11:35:30 and committed at 11:35:37, inside the T+6 box from the 11:32:59 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1970 | `121207` | 2026-12-29T12:27:01 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a stated baseline passes at least one test per file it cites: 350 baselines compared, 0 breaks) plus 18 tests, green at 12:12:31 and committed at 12:12:33, inside the T+6 box from the 12:12:07 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 | 1971 | `124410` | 2026-12-29T13:01:16 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a round runs at least the slice it starts from: 351 records compared, the one shrink 000755 in the recorded set) plus 18 tests, green at 12:44:51 and committed at 12:44:53, inside the T+6 box from the 12:44:10 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
+| 1972 | `132337` | 2026-12-29T13:40:32 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim: read-only tooling round -- one checker arm (a ledger row is stamped at or after the clock its run id is named for: 1935 records compared, the 11 early stamps in the recorded set) plus 18 tests, green at 13:26:41 and committed at 13:26:53, inside the T+6 box from the 13:23:37 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge |
 
 ## 读图规则
 

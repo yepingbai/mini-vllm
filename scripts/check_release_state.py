@@ -33423,6 +33423,7 @@ def main() -> int:
     bad_a_baseline_passed_is_the_previous_round_suite = _a_baseline_passed_is_the_previous_round_suite_unbound(root)
     bad_a_baseline_passes_one_test_per_file = _a_baseline_passes_one_test_per_file_unbound(root)
     bad_a_round_runs_at_least_the_slice_it_starts_from = _a_round_runs_at_least_the_slice_it_starts_from_unbound(root)
+    bad_a_record_is_stamped_after_the_clock_it_is_named_for = _a_record_is_stamped_after_the_clock_it_is_named_for_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33660,6 +33661,7 @@ def main() -> int:
         (not bad_a_baseline_passed_is_the_previous_round_suite, "a round starts its baseline from the file count the previous round ran but states a passing count that round did not record, so the growth it reports is measured against a suite nobody ran: " + "; ".join(bad_a_baseline_passed_is_the_previous_round_suite)),
         (not bad_a_baseline_passes_one_test_per_file, "a round states a baseline that passes fewer tests than the files it cites, so the suite it subtracts from its own run is one no run could have produced: " + "; ".join(bad_a_baseline_passes_one_test_per_file)),
         (not bad_a_round_runs_at_least_the_slice_it_starts_from, "a round runs a smaller slice than the baseline file count it subtracts, so a file left the suite without a receipt saying so: " + "; ".join(bad_a_round_runs_at_least_the_slice_it_starts_from)),
+        (not bad_a_record_is_stamped_after_the_clock_it_is_named_for, "a ledger record is stamped before the clock its own run id is named for, so the row was written before the run it records was locked: " + "; ".join(bad_a_record_is_stamped_after_the_clock_it_is_named_for)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36337,6 +36339,79 @@ def _a_round_runs_at_least_the_slice_it_starts_from_unbound(root) -> list[str]:
             "subtracts from it"
         )
     return bad
+
+
+def _a_record_is_stamped_after_the_clock_it_is_named_for_unbound(root) -> list[str]:
+    """A ledger record is not dated before the run id clock it carries.
+
+    A run id opens with the wall clock of the cycle that minted it: ``124410``
+    was locked at 12:44:10 and ``135001-r5`` at 13:50:01.  ``created_at`` is the
+    stamp ``prelease_publish.py`` writes when the row is filed.  The arms read
+    the stamp against the decision clock and the proposals against their own
+    stamps, but none read the stamp against the clock the *id* names -- the one
+    time the row cannot legitimately predate, because the run it records did not
+    exist yet.
+
+    Read one relation per record whose id opens with six digits: the time of day
+    in ``created_at`` is at or after that id clock.  The date is not compared,
+    and rerun suffixes (``-rN``) keep the parent clock.
+
+    Measured: 1935 records carry both a six-digit clock and a parseable stamp and
+    1924 of them are filed at or after their clock.  Eleven are filed before it --
+    five by under an hour of same-day skew and six just after midnight on the day
+    after their id, where the stamp wraps past 00:00 on the next calendar day.
+    The archive only appends, so all eleven are grandfathered below.
+
+    Not judged: an id with no six-digit clock, a record with no ``created_at``,
+    a stamp that does not parse, and the stamps the arms beside this one already
+    read against the decision and proposal clocks.
+    """
+    grandfathered = {
+        "135001-r5",
+        "160133",
+        "162206",
+        "163340",
+        "200137",
+        "232209",
+        "232842",
+        "233808",
+        "234634",
+        "235754",
+        "235932",
+    }
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        run_id = path.stem
+        if run_id in grandfathered:
+            continue
+        match = re.fullmatch(r"(\d{6})(?:-r\d+)?", run_id)
+        if not match:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        stamp = doc.get("created_at")
+        if not isinstance(stamp, str):
+            continue
+        try:
+            when = datetime.fromisoformat(stamp)
+        except ValueError:
+            continue
+        digits = match.group(1)
+        clock = int(digits[0:2]) * 3600 + int(digits[2:4]) * 60 + int(digits[4:6])
+        filed = when.hour * 3600 + when.minute * 60 + when.second
+        if filed >= clock:
+            continue
+        bad.append(
+            f"benchmarks/ledger/{run_id}.json is stamped {stamp}, which is before the "
+            f"{digits[0:2]}:{digits[2:4]}:{digits[4:6]} clock its own run id is named for, "
+            "so the row says it was filed before the run it records was locked"
+        )
+    return bad
+
 
 
 if __name__ == "__main__":
