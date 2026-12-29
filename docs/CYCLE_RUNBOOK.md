@@ -64266,3 +64266,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_new_tests_growth.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 631 → 632 文件、9833 → 9851 用例。
+
+## 8.494 第 598 条臂：报了一端的桶，另一端也得报（051006，只读）
+
+- 05:10:06 取锁，施工盒 T+6 是 05:16:06。本轮先挖 `gate*.json`（37 份）的未读列：`perf.decode_b8` /
+  `perf.decode_b1` / `perf.prefill_512` 的 `baseline_tok_s` 与 `candidate_tok_s` 在检查器里一行都没有
+  （读这个家族的臂读 `perf_index` 和建在它上面的裁决）。顺手量了两个更漂亮的候选：`perf_index` 并不是
+  `decode_b8` 两端之比（18 份里 10 份对不上，它不只由这一个桶决定），`b8_baseline_tok_s` 与
+  `perf.decode_b8.baseline_tok_s` 没有任何一份记录同时写（0 份可对），都不成立。
+- 门禁记录的 `perf` 每个桶都写着比例的两端，而没人读这两端，于是一个桶可以只报候选吞吐、不报基线，
+  所有读者照样绿：这份记录讲的那个比例，有一端没人写下来，这个数也就读不成它声称的那个变化。
+- 本轮加第 598 条臂 `_a_perf_bucket_reports_both_ends_of_its_ratio_unbound`：桶里只要出现两端中的任意
+  一端，就必须两端都有。实测 18 份门禁记录共 37 个桶，凡是报了一端的都报了两端，破 0 条，无需
+  grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（597 → 598 行），并加
+  `tests/test_check_release_state_perf_bucket_pairing.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 632 → 633 文件、9851 → 9869 用例。
