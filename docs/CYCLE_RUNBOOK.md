@@ -64367,3 +64367,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_timed_path_evidence_word.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 637 → 638 文件、9941 → 9959 用例。
+
+## 8.500 第 604 条臂：lane 自己写的编号，就是文件名里的编号（061002-r2，只读）
+
+- 06:10:02 取锁，施工盒 T+6 是 06:16:02。本轮挖 `lane_p<N>.json` 里的 `lane` 字段（544 份写了它，
+  检查器读 lane 的 `verdict`、`proposal_id`、`tl_decision`、`accuracy_risk`，没读它自己的编号）：
+  160 份把编号写成整数，384 份写成题目名（旧写法）。文件名和字段是同一件事的两次陈述，一份叫
+  `lane_p5.json` 的记录里写着 `"lane": 3`，读的人没法引用它——记录和路径各指一条 lane，各自读都通顺。
+- 顺手量掉四个更漂亮的候选，都不成立：`patch_sketch` 空串/列表（274 份里 20 份，要 20 个豁免）、
+  `below_bar` 对 `perf_index_max`（88 份里 20 条对不上）、`transcribed` 对 `ceiling_estimate`（33 份
+  自述已转录的反而没有数）、`timed_path_untouched` 与 `timed_path_evidence` 的共现。
+- 本轮加第 604 条臂 `_a_lane_number_is_the_number_in_its_file_name_unbound`：文件名是
+  `lane_p<数字>.json` 且记录把 `lane` 写成整数时，那个整数就是文件名里的数字。实测 160 条 lane，
+  0 条破，无需 grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（603 → 604 行），并加
+  `tests/test_check_release_state_lane_number.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 638 → 639 文件、9959 → 9977 用例。
