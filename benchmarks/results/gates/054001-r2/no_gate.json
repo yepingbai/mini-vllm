@@ -1,0 +1,58 @@
+{
+  "base_sha": "0e0e44d3205e9b7da3b94082cded5a8ad761f6c8",
+  "branch": "bench-dev-improved-054001-r2-agent1",
+  "changed_files": [
+    "benchmarks/ledger/054001-r2.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/054001-r2/no_gate.json",
+    "benchmarks/results/gates/054001-r2/proposals.json",
+    "benchmarks/results/gates/054001-r2/proposals_decision.json",
+    "benchmarks/results/gates/054001-r2/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_lane_accuracy_risk.py"
+  ],
+  "cycle": "054001-r2",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 601 条臂：TL 批了的 lane，自己写的精度风险得是「没有」（054001-r2，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a lane's accuracy_risk against the tl_decision taken on it -- an approved lane declaring a non-benign risk is a break -- so an approval can no longer sit beside a filing that says the change moves tokens",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "054001-r2-p1",
+    "filed": [
+      "054001-r2-p1"
+    ],
+    "record": "benchmarks/results/gates/054001-r2/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined accuracy_risk, which 30 lane_p<N>.json files state and no line of the checker reads. A lane writes accuracy_risk, what its change could do to the tokens, beside tl_decision, what the TL did with it; approving a lane whose own filing says the change can move greedy tokens is a decision arguing against itself, and the two fields never meet in the checker. The archive annotates the risk after the first word, so the arm reads the opening words: none, low, no accuracy risk, zero. What holds: an approved lane's own risk declaration is benign. The round lands arm 601, _a_lane_the_tl_approved_declares_no_accuracy_risk_unbound, measured on the archive: 30 lanes state both, 5 of them approved and all 5 benign, 0 breaks, no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 601 条臂：TL 批了的 lane，自己写的精度风险得是「没有」（054001-r2，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/054001-r2/pytest.json",
+    "failed": 0,
+    "files": 636,
+    "passed": 9923
+  },
+  "timed_path_proof": "`git diff --stat` against base 0e0e44d32 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

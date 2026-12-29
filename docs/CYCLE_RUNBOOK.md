@@ -64318,3 +64318,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_lane_tl_decision.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 634 → 635 文件、9887 → 9905 用例。
+
+## 8.497 第 601 条臂：TL 批了的 lane，自己写的精度风险得是「没有」（054001-r2，只读）
+
+- 05:40:01 取锁，施工盒 T+6 是 05:46:01。本轮挖 `lane_p<N>.json` 里 30 份写了 `accuracy_risk` 的 lane
+  （检查器全文 0 处读这个词）：lane 一边写 `accuracy_risk`（这个改动能把 greedy token 动成什么样），
+  一边写 `tl_decision`（TL 拿它怎么办）。批一条自己声明「high: 改 admission 顺序会重排 KV、可能挪
+  token」的 lane，等于裁决自己反对自己。
+- 档案里的写法带注解（`none; no engine, kernel, sampler or golden byte moves.`、
+  `high: block-table layout changes ...`），所以按开头几个词归并：批了的 lane 必须写成
+  none / low / no accuracy risk / zero 开头。
+- 本轮加第 601 条臂 `_a_lane_the_tl_approved_declares_no_accuracy_risk_unbound`：lane 的 `tl_decision`
+  以 approved/accepted 开头、`accuracy_risk` 是字符串时，后者必须以无害词开头。实测 30 条 lane 两侧
+  俱全，其中 5 条被批的全部声明无害风险，破 0 条，无需 grandfather 集。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（600 → 601 行），并加
+  `tests/test_check_release_state_lane_accuracy_risk.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 635 → 636 文件、9905 → 9923 用例。
