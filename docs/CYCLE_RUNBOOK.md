@@ -64109,3 +64109,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_late_filing_declared.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
   套件 622 → 623 文件、9671 → 9689 用例。
+
+## 8.485 第 589 条臂：被批准的那一路，得是交过提案的那一路（031450，只读）
+
+- 03:14:49 取锁，施工盒 T+6 是 03:20:49。本轮继续 `probe_relation.py --mine --unread`：
+  `ledger/*.json`（2010 份、240 列）≥20 份没人读的只剩 `tl_record`（21 份）；`proposals.json`
+  （856 份、770 列）≥20 份的 `no_proposal_returned`（24 份，空清单）与 `approved_lane`（21 份）。
+- 早期形状的 `proposals.json` 同时写 `approved_lane`（TL 取了哪一路的提案）与 `filed_lanes`
+  （真交了提案的那几路，每条带自己的 `lane`）。读这份文件的臂把批准的提案绑到决定、把 lane 数点清，
+  没有一条把「批准的那一路」对回「真交过的那一路」，于是一份文件可以把功劳记在 lane7 上，而真交提案
+  的只有 lane1 和 lane2，所有读者照样绿：这一轮是在一个从没交过东西的 lane 上被批准的。本轮加第 589
+  条臂 `_an_approved_lane_is_one_that_filed_unbound`：`filed_lanes` 是列表时，批准的那一路必须被
+  其中一条点名（条目要么是 lane 名，要么是带 `lane` 的记录）。实测 15 份两种都写、批准的那一路都是
+  交过的、0 破。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（588 → 589 行），并加
+  `tests/test_check_release_state_approved_lane_filed.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`；
+  套件 623 → 624 文件、9689 → 9707 用例。
