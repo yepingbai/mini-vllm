@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-180649-agent1",
+ "cycle": "180649",
+ "filed_at": "2026-12-29T18:29:02+08:00",
+ "proposals": [
+  {
+   "binds": 574,
+   "breaks": 0,
+   "detail": "本轮实测索引页列的 574 条臂与脚本声明的 574 条 `*_unbound` 一一对应、0 条多、0 条少，页首计数也等于行数",
+   "filed_at": "2026-12-29T18:29:02+08:00",
+   "filed_clock": "18:29:02",
+   "id": "180649-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "574 条与脚本一一对应、0 条偏差，页首计数也对得上，而这份清单此前没有臂读着",
+   "rel": "docs/CHECKER_ARM_INDEX.md 的行 -> scripts/check_release_state.py 的 *_unbound 声明",
+   "title": "索引页与检查器里的臂保持同一份清单",
+   "why": "索引页是从脚本生成的，脚本长了臂，页面就得跟着长。"
+  },
+  {
+   "binds": 574,
+   "breaks": 0,
+   "detail": "本轮实测 574 行的起始行号全部等于脚本里该臂的真实行号、0 条漂移，但这是同一页上的第二个变量，本轮只做一个",
+   "filed_at": "2026-12-29T18:29:02+08:00",
+   "filed_clock": "18:29:02",
+   "id": "180649-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "574 行 0 条漂移，但同一页上的第二个关系，一轮只改一个变量",
+   "rel": "docs/CHECKER_ARM_INDEX.md 的行号 -> 该臂在脚本里的起始行",
+   "title": "索引页的行号就是这条臂真正在哪一行",
+   "why": "行号是索引页最方便的地方。"
+  },
+  {
+   "binds": 574,
+   "breaks": 0,
+   "detail": "本轮实测 574 行的说明文字全部等于该臂 docstring 首行、0 条不一致，但同样是同一页上的第二个变量",
+   "filed_at": "2026-12-29T18:29:02+08:00",
+   "filed_clock": "18:29:02",
+   "id": "180649-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "574 行 0 条不一致，但同一页上的第二个关系，一轮只改一个变量",
+   "rel": "docs/CHECKER_ARM_INDEX.md 的说明列 -> 该臂 docstring 首行",
+   "title": "索引页的说明就是那条臂自己的第一句",
+   "why": "页面说的是脚本自己说的话。"
+  },
+  {
+   "binds": 1983,
+   "breaks": 0,
+   "detail": "本轮早先实测 1983 条 gate_registry 条目的 status/decision 都在 by_status/by_decision 的键里、0 条越界，但这条关系已经被 `_gate_registry_tally_unbound` 读着，重复",
+   "filed_at": "2026-12-29T18:29:02+08:00",
+   "filed_clock": "18:29:02",
+   "id": "180649-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1983 条 0 例外，但计数面已经把这条关系读着，重复",
+   "rel": "gate_registry.json 的 entries[].status -> by_status 的键",
+   "title": "仓储条目都落在计数面的键里",
+   "why": "计数面与条目该是同一批词。"
+  },
+  {
+   "binds": 288,
+   "breaks": 1,
+   "detail": "本轮早先实测 288 份套件记录里有 1 份（160655）加了 12 个用例却没加文件（451 份文件的基线），可见“加用例必然加文件”不是不变式",
+   "filed_at": "2026-12-29T18:29:02+08:00",
+   "filed_clock": "18:29:02",
+   "id": "180649-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "288 份里 1 份只加用例不加文件，关系不成立",
+   "rel": "pytest.json 的 new_tests -> files 相对 baseline.files 的增量",
+   "title": "加用例就会加文件",
+   "why": "新用例总要落在某个模块里。"
+  }
+ ],
+ "run_id": "180649"
+}
