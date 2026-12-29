@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-202318-agent1",
+ "cycle": "202318",
+ "filed_at": "2026-12-29T20:40:28+08:00",
+ "proposals": [
+  {
+   "binds": 1163,
+   "breaks": 0,
+   "detail": "本轮实测 1163 条 rejected 记录的 reason 都有字、0 条空串，而这一列此前没有臂读着",
+   "filed_at": "2026-12-29T20:40:28+08:00",
+   "filed_clock": "20:40:28",
+   "id": "202318-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1163 条 0 条空串，而理由句子此前没有臂读着，空串会让归档只说“输了”不说为什么",
+   "rel": "proposals_decision.json 的 rejected[].reason -> 非空",
+   "title": "被否掉的提案要留下理由",
+   "why": "被否掉的提案只有这一句理由留在归档里。"
+  },
+  {
+   "binds": 1163,
+   "breaks": 0,
+   "detail": "本轮实测 1163 条 rejected 记录都是本轮 filing 里的 id、顺序也按 filing、0 条例外，但这三条前几轮已各有一条臂读着，重复",
+   "filed_at": "2026-12-29T20:40:28+08:00",
+   "filed_clock": "20:40:28",
+   "id": "202318-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1163 条 0 例外，但归属、顺序、id 已各有一条臂读着，重复",
+   "rel": "proposals_decision.json 的 rejected[] -> filing 的 id 与顺序",
+   "title": "被否掉的都是本轮提的、顺序也对",
+   "why": "决策文件该与提案文件同源。"
+  },
+  {
+   "binds": 1988,
+   "breaks": 641,
+   "detail": "本轮早先实测 1988 份 ledger 记录里有 641 份 notes 是空串，可见“每份记录都留一句 notes”不是不变式，早期记录没有这句话",
+   "filed_at": "2026-12-29T20:40:28+08:00",
+   "filed_clock": "20:40:28",
+   "id": "202318-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1988 份里 641 份空 notes，关系不成立",
+   "rel": "benchmarks/ledger/*.json 的 notes -> 非空",
+   "title": "每份 ledger 记录都留了一句 notes",
+   "why": "notes 是记录里唯一的人话。"
+  },
+  {
+   "binds": 291,
+   "breaks": 1,
+   "detail": "本轮早先实测 291 份套件记录里有 1 份（160655）加了 12 个用例却没加文件（451 份文件的基线），可见“加用例必然加文件”不是不变式",
+   "filed_at": "2026-12-29T20:40:28+08:00",
+   "filed_clock": "20:40:28",
+   "id": "202318-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "291 份里 1 份只加用例不加文件，关系不成立",
+   "rel": "pytest.json 的 new_tests -> files 相对 baseline.files 的增量",
+   "title": "加用例就会加文件",
+   "why": "新用例总要落在某个模块里。"
+  }
+ ],
+ "run_id": "202318"
+}

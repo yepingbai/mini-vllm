@@ -1,0 +1,42 @@
+{
+ "approved": {
+  "id": "202318-p1",
+  "landed": {
+   "commit": "f945c7ae3b5bb12553f32a969dad2233b0fd8ecf",
+   "files": [
+    "scripts/check_release_state.py",
+    "docs/CHECKER_ARM_INDEX.md",
+    "tests/test_check_release_state_rejection_reason_words.py"
+   ]
+  },
+  "title": "被否掉的提案要留下理由"
+ },
+ "approved_proposal": "202318-p1",
+ "base_sha": "4467019ddcceb246fe5b093559d2a2f3613c7ffc",
+ "branch": "bench-dev-improved-202318-agent1",
+ "cycle": "202318",
+ "decided_at": "2026-12-29T20:40:28+08:00",
+ "filed": [
+  "202318-p1",
+  "202318-p2",
+  "202318-p3",
+  "202318-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "202318-p2",
+   "reason": "1163 条 0 例外，但归属、顺序、id 已各有一条臂读着，重复"
+  },
+  {
+   "id": "202318-p3",
+   "reason": "1988 份里 641 份空 notes，关系不成立"
+  },
+  {
+   "id": "202318-p4",
+   "reason": "291 份里 1 份只加用例不加文件，关系不成立"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
