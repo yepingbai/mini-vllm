@@ -63887,3 +63887,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、617 文件切片 **9581**
   用例全绿（9563 + 18）；计时路径
   一行没动，所以没有跑门禁，索引保持平面，本轮记 `no_perf_claim`。
+
+## 8.470 一份提案的 breaks 也必须是一个数过的条数（230722，只读）
+
+- 这一轮先否掉两条（**本轮重新实测**）：每份 `pytest.json` 都写 `recorded_at`（上一轮已否掉，
+  **1907 份里只有 174 份写**）、提案的 `rel` 都非空（**579 条 0 空白**，但已有臂
+  `_a_filed_proposal_states_the_relation_it_prices` 读着这一列，重复）。
+- 剩下这一条：**一份提案的 `breaks` 也必须是一个数过的条数**。`binds` 和 `breaks` 是一对：前者是
+  规则数过的归档记录、后者是其中坏掉的条数。上一轮补上了 `binds` 那一半（必须是非负整数），而读
+  `breaks` 的臂**只比两个数的大小、遇到不是整数的 `breaks` 直接跳过**（`_a_proposal_breaks_no_more
+  _than_it_binds` 与 `_a_proposal_cannot_break_more_records_than_it_binds` 的说明里都明写“不是整数
+  的计数不判”）：一条提案可以把它坏掉的条数写成字符串 `"0"`、写成负数、写成 `false`，**所有读这座
+  普查的臂照样全绿**，而决策、账本和这一节会把它当成一个测出来的数继续引用。本轮实测 **579 条提案
+  写了 `breaks`、全部非负整数、0 例外**；新臂对写了 `breaks` 的提案判“非负整数”，裸列表与对象两种
+  写法用同一条规则读。页面在同一次提交里从 AST 重新生成，带上这条新臂（583 行）。
+- 新增用例 18 个全绿（`tests/test_check_release_state_proposal_breaks_whole_number.py`）。
+- 只读工具轮：全量 `check_release_state.py` 随后 `problems: []`、618 文件切片 **PASSED_PLACEHOLDER**
+  用例全绿；计时路径一行没动，所以没有跑门禁，索引保持平面，本轮记 `no_perf_claim`。
