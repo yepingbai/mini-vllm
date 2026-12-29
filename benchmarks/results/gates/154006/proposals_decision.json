@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "154006-p1",
+  "landed": {
+   "commit": "dc6cfbed7983e6f07ec6f31e20cdfcada82b1b1f",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_lane_count_matches_filing.py"
+   ]
+  },
+  "title": "决定报的条数是它读的提案记录里的条数"
+ },
+ "approved_proposal": "154006-p1",
+ "base_sha": "80da5e3b5c6adafc68e58817133b7604912429be",
+ "branch": "bench-dev-improved-154006-agent1",
+ "cycle": "154006",
+ "decided_at": "2026-12-29T15:57:23+08:00",
+ "filed": [
+  "154006-p1",
+  "154006-p2",
+  "154006-p3",
+  "154006-p4",
+  "154006-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "154006-p2",
+   "reason": "1143 份里 3 份对不上，而在案表 `PROPOSAL_FILED_AT_GRANDFATHERED` 已经把这三份列着，重复"
+  },
+  {
+   "id": "154006-p3",
+   "reason": "594 份里 5 份对不上，而在案表 `PROPOSAL_CLOCK_STAMP_GRANDFATHERED` 已经把这几份列着，重复"
+  },
+  {
+   "id": "154006-p4",
+   "reason": "221 份全部对得上、0 份反向，但 `_gate_document_cycle_unbound` 已经把 cycle 对着目录名读着，重复"
+  },
+  {
+   "id": "154006-p5",
+   "reason": "494 条全部 0 反向，但已经有两条臂读着同一条关系，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

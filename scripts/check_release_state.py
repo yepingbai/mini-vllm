@@ -33428,6 +33428,7 @@ def main() -> int:
     bad_a_approval_cites_the_title_the_proposal_filed = _a_approval_cites_the_title_the_proposal_filed_unbound(root)
     bad_a_decision_files_every_proposal_its_round_filed = _a_decision_files_every_proposal_its_round_filed_unbound(root)
     bad_a_decision_is_stamped_on_the_day_its_filing_was_written = _a_decision_is_stamped_on_the_day_its_filing_was_written_unbound(root)
+    bad_a_lane_count_counts_the_proposals_the_filing_holds = _a_lane_count_counts_the_proposals_the_filing_holds_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33670,6 +33671,7 @@ def main() -> int:
         (not bad_a_approval_cites_the_title_the_proposal_filed, "a decision approves an entry under a title the filing does not give it, so the two records of one approval name two different proposals: " + "; ".join(bad_a_approval_cites_the_title_the_proposal_filed)),
         (not bad_a_decision_files_every_proposal_its_round_filed, "a round filed a proposal its own decision does not list, so the decision read a filing that is not the one the lanes handed over: " + "; ".join(bad_a_decision_files_every_proposal_its_round_filed)),
         (not bad_a_decision_is_stamped_on_the_day_its_filing_was_written, "a round decides on a different calendar day than the filing it read, so the decision and the proposals it rules on sit on two dates: " + "; ".join(bad_a_decision_is_stamped_on_the_day_its_filing_was_written)),
+        (not bad_a_lane_count_counts_the_proposals_the_filing_holds, "a decision counts a different number of lanes than the filing it read holds, so the number the round reports is not the one its lanes handed over: " + "; ".join(bad_a_lane_count_counts_the_proposals_the_filing_holds)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36648,6 +36650,62 @@ def _a_decision_is_stamped_on_the_day_its_filing_was_written_unbound(root) -> li
             f"gates/{run_id}/proposals_decision.json is decided on "
             f"{decided.date().isoformat()}, while the filing it rules on "
             f"gates/{run_id}/proposals.json was written on {filed.date().isoformat()}"
+        )
+    return bad
+
+
+def _a_lane_count_counts_the_proposals_the_filing_holds_unbound(root) -> list[str]:
+    """A decision's ``lane_count`` counts the proposals its filing holds.
+
+    A round states its size twice: ``proposals.json`` holds the entries the lanes
+    handed over, and ``proposals_decision.json`` states ``lane_count``, the number
+    the decision maker read out of them.  The arm beside this one reads
+    ``lane_count`` against the ids the decision went on to list as ``filed``, and
+    the note arm reads the number a filed note opens with, but neither opens the
+    filing -- so a decision can state a count the filing does not support while
+    its own ``filed`` list agrees with it, and the round reports a size no lane
+    filled.
+
+    Read one relation per round that states both: ``lane_count`` equals the number
+    of proposal entries the round's ``proposals.json`` holds.
+
+    Measured: 361 rounds state both and every count is the number of entries the
+    filing holds.  One (052240) filed eight entries but counted three; it was
+    written before the filing was transcribed in full and the archive only
+    appends, so it is grandfathered below.
+
+    Not judged: a round with no decision or no filing, a ``lane_count`` that is not
+    an integer, and the ``filed`` relation the arm beside this one reads.
+    """
+    grandfathered = {
+        "052240",
+    }
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run_id = path.parent.name
+        if run_id in grandfathered:
+            continue
+        decision = load(path)
+        if not isinstance(decision, dict):
+            continue
+        count = decision.get("lane_count")
+        if isinstance(count, bool) or not isinstance(count, int):
+            continue
+        filing = load(path.parent / "proposals.json")
+        if not isinstance(filing, dict):
+            continue
+        entries = filing.get("proposals")
+        if not isinstance(entries, list):
+            continue
+        held = len([entry for entry in entries if isinstance(entry, dict)])
+        if count == held:
+            continue
+        bad.append(
+            f"gates/{run_id}/proposals_decision.json counts {count} lanes, while the "
+            f"filing it read gates/{run_id}/proposals.json holds {held} proposals"
         )
     return bad
 
