@@ -33492,6 +33492,7 @@ def main() -> int:
     bad_a_placement_run_lists_each_set_it_summarises_once = _a_placement_run_lists_each_set_it_summarises_once_unbound(root)
     bad_a_placement_run_names_each_affinity_cpu_once = _a_placement_run_names_each_affinity_cpu_once_unbound(root)
     bad_a_placement_run_times_its_step_at_a_probe_it_filed = _a_placement_run_times_its_step_at_a_probe_it_filed_unbound(root)
+    bad_a_placement_run_states_the_largest_slip_it_measured = _a_placement_run_states_the_largest_slip_it_measured_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33896,6 +33897,9 @@ def main() -> int:
         (not bad_a_placement_run_times_its_step_at_a_probe_it_filed,
          "a placement run times its step at a probe it does not file: "
          + "; ".join(bad_a_placement_run_times_its_step_at_a_probe_it_filed)),
+        (not bad_a_placement_run_states_the_largest_slip_it_measured,
+         "a placement run states a largest slip its series does not show: "
+         + "; ".join(bad_a_placement_run_states_the_largest_slip_it_measured)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40304,6 +40308,74 @@ def _a_placement_run_times_its_step_at_a_probe_it_filed_unbound(root) -> list[st
             bad.append(
                 f"{path.parent.name}/{path.name}: the run times its step at probe {index} "
                 f"but files only {len(rows)} probe rows"
+            )
+    return bad
+
+
+def _a_placement_run_states_the_largest_slip_it_measured_unbound(root) -> list[str]:
+    """A placement run states the largest slip its own series measured.
+
+    A thread-placement run files ``values``, the throughput each probe read, and
+    ``step``, the largest split it found, stating that split's size as
+    ``largest_pct``.  A size the series does not produce is a fall nobody
+    measured: a reader who checks the curve for the stated drop finds a gentler
+    one, or a steeper one the run never admitted, and re-times the step against
+    the wrong number.
+
+    Read one relation per run: the stated size of the largest split is the
+    steepest fall from one probe to the next, to the hundredth it is filed at.
+
+    Measured: 2 runs file a series and a size, and both state the fall their own
+    series shows (-14.94% over 20 probes, -8.69% over 12) -- 0 breaks.
+
+    Not judged: a run whose series is not a list, holds fewer than two numbers,
+    holds a non-number, or whose step is not a mapping with a numeric size, and
+    the step's probe number, times, means, spreads and percentages, plus the
+    rows' cpus, counts, movement, pin state, numbering, windows, affinity,
+    rates and summaries, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        values = doc.get("values")
+        step = doc.get("step")
+        if not isinstance(values, list) or len(values) < 2:
+            continue
+        if not isinstance(step, dict):
+            continue
+        stated = step.get("largest_pct")
+        if not isinstance(stated, (int, float)) or isinstance(stated, bool):
+            continue
+        series: list[float] = []
+        for value in values:
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                series = []
+                break
+            series.append(value)
+        if not series:
+            continue
+        steepest = None
+        steepest_at = 0
+        for i in range(1, len(series)):
+            before = series[i - 1]
+            if before == 0:
+                continue
+            pct = (series[i] - before) / before * 100.0
+            if steepest is None or pct < steepest:
+                steepest = pct
+                steepest_at = i
+        if steepest is None:
+            continue
+        if abs(stated - round(steepest, 2)) > 0.005:
+            bad.append(
+                f"{path.parent.name}/{path.name}: the run states a largest slip of {stated}% "
+                f"but its steepest fall is {round(steepest, 2)}% (probe {steepest_at - 1} to {steepest_at})"
             )
     return bad
 

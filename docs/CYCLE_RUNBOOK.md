@@ -64880,3 +64880,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（631 → 632 行），并加
   `tests/test_check_release_state_placement_step_probe.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.530 192502 arm 633 线程放置 run 报出的最大跌幅就是它自己序列的跌幅
+
+- 分支 `bench-dev-improved-192502-agent1`，基线 `8d71f5b338abd8b9f3dc5465b95812afe3d82530`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_states_the_largest_slip_it_measured_unbound`（第 633 个）：run 顶层落 `values`
+  （逐探针读到的吞吐）和 `step`（它找到的最大一次台阶），并把这次台阶的幅度记成 `largest_pct`。幅度若不
+  是这条序列自己算出来的，就是一次没人量到的下跌：顺着这个数字去曲线上找那次掉落的读者会看到更缓的一
+  段，或者看到一段 run 没承认过的更陡的下落，于是拿错数字去重排时间。只读一条关系：报出的台阶幅度等于
+  相邻两条探针之间最陡的一次跌幅，四舍五入到它落盘的百分位（容差半个百分位）。
+  实测 2 个 run 同时带序列和幅度，2 个都报出自己序列里的那次跌幅（20 条探针 -14.94%、12 条探针 -8.69%），
+  0 条破，无需 grandfather 集。第 610-632 条臂读的是 `distinct_cpus` 与放置的对应、`threads_seen` 计数、
+  跨探针移动号清单、`pinned` 对文件名、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程
+  集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、解码速率的符号、run 级变动清单、`values` 与
+  逐探针速率、汇总成员归属与覆盖、点名 cpu 与声明亲和集的包含关系、窗口数与探针行数、`distinct_cpus` 与
+  `placement` 取值集合的相等、移动计数与相邻映射实际差的相等、汇总与亲和集各自的自去重、step 索引对探针
+  行的归属，这条读 `step.largest_pct` 对 `values` 序列实际最陡跌幅的相等，十七句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（632 → 633 行），并加
+  `tests/test_check_release_state_placement_largest_slip.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
