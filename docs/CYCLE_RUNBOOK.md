@@ -64692,3 +64692,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（621 → 622 行），并加
   `tests/test_check_release_state_placement_change_list.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.520 143722 arm 623 线程放置 run 落盘的曲线就是它各条探针读到的解码速率
+
+- 分支 `bench-dev-improved-143722-agent1`，基线 `d2534660a0cac053fba76149c871ebcb64072056`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_files_the_rates_its_probes_read_unbound`（第 623 个）：放置 run 顶层把
+  `values`（页面上要画的那条速率曲线）落盘，`rows` 里每条探针又各自落 `decode_tok_s`（它读到的速率）。
+  曲线长度不对、或者顺序不对，等于声明一条这轮探针没产出过的曲线，而旁边的逐探针读数单独看都没毛病。
+  只读一条关系：每条探针都带数字速率的 run，它的 `values` 就是这些速率，按探针顺序。
+  实测 2 个 run 同时带这两样，2 个都对得上（20 个和 12 个速率），0 条破，无需 grandfather 集。
+  第 610-622 条臂读的是 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动数、`pinned`
+  对文件名、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号
+  与顺序、去重 cpu 数对线程数、解码速率的符号、run 级变动清单与逐探针移动读数是否对得上，这条读曲线与
+  逐探针速率的逐位对应，十四句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（622 → 623 行），并加
+  `tests/test_check_release_state_placement_value_series.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
