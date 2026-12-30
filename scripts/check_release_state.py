@@ -33479,6 +33479,7 @@ def main() -> int:
     bad_a_placement_run_keeps_one_thread_count = _a_placement_run_keeps_one_thread_count_unbound(root)
     bad_a_placement_probe_names_its_cpus_once_in_order = _a_placement_probe_names_its_cpus_once_in_order_unbound(root)
     bad_a_placement_run_names_the_same_threads = _a_placement_run_names_the_same_threads_unbound(root)
+    bad_a_placement_probe_has_no_more_cpus_than_threads = _a_placement_probe_has_no_more_cpus_than_threads_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33844,6 +33845,9 @@ def main() -> int:
         (not bad_a_placement_run_names_the_same_threads,
          "a placement run does not name the same threads in every probe: "
          + "; ".join(bad_a_placement_run_names_the_same_threads)),
+        (not bad_a_placement_probe_has_no_more_cpus_than_threads,
+         "a placement probe names more distinct cpus than it has threads: "
+         + "; ".join(bad_a_placement_probe_has_no_more_cpus_than_threads)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39575,6 +39579,58 @@ def _a_placement_run_names_the_same_threads_unbound(root) -> list[str]:
                         f"but the run's first probe names {len(first)}; dropped {dropped}, added {added}"
                     )
                     break
+    return bad
+
+
+def _a_placement_probe_has_no_more_cpus_than_threads_unbound(root) -> list[str]:
+    """A placement probe names no more distinct cpus than it has threads.
+
+    A thread-placement probe files ``placement``, its threads mapped to the
+    cpus they sit on, and ``distinct_cpus``, those cpus with repeats taken out.
+    Two threads can share a cpu, so the distinct cpus are at most one per
+    thread; a probe naming more distinct cpus than threads states threads that
+    are nowhere, while both readings look fine alone.
+
+    Read one relation per probe: where a probe files both a mapping and a
+    ``distinct_cpus`` list, the list is no longer than the number of threads
+    the mapping holds.
+
+    Measured: 32 probes file both and all 32 name no more distinct cpus than
+    threads (13 to 19 cpus over 22 threads) -- 0 breaks.
+
+    Not judged: a probe whose ``distinct_cpus`` is not a list, and the list's
+    own shape, thread counts, numbering, times, movement and pin state, which
+    the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def probes(node, where: str):
+        if isinstance(node, dict):
+            if "placement" in node and "distinct_cpus" in node:
+                yield where, node
+            for key, value in node.items():
+                yield from probes(value, f"{where}/{key}")
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                yield from probes(value, f"{where}/{index}")
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for where, block in probes(doc, ""):
+            placement = block.get("placement")
+            cpus = block.get("distinct_cpus")
+            if not isinstance(placement, dict) or not isinstance(cpus, list):
+                continue
+            if len(cpus) > len(placement):
+                bad.append(
+                    f"{path.parent.name}/{path.name}{where}: probe {block.get('i')} names "
+                    f"{len(cpus)} distinct cpus for {len(placement)} threads"
+                )
     return bad
 
 
