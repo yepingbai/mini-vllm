@@ -65180,3 +65180,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（644 → 645 行），并加
   `tests/test_check_release_state_placement_summary_move_counts.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.544 线程放置摘要每个窗口一条速率与一条移动数（051658，只读）
+
+- 051658 / agent1，`prerelease` 起点 `2776d4c12228bf4977f6198426bcf495e8daeb92`，
+  分支 `bench-dev-improved-051658-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_summary_files_one_entry_per_window_unbound`（第 646 个）：摘要落 `windows`（这次 run
+  量到的窗口数），并逐窗口做事：`series` 是每个窗口读到的速率，`moved` 是每个窗口移动了几条线程。三者按
+  构造同长，所以按位置把速率与移动数配对、或把末项当作 run 的最后一个窗口的人，只在列表对得齐的地方才
+  真的读到那个配对，而每个列表单独看都读得通。只读一条关系：`windows` 等于 `series` 的条目数，并且若摘要
+  落了 `moved`，也等于它的条目数。实测 1 份摘要记 20 个窗口、20 条速率、20 条移动数，两列都对得齐，0 条
+  破，无需 grandfather 集。第 610-645 条臂读的是放置 run 侧的 `distinct_cpus` 对放置、`threads_seen`、
+  移动号清单的成员与移动数、`pinned`、`t_s` 顺序、编号、线程数与线程集合、`decode_tok_s` 符号、`values`
+  对逐探针速率、汇总成员归属与覆盖与自去重与顺序、亲和集（自去重、大小、连续性、跨 run 同一性）、
+  `windows` 对 `rows`、`distinct_cpus` 对 `placement` 取值集合、移动计数对相邻映射实际差、`step` 的
+  索引/幅度/时刻/两侧均值与两侧均值的高低，以及摘要侧的分桶计数；这条读摘要的窗口数与两列长度，二十七句
+  话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（645 → 646 行），并加
+  `tests/test_check_release_state_placement_summary_window_entries.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

@@ -33505,6 +33505,7 @@ def main() -> int:
     bad_a_placement_run_declares_an_affinity_without_a_gap = _a_placement_run_declares_an_affinity_without_a_gap_unbound(root)
     bad_a_placement_runs_probe_one_affinity = _a_placement_runs_probe_one_affinity_unbound(root)
     bad_a_placement_summary_files_the_move_counts_its_windows_hold = _a_placement_summary_files_the_move_counts_its_windows_hold_unbound(root)
+    bad_a_placement_summary_files_one_entry_per_window = _a_placement_summary_files_one_entry_per_window_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33948,6 +33949,9 @@ def main() -> int:
         (not bad_a_placement_summary_files_the_move_counts_its_windows_hold,
          "a placement summary counts each move number over the windows it filed: "
          + "; ".join(bad_a_placement_summary_files_the_move_counts_its_windows_hold)),
+        (not bad_a_placement_summary_files_one_entry_per_window,
+         "a placement summary files one rate and one move number per window: "
+         + "; ".join(bad_a_placement_summary_files_one_entry_per_window)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41110,6 +41114,62 @@ def _a_placement_summary_files_the_move_counts_its_windows_hold_unbound(root) ->
                 f"{number} threads where its own series holds {held}"
             )
             break
+    return bad
+
+
+def _a_placement_summary_files_one_entry_per_window_unbound(root) -> list[str]:
+    """A placement summary files one rate and one move number per window.
+
+    A summary states ``windows``, the windows the run measured, and does its work
+    window by window: ``series`` holds the rate each window read and ``moved`` the
+    number of threads each window moved.  The three are the same length by
+    construction, so a reader who pairs a rate with a move number by position, or
+    takes the last entry as the run's last window, reads a pairing that only
+    exists where the lists line up, while each list reads fine on its own.
+
+    Read one relation per summary: ``windows`` is the number of entries in
+    ``series`` and, where the summary files it, in ``moved``.
+
+    Measured: 1 summary files 20 windows and 20 rates and 20 move numbers, so both
+    lists line up -- 0 breaks.
+
+    Not judged: a summary without a whole-number ``windows``, without a ``series``
+    list, or whose ``moved`` is present but not a list, and the buckets' counts
+    against the move numbers, the buckets' means and spreads, the summary's own
+    mean, spread, correlation and split, and the placement runs' cpus, counts,
+    movement, pin state, times, numbering, decode rates, change lists, values,
+    affinity and step, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        windows = doc.get("windows")
+        series = doc.get("series")
+        if not isinstance(windows, int) or isinstance(windows, bool):
+            continue
+        if not isinstance(series, list):
+            continue
+        moved = doc.get("moved")
+        if "moved" in doc and not isinstance(moved, list):
+            continue
+
+        if len(series) != windows:
+            bad.append(
+                f"{path.parent.name}/{path.name}: states {windows} windows and files "
+                f"{len(series)} rates, so the series does not line up with the windows"
+            )
+            continue
+        if isinstance(moved, list) and len(moved) != windows:
+            bad.append(
+                f"{path.parent.name}/{path.name}: states {windows} windows and files "
+                f"{len(moved)} move numbers, so the moves do not line up with the windows"
+            )
     return bad
 
 
