@@ -65158,3 +65158,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（643 → 644 行），并加
   `tests/test_check_release_state_placement_one_affinity.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.543 线程放置摘要按自己的窗口数给每个移动数计数（045132，只读）
+
+- 045132 / agent1，`prerelease` 起点 `d86e060a5436652a3c88a25157dfd54ed1d622bd`，
+  分支 `bench-dev-improved-045132-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_summary_files_the_move_counts_its_windows_hold_unbound`（第 645 个）：摘要落 `moved`
+  （每个窗口移动了几条线程）与 `by_moved`（按移动数分桶，每桶的 `n` 是移动了这么多线程的窗口数）。分桶是
+  窗口的一个划分：把某桶的 `n` 当成权重、或把各桶 `n` 加起来当作这次 run 量到的窗口数的人，会读到一个旁边
+  序列并不持有的总数，而移动数本身和速率单独看都读得通。只读一条关系：每个桶键若是整数移动数，其 `n`
+  等于 `moved` 里取该值的条目数。实测 1 份摘要（`b1_step_placement_summary.json`，此前 645 条臂都没读过
+  这个文件）在 20 个窗口上分 5 桶，每桶 `n` 都等于序列里的计数，0 条破，无需 grandfather 集。
+  第 610-644 条臂读的是 `distinct_cpus` 对放置、`threads_seen` 计数与 run 内恒定性、移动号清单的成员与
+  移动数、`pinned` 对文件名与逐行 pin、`t_s` 顺序、编号连续性、线程数与线程集合、`distinct_cpus` 重号与
+  顺序、去重 cpu 数对线程数、`decode_tok_s` 符号、`values` 对逐探针速率、汇总成员归属与覆盖与自去重与
+  顺序、亲和集自去重、大小、连续性、跨 run 同一性与 `placement` 取值对亲和集的包含等，`windows` 对
+  `rows`、`distinct_cpus` 对 `placement` 取值集合、移动计数对相邻映射实际差、线程数对亲和集大小的上界、
+  变化清单的顺序、`step` 的索引/幅度/时刻/两侧均值与两侧均值的高低，这条读摘要文件自身的分桶计数，二十
+  六句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（644 → 645 行），并加
+  `tests/test_check_release_state_placement_summary_move_counts.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

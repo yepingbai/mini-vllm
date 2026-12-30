@@ -33504,6 +33504,7 @@ def main() -> int:
     bad_a_placement_run_lists_its_placement_changes_in_ascending_order = _a_placement_run_lists_its_placement_changes_in_ascending_order_unbound(root)
     bad_a_placement_run_declares_an_affinity_without_a_gap = _a_placement_run_declares_an_affinity_without_a_gap_unbound(root)
     bad_a_placement_runs_probe_one_affinity = _a_placement_runs_probe_one_affinity_unbound(root)
+    bad_a_placement_summary_files_the_move_counts_its_windows_hold = _a_placement_summary_files_the_move_counts_its_windows_hold_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33944,6 +33945,9 @@ def main() -> int:
         (not bad_a_placement_runs_probe_one_affinity,
          "the placement runs are measured on the one affinity they all declare: "
          + "; ".join(bad_a_placement_runs_probe_one_affinity)),
+        (not bad_a_placement_summary_files_the_move_counts_its_windows_hold,
+         "a placement summary counts each move number over the windows it filed: "
+         + "; ".join(bad_a_placement_summary_files_the_move_counts_its_windows_hold)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41045,6 +41049,67 @@ def _a_placement_runs_probe_one_affinity_unbound(root) -> list[str]:
             f"{len(first[1])}, so the runs were not measured on the same affinity"
         )
         break
+    return bad
+
+
+def _a_placement_summary_files_the_move_counts_its_windows_hold_unbound(root) -> list[str]:
+    """A placement summary counts each move number over the windows it filed.
+
+    A summary files ``moved``, the number of threads each window moved, and
+    ``by_moved``, one bucket per move number holding ``n``, how many windows moved
+    that many threads.  The buckets are a partition of the windows: a reader who
+    takes a bucket's count as its weight, or sums the buckets to get the windows
+    the run measured, reads a total the series beside it does not hold, while the
+    move numbers and the rates each read fine alone.
+
+    Read one relation per summary: for every bucket key that names a whole move
+    number, ``n`` is the number of entries of ``moved`` that carry that number.
+
+    Measured: 1 summary files 5 buckets over 20 windows and every bucket's count
+    is the count its series holds -- 0 breaks.
+
+    Not judged: a summary without a ``by_moved`` object or a ``moved`` list of
+    whole numbers, a bucket that is not an object or whose ``n`` is not a whole
+    number, a key that is not a whole move number, and the windows against the
+    series and the moved list, the buckets' means and spreads, the summary's own
+    mean, spread, correlation and split, and the placement runs' cpus, counts,
+    movement, pin state, times, numbering, decode rates, change lists, values,
+    affinity and step, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        buckets = doc.get("by_moved")
+        moved = doc.get("moved")
+        if not isinstance(buckets, dict) or not isinstance(moved, list):
+            continue
+        if not all(isinstance(m, int) and not isinstance(m, bool) for m in moved):
+            continue
+
+        for key, bucket in sorted(buckets.items()):
+            if not isinstance(bucket, dict):
+                continue
+            stated = bucket.get("n")
+            if not isinstance(stated, int) or isinstance(stated, bool):
+                continue
+            try:
+                number = int(str(key))
+            except (TypeError, ValueError):
+                continue
+            held = sum(1 for m in moved if m == number)
+            if stated == held:
+                continue
+            bad.append(
+                f"{path.parent.name}/{path.name}: files {stated} windows that moved "
+                f"{number} threads where its own series holds {held}"
+            )
+            break
     return bad
 
 
