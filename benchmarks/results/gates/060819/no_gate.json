@@ -1,0 +1,58 @@
+{
+  "base_sha": "8f9ca8494bb4150cb1133edc4de65e64e133f1fc",
+  "branch": "bench-dev-improved-060819-agent1",
+  "changed_files": [
+    "benchmarks/ledger/060819.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/060819/no_gate.json",
+    "benchmarks/results/gates/060819/proposals.json",
+    "benchmarks/results/gates/060819/proposals_decision.json",
+    "benchmarks/results/gates/060819/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_summary_repeats_run_moves.py"
+  ],
+  "cycle": "060819",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 648 条臂：线程放置摘要逐窗口重复它那次 run 记录的移动数（060819，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that holds a placement summary's moved series to the move counts its own run recorded, window by window -- a summary whose series the run does not hold is a break -- so the two artifacts of a round can no longer disagree about what moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "060819-p1",
+    "filed": [
+      "060819-p1"
+    ],
+    "record": "benchmarks/results/gates/060819/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a round files two artifacts of one measurement, the run's rows, each with n_threads_moved_since_last, and the summary's moved, the same series taken out of the rows. The two are the same list of windows by construction, so a summary that files moves its run does not was not summarised from that run: a reader who takes the summary's series as the run's own history, or joins the two by window number, reads a move the run never made, while each artifact reads fine alone. The round lands arm 648, _a_placement_summary_repeats_the_moves_its_run_recorded_unbound, measured on the archive: 1 round files both and its 20 move numbers match the run's 20 rows, 0 breaks, no grandfather set. This is the first arm to hold two different artifacts of the same round against each other: arm 644 compares runs' affinities across rounds, and arms 645-647 read the summary alone. Arms 610-647 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, and its windows against the two lists; this one reads the summary against its run, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 648 条臂：线程放置摘要逐窗口重复它那次 run 记录的移动数（060819，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/060819/pytest.json",
+    "failed": 0,
+    "files": 683,
+    "passed": 10744
+  },
+  "timed_path_proof": "`git diff --stat` against base 8f9ca8494 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
