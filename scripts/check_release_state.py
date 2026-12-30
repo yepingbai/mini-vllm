@@ -33486,6 +33486,7 @@ def main() -> int:
     bad_a_placement_run_summarises_sets_its_probes_observed = _a_placement_run_summarises_sets_its_probes_observed_unbound(root)
     bad_a_placement_run_places_cpus_it_declares = _a_placement_run_places_cpus_it_declares_unbound(root)
     bad_a_placement_run_files_a_row_per_window = _a_placement_run_files_a_row_per_window_unbound(root)
+    bad_a_placement_run_names_the_cpus_its_placement_reads = _a_placement_run_names_the_cpus_its_placement_reads_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33872,6 +33873,9 @@ def main() -> int:
         (not bad_a_placement_run_files_a_row_per_window,
          "a placement run does not file one probe row per window it declares: "
          + "; ".join(bad_a_placement_run_files_a_row_per_window)),
+        (not bad_a_placement_run_names_the_cpus_its_placement_reads,
+         "a placement probe does not name the cpus its placement reads: "
+         + "; ".join(bad_a_placement_run_names_the_cpus_its_placement_reads)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39962,6 +39966,62 @@ def _a_placement_run_files_a_row_per_window_unbound(root) -> list[str]:
                 f"{path.parent.name}/{path.name}: the run declares {windows} windows "
                 f"but files {len(rows)} probe rows"
             )
+    return bad
+
+
+def _a_placement_run_names_the_cpus_its_placement_reads_unbound(root) -> list[str]:
+    """A placement probe names as its distinct cpus exactly the cpus it placed on.
+
+    Each probe files ``placement``, a thread id to cpu map, and ``distinct_cpus``,
+    the set of cpus those threads landed on.  A probe whose ``distinct_cpus``
+    omits a cpu its own map names states a narrower placement than it made, and
+    one that names a cpu its map never used credits a cpu it did not touch, so
+    every later count over that set is taken over the wrong ground.
+
+    Read one relation per probe: the cpus in ``distinct_cpus`` are exactly the
+    cpus its ``placement`` values name.
+
+    Measured: 32 probes across 2 runs file both and all 32 agree -- 0 breaks.
+
+    Not judged: a probe whose ``placement`` or ``distinct_cpus`` is missing or
+    not shaped as a map of whole cpus, and the thread counts, cpus per thread
+    entry, numbering, times, movement, window counts, affinity, decode rates,
+    change lists and summaries, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        rows = doc.get("rows")
+        if not isinstance(rows, list):
+            continue
+
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            placement = row.get("placement")
+            listed = row.get("distinct_cpus")
+            if not isinstance(placement, dict) or not placement:
+                continue
+            if not isinstance(listed, list):
+                continue
+            if not all(isinstance(c, int) and not isinstance(c, bool) for c in listed):
+                continue
+            if not all(isinstance(c, int) and not isinstance(c, bool) for c in placement.values()):
+                continue
+            placed = sorted(set(placement.values()))
+            filed = sorted(set(listed))
+            if placed != filed:
+                bad.append(
+                    f"{path.parent.name}/{path.name}: probe {row.get('i')} places its threads "
+                    f"on {len(placed)} cpus but files {len(filed)} distinct cpus: "
+                    f"{placed} vs {filed}"
+                )
     return bad
 
 
