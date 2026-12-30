@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-30T23:54:46+0800",
+ "generated_at": "2026-12-31T00:29:14+0800",
  "git": {
-  "branch": "bench-dev-improved-212018-agent1",
-  "head_sha": "821e62d5",
-  "head_subject": "round 212018: checker arm 637 averages the probes each side of a placement step"
+  "branch": "bench-dev-improved-000946-agent1",
+  "head_sha": "3746b36b",
+  "head_subject": "round 000946: checker arm 638 states the placement step as a fall"
  },
  "summary": {
-  "cycles": 2060,
+  "cycles": 2061,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24731,6 +24731,18 @@
    "n": 2060,
    "run_id": "212018",
    "created_at": "2026-12-30T23:54:34+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2061,
+   "run_id": "000946",
+   "created_at": "2026-12-31T00:29:09+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-000946-agent1",
+ "cycle": "000946",
+ "filed_at": "2026-12-31T00:29:09+08:00",
+ "proposals": [
+  {
+   "binds": 2,
+   "breaks": 0,
+   "detail": "本轮用「`step.pre_mean` 与 `step.post_mean` 的高低」的机械扫描挖放置 run（只读两个已声明的数），量到 2 个 run 同时带两侧均值、2 个都把切点前记在切点后之上（17.286 > 17.0757 与 17.3299 > 17.2402）、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、`placement_changes_at` 与移动号清单、`pinned` 对文件名与逐行 pin 对齐、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`values` 与逐探针速率、汇总成员归属与覆盖、点名 cpu 与 `affinity` 的包含关系、`windows` 与 `rows` 行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数与相邻映射实际差的相等、汇总与亲和集各自的自去重、`step.index` 对探针行的归属、`largest_pct` 对序列最陡跌幅的相等、`step.index` 对跌幅起点的归属、`step.at_t_s` 对落点探针 `t_s` 的相等、两侧均值各自平均自己那一侧的探针已在臂 610-637 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2，全 0 破），十九句话不同。加第 638 条臂 `_a_placement_run_states_its_step_as_a_fall_unbound`：`step.pre_mean` 必须严格大于 `step.post_mean`；同时按 AST 重生成臂索引 637→638 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-31T00:29:09+08:00",
+   "filed_clock": "00:29:09",
+   "id": "000946-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "run 的 `step.pre_mean` -> `step.post_mean`（它称作下跌的切点两侧的高低）",
+   "title": "第 638 条臂：线程放置 run 的 step 两侧水平必须真是下跌（000946，只读）",
+   "why": "切点前的水平不高于切点后的水平，就是把一次上升叫作本轮最惨一跌，后面信这颗台阶符号的读者全被带反。"
+  }
+ ],
+ "run_id": "000946"
+}

@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-000946-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T00:29:09+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/000946/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：00:09:46 取锁，00:10:20 就把施工提交 `3746b36b9` 落下（盒 00:15:46 内），然后才跑套件。臂读 run 的 `step.pre_mean` 是否严格高于 `step.post_mean`：实测 2 个 run 同时带两侧均值、2 个都把切点前记在切点后之上（17.286 > 17.0757 与 17.3299 > 17.2402）、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、`placement_changes_at` 与移动号清单、`pinned` 对文件名与逐行 pin 对齐、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`values` 与逐探针速率、汇总成员归属与覆盖、点名 cpu 与 `affinity` 的包含关系、`windows` 与 `rows` 行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数与相邻映射实际差的相等、汇总与亲和集各自的自去重、`step.index` 对探针行的归属、`largest_pct` 对序列最陡跌幅的相等、`step.index` 对跌幅起点的归属、`step.at_t_s` 对落点探针 `t_s` 的相等、两侧均值各自平均自己那一侧的探针已在臂 610-637 里读着，十九句话不同。这是第 638 条臂 `_a_placement_run_states_its_step_as_a_fall_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（637→638 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 673 文件 10574 用例（上一轮 672/10557 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "000946-p1",
+ "proposals_record": "benchmarks/results/gates/000946/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a placement run files a step, the largest split it found, and alongside that split it files pre_mean and post_mean, the throughput it read on each side, plus largest_pct, a negative number that names the split a fall; a run whose pre-side level is at or below its post-side level files a fall that never happened, so a reader who trusts the sign of that step reads a rise at the very place the record says its worst drop sits, and every arm that leans on the sign of the step inherits the inversion. The round lands arm 638, _a_placement_run_states_its_step_as_a_fall_unbound, measured on the archive: 2 runs file both means and both state the pre side above the post side (17.286 over 17.0757 and 17.3299 over 17.2402), 0 breaks, no grandfather set. Arms 610-637 read the same records' cpus against the placement, thread counts, thread sets, the change list, the movement count against its own maps, pin state against the file name and against the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage and self-dedup, the affinity's self-dedup, the named cpus against the declared affinity, the window count against the rows, the step's probe index against the rows, the step's stated slip against the series, the step's probe number against the fall's start, the step's clock against the t_s of the probe it lands on and each side's mean against the probes of that side; this one reads the pre-side level against the post-side level, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "000946",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 8053d8c99 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:000946-p1",
+ "tl_signoff": "REJECTED"
+}
