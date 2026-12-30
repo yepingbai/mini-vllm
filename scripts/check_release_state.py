@@ -33491,6 +33491,7 @@ def main() -> int:
     bad_a_placement_run_summarises_every_set_its_probes_observed = _a_placement_run_summarises_every_set_its_probes_observed_unbound(root)
     bad_a_placement_run_lists_each_set_it_summarises_once = _a_placement_run_lists_each_set_it_summarises_once_unbound(root)
     bad_a_placement_run_names_each_affinity_cpu_once = _a_placement_run_names_each_affinity_cpu_once_unbound(root)
+    bad_a_placement_run_times_its_step_at_a_probe_it_filed = _a_placement_run_times_its_step_at_a_probe_it_filed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33892,6 +33893,9 @@ def main() -> int:
         (not bad_a_placement_run_names_each_affinity_cpu_once,
          "a placement run names a cpu more than once in its affinity: "
          + "; ".join(bad_a_placement_run_names_each_affinity_cpu_once)),
+        (not bad_a_placement_run_times_its_step_at_a_probe_it_filed,
+         "a placement run times its step at a probe it does not file: "
+         + "; ".join(bad_a_placement_run_times_its_step_at_a_probe_it_filed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40254,6 +40258,52 @@ def _a_placement_run_names_each_affinity_cpu_once_unbound(root) -> list[str]:
             bad.append(
                 f"{path.parent.name}/{path.name}: the run's affinity names the cpu "
                 f"{repeated[0]} more than once over {len(affinity)} entries"
+            )
+    return bad
+
+
+def _a_placement_run_times_its_step_at_a_probe_it_filed_unbound(root) -> list[str]:
+    """A placement run times its step at a probe row it files.
+
+    A run files ``step``, the largest split it found, naming the probe it splits
+    at by ``index``, and files ``rows``, one record per probe.  An index outside
+    the rows names a probe the run never took: a reader who follows the index to
+    the reading beside it finds nothing there, or lands on another run's probe,
+    while the summary itself prints a plausible number.
+
+    Read one relation per run: the step's probe number is one of the probe rows
+    the run files.
+
+    Measured: 2 runs file both and both name a probe they filed (index 2 of 20,
+    index 6 of 12) -- 0 breaks.
+
+    Not judged: a run whose step or index is missing or not a whole number, the
+    step's means, spreads and percentages, and the cpus, counts, movement, pin
+    state, times, numbering, windows, affinity, decode rates, values and
+    summaries, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        rows = doc.get("rows")
+        step = doc.get("step")
+        if not isinstance(rows, list) or not rows:
+            continue
+        if not isinstance(step, dict):
+            continue
+        index = step.get("index")
+        if not isinstance(index, int) or isinstance(index, bool):
+            continue
+        if index < 0 or index >= len(rows):
+            bad.append(
+                f"{path.parent.name}/{path.name}: the run times its step at probe {index} "
+                f"but files only {len(rows)} probe rows"
             )
     return bad
 

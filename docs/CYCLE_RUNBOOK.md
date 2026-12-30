@@ -64860,3 +64860,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（630 → 631 行），并加
   `tests/test_check_release_state_placement_affinity_once.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.529 185613 arm 632 线程放置 run 的 step 指在它自己落盘的某条探针上
+
+- 分支 `bench-dev-improved-185613-agent1`，基线 `c022b5171a977668746293c237670e64519cee45`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_times_its_step_at_a_probe_it_filed_unbound`（第 632 个）：run 顶层落 `step`
+  （它找到的最大一次台阶），用 `index` 点名它切在哪条探针上，同时又按探针落 `rows`。索引落在行外，等于
+  点名一条它从没取过的探针：顺着索引去读旁边那条读数的读者会读不到东西、或读到别的 run 的探针，而汇总
+  自己印出来的数字看上去还挺像样。只读一条关系：`step.index` 是 run 落盘过的探针编号之一（0 ≤ index <
+  行数）。
+  实测 2 个 run 同时带这两样，2 个都指在自己落盘的行上（20 行里指第 2 条、12 行里指第 6 条），0 条破，
+  无需 grandfather 集。第 610-631 条臂读的是 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针
+  移动号清单、`pinned` 对文件名、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、
+  `distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、解码速率的符号、run 级变动清单、`values` 与逐探针
+  速率、汇总成员归属与覆盖、点名 cpu 与声明亲和集的包含关系、窗口数与探针行数、`distinct_cpus` 与
+  `placement` 取值集合的相等、移动计数与相邻映射实际差的相等、汇总与亲和集各自的自去重，这条读 step
+  索引对探针行的归属，十七句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（631 → 632 行），并加
+  `tests/test_check_release_state_placement_step_probe.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
