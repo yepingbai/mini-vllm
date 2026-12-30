@@ -33508,6 +33508,7 @@ def main() -> int:
     bad_a_placement_summary_files_one_entry_per_window = _a_placement_summary_files_one_entry_per_window_unbound(root)
     bad_a_placement_summary_files_a_bucket_per_move_number = _a_placement_summary_files_a_bucket_per_move_number_unbound(root)
     bad_a_placement_summary_repeats_the_moves_its_run_recorded = _a_placement_summary_repeats_the_moves_its_run_recorded_unbound(root)
+    bad_a_placement_summary_counts_the_sets_its_run_files = _a_placement_summary_counts_the_sets_its_run_files_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33960,6 +33961,9 @@ def main() -> int:
         (not bad_a_placement_summary_repeats_the_moves_its_run_recorded,
          "a placement summary files the move numbers its run recorded: "
          + "; ".join(bad_a_placement_summary_repeats_the_moves_its_run_recorded)),
+        (not bad_a_placement_summary_counts_the_sets_its_run_files,
+         "a placement summary counts the distinct cpu sets its run filed: "
+         + "; ".join(bad_a_placement_summary_counts_the_sets_its_run_files)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41314,6 +41318,57 @@ def _a_placement_summary_repeats_the_moves_its_run_recorded_unbound(root) -> lis
                 f"recorded {held_count}"
             )
             break
+    return bad
+
+
+def _a_placement_summary_counts_the_sets_its_run_files_unbound(root) -> list[str]:
+    """A placement summary counts the distinct cpu sets its run filed.
+
+    A run files ``distinct_cpu_sets``, the sets of cpus its threads sat on with
+    repeats taken out, and the summary of that run states the same thing as a
+    count.  The count is the length of the run's list by construction, so a summary
+    that states a different number groups the run's windows differently than the
+    run did: a reader who takes the count as the number of placements the run
+    visited, or divides the windows by it, reads a grouping the run does not file,
+    while the list and the count each read fine alone.
+
+    Read one relation per round directory: where a summary states a whole-number
+    ``distinct_cpu_sets`` and its run files a list of them, the count is the length
+    of that list.
+
+    Measured: 1 round files both and the summary counts 13 where the run files 13
+    sets -- 0 breaks.
+
+    Not judged: a round without a summary or a run, a summary whose count is not a
+    whole number, a run whose ``distinct_cpu_sets`` is not a list, and the summary's
+    moves against the run's, its buckets against its own series, its windows
+    against the lists, its own mean, spread, correlation and split, and the run's
+    cpus, counts, movement, pin state, times, numbering, decode rates, values,
+    affinity and step, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        summary = load(directory / "b1_step_placement_summary.json")
+        run = load(directory / "b1_step_placement_unpinned.json")
+        if not isinstance(summary, dict) or not isinstance(run, dict):
+            continue
+        stated = summary.get("distinct_cpu_sets")
+        filed = run.get("distinct_cpu_sets")
+        if not isinstance(stated, int) or isinstance(stated, bool):
+            continue
+        if not isinstance(filed, list):
+            continue
+
+        if stated == len(filed):
+            continue
+        bad.append(
+            f"{directory.name}: counts {stated} distinct cpu sets where its run "
+            f"files {len(filed)}"
+        )
     return bad
 
 
