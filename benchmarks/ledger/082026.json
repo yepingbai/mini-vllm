@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-082026-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T08:37:52+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/082026/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：08:20:26 取锁，08:20:53 就把施工提交 `072ecd2f0` 落下（盒 08:26:26 内），然后才跑套件。臂读放置探针的 `threads_seen` 对 `placement` 条目数：实测 32 个探针同时写了这两个字段、32 个都相符、0 条破；同 record 的 `distinct_cpus` 对取值集合已在上一轮臂 610 里读着，两句话不同。这是第 611 条臂 `_a_placement_probe_counts_the_threads_it_placed_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（610→611 行），并加 18 个用例的测试模块（18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 646 文件 10115 用例（上一轮 645/10097 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "082026-p1",
+ "proposals_record": "benchmarks/results/gates/082026/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement probe files placement -- one entry per thread, the cpu it was seen on -- beside threads_seen, the number of threads it says it placed; the count is the size of the mapping, and a probe that says it saw 17 threads while placing 18 sends a reader to a thread count the run did not have, while the number and the mapping each read fine alone. The round lands arm 611, _a_placement_probe_counts_the_threads_it_placed_unbound, measured on the archive: 32 probes state both and all 32 agree, 0 breaks, no grandfather set. Arm 610 reads the same records' distinct_cpus against the mapping's value set; this one reads the entry count, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "082026",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base c8f9912d0 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:082026-p1",
+ "tl_signoff": "REJECTED"
+}
