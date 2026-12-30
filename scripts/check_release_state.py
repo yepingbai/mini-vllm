@@ -33475,6 +33475,7 @@ def main() -> int:
     bad_a_placement_probe_keeps_the_pin_state_its_file_names = _a_placement_probe_keeps_the_pin_state_its_file_names_unbound(root)
     bad_a_placement_probe_times_do_not_go_backwards = _a_placement_probe_times_do_not_go_backwards_unbound(root)
     bad_a_placement_probe_numbers_run_from_zero = _a_placement_probe_numbers_run_from_zero_unbound(root)
+    bad_a_placement_probe_moves_no_more_threads_than_it_saw = _a_placement_probe_moves_no_more_threads_than_it_saw_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33828,6 +33829,9 @@ def main() -> int:
         (not bad_a_placement_probe_numbers_run_from_zero,
          "a placement run does not number its probes from zero without a gap: "
          + "; ".join(bad_a_placement_probe_numbers_run_from_zero)),
+        (not bad_a_placement_probe_moves_no_more_threads_than_it_saw,
+         "a placement probe moves more threads than it says it saw: "
+         + "; ".join(bad_a_placement_probe_moves_no_more_threads_than_it_saw)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39341,6 +39345,58 @@ def _a_placement_probe_numbers_run_from_zero_unbound(root) -> list[str]:
                 bad.append(
                     f"{path.parent.name}/{path.name}{where}: the run files probes numbered {numbers} "
                     f"instead of 0..{len(numbers) - 1}"
+                )
+    return bad
+
+
+def _a_placement_probe_moves_no_more_threads_than_it_saw_unbound(root) -> list[str]:
+    """A placement probe does not move more threads than it saw.
+
+    A thread-placement probe files ``threads_seen``, the threads it read, and
+    ``n_threads_moved_since_last``, how many of them it moved off the cpu the
+    earlier probe found them on.  A probe that moves more threads than it saw
+    states movement among threads that were not there, while both readings
+    look fine alone.
+
+    Read one relation per probe: where a probe files both numbers, the threads
+    it says it moved since the last probe are not more than the threads it saw.
+
+    Measured: 32 probes file both numbers and all 32 move no more than they
+    saw -- 0 breaks.
+
+    Not judged: a probe whose two numbers are not both whole numbers, and the
+    cpu lists, numbering, times and pin state, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def probes(node, where: str):
+        if isinstance(node, dict):
+            if "placement" in node and "threads_seen" in node:
+                yield where, node
+            for key, value in node.items():
+                yield from probes(value, f"{where}/{key}")
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                yield from probes(value, f"{where}/{index}")
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for where, block in probes(doc, ""):
+            seen = block.get("threads_seen")
+            moved = block.get("n_threads_moved_since_last")
+            if not isinstance(seen, int) or isinstance(seen, bool):
+                continue
+            if not isinstance(moved, int) or isinstance(moved, bool):
+                continue
+            if moved > seen:
+                bad.append(
+                    f"{path.parent.name}/{path.name}{where}: probe {block.get('i')} moved "
+                    f"{moved} threads but says it saw {seen}"
                 )
     return bad
 
