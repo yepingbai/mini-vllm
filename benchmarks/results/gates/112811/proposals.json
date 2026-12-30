@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-112811-agent1",
+ "cycle": "112811",
+ "filed_at": "2026-12-30T11:49:15+08:00",
+ "proposals": [
+  {
+   "binds": 2,
+   "breaks": 0,
+   "detail": "本轮用「同一 run 内线程数是否恒等」的机械扫描挖放置探针（同一份 run 里每条 record 都有 `threads_seen`），量到 2 个 run、共 32 条探针，每个 run 全程只读一个线程数（两个 run 都是 22）、0 条破；同 record 的 `distinct_cpus`、`threads_seen` 计数、跨探针移动数、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数已在臂 610-616 里读着（32/32/30/32/30/2/32，全 0 破），八句话不同。加第 617 条臂 `_a_placement_run_keeps_one_thread_count_unbound`：同一 run 内各条探针的 `threads_seen` 必须相同；同时按 AST 重生成臂索引 616→617 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T11:49:15+08:00",
+   "filed_clock": "11:49:15",
+   "id": "112811-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "同一 run 内各条探针的 `threads_seen` -> 同一个数（不许中途变）",
+   "title": "第 617 条臂：线程放置 run 的每条探针都读同一个线程数（112811，只读）",
+   "why": "中途变线程数，等于声明这一轮在两次读数之间多了或少了线程。"
+  }
+ ],
+ "run_id": "112811"
+}
