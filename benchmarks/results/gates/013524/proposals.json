@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-013524-agent1",
+ "cycle": "013524",
+ "filed_at": "2026-12-31T01:56:42+08:00",
+ "proposals": [
+  {
+   "binds": 23,
+   "breaks": 0,
+   "detail": "本轮用「每个汇总条目按 cpu 升序」的机械扫描挖放置 run（只读已落盘的 2 份 `b1_step_placement_unpinned.json`），量到 2 个 run 共 23 个 `distinct_cpu_sets` 条目、23 个都升序（最小集合 13/14 个 cpu）、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、`placement_changes_at` 与移动号清单、`pinned` 对文件名与逐行 pin 对齐、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`values` 与逐探针速率、汇总成员归属与覆盖、点名 cpu 与 `affinity` 的包含关系、`windows` 与 `rows` 行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数与相邻映射实际差的相等、汇总与亲和集各自的自去重、`step.index` 对探针行的归属、`largest_pct` 对序列最陡跌幅的相等、`step.index` 对跌幅起点的归属、`step.at_t_s` 对落点探针 `t_s` 的相等、两侧均值各自平均自己那一侧的探针、两侧均值的高低已在臂 610-638 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2/2，全 0 破），二十句话不同。加第 639 条臂 `_a_placement_run_files_each_summarised_set_in_ascending_order_unbound`：`distinct_cpu_sets` 的每个条目必须等于它自己的升序；同时按 AST 重生成臂索引 638→639 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-31T01:56:42+08:00",
+   "filed_clock": "01:56:42",
+   "id": "013524-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "run 的 `distinct_cpu_sets[i]` -> 升序（`sorted(entry)` 逐位相同）",
+   "title": "第 639 条臂：线程放置 run 的汇总 cpu 集合按升序落盘（013524，只读）",
+   "why": "集合无序却按位置读，乱序的一条会被读成同一批 cpu 的另一种排法，点名线程没坐过的 cpu 也看不出毛病。"
+  }
+ ],
+ "run_id": "013524"
+}

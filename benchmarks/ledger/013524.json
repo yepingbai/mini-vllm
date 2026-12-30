@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-013524-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T01:56:42+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/013524/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：01:35:24 取锁，01:38:46 就把施工提交 `02b9e88de` 落下（盒 01:41:24 内），然后才跑套件。臂读放置 run 的 `distinct_cpu_sets` 条目是否按 cpu 升序落盘：实测 2 个 run 共 23 个条目、23 个都升序（最小集合 13/14 个 cpu）、0 条破；同 record 的 `distinct_cpus` 对放置、`threads_seen` 计数、`placement_changes_at` 清单、`pinned` 对文件名与逐行 pin、`t_s` 顺序、编号连续性、移动数对看到数、线程数与线程集合、`distinct_cpus` 重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 符号、`values` 对逐探针速率、汇总成员归属与覆盖、`affinity` 自去重与包含关系、`windows` 对 `rows`、`distinct_cpus` 对 `placement` 取值集合、移动计数对相邻映射实际差、汇总自去重、`step` 的索引/幅度/时刻/两侧均值与两侧均值的高低已在臂 610-638 里读着，二十句话不同。这是第 639 条臂 `_a_placement_run_files_each_summarised_set_in_ascending_order_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（638→639 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 674 文件 10591 用例（上一轮 673/10574 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "013524-p1",
+ "proposals_record": "benchmarks/results/gates/013524/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a placement run files distinct_cpu_sets, the cpu sets its probes observed, each one a list of cpus. A set is a set, but it is filed as a sequence, and the arms that compare a row's observed set against the summary compare sorted forms: an entry filed out of order reads, to anyone who compares it position by position with the row that observed it, as a different arrangement of the same cpus, and a reader who takes the first entries of a set for its lowest cpus names cpus the threads never sat on, while both lists hold the same members. The round lands arm 639, _a_placement_run_files_each_summarised_set_in_ascending_order_unbound, measured on the archive: 2 runs file 23 sets between them and all 23 ascend, 0 breaks, no grandfather set. Arms 610-638 read the same records' cpus against the placement, thread counts, thread sets, the change list, the movement count against its own maps, pin state against the file name and against the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage and self-dedup, the affinity's self-dedup and containment, the window count against the rows, the step's index, slip, start, clock and side means and the two means' order; this one reads the order of the summary's own entries, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "013524",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base d826fd435 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:013524-p1",
+ "tl_signoff": "REJECTED"
+}
