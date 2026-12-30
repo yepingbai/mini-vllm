@@ -1,0 +1,58 @@
+{
+  "base_sha": "2f7a6aeb6db5f832ef071e4135b79c2c3902dc61",
+  "branch": "bench-dev-improved-200242-agent1",
+  "changed_files": [
+    "benchmarks/ledger/200242.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/200242/no_gate.json",
+    "benchmarks/results/gates/200242/proposals.json",
+    "benchmarks/results/gates/200242/proposals_decision.json",
+    "benchmarks/results/gates/200242/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_step_start.py"
+  ],
+  "cycle": "200242",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 634 条臂：线程放置 run 把 step 指在它自己那次跌幅起步的探针上（200242，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a placement run's step probe number against the probe its own values series' steepest fall starts from -- a step that names any other probe is a break -- so a run can no longer point its step at the wrong side of the split",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "200242-p1",
+    "filed": [
+      "200242-p1"
+    ],
+    "record": "benchmarks/results/gates/200242/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a run files values, the throughput each probe read, and step, the largest split it found, stating that split's size as largest_pct and naming the probe it splits at by index; a step that points at another probe than the one its own series falls from names the wrong side of the split, so a reader who traces the fall from the stated probe sees it begin a probe later and the run's account of where throughput broke shifts by one window. The round lands arm 634, _a_placement_run_points_its_step_at_the_probe_the_fall_starts_unbound, measured on the archive: 2 runs file a series and a step and both point at the probe their own steepest fall starts from (probe 2 of 20, probe 6 of 12), 0 breaks, no grandfather set. Arms 610-633 read the same records' cpus against the placement, thread counts, thread sets, the change list, the movement count against its own maps, pin state, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage and self-dedup, the affinity's self-dedup, the named cpus against the declared affinity, the window count against the rows, the step's probe index against the rows and the step's stated slip against the series; this one reads the step's probe number against the probe the series' steepest fall starts from, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 634 条臂：线程放置 run 把 step 指在它自己那次跌幅起步的探针上（200242，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/200242/pytest.json",
+    "failed": 0,
+    "files": 669,
+    "passed": 10506
+  },
+  "timed_path_proof": "`git diff --stat` against base 2f7a6aeb6 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
