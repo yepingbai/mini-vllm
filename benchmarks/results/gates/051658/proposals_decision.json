@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "051658-p1",
+  "title": "第 646 条臂：线程放置摘要每个窗口一条速率与一条移动数（051658，只读）"
+ },
+ "approved_proposal": "051658-p1",
+ "base_sha": "2776d4c12228bf4977f6198426bcf495e8daeb92",
+ "branch": "bench-dev-improved-051658-agent1",
+ "cycle": "051658",
+ "decided_at": "2026-12-31T05:33:44+08:00",
+ "filed": [
+  "051658-p1"
+ ],
+ "landed": {
+  "commit": "550254909",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_summary_window_entries.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
