@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-30T18:47:39+0800",
+ "generated_at": "2026-12-30T19:15:52+0800",
  "git": {
-  "branch": "bench-dev-improved-182817-agent1",
-  "head_sha": "68c01478",
-  "head_subject": "round 182817: checker arm 631 -- a placement run names each affinity cpu once"
+  "branch": "bench-dev-improved-185613-agent1",
+  "head_sha": "331d5575",
+  "head_subject": "round 185613: checker arm 632 -- a placement run times its step at a probe it filed"
  },
  "summary": {
-  "cycles": 2054,
+  "cycles": 2055,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24659,6 +24659,18 @@
    "n": 2054,
    "run_id": "182817",
    "created_at": "2026-12-30T18:47:35+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2055,
+   "run_id": "185613",
+   "created_at": "2026-12-30T19:15:48+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
