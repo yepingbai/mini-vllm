@@ -33502,6 +33502,7 @@ def main() -> int:
     bad_a_placement_probe_places_its_threads_inside_the_affinity_it_declares = _a_placement_probe_places_its_threads_inside_the_affinity_it_declares_unbound(root)
     bad_a_placement_probe_sees_no_more_threads_than_its_affinity_holds = _a_placement_probe_sees_no_more_threads_than_its_affinity_holds_unbound(root)
     bad_a_placement_run_lists_its_placement_changes_in_ascending_order = _a_placement_run_lists_its_placement_changes_in_ascending_order_unbound(root)
+    bad_a_placement_run_declares_an_affinity_without_a_gap = _a_placement_run_declares_an_affinity_without_a_gap_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33936,6 +33937,9 @@ def main() -> int:
         (not bad_a_placement_run_lists_its_placement_changes_in_ascending_order,
          "a placement run lists its placement changes out of ascending order: "
          + "; ".join(bad_a_placement_run_lists_its_placement_changes_in_ascending_order)),
+        (not bad_a_placement_run_declares_an_affinity_without_a_gap,
+         "the affinity a placement run declares leaves no gap between its cpus: "
+         + "; ".join(bad_a_placement_run_declares_an_affinity_without_a_gap)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40932,6 +40936,54 @@ def _a_placement_run_lists_its_placement_changes_in_ascending_order_unbound(root
             bad.append(
                 f"{path.parent.name}/{path.name}: lists the placement change at probe {after} "
                 f"after the one at probe {before}, so the changes do not ascend"
+            )
+            break
+    return bad
+
+
+def _a_placement_run_declares_an_affinity_without_a_gap_unbound(root) -> list[str]:
+    """A placement run declares an affinity that leaves no gap between its cpus.
+
+    A run files ``affinity``, the cpus its threads were allowed to sit on, and
+    every placement it files puts a thread on one of them.  The set is the ground
+    the measurement was taken on: a set that skips a cpu states a machine wider
+    than it measured, and a reader who takes the affinity as the span the probe
+    covered counts moves across the gap as ordinary moves over neighbouring cpus,
+    while each cpu in the list is one the run could pin to.
+
+    Read one relation per run: the distinct cpus of ``affinity`` are consecutive.
+
+    Measured: 2 runs declare 32 cpus each and both are consecutive runs from 0 to
+    31 -- 0 breaks.
+
+    Not judged: a run without an ``affinity`` list of whole cpus, and the set's
+    self-dedup and size, the placement's values against the declared set, counts,
+    movement, pin state, times, numbering, windows, decode rates, change lists,
+    values, the summary's members, coverage, order and self-dedup, and the step's
+    index, slip, start, clock and side means, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        affinity = doc.get("affinity")
+        if not isinstance(affinity, list):
+            continue
+        if not all(isinstance(c, int) and not isinstance(c, bool) for c in affinity):
+            continue
+
+        cpus = sorted(set(affinity))
+        for prev, nxt in zip(cpus, cpus[1:]):
+            if nxt == prev + 1:
+                continue
+            bad.append(
+                f"{path.parent.name}/{path.name}: leaves a gap between cpu {prev} and "
+                f"cpu {nxt} in the affinity it declares"
             )
             break
     return bad
