@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-30T07:51:36+0800",
+ "generated_at": "2026-12-30T08:00:21+0800",
  "git": {
-  "branch": "bench-dev-improved-073245-agent1",
-  "head_sha": "830cbb82",
-  "head_subject": "checker: arm 610 a placement probe lists the cpus its placement shows"
+  "branch": "prerelease",
+  "head_sha": "470447e2",
+  "head_subject": "merge cycle 073245 (read-only checker arm 610: placement probe cpu list)"
  },
  "summary": {
   "cycles": 2033,

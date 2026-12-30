@@ -35,22 +35,19 @@
   },
   "reason": "construction landed a read-only checker arm with no performance claim: the round read a thread-placement probe's own two fields against each other. A probe files placement -- one entry per thread, the cpu it was seen on -- beside distinct_cpus, the cpus it says its threads touched; the list is the set of the mapping's values, and a probe that lists 17 cpus while its placement shows an 18th sends a reader away from a cpu the run really used, while both fields read fine alone. The round lands arm 610, _a_placement_probe_lists_the_cpus_it_placed_unbound, measured on the archive: 32 probes state both and all 32 agree, 0 breaks, no grandfather set. threads_seen was measured too -- it equals the number of placement entries in the same 32, 0 breaks -- but that is a separate statement and is not judged. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "runbook_heading": "第 610 条臂：线程放置探针的 distinct_cpus 就是 placement 的 cpu 集（073245，只读）",
   "schema_version": 1,
   "test_suite": {
     "artifact": "benchmarks/results/gates/073245/pytest.json",
     "failed": 0,
-    "files": 644,
-    "passed": 10073
+    "files": 645,
+    "passed": 10097
   },
   "timed_path_proof": "`git diff --stat` against base 8d3a2ac85 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
   "timed_path_untouched": true,

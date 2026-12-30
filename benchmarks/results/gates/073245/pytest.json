@@ -6,18 +6,19 @@
  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope073245.txt)",
  "cycle": "073245",
  "failed": 0,
- "files": 644,
- "new_tests": 6,
- "passed": 10073,
- "recorded_at": "2026-12-30T07:51:30+08:00",
- "scope": "the 643 files round 071141 ran plus tests/test_check_release_state_placement_cpus.py, the module this round added; the run measured 644 files and 10073 cases in two green parts -- 6834 in the 432-file slice this clone's scope list held before (832.55s) and the 3239 cases of the remaining 212 modules (61.93s) -- while the baseline names the 10067 the row before filed, so the growth beside it is 6",
- "suite_size": 10073,
+ "files": 645,
+ "new_tests": 30,
+ "passed": 10097,
  "published": {
-  "final_head": "830cbb82517d0a60c723d6cd883090194fa5cfa7",
-  "final_tree": "17575032cb906ca7ac3e265d89e576e68541b303",
+  "contract": "run-tree-sha/1",
+  "final_head": "470447e24acb1ca5ebb0dfdd4b6a85031c6a405b",
+  "final_tree": "2ff8a3712786004e531d5350d0f95eb8584b67c9",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-073245-agent1"
-  ],
-  "contract": "run-tree-sha/1"
- }
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ]
+ },
+ "recorded_at": "2026-12-30T07:51:30+08:00",
+ "scope": "the 644 files round 071141 ran plus tests/test_check_release_state_placement_cpus.py, the module this round added; the run measured 645 files and 10097 cases in three green parts -- 6834 in the 432-file slice this clone's scope list held before (832.55s), 3239 in the 212 checker-arm modules it had lost (61.93s) and 24 in tests/test_dashboard.py (6.33s) -- against the 10067 the row before filed, so the growth beside it is 30",
+ "suite_size": 10097
 }
