@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-154017-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T15:59:31+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/154017/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：15:40:17 取锁，15:43:38 就把施工提交 `656dd4c87` 落下（盒 15:46:17 内），然后才跑套件。臂读放置 run 的探针点名的每个 cpu（`distinct_cpus` 与 `placement` 两处）是否都在它声明的 `affinity` 里：实测 2 个 run 同时带这两样、2 个点名的 cpu 全都在里面（32 个 cpu）、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动数、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`placement_changes_at` 与移动读数、`values` 与逐探针速率、`distinct_cpu_sets` 的成员关系已在臂 610-624 里读着，十六句话不同。这是第 625 条臂 `_a_placement_run_places_cpus_it_declares_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（624→625 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 660 文件 10353 用例（上一轮 659/10336 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "154017-p1",
+ "proposals_record": "benchmarks/results/gates/154017/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement run files affinity, the cpus it was allowed to use, and rows, one record per probe naming the cpus it saw in distinct_cpus and the cpus it placed its threads on in placement; a cpu outside the declared affinity states a thread that sat somewhere the run was not allowed to put it, while the affinity and the readings beside it each read fine. The round lands arm 625, _a_placement_run_places_cpus_it_declares_unbound, measured on the archive: 2 runs file both and all their named cpus are inside the declared affinity (32 cpus), 0 breaks, no grandfather set. Arms 610-624 read the same records' cpus against the placement, thread counts, thread sets, movement, pin state, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, change lists, the values series and the run's cpu-set summary; this one reads the cpus it names against the affinity it declares, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "154017",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base f51ee4910 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:154017-p1",
+ "tl_signoff": "REJECTED"
+}

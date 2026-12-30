@@ -1,0 +1,58 @@
+{
+  "base_sha": "f51ee4910db7849e5cda6d86b1f979431ddf25b3",
+  "branch": "bench-dev-improved-154017-agent1",
+  "changed_files": [
+    "benchmarks/ledger/154017.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/154017/no_gate.json",
+    "benchmarks/results/gates/154017/proposals.json",
+    "benchmarks/results/gates/154017/proposals_decision.json",
+    "benchmarks/results/gates/154017/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_affinity.py"
+  ],
+  "cycle": "154017",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 625 条臂：线程放置 run 只把线程放在它声明的亲和集里的 cpu 上（154017，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads every cpu a placement run's probes name, in distinct_cpus or in placement, against the affinity the run declares -- a cpu outside it is a break -- so a run can no longer report a thread sitting where it was not allowed to put it",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "154017-p1",
+    "filed": [
+      "154017-p1"
+    ],
+    "record": "benchmarks/results/gates/154017/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement run files affinity, the cpus it was allowed to use, and rows, one record per probe naming the cpus it saw in distinct_cpus and the cpus it placed its threads on in placement; a cpu outside the declared affinity states a thread that sat somewhere the run was not allowed to put it, while the affinity and the readings beside it each read fine. The round lands arm 625, _a_placement_run_places_cpus_it_declares_unbound, measured on the archive: 2 runs file both and all their named cpus are inside the declared affinity (32 cpus), 0 breaks, no grandfather set. Arms 610-624 read the same records' cpus against the placement, thread counts, thread sets, movement, pin state, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, change lists, the values series and the run's cpu-set summary; this one reads the cpus it names against the affinity it declares, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 625 条臂：线程放置 run 只把线程放在它声明的亲和集里的 cpu 上（154017，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/154017/pytest.json",
+    "failed": 0,
+    "files": 660,
+    "passed": 10353
+  },
+  "timed_path_proof": "`git diff --stat` against base f51ee4910 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
