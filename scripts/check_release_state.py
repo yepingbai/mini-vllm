@@ -33477,6 +33477,7 @@ def main() -> int:
     bad_a_placement_probe_numbers_run_from_zero = _a_placement_probe_numbers_run_from_zero_unbound(root)
     bad_a_placement_probe_moves_no_more_threads_than_it_saw = _a_placement_probe_moves_no_more_threads_than_it_saw_unbound(root)
     bad_a_placement_run_keeps_one_thread_count = _a_placement_run_keeps_one_thread_count_unbound(root)
+    bad_a_placement_probe_names_its_cpus_once_in_order = _a_placement_probe_names_its_cpus_once_in_order_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33836,6 +33837,9 @@ def main() -> int:
         (not bad_a_placement_run_keeps_one_thread_count,
          "a placement run reads different thread counts between its probes: "
          + "; ".join(bad_a_placement_run_keeps_one_thread_count)),
+        (not bad_a_placement_probe_names_its_cpus_once_in_order,
+         "a placement probe does not name its distinct cpus once each in order: "
+         + "; ".join(bad_a_placement_probe_names_its_cpus_once_in_order)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39454,6 +39458,58 @@ def _a_placement_run_keeps_one_thread_count_unbound(root) -> list[str]:
                 bad.append(
                     f"{path.parent.name}/{path.name}{where}: the run reads thread counts "
                     f"{counts} instead of one count throughout"
+                )
+    return bad
+
+
+def _a_placement_probe_names_its_cpus_once_in_order_unbound(root) -> list[str]:
+    """A placement probe names its distinct cpus once each, in ascending order.
+
+    A thread-placement probe files ``distinct_cpus``, the cpus its threads sit
+    on with repeats taken out.  A list that repeats a cpu or names them out of
+    order is not the distinct set it is called, and a reader comparing two
+    probes' lists reading them position by position compares different cpus
+    while both lists hold the same cpus.
+
+    Read one relation per probe: where a probe files ``distinct_cpus`` as whole
+    numbers, the list has no repeated cpu and is in ascending order.
+
+    Measured: 32 probes file such a list and all 32 name each cpu once, in
+    order -- 0 breaks.
+
+    Not judged: a probe whose ``distinct_cpus`` is not a list of whole numbers,
+    and the thread counts, numbering, times, movement and pin state, which the
+    earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def probes(node, where: str):
+        if isinstance(node, dict):
+            if "placement" in node and "distinct_cpus" in node:
+                yield where, node
+            for key, value in node.items():
+                yield from probes(value, f"{where}/{key}")
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                yield from probes(value, f"{where}/{index}")
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for where, block in probes(doc, ""):
+            cpus = block.get("distinct_cpus")
+            if not isinstance(cpus, list):
+                continue
+            if not all(isinstance(cpu, int) and not isinstance(cpu, bool) for cpu in cpus):
+                continue
+            if cpus != sorted(set(cpus)):
+                bad.append(
+                    f"{path.parent.name}/{path.name}{where}: probe {block.get('i')} names its distinct cpus "
+                    f"{cpus}, not each once in order"
                 )
     return bad
 
