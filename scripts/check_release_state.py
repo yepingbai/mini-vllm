@@ -33509,6 +33509,7 @@ def main() -> int:
     bad_a_placement_summary_files_a_bucket_per_move_number = _a_placement_summary_files_a_bucket_per_move_number_unbound(root)
     bad_a_placement_summary_repeats_the_moves_its_run_recorded = _a_placement_summary_repeats_the_moves_its_run_recorded_unbound(root)
     bad_a_placement_summary_counts_the_sets_its_run_files = _a_placement_summary_counts_the_sets_its_run_files_unbound(root)
+    bad_a_placement_summary_repeats_the_rates_its_run_recorded = _a_placement_summary_repeats_the_rates_its_run_recorded_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33964,6 +33965,9 @@ def main() -> int:
         (not bad_a_placement_summary_counts_the_sets_its_run_files,
          "a placement summary counts the distinct cpu sets its run filed: "
          + "; ".join(bad_a_placement_summary_counts_the_sets_its_run_files)),
+        (not bad_a_placement_summary_repeats_the_rates_its_run_recorded,
+         "a placement summary files the decode rates its run recorded: "
+         + "; ".join(bad_a_placement_summary_repeats_the_rates_its_run_recorded)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41369,6 +41373,62 @@ def _a_placement_summary_counts_the_sets_its_run_files_unbound(root) -> list[str
             f"{directory.name}: counts {stated} distinct cpu sets where its run "
             f"files {len(filed)}"
         )
+    return bad
+
+
+def _a_placement_summary_repeats_the_rates_its_run_recorded_unbound(root) -> list[str]:
+    """A placement summary files the decode rates its run recorded.
+
+    A run files ``values``, its decode rate per window, and the summary of that run
+    files ``series``, the same rates for the reader who only opens the summary.  The
+    two are the same numbers by construction, so a summary whose series drifts from
+    its run was not summarised from that run: a reader who takes the summary's series
+    as the rates the run measured, or joins the two by window number, reads a rate
+    the run never recorded, while each artifact reads fine alone.
+
+    Read one relation per round directory: where a summary files a ``series`` of
+    numbers and its run files a ``values`` list of the same length, the two agree
+    window by window.
+
+    Measured: 1 round files both and its 20 rates match the run's 20 values -- 0
+    breaks.
+
+    Not judged: a round without a summary or a run, a series or values that is not a
+    list, a series of another length (arm 646 holds the window count to the lists),
+    a non-numeric entry, and the summary's moves and set count against the run, its
+    buckets against its own series, its windows against the lists, its own mean,
+    spread, correlation and split, and the run's cpus, counts, movement, pin state,
+    times, numbering, decode rates, affinity and step, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        summary = load(directory / "b1_step_placement_summary.json")
+        run = load(directory / "b1_step_placement_unpinned.json")
+        if not isinstance(summary, dict) or not isinstance(run, dict):
+            continue
+        series = summary.get("series")
+        values = run.get("values")
+        if not isinstance(series, list) or not isinstance(values, list):
+            continue
+        if len(series) != len(values):
+            continue
+
+        for index, (stated, held) in enumerate(zip(series, values)):
+            if isinstance(stated, bool) or not isinstance(stated, (int, float)):
+                break
+            if isinstance(held, bool) or not isinstance(held, (int, float)):
+                break
+            if float(stated) == float(held):
+                continue
+            bad.append(
+                f"{directory.name}: files {stated!r} tok/s at window {index} where "
+                f"its run recorded {held!r}"
+            )
+            break
     return bad
 
 
