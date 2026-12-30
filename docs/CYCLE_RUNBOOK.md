@@ -64642,3 +64642,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（618 → 619 行），并加
   `tests/test_check_release_state_placement_thread_set.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.517 130541 arm 620 线程放置探针报的去重 cpu 不多于它的线程数
+
+- 分支 `bench-dev-improved-130541-agent1`，基线 `c3119c78e03ce6c0e0af8601ade902ef36fa4e30`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_probe_has_no_more_cpus_than_threads_unbound`（第 620 个）：放置探针把
+  `placement`（线程到所在 cpu 的映射）与 `distinct_cpus`（去掉重复的 cpu）并排落盘；两个线程可以共一个
+  cpu，所以去重 cpu 数最多一条线程一个——报出比线程数还多的 cpu，等于声明有线程不在任何地方，而两个
+  读数单独看都没毛病。只读一条关系：同时带映射与 `distinct_cpus` 列表的探针，列表长度不多于映射里的
+  线程数。
+  实测 32 条探针同时有这两样，32 条的去重 cpu 数都不多于线程数（22 条线程上 13 到 19 个 cpu），0 条破，
+  无需 grandfather 集。第 610-619 条臂读的是 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针
+  移动数、`pinned` 对文件名、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、
+  `distinct_cpus` 的重号与顺序，这条读去重 cpu 数与线程数之间的大小关系，十一句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（619 → 620 行），并加
+  `tests/test_check_release_state_placement_cpu_bound.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
