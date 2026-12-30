@@ -65219,3 +65219,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（646 → 647 行），并加
   `tests/test_check_release_state_placement_summary_bucket_keys.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.546 线程放置摘要逐窗口重复它那次 run 记录的移动数（060819，只读）
+
+- 060819 / agent1，`prerelease` 起点 `8f9ca8494bb4150cb1133edc4de65e64e133f1fc`，
+  分支 `bench-dev-improved-060819-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_summary_repeats_the_moves_its_run_recorded_unbound`（第 648 个）：一轮会有同一测量的两份
+  产物——run 的 `rows`（每行 `n_threads_moved_since_last`）与摘要的 `moved`（从行里取出来的同一列）。按构造
+  两者是同一条逐窗口序列，所以落了 run 没有的移动数的摘要不是从那次 run 总结出来的：把摘要的序列当作 run
+  自己的历史、或按窗口号把两份接起来的人，会读到一个 run 从没做过的移动，而两份产物单独看都读得通。只读
+  一条关系：在同一轮目录里，摘要的 `moved` 等于 run 逐窗口的移动数（长度与每个窗口的值）。实测 1 轮同时
+  有两份产物，20 个移动数与 run 的 20 行逐项相同，0 条破，无需 grandfather 集。这是第一条把同一轮的两份
+  不同产物互相对起来的臂（臂 644 只把多个 run 的亲和集互相对照，645-647 只读摘要自身）。第 610-647 条臂
+  读的是放置 run 侧的 `distinct_cpus` 对放置、`threads_seen`、移动号清单、`pinned`、`t_s`、编号、线程数
+  与线程集合、`decode_tok_s`、`values`、汇总成员与亲和集（自去重、大小、连续性、跨 run 同一性）、
+  `windows` 对 `rows`、`step` 的各字段，以及摘要侧的分桶计数、桶键覆盖与窗口数对两列长度；这条读跨产物的
+  逐窗口一致，二十九句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（647 → 648 行），并加
+  `tests/test_check_release_state_placement_summary_repeats_run_moves.py`（17 个用例，已单独跑绿：17
+  passed）；`mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为
+  `no_perf_claim`。

@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-060819-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T06:25:09+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/060819/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：06:08:19 取锁，06:08:49 就把施工提交 `a03533e5c` 落下（盒 06:14:19 内），然后才跑套件。臂读同一轮目录里摘要的 `moved` 是否逐窗口等于 run 各行 `n_threads_moved_since_last`：实测 20 个移动数与 run 的 20 行逐项相同、0 条破。顺带量到 `series` 与 run 的 `values` 也相等、`distinct_cpu_sets` 13 对 run 的 13 个集合。这是第一条把同一轮两份不同产物互相对照的臂。同 record 的摘要侧与 run 侧各关系已在臂 610-647 里读着，二十九句话不同。这是第 648 条臂 `_a_placement_summary_repeats_the_moves_its_run_recorded_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（647→648 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 683 文件 10744 用例（上一轮 682/10727 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "060819-p1",
+ "proposals_record": "benchmarks/results/gates/060819/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a round files two artifacts of one measurement, the run's rows, each with n_threads_moved_since_last, and the summary's moved, the same series taken out of the rows. The two are the same list of windows by construction, so a summary that files moves its run does not was not summarised from that run: a reader who takes the summary's series as the run's own history, or joins the two by window number, reads a move the run never made, while each artifact reads fine alone. The round lands arm 648, _a_placement_summary_repeats_the_moves_its_run_recorded_unbound, measured on the archive: 1 round files both and its 20 move numbers match the run's 20 rows, 0 breaks, no grandfather set. This is the first arm to hold two different artifacts of the same round against each other: arm 644 compares runs' affinities across rounds, and arms 645-647 read the summary alone. Arms 610-647 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, and its windows against the two lists; this one reads the summary against its run, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "060819",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 8f9ca8494 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:060819-p1",
+ "tl_signoff": "REJECTED"
+}
