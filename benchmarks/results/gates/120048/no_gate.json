@@ -1,0 +1,58 @@
+{
+  "base_sha": "8157efbf56ed818161c910ff491b5d313f1351c5",
+  "branch": "bench-dev-improved-120048-agent1",
+  "changed_files": [
+    "benchmarks/ledger/120048.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/120048/no_gate.json",
+    "benchmarks/results/gates/120048/proposals.json",
+    "benchmarks/results/gates/120048/proposals_decision.json",
+    "benchmarks/results/gates/120048/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_distinct_cpus.py"
+  ],
+  "cycle": "120048",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 618 条臂：线程放置探针的 distinct_cpus 每个 cpu 只报一次且升序（120048，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a placement probe's distinct_cpus as the distinct set it is called -- each cpu once, in ascending order -- so two probes' lists can no longer name the same cpus in a different shape",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "120048-p1",
+    "filed": [
+      "120048-p1"
+    ],
+    "record": "benchmarks/results/gates/120048/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement probe files distinct_cpus, the cpus its threads sit on with repeats taken out; a list that repeats a cpu or names them out of order is not the distinct set it is called, and a reader comparing two probes' lists position by position compares different cpus while both lists hold the same cpus. The round lands arm 618, _a_placement_probe_names_its_cpus_once_in_order_unbound, measured on the archive: 32 probes file such a list and all 32 name each cpu once, in order, 0 breaks, no grandfather set. Arms 610-617 read the same records' cpus against the placement, thread counts, movement, pin state, t_s order, probe numbering and the count across a run; this one reads the list's own repeats and order, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 618 条臂：线程放置探针的 distinct_cpus 每个 cpu 只报一次且升序（120048，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/120048/pytest.json",
+    "failed": 0,
+    "files": 653,
+    "passed": 10234
+  },
+  "timed_path_proof": "`git diff --stat` against base 8157efbf5 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
