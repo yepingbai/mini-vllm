@@ -65252,3 +65252,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 改动：`scripts/check_release_state.py` 追加该臂并接线、加报告元组、`docs/CHECKER_ARM_INDEX.md` 重新生成（648→649）、新增 `tests/test_check_release_state_placement_summary_set_counts.py`（17 个用例）与本文件本节。
 
 计时路径与 `mini_vllm/` 一行未动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.548
+
+只读轮，无性能主张：清单臂 650 读放置摘要的 `series`（逐窗口解码率）是否等于同一轮放置测量记录的 `values`。两者按构造是同一串数字，摘要漂移就说明它不是从那次 run 总结出来的。
+
+数据现状：1 轮同时有两个文件，20 个速率与 run 的 20 个值逐项相同，0 处断裂。
+
+边界：缺摘要或测量、任一侧不是列表、长度不同（长度由臂 646 对窗口数把关）、出现非数字项、以及摘要的移动数/组数/分桶/窗口数/自身均值方差相关性分裂、测量的 cpu/计数/移动/钉核/时间/编号/解码率/亲和性/step 都不在本臂判定范围（前序臂已读）。
+
+改动：`scripts/check_release_state.py` 追加该臂并接线、加报告元组、`docs/CHECKER_ARM_INDEX.md` 重新生成（649→650）、新增 `tests/test_check_release_state_placement_summary_series_rates.py`（17 个用例）与本文件本节。
+
+计时路径与 `mini_vllm/` 一行未动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

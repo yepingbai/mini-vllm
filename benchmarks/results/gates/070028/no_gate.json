@@ -1,0 +1,58 @@
+{
+  "base_sha": "3da9ae921edfbdf4803bb9df361cf3ce1d6eee65",
+  "branch": "bench-dev-improved-070028-agent1",
+  "changed_files": [
+    "benchmarks/ledger/070028.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/070028/no_gate.json",
+    "benchmarks/results/gates/070028/proposals.json",
+    "benchmarks/results/gates/070028/proposals_decision.json",
+    "benchmarks/results/gates/070028/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_summary_series_rates.py"
+  ],
+  "cycle": "070028",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 650 条臂：线程放置摘要的逐窗口解码率必须逐项等于它那次 run 记录的 values（070028，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that holds a placement summary's rate series to the values its own run recorded, window by window -- a summary whose series the run does not bear out is a break -- so the two artifacts of a round can no longer disagree about the rates a window measured",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "070028-p1",
+    "filed": [
+      "070028-p1"
+    ],
+    "record": "benchmarks/results/gates/070028/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a round files two artifacts of one measurement, the run's values, its decode rate per window, and the summary's series, the same rates for the reader who only opens the summary. The two are the same numbers by construction, so a summary whose series drifts from its run was not summarised from that run: a reader who takes the summary's series as the rates the run measured, or joins the two by window number, reads a rate the run never recorded, while each artifact reads fine alone. The round lands arm 650, _a_placement_summary_repeats_the_rates_its_run_recorded_unbound, measured on the archive: 1 round files both and its 20 rates match the run's 20 values, 0 breaks, no grandfather set. This is the third arm to hold two artifacts of the same round against each other: 648 reads the summary's moves against the run's rows, 649 reads the summary's set count against the run's set list, and this one reads the summary's rate series against the run's values -- the only remaining elementwise series the pair files. Arm 644 compares runs' affinities across rounds and arms 645-647 read the summary alone. Arms 610-649 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves against its run's rows, and its set count against its run's list; this one reads its rate series against the run's values, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 650 条臂：线程放置摘要的逐窗口解码率必须逐项等于它那次 run 记录的 values（070028，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/070028/pytest.json",
+    "failed": 0,
+    "files": 685,
+    "passed": 10778
+  },
+  "timed_path_proof": "`git diff --stat` against base 3da9ae921 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
