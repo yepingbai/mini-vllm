@@ -1,0 +1,58 @@
+{
+  "base_sha": "8a85b2d55640e9eecd8ff1e94f031a2d8cacd4a5",
+  "branch": "bench-dev-improved-173206-agent1",
+  "changed_files": [
+    "benchmarks/ledger/173206.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/173206/no_gate.json",
+    "benchmarks/results/gates/173206/proposals.json",
+    "benchmarks/results/gates/173206/proposals_decision.json",
+    "benchmarks/results/gates/173206/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_summary_coverage.py"
+  ],
+  "cycle": "173206",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 629 条臂：线程放置 run 汇总的 cpu 集合覆盖它每条探针看到的那些（173206，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads every cpu set a placement probe observed against the run's own distinct_cpu_sets summary -- a set the summary omits is a break -- so a run can no longer summarise fewer placements than its own rows record",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "173206-p1",
+    "filed": [
+      "173206-p1"
+    ],
+    "record": "benchmarks/results/gates/173206/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: each probe files distinct_cpus, the cpus its threads landed on, and the run files distinct_cpu_sets, the sets it says it observed; a run whose summary omits a set one of its own probes observed understates the ground the placement moved over, so a reader counting sets from the summary sees fewer placements than the rows record. The round lands arm 629, _a_placement_run_summarises_every_set_its_probes_observed_unbound, measured on the archive: 32 probes across 2 runs file both and all 32 are covered by the 23 sets their runs summarise, 0 breaks, no grandfather set. Arms 610-628 read the same records' cpus against the placement, thread counts, thread sets, the change list, the movement count against its own maps, pin state, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the named cpus against the declared affinity, the window count against the rows and distinct_cpus against the placement's values; arm 624 read the summary's members against the observed sets, this one reads the observed sets against the summary, the other direction. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 629 条臂：线程放置 run 汇总的 cpu 集合覆盖它每条探针看到的那些（173206，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/173206/pytest.json",
+    "failed": 0,
+    "files": 664,
+    "passed": 10421
+  },
+  "timed_path_proof": "`git diff --stat` against base 8a85b2d55 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

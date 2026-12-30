@@ -33488,6 +33488,7 @@ def main() -> int:
     bad_a_placement_run_files_a_row_per_window = _a_placement_run_files_a_row_per_window_unbound(root)
     bad_a_placement_run_names_the_cpus_its_placement_reads = _a_placement_run_names_the_cpus_its_placement_reads_unbound(root)
     bad_a_placement_run_counts_the_threads_its_placement_moved = _a_placement_run_counts_the_threads_its_placement_moved_unbound(root)
+    bad_a_placement_run_summarises_every_set_its_probes_observed = _a_placement_run_summarises_every_set_its_probes_observed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33880,6 +33881,9 @@ def main() -> int:
         (not bad_a_placement_run_counts_the_threads_its_placement_moved,
          "a placement probe does not report the threads its placement moved: "
          + "; ".join(bad_a_placement_run_counts_the_threads_its_placement_moved)),
+        (not bad_a_placement_run_summarises_every_set_its_probes_observed,
+         "a placement run omits a cpu set one of its probes observed: "
+         + "; ".join(bad_a_placement_run_summarises_every_set_its_probes_observed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40088,6 +40092,64 @@ def _a_placement_run_counts_the_threads_its_placement_moved_unbound(root) -> lis
                         f"threads moved but its placement moves {changed} since the probe before it"
                     )
             previous = placement
+    return bad
+
+
+def _a_placement_run_summarises_every_set_its_probes_observed_unbound(root) -> list[str]:
+    """Every cpu set a placement probe observed appears in the run's summary of sets.
+
+    Each probe files ``distinct_cpus``, the cpus its threads landed on, and the
+    run files ``distinct_cpu_sets``, the sets it says it observed.  A run whose
+    summary omits a set one of its own probes observed understates the ground the
+    placement moved over, so a reader counting sets from the summary sees fewer
+    placements than the rows record, while both readings look sound alone.
+
+    Read one relation per probe: the set it observed is one of the sets the run
+    summarises.
+
+    Measured: 32 probes across 2 runs file both and all 32 are covered by the 23
+    sets their runs summarise -- 0 breaks.
+
+    Not judged: a probe whose ``distinct_cpus`` is missing, empty or not a list of
+    whole cpus, and the cpus against the placement, counts, movement, pin state,
+    times, numbering, window counts, affinity, decode rates, change lists, values
+    and the summary's membership, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        rows = doc.get("rows")
+        summary = doc.get("distinct_cpu_sets")
+        if not isinstance(rows, list) or not isinstance(summary, list):
+            continue
+        filed = set()
+        for group in summary:
+            if not isinstance(group, list):
+                continue
+            if not all(isinstance(c, int) and not isinstance(c, bool) for c in group):
+                continue
+            filed.add(tuple(sorted(group)))
+
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            observed = row.get("distinct_cpus")
+            if not isinstance(observed, list) or not observed:
+                continue
+            if not all(isinstance(c, int) and not isinstance(c, bool) for c in observed):
+                continue
+            key = tuple(sorted(observed))
+            if key not in filed:
+                bad.append(
+                    f"{path.parent.name}/{path.name}: probe {row.get('i')} observed a cpu set "
+                    f"the run's distinct_cpu_sets omit: {list(key)}"
+                )
     return bad
 
 
