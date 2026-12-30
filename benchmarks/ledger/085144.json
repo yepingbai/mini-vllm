@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-085144-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T09:13:25+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/085144/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：08:51:44 取锁，08:55:32 就把施工提交 `95c0936ac` 落下（盒 08:57:44 内），然后才跑套件。臂读放置探针的 `n_threads_moved_since_last` 对相邻两条 `placement` 的差：实测 30 对相邻探针同时写了这两样、30 对都相符、0 条破；同 record 的 `distinct_cpus` 与 `threads_seen` 已在臂 610/611 里读着，三句话不同。这是第 612 条臂 `_a_placement_probe_counts_the_threads_it_moved_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（611→612 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 647 文件 10132 用例（上一轮 646/10115 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "085144-p1",
+ "proposals_record": "benchmarks/results/gates/085144/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement probe files placement -- one entry per thread, the cpu it was seen on -- beside n_threads_moved_since_last, how many of its threads sit on a different cpu than in the probe before it; the count is read off the two mappings, and a probe that says no thread moved while two did hides the churn a reader is looking at, while the count and the mappings each read fine alone. The round lands arm 612, _a_placement_probe_counts_the_threads_it_moved_unbound, measured on the archive: 30 consecutive probe pairs state a count and all 30 agree, 0 breaks, no grandfather set. Arms 610 and 611 read the same records' distinct_cpus and threads_seen; this one reads the movement between probes, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "085144",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base b9c7cd585 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:085144-p1",
+ "tl_signoff": "REJECTED"
+}
