@@ -65200,3 +65200,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（645 → 646 行），并加
   `tests/test_check_release_state_placement_summary_window_entries.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.545 线程放置摘要为每个移动数都留一个桶（054237，只读）
+
+- 054237 / agent1，`prerelease` 起点 `a4303b68d9ffebcb7e49855ca55c952ee890e7c1`，
+  分支 `bench-dev-improved-054237-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_summary_files_a_bucket_per_move_number_unbound`（第 647 个）：摘要落 `moved`（每个窗口
+  移动了几条线程）与 `by_moved`（按移动数分桶）。分桶本应把窗口分尽：移动数没有对应桶的窗口会从每个计数
+  里掉出去，把各桶加起来的人得到的窗口数比这次 run 量到的少；而没有窗口落进去的桶则带着没有任何东西支撑
+  的权重，尽管每个桶自己的计数在旁边序列上看都对。只读一条关系：能读成整数移动数的桶键集合，恰好等于
+  `moved` 里出现过的移动数集合。实测 1 份摘要在 20 个窗口上分 5 桶，恰好等于它 5 个不同的移动数（0..4），
+  0 条破，无需 grandfather 集。这条与臂 645 不同：645 只对已存在的桶校验 `n` 的数值，缺桶与多桶都看不
+  见；这条读桶键集合本身。第 610-646 条臂读的是放置 run 侧的 `distinct_cpus` 对放置、`threads_seen`、
+  移动号清单、`pinned`、`t_s`、编号、线程数与线程集合、`decode_tok_s`、`values`、汇总成员与亲和集
+  （自去重、大小、连续性、跨 run 同一性）、`windows` 对 `rows`、`step` 的各字段，以及摘要侧的分桶计数与
+  窗口数对两列长度；这条读桶键的覆盖，二十八句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（646 → 647 行），并加
+  `tests/test_check_release_state_placement_summary_bucket_keys.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
