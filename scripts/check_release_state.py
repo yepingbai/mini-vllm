@@ -33472,6 +33472,7 @@ def main() -> int:
     bad_a_placement_probe_lists_the_cpus_it_placed = _a_placement_probe_lists_the_cpus_it_placed_unbound(root)
     bad_a_placement_probe_counts_the_threads_it_placed = _a_placement_probe_counts_the_threads_it_placed_unbound(root)
     bad_a_placement_probe_counts_the_threads_it_moved = _a_placement_probe_counts_the_threads_it_moved_unbound(root)
+    bad_a_placement_probe_keeps_the_pin_state_its_file_names = _a_placement_probe_keeps_the_pin_state_its_file_names_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33816,6 +33817,9 @@ def main() -> int:
         (not bad_a_placement_probe_counts_the_threads_it_moved,
          "a placement probe does not count the threads it moved since the last probe: "
          + "; ".join(bad_a_placement_probe_counts_the_threads_it_moved)),
+        (not bad_a_placement_probe_keeps_the_pin_state_its_file_names,
+         "a placement probe does not keep the pin state its file name claims: "
+         + "; ".join(bad_a_placement_probe_keeps_the_pin_state_its_file_names)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39159,6 +39163,64 @@ def _a_placement_probe_counts_the_threads_it_moved_unbound(root) -> list[str]:
                                 f"{previous[0]}, but {moved} of the {len(shared)} shared threads moved"
                             )
                 previous = (index, block)
+    return bad
+
+
+def _a_placement_probe_keeps_the_pin_state_its_file_names_unbound(root) -> list[str]:
+    """A placement probe's pin flag is the state its file name claims.
+
+    A thread-placement probe is filed under a name that states whether its
+    threads were pinned -- ``..._pinned.json`` or ``..._unpinned.json`` -- and
+    each record inside repeats that state as ``pinned``.  The flag is the file
+    name's claim, and a record marked pinned in a file called unpinned tells a
+    reader the run held its threads when the file says it let them drift, while
+    the name and the flag each read fine alone.
+
+    Read one relation per record: where a probe's file name ends in one of the
+    two pin words and the probe states ``pinned`` as a boolean, the flag is the
+    state the name claims.
+
+    Measured: 32 probes state a flag in a file named for a pin state and all 32
+    agree -- 0 breaks.
+
+    Not judged: a file named for neither state, a probe with no boolean
+    ``pinned``, and the placement mapping, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def probes(node, where: str):
+        if isinstance(node, dict):
+            if "placement" in node and "pinned" in node:
+                yield where, node
+            for key, value in node.items():
+                yield from probes(value, f"{where}/{key}")
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                yield from probes(value, f"{where}/{index}")
+
+    for path in sorted(gates.glob("*/*.json")):
+        stem = path.name
+        if stem.endswith("_unpinned.json"):
+            claimed = False
+        elif stem.endswith("_pinned.json"):
+            claimed = True
+        else:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for where, block in probes(doc, ""):
+            stated = block.get("pinned")
+            if not isinstance(stated, bool):
+                continue
+            if stated != claimed:
+                bad.append(
+                    f"{path.parent.name}/{path.name}{where}: pinned is {stated} in a file "
+                    f"whose name claims {claimed}"
+                )
     return bad
 
 

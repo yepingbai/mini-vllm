@@ -64535,3 +64535,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（611 → 612 行），并加
   `tests/test_check_release_state_placement_moves.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.510 092537 arm 613 线程放置探针的 pinned 就是文件名声明的钉核状态
+
+- 分支 `bench-dev-improved-092537-agent1`，基线 `84bf5e32c924de8a0dc4200b20af0458caa0853c`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_probe_keeps_the_pin_state_its_file_names_unbound`（第 613 个）：放置探针按文件名
+  声明自己钉没钉核（`..._pinned.json` / `..._unpinned.json`），每条 record 里再用 `pinned` 复述一遍；
+  标志就是文件名的主张——文件叫 unpinned 而 record 记 `pinned: true`，会让读者以为这轮把线程钉住了，
+  而文件名和标志单独看都没毛病。只读一条关系：文件名以这两个词收尾、record 又有布尔 `pinned` 时，
+  标志等于文件名声称的状态。实测 32 条探针同时有这两样，32 条都相符，0 条破，无需 grandfather 集。
+  第 610/611/612 条臂读的是 `distinct_cpus`、`threads_seen`、跨探针移动数，这条读钉核状态，四句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（612 → 613 行），并加
+  `tests/test_check_release_state_placement_pin.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
