@@ -33476,6 +33476,7 @@ def main() -> int:
     bad_a_placement_probe_times_do_not_go_backwards = _a_placement_probe_times_do_not_go_backwards_unbound(root)
     bad_a_placement_probe_numbers_run_from_zero = _a_placement_probe_numbers_run_from_zero_unbound(root)
     bad_a_placement_probe_moves_no_more_threads_than_it_saw = _a_placement_probe_moves_no_more_threads_than_it_saw_unbound(root)
+    bad_a_placement_run_keeps_one_thread_count = _a_placement_run_keeps_one_thread_count_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33832,6 +33833,9 @@ def main() -> int:
         (not bad_a_placement_probe_moves_no_more_threads_than_it_saw,
          "a placement probe moves more threads than it says it saw: "
          + "; ".join(bad_a_placement_probe_moves_no_more_threads_than_it_saw)),
+        (not bad_a_placement_run_keeps_one_thread_count,
+         "a placement run reads different thread counts between its probes: "
+         + "; ".join(bad_a_placement_run_keeps_one_thread_count)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39397,6 +39401,59 @@ def _a_placement_probe_moves_no_more_threads_than_it_saw_unbound(root) -> list[s
                 bad.append(
                     f"{path.parent.name}/{path.name}{where}: probe {block.get('i')} moved "
                     f"{moved} threads but says it saw {seen}"
+                )
+    return bad
+
+
+def _a_placement_run_keeps_one_thread_count_unbound(root) -> list[str]:
+    """Every probe of a placement run reads the same number of threads.
+
+    A thread-placement probe files ``threads_seen``, the threads it read at
+    that moment, and a run is one arrangement of threads being probed over
+    time.  A run whose probes read different thread counts states a run that
+    gained or lost threads between readings, while every single probe's count
+    looks fine alone.
+
+    Read one relation per run: the ``threads_seen`` the probes of a run state
+    are all the same number.
+
+    Measured: 2 runs file 32 probes in all and each run reads one thread count
+    throughout (22 threads in both) -- 0 breaks.
+
+    Not judged: a probe without a whole-number ``threads_seen``, and the cpu
+    lists, numbering, times, movement and pin state, which the earlier arms
+    read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def probes(node, where: str):
+        if isinstance(node, dict):
+            if "placement" in node and "threads_seen" in node:
+                yield where, node
+            for key, value in node.items():
+                yield from probes(value, f"{where}/{key}")
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                yield from probes(value, f"{where}/{index}")
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        runs: dict[str, list[int]] = {}
+        for where, block in probes(doc, ""):
+            seen = block.get("threads_seen")
+            if not isinstance(seen, int) or isinstance(seen, bool):
+                continue
+            runs.setdefault(where.rsplit("/", 1)[0], []).append(seen)
+        for where, counts in runs.items():
+            if len(set(counts)) > 1:
+                bad.append(
+                    f"{path.parent.name}/{path.name}{where}: the run reads thread counts "
+                    f"{counts} instead of one count throughout"
                 )
     return bad
 
