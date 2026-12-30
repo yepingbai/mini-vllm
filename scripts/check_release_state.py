@@ -33506,6 +33506,7 @@ def main() -> int:
     bad_a_placement_runs_probe_one_affinity = _a_placement_runs_probe_one_affinity_unbound(root)
     bad_a_placement_summary_files_the_move_counts_its_windows_hold = _a_placement_summary_files_the_move_counts_its_windows_hold_unbound(root)
     bad_a_placement_summary_files_one_entry_per_window = _a_placement_summary_files_one_entry_per_window_unbound(root)
+    bad_a_placement_summary_files_a_bucket_per_move_number = _a_placement_summary_files_a_bucket_per_move_number_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33952,6 +33953,9 @@ def main() -> int:
         (not bad_a_placement_summary_files_one_entry_per_window,
          "a placement summary files one rate and one move number per window: "
          + "; ".join(bad_a_placement_summary_files_one_entry_per_window)),
+        (not bad_a_placement_summary_files_a_bucket_per_move_number,
+         "a placement summary files a bucket for every move number its windows hold: "
+         + "; ".join(bad_a_placement_summary_files_a_bucket_per_move_number)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41170,6 +41174,72 @@ def _a_placement_summary_files_one_entry_per_window_unbound(root) -> list[str]:
                 f"{path.parent.name}/{path.name}: states {windows} windows and files "
                 f"{len(moved)} move numbers, so the moves do not line up with the windows"
             )
+    return bad
+
+
+def _a_placement_summary_files_a_bucket_per_move_number_unbound(root) -> list[str]:
+    """A placement summary files a bucket for every move number its windows hold.
+
+    A summary files ``moved``, the number of threads each window moved, and
+    ``by_moved``, one bucket per move number.  The buckets are meant to part the
+    windows: a window whose move number has no bucket falls out of every count, so
+    a reader who adds the buckets up gets fewer windows than the run measured, and
+    a bucket no window reaches carries a weight nothing stands behind -- while each
+    bucket's own count reads fine beside the series.
+
+    Read one relation per summary: the bucket keys that name whole move numbers are
+    exactly the move numbers the ``moved`` series holds.
+
+    Measured: 1 summary files 5 buckets over the 5 move numbers its 20 windows
+    hold -- 0 breaks.
+
+    Not judged: a summary without a ``by_moved`` object or a ``moved`` list of whole
+    numbers, a bucket that is not an object, a key that is not a whole move number,
+    and the buckets' counts against the series, the windows against the lists, the
+    buckets' means and spreads, the summary's own mean, spread, correlation and
+    split, and the placement runs' cpus, counts, movement, pin state, times,
+    numbering, decode rates, change lists, values, affinity and step, which the
+    earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        buckets = doc.get("by_moved")
+        moved = doc.get("moved")
+        if not isinstance(buckets, dict) or not isinstance(moved, list):
+            continue
+        if not all(isinstance(m, int) and not isinstance(m, bool) for m in moved):
+            continue
+
+        keys: set[int] = set()
+        for key, bucket in buckets.items():
+            if not isinstance(bucket, dict):
+                continue
+            try:
+                keys.add(int(str(key)))
+            except (TypeError, ValueError):
+                continue
+        held = set(moved)
+
+        for number in sorted(held - keys):
+            bad.append(
+                f"{path.parent.name}/{path.name}: files no bucket for the {number} threads "
+                f"its windows moved"
+            )
+            break
+        else:
+            for number in sorted(keys - held):
+                bad.append(
+                    f"{path.parent.name}/{path.name}: files a bucket for {number} threads "
+                    f"its windows never moved"
+                )
+                break
     return bad
 
 
