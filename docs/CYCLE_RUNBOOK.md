@@ -65029,3 +65029,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 这一轮没有落地源码、测试或检查器改动，所以套件切片与计数沿用上一轮已测的 672 文件 10557 用例
   （本轮 `new_tests` 为 0）；`mini_vllm/` 与计时路径一行没动（`git diff --stat` 对基线只有本文件与
   自己的产物），未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `construction_timeout`。
+- 更正（同一轮内追加）：套件切片要按上一轮真实跑过的算。上一轮 000946 已经跑过 673 文件 10574 用例
+  （它加了 `tests/test_check_release_state_placement_step_fall.py`），所以本轮的 `pytest.json` 记
+  673 文件 10574 用例、`baseline` 也记 673/10574、`new_tests` 为 0，`scope` 点名上一轮那个模块；
+  检查器两条臂（scope 要点名一个测试模块、baseline 要等于上一轮实际跑的切片）因此都过。
