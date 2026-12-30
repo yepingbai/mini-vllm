@@ -65116,3 +65116,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（641 → 642 行），并加
   `tests/test_check_release_state_placement_changes_order.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.541 线程放置 run 声明的 affinity 在它的 cpu 之间不留空隙（035015，只读）
+
+- 035015 / agent1，`prerelease` 起点 `1cdaed5a48669060bd3c72666bd716af889e37cc`，
+  分支 `bench-dev-improved-035015-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_declares_an_affinity_without_a_gap_unbound`（第 643 个）：run 顶层落
+  `affinity`（线程被允许落的 cpu 集合），它落的每条放置都把线程放在其中某个 cpu 上。这个集合是这次测量
+  的地面：跳过某个 cpu 的集合声明的是一台比它实际量到的更宽的机器，而把亲和集当成探针覆盖范围的人，
+  会把跨过空隙的移动当成相邻 cpu 之间的普通移动，尽管清单里的每个 cpu 都是它能 pin 的。只读一条关系：
+  `affinity` 的去重 cpu 连续（相邻两个差 1）。实测 2 个 run 各声明 32 个 cpu、都是 0 到 31 的连续段，
+  0 条破，无需 grandfather 集。第 610-642 条臂读的是 `distinct_cpus` 对放置、`threads_seen` 计数与
+  run 内恒定性、移动号清单的成员与移动数、`pinned` 对文件名与逐行 pin、`t_s` 顺序、编号连续性、线程数
+  与线程集合、`distinct_cpus` 重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 符号、`values` 对逐探针
+  速率、汇总成员归属与覆盖与自去重与顺序、亲和集自去重与大小、`windows` 对 `rows`、`distinct_cpus` 对
+  `placement` 取值集合、移动计数对相邻映射实际差、`placement` 取值对亲和集的包含、线程数对亲和集大小
+  的上界、变化清单的顺序、`step` 的索引/幅度/时刻/两侧均值与两侧均值的高低，这条读亲和集自身的连续性，
+  二十四句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（642 → 643 行），并加
+  `tests/test_check_release_state_placement_affinity_gap.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
