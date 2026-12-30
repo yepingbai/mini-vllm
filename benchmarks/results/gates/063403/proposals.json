@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-063403-agent1",
+ "cycle": "063403",
+ "filed_at": "2026-12-31T06:51:17+08:00",
+ "proposals": [
+  {
+   "binds": 1,
+   "breaks": 0,
+   "detail": "本轮用「摘要的去重 cpu 组数对 run 列出的组数」的机械扫描挖同一轮的两份放置产物（只读 1 份 `b1_step_placement_summary.json` 与同目录的 `b1_step_placement_unpinned.json`），量到 1 轮里摘要记 13、run 列出 13 组、0 条破；同 record 的 `moved` 对 run 各行 `n_threads_moved_since_last`（亦全等，已在臂 648）、`series` 对 run 的 `values`（相等）、`windows` 对两侧长度，以及在放置 run 侧的 `distinct_cpus` 对放置、`threads_seen`、移动号清单、`pinned`、`t_s`、编号、线程集合、`decode_tok_s`、汇总成员与亲和集（自去重、大小、连续性、跨 run 同一性）、`step` 的索引/幅度/时刻/两侧均值已在臂 610-648 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2/2/23/32/2/2/2/2/5/2/1，全 0 破），三十句话不同。加第 649 条臂 `_a_placement_summary_counts_the_sets_its_run_files_unbound`：摘要整数 `distinct_cpu_sets` 必须等于 run `distinct_cpu_sets` 列表长度；同时按 AST 重生成臂索引 648→649 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-31T06:51:17+08:00",
+   "filed_clock": "06:51:17",
+   "id": "063403-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "摘要的 `distinct_cpu_sets`（整数）-> `len(run['distinct_cpu_sets'])`",
+   "title": "第 649 条臂：线程放置摘要记的去重 cpu 组数必须等于它那次 run 列出的组数（063403，只读）",
+   "why": "摘要记出 run 列不出的组数，就不是从那次 run 总结出来的；拿这个数当访问过的放置数或拿它除窗口的人会读到 run 没有的分组。"
+  }
+ ],
+ "run_id": "063403"
+}

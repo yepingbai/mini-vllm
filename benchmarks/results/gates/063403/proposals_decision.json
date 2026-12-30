@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "063403-p1",
+  "title": "第 649 条臂：线程放置摘要记的去重 cpu 组数必须等于它那次 run 列出的组数（063403，只读）"
+ },
+ "approved_proposal": "063403-p1",
+ "base_sha": "2471dd2258500e8c53e615092ecba8f6be22796c",
+ "branch": "bench-dev-improved-063403-agent1",
+ "cycle": "063403",
+ "decided_at": "2026-12-31T06:51:17+08:00",
+ "filed": [
+  "063403-p1"
+ ],
+ "landed": {
+  "commit": "fa2a88113",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_summary_set_counts.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
