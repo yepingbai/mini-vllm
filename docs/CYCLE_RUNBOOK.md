@@ -64578,3 +64578,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（614 → 615 行），并加
   `tests/test_check_release_state_placement_numbering.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.513 105539 arm 616 线程放置探针移动的线程不多于它看到的线程
+
+- 分支 `bench-dev-improved-105539-agent1`，基线 `712390e552a00773824171b4848740f29ab76740`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_probe_moves_no_more_threads_than_it_saw_unbound`（第 616 个）：放置探针把
+  `threads_seen`（它读到的线程）与 `n_threads_moved_since_last`（其中有多少个被它从上一探针看到的
+  cpu 上挪走）并排落盘；移动的线程多于看到的线程，等于在并不在那里的线程之间声明了移动，而两个读数
+  单独看都没毛病。只读一条关系：一条探针同时写下这两个数时，它说移动的线程不多于它看到的线程。
+  实测 32 条探针同时有这两样，32 条都不多不少，0 条破，无需 grandfather 集。第 610/611/612/613/614/
+  615 条臂读的是 `distinct_cpus`、`threads_seen` 计数、跨探针移动数、`pinned` 对文件名、`t_s` 顺序、
+  编号连续性，这条读移动数与看到数之间的大小关系，七句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（615 → 616 行），并加
+  `tests/test_check_release_state_placement_moved_bound.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

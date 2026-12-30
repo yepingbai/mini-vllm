@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-105539-agent1",
+ "cycle": "105539",
+ "filed_at": "2026-12-30T11:16:39+08:00",
+ "proposals": [
+  {
+   "binds": 32,
+   "breaks": 0,
+   "detail": "本轮用「移动数对看到数」的机械扫描挖放置探针（同一份 run 里每条 record 既有 `threads_seen`（看到的线程）又有 `n_threads_moved_since_last`（其中挪走的线程）），量到 32 条探针同时有这两样、32 条都不多于看到数、0 条破；同 record 的 `distinct_cpus`、`threads_seen` 计数、跨探针移动数、`pinned`、`t_s` 顺序、编号连续性已在臂 610-615 里读着（32/32/30/32/30/2，全 0 破），七句话不同。加第 616 条臂 `_a_placement_probe_moves_no_more_threads_than_it_saw_unbound`：移动数不多于看到数；同时按 AST 重生成臂索引 615→616 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T11:16:39+08:00",
+   "filed_clock": "11:16:39",
+   "id": "105539-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "放置探针的 `n_threads_moved_since_last` -> `threads_seen`（不许移动多于看到）",
+   "title": "第 616 条臂：线程放置探针移动的线程不多于它看到的线程（105539，只读）",
+   "why": "移动的线程多于看到的线程，等于在并不在那里的线程之间声明了移动。"
+  }
+ ],
+ "run_id": "105539"
+}
