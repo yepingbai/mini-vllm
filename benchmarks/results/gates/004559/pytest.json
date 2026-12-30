@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 672,
+  "passed": 10557
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope004559.txt)",
+ "cycle": "004559",
+ "failed": 0,
+ "files": 672,
+ "new_tests": 0,
+ "passed": 10557,
+ "recorded_at": "2026-12-31T01:06:59+08:00",
+ "scope": "the same 672 files round 212018 ran; this round landed no source, test or checker change -- the arm and its 17 tests were written inside the box but discarded when the construction commit did not land before T+6 -- so the slice and its count are the ones already measured (672 files, 10557 cases)",
+ "suite_size": 10557,
+ "published": {
+  "final_head": "4b0e86bf10aa871df88d92bef56d8929b1125a57",
+  "final_tree": "befac8781ab8ae5c9cdc243a26047ac46e0b2844",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-004559-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-004559-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T01:06:59+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "gate_artifact": "benchmarks/results/gates/004559/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮按 timeout 记：00:45:59 取锁，T+6 盒 00:51:59，臂定稿 00:55:43 才把施工写完（超盒 3 分 44 秒），于是停止施工、分支回基线，什么都没落地。盒内量到一条成立的关系：放置 run 的 `distinct_cpu_sets` 条目是集合，却按序列落盘——实测 2 个 run 共 23 个条目、23 个都按 cpu 升序（最小集合 13/14 个 cpu）、0 条破，同 record 的 `distinct_cpus` 对放置、`threads_seen` 计数、`placement_changes_at` 清单、`pinned` 对文件名、`t_s` 顺序、编号、移动数、线程数与线程集合、`distinct_cpus` 重号与顺序、cpu 数对线程数、`decode_tok_s` 符号、`values` 对逐探针速率、汇总成员与覆盖、亲和集包含关系、`windows` 对 `rows`、`distinct_cpus` 对 `placement` 取值集合、移动计数、汇总与亲和集自去重、`step` 的索引/幅度/时刻/两侧均值都在臂 610-638 里读着，二十句话不同；臂与 17 个用例盒内已写完并跑绿（17 passed），随 timeout 一起撤掉。`scripts/`、`tests/`、`docs/CHECKER_ARM_INDEX.md` 与 mini_vllm/ 一行没动，未跑门禁，`perf_index` 记 null；套件写 672 文件 10557 用例，是上一轮已测的切片与计数（本轮无落地改动，`new_tests` 为 0）",
+ "perf_index": null,
+ "proposal_id": "004559-p1",
+ "proposals_record": "benchmarks/results/gates/004559/proposals.json",
+ "provenance": null,
+ "reason": "construction_timeout: the lock was taken at 00:45:59 and the T+6 box ran out at 00:51:59 with nothing committed -- the round measured one relation that holds, a thread-placement run filing each cpu set in distinct_cpu_sets in ascending cpu order (2 runs state 23 sets between them and all 23 ascend, 0 breaks), and wrote the arm, its 17 tests and the index bump, but the arm was only final at 00:55:43, three minutes and change past the box, so construction was stopped and the branch taken back to its base. Nothing under mini_vllm/, scripts/, tests/ or docs/CHECKER_ARM_INDEX.md changed; no gate ran, so there is no perf_index to file and the failure reason is construction_timeout",
+ "rounds": null,
+ "run_id": "004559",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 53fdabd7a lists only docs/CYCLE_RUNBOOK.md and the round's own artifacts and boards: no file under mini_vllm/ changed, and no source, test or checker change landed either",
+ "tl_approval": "APPROVED:004559-p1",
+ "tl_signoff": "REJECTED"
+}

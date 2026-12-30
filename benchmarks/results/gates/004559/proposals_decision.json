@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "004559-p1",
+  "title": "线程放置 run 的 distinct_cpu_sets 条目按 cpu 升序落盘，按 timeout 记（004559，只读）"
+ },
+ "approved_proposal": "004559-p1",
+ "base_sha": "53fdabd7a3b086195563b9c35fa5d5a33a043a9b",
+ "branch": "bench-dev-improved-004559-agent1",
+ "cycle": "004559",
+ "decided_at": "2026-12-31T01:06:59+08:00",
+ "filed": [
+  "004559-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
