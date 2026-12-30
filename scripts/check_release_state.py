@@ -33507,6 +33507,7 @@ def main() -> int:
     bad_a_placement_summary_files_the_move_counts_its_windows_hold = _a_placement_summary_files_the_move_counts_its_windows_hold_unbound(root)
     bad_a_placement_summary_files_one_entry_per_window = _a_placement_summary_files_one_entry_per_window_unbound(root)
     bad_a_placement_summary_files_a_bucket_per_move_number = _a_placement_summary_files_a_bucket_per_move_number_unbound(root)
+    bad_a_placement_summary_repeats_the_moves_its_run_recorded = _a_placement_summary_repeats_the_moves_its_run_recorded_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33956,6 +33957,9 @@ def main() -> int:
         (not bad_a_placement_summary_files_a_bucket_per_move_number,
          "a placement summary files a bucket for every move number its windows hold: "
          + "; ".join(bad_a_placement_summary_files_a_bucket_per_move_number)),
+        (not bad_a_placement_summary_repeats_the_moves_its_run_recorded,
+         "a placement summary files the move numbers its run recorded: "
+         + "; ".join(bad_a_placement_summary_repeats_the_moves_its_run_recorded)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41240,6 +41244,76 @@ def _a_placement_summary_files_a_bucket_per_move_number_unbound(root) -> list[st
                     f"its windows never moved"
                 )
                 break
+    return bad
+
+
+def _a_placement_summary_repeats_the_moves_its_run_recorded_unbound(root) -> list[str]:
+    """A placement summary files the move numbers its run recorded, window by window.
+
+    A round files two artifacts of one measurement: the run's ``rows``, each with
+    ``n_threads_moved_since_last``, and the summary's ``moved``, the same series
+    taken out of the rows.  The two are the same list of windows by construction,
+    so a summary that files moves its run does not was not summarised from that
+    run: a reader who takes the summary's series as the run's own history, or joins
+    the two by window number, reads a move the run never made, while each artifact
+    reads fine alone.
+
+    Read one relation per round directory: where a summary and a run both file
+    their moves, the summary's ``moved`` equals the run's per-window moves.
+
+    Measured: 1 round files both and its 20 move numbers match the run's 20 rows --
+    0 breaks.
+
+    Not judged: a round without a summary, without a run, a summary whose ``moved``
+    is not a list of whole numbers, a run row without a whole-number move count,
+    and the summary's buckets against its own series, its windows against the two
+    lists, its own mean, spread, correlation and split, and the run's cpus, counts,
+    movement, pin state, times, numbering, decode rates, values, summary members,
+    affinity and step, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        summary = load(directory / "b1_step_placement_summary.json")
+        run = load(directory / "b1_step_placement_unpinned.json")
+        if not isinstance(summary, dict) or not isinstance(run, dict):
+            continue
+        moved = summary.get("moved")
+        rows = run.get("rows")
+        if not isinstance(moved, list) or not isinstance(rows, list):
+            continue
+        if not all(isinstance(m, int) and not isinstance(m, bool) for m in moved):
+            continue
+        recorded: list[int] = []
+        for row in rows:
+            if not isinstance(row, dict):
+                recorded = []
+                break
+            count = row.get("n_threads_moved_since_last")
+            if not isinstance(count, int) or isinstance(count, bool):
+                recorded = []
+                break
+            recorded.append(count)
+        if not recorded:
+            continue
+
+        if len(moved) != len(recorded):
+            bad.append(
+                f"{directory.name}: files {len(moved)} move numbers where its run "
+                f"recorded {len(recorded)} windows"
+            )
+            continue
+        for i, (stated, held_count) in enumerate(zip(moved, recorded)):
+            if stated == held_count:
+                continue
+            bad.append(
+                f"{directory.name}: files {stated} moves at window {i} where its run "
+                f"recorded {held_count}"
+            )
+            break
     return bad
 
 
