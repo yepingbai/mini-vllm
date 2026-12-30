@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-170406-agent1",
+ "cycle": "170406",
+ "filed_at": "2026-12-30T17:23:24+08:00",
+ "proposals": [
+  {
+   "binds": 30,
+   "breaks": 0,
+   "detail": "本轮用「n_threads_moved_since_last vs 相邻两条 placement 的实际差」的机械扫描挖放置探针（逐对相邻探针比较映射），量到 2 个 run 共 30 对相邻探针同时带这两样、30 对全对得上、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、`placement_changes_at` 与移动号清单、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`values` 与逐探针速率、`distinct_cpu_sets` 的成员关系、点名 cpu 与 `affinity` 的包含关系、`windows` 与 `rows` 行数、`distinct_cpus` 与 `placement` 取值集合的相等已在臂 610-627 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32，全 0 破），十七句话不同。加第 628 条臂 `_a_placement_run_counts_the_threads_its_placement_moved_unbound`：首条之后每条探针报的移动数，必须等于它与上一条映射相比换了 cpu 的线程号个数（线程出现/消失也算移动）；同时按 AST 重生成臂索引 627→628 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T17:23:24+08:00",
+   "filed_clock": "17:23:24",
+   "id": "170406-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "放置探针的 `n_threads_moved_since_last` -> 等于它与上一条 `placement` 相比换了 cpu 的线程号个数",
+   "title": "第 628 条臂：线程放置探针报的移动线程数就是它放置里实际移动的那些（170406，只读）",
+   "why": "移动计数与自己的两张映射对不上，等于页面印的移动规模跟数据本身不一致。"
+  }
+ ],
+ "run_id": "170406"
+}
