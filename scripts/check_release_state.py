@@ -33500,6 +33500,7 @@ def main() -> int:
     bad_a_placement_run_states_its_step_as_a_fall = _a_placement_run_states_its_step_as_a_fall_unbound(root)
     bad_a_placement_run_files_each_summarised_set_in_ascending_order = _a_placement_run_files_each_summarised_set_in_ascending_order_unbound(root)
     bad_a_placement_probe_places_its_threads_inside_the_affinity_it_declares = _a_placement_probe_places_its_threads_inside_the_affinity_it_declares_unbound(root)
+    bad_a_placement_probe_sees_no_more_threads_than_its_affinity_holds = _a_placement_probe_sees_no_more_threads_than_its_affinity_holds_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33928,6 +33929,9 @@ def main() -> int:
         (not bad_a_placement_probe_places_its_threads_inside_the_affinity_it_declares,
          "a placement probe places a thread on a cpu outside the affinity it declares: "
          + "; ".join(bad_a_placement_probe_places_its_threads_inside_the_affinity_it_declares)),
+        (not bad_a_placement_probe_sees_no_more_threads_than_its_affinity_holds,
+         "a placement probe sees more threads than the affinity it declares holds cpus: "
+         + "; ".join(bad_a_placement_probe_sees_no_more_threads_than_its_affinity_holds)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40821,6 +40825,60 @@ def _a_placement_probe_places_its_threads_inside_the_affinity_it_declares_unboun
             bad.append(
                 f"{path.parent.name}/{path.name}: probe {row.get('i')} places threads on cpus "
                 f"outside the affinity it declares: {outside}"
+            )
+    return bad
+
+
+def _a_placement_probe_sees_no_more_threads_than_its_affinity_holds_unbound(root) -> list[str]:
+    """A placement probe sees no more threads than the affinity it declares holds cpus.
+
+    A run declares ``affinity``, the cpus its measurement was allowed to run on,
+    and each probe files ``threads_seen``, the threads it says it read.  A probe
+    that reads more threads than the declared set holds cpus reports threads that
+    had no cpu of their own to sit on: a reader who takes the affinity as the
+    ground the numbers came from counts a machine wider than the run says it had,
+    while the thread count and the affinity each read fine alone.
+
+    Read one relation per probe: ``threads_seen`` does not exceed the number of
+    distinct cpus ``affinity`` declares.
+
+    Measured: 32 probes across 2 runs file both and the widest probe reads 22
+    threads against an affinity of 32 cpus -- 0 breaks.
+
+    Not judged: a run whose ``affinity`` is missing or not a list of whole cpus, a
+    probe without a whole-number ``threads_seen``, and the cpus against the
+    placement set, counts, movement, pin state, times, numbering, windows, decode
+    rates, change lists, values and the summary's members, coverage, order and
+    self-dedup, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        affinity = doc.get("affinity")
+        rows = doc.get("rows")
+        if not isinstance(affinity, list) or not isinstance(rows, list):
+            continue
+        if not all(isinstance(c, int) and not isinstance(c, bool) for c in affinity):
+            continue
+        held = len(set(affinity))
+
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            seen = row.get("threads_seen")
+            if not isinstance(seen, int) or isinstance(seen, bool):
+                continue
+            if seen <= held:
+                continue
+            bad.append(
+                f"{path.parent.name}/{path.name}: probe {row.get('i')} sees {seen} threads "
+                f"on an affinity that holds {held} cpus"
             )
     return bad
 

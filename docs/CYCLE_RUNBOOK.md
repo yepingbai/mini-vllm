@@ -65074,3 +65074,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（639 → 640 行），并加
   `tests/test_check_release_state_placement_affinity_containment.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.539 线程放置探针看到的线程数不超过它声明 affinity 的 cpu 数（025204-r2，只读）
+
+- 025204-r2 / agent1，`prerelease` 起点 `a9c8b09f0a530ec6e723626bd4b72526977a0768`，
+  分支 `bench-dev-improved-025204-r2-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_probe_sees_no_more_threads_than_its_affinity_holds_unbound`（第 641 个）：run 顶层
+  声明 `affinity`（这轮测量被允许跑在哪些 cpu 上），每条探针落 `threads_seen`（它自称读到的线程数）。
+  读到的线程比声明集合的 cpu 还多，就是在报一批没有自己 cpu 可坐的线程：把 affinity 当作数据来源范围
+  的读者会数进一台比 run 自己说的更宽的机器，而线程数与 affinity 单看都没毛病。只读一条关系：探针的
+  `threads_seen` 不超过 `affinity` 去重后的 cpu 数。实测 2 个 run 共 32 条探针、最宽的一条读到 22 个
+  线程对 32 个 cpu 的 affinity，0 条破，无需 grandfather 集。第 610-640 条臂读的是 `distinct_cpus` 对
+  放置、`threads_seen` 计数与 run 内恒定性、`placement_changes_at` 清单、`pinned` 对文件名与逐行 pin、
+  `t_s` 顺序、编号连续性、移动数对看到数、线程数与线程集合、`distinct_cpus` 重号与顺序、去重 cpu 数对
+  线程数、`decode_tok_s` 符号、`values` 对逐探针速率、汇总成员归属与覆盖与自去重与顺序、亲和集自去重、
+  `windows` 对 `rows`、`distinct_cpus` 对 `placement` 取值集合、移动计数对相邻映射实际差、`placement`
+  取值对亲和集的包含、`step` 的索引/幅度/时刻/两侧均值与两侧均值的高低，这条读线程数对亲和集大小的
+  上界，二十二句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（640 → 641 行），并加
+  `tests/test_check_release_state_placement_threads_vs_affinity.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
