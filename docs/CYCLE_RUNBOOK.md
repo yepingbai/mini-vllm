@@ -64506,3 +64506,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （6834 用例，832.55s），补齐到「全部 checker 臂模块 + 33 个核心模块」后另外 212 个模块 3239 用例
   （61.93s），再加 `tests/test_dashboard.py` 24 用例（6.33s）；账上上一轮写的是 10067，所以
   `new_tests` 记 30（新模块本身 18 个用例已单独跑绿）。
+
+## 8.508 082026 arm 611 线程放置探针的 threads_seen 就是 placement 的条目数
+
+- 分支 `bench-dev-improved-082026-agent1`，基线 `c8f9912d02ea5002ffaeadef8047143a2bc7974b`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_probe_counts_the_threads_it_placed_unbound`（第 611 个）：同一份放置探针把
+  `placement`（每线程一条，值是它被看到的 cpu）与 `threads_seen`（它自称放置了多少线程）并排落盘；
+  计数就是这份映射的条目数——自称看见 17 个线程却放了 18 条，会让读者去查一个这轮根本没有的线程数，
+  而数字与映射单独看都没毛病。只读一条关系：`placement` 是对象、`threads_seen` 是整数时，计数等于条目数。
+  实测 32 个探针同时写了这两个字段，32 个都相符，0 条破，无需 grandfather 集。第 610 条臂读的是同 record
+  里 `distinct_cpus` 对取值集合的关系，这条读条目数，两句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（610 → 611 行），并加
+  `tests/test_check_release_state_placement_threads.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
