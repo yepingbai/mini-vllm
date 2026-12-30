@@ -64609,3 +64609,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（616 → 617 行），并加
   `tests/test_check_release_state_placement_thread_count.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.515 120048 arm 618 线程放置探针的 distinct_cpus 每个 cpu 只报一次且升序
+
+- 分支 `bench-dev-improved-120048-agent1`，基线 `8157efbf56ed818161c910ff491b5d313f1351c5`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_probe_names_its_cpus_once_in_order_unbound`（第 618 个）：放置探针把
+  `distinct_cpus`（它那些线程所在的 cpu，去掉重复后）落盘；重复列出某个 cpu、或顺序不是升序的列表，
+  就不是它名字所声称的那个去重集合，而拿两条探针的列表逐位比较的读者会把不同的 cpu 当成同一个，尽管
+  两边装的 cpu 一模一样。只读一条关系：`distinct_cpus` 是整数的探针，列表里每个 cpu 只出现一次且按
+  升序排列（即等于它自己的 `sorted(set(...))`）。
+  实测 32 条探针都带这样的列表，32 条都每个 cpu 只报一次且有序，0 条破，无需 grandfather 集。第
+  610/611/612/613/614/615/616/617 条臂读的是 `distinct_cpus` 与放置的对应、`threads_seen` 计数、
+  跨探针移动数、`pinned` 对文件名、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数恒等，
+  这条读 `distinct_cpus` 自身的重复与顺序，九句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（617 → 618 行），并加
+  `tests/test_check_release_state_placement_distinct_cpus.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
