@@ -33493,6 +33493,7 @@ def main() -> int:
     bad_a_placement_run_names_each_affinity_cpu_once = _a_placement_run_names_each_affinity_cpu_once_unbound(root)
     bad_a_placement_run_times_its_step_at_a_probe_it_filed = _a_placement_run_times_its_step_at_a_probe_it_filed_unbound(root)
     bad_a_placement_run_states_the_largest_slip_it_measured = _a_placement_run_states_the_largest_slip_it_measured_unbound(root)
+    bad_a_placement_run_points_its_step_at_the_probe_the_fall_starts = _a_placement_run_points_its_step_at_the_probe_the_fall_starts_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33900,6 +33901,9 @@ def main() -> int:
         (not bad_a_placement_run_states_the_largest_slip_it_measured,
          "a placement run states a largest slip its series does not show: "
          + "; ".join(bad_a_placement_run_states_the_largest_slip_it_measured)),
+        (not bad_a_placement_run_points_its_step_at_the_probe_the_fall_starts,
+         "a placement run points its step at a probe its fall does not start at: "
+         + "; ".join(bad_a_placement_run_points_its_step_at_the_probe_the_fall_starts)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40376,6 +40380,77 @@ def _a_placement_run_states_the_largest_slip_it_measured_unbound(root) -> list[s
             bad.append(
                 f"{path.parent.name}/{path.name}: the run states a largest slip of {stated}% "
                 f"but its steepest fall is {round(steepest, 2)}% (probe {steepest_at - 1} to {steepest_at})"
+            )
+    return bad
+
+
+def _a_placement_run_points_its_step_at_the_probe_the_fall_starts_unbound(root) -> list[str]:
+    """A placement run points its step at the probe the stated fall starts at.
+
+    A thread-placement run files ``values``, the throughput each probe read, and
+    ``step``, the largest split it found, stating that split's size as
+    ``largest_pct`` and naming the probe it splits at by ``index``.  A step that
+    points at another probe than the one its own series falls from names the
+    wrong side of the split: a reader who traces the fall from the stated probe
+    sees it begin a probe later, and the run's account of where throughput broke
+    shifts by one window.
+
+    Read one relation per run: the step's probe number is the probe the steepest
+    fall in ``values`` starts from -- the steepest consecutive drop is from probe
+    ``index`` to probe ``index + 1``.
+
+    Measured: 2 runs file a series and a step and both point at the probe their
+    own steepest fall starts from (probe 2 of 20, probe 6 of 12) -- 0 breaks.
+
+    Not judged: a run whose series is not a list, holds fewer than two numbers,
+    holds a non-number or a zero, or whose step is not a mapping with a whole
+    probe number, and the step's size, times, means, spreads and percentages,
+    plus the rows' cpus, counts, movement, pin state, numbering, windows,
+    affinity, rates and summaries, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        values = doc.get("values")
+        step = doc.get("step")
+        if not isinstance(values, list) or len(values) < 2:
+            continue
+        if not isinstance(step, dict):
+            continue
+        index = step.get("index")
+        if not isinstance(index, int) or isinstance(index, bool):
+            continue
+        series: list[float] = []
+        for value in values:
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                series = []
+                break
+            series.append(value)
+        if not series:
+            continue
+        steepest = None
+        steepest_at = 0
+        for i in range(1, len(series)):
+            before = series[i - 1]
+            if before == 0:
+                continue
+            pct = (series[i] - before) / before * 100.0
+            if steepest is None or pct < steepest:
+                steepest = pct
+                steepest_at = i
+        if steepest is None:
+            continue
+        if index != steepest_at - 1:
+            bad.append(
+                f"{path.parent.name}/{path.name}: the run points its step at probe {index} "
+                f"but its steepest fall starts at probe {steepest_at - 1} "
+                f"(probe {steepest_at - 1} to {steepest_at})"
             )
     return bad
 

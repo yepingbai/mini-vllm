@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-30T19:53:48+0800",
+ "generated_at": "2026-12-30T20:19:58+0800",
  "git": {
-  "branch": "bench-dev-improved-192502-agent1",
-  "head_sha": "1b4468cc",
-  "head_subject": "round 192502: checker arm 633 -- a placement run states the largest slip its own series shows"
+  "branch": "bench-dev-improved-200242-agent1",
+  "head_sha": "e510d2d0",
+  "head_subject": "round 200242: checker arm 634 -- a placement run points its step at the probe its fall starts from"
  },
  "summary": {
-  "cycles": 2056,
+  "cycles": 2057,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24683,6 +24683,18 @@
    "n": 2056,
    "run_id": "192502",
    "created_at": "2026-12-30T19:53:43+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2057,
+   "run_id": "200242",
+   "created_at": "2026-12-30T20:19:53+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
