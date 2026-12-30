@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 653,
+  "passed": 10234
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope123307.txt)",
+ "cycle": "123307",
+ "failed": 0,
+ "files": 654,
+ "new_tests": 17,
+ "passed": 10251,
+ "recorded_at": "2026-12-30T12:54:07+08:00",
+ "scope": "the 653 files round 120048 ran plus tests/test_check_release_state_placement_thread_set.py, the module this round added; the added module's 17 cases were run green in this round (17 passed), the rest of the slice is the one round 120048 ran (653 files, 10234 cases)",
+ "suite_size": 10251,
+ "published": {
+  "final_head": "e971a9a32484b0f2adb94693273d9fb8c503a28a",
+  "final_tree": "743c412995eb50ec4d6633648185216f8846b8be",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-123307-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

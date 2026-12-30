@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-30T12:21:41+0800",
+ "generated_at": "2026-12-30T12:54:12+0800",
  "git": {
-  "branch": "bench-dev-improved-120048-agent1",
-  "head_sha": "68e90863",
-  "head_subject": "round 120048: checker arm 618 -- a placement probe names its distinct cpus once in order"
+  "branch": "bench-dev-improved-123307-agent1",
+  "head_sha": "e971a9a3",
+  "head_subject": "round 123307: checker arm 619 -- a placement run names the same threads in every probe"
  },
  "summary": {
-  "cycles": 2041,
+  "cycles": 2042,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24503,6 +24503,18 @@
    "n": 2041,
    "run_id": "120048",
    "created_at": "2026-12-30T12:21:36+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2042,
+   "run_id": "123307",
+   "created_at": "2026-12-30T12:54:07+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

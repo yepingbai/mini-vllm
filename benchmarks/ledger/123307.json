@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-123307-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T12:54:07+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/123307/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：12:33:07 取锁，12:33:38 就把施工提交 `e971a9a32` 落下（盒 12:39:07 内），然后才跑套件。臂读同一 run 内各条探针映射的线程名集合是否恒等：实测 2 个 run、共 32 条探针，每个 run 全程都是同一批 22 个线程、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动数、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数恒等、`distinct_cpus` 的重号与顺序已在臂 610-618 里读着，十句话不同。这是第 619 条臂 `_a_placement_run_names_the_same_threads_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（618→619 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 654 文件 10251 用例（上一轮 653/10234 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "123307-p1",
+ "proposals_record": "benchmarks/results/gates/123307/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement probe files placement, the threads it placed mapped to the cpus they sit on, and a run is one set of threads probed over time; probes that read the same number of threads but not the same threads describe a run that dropped one thread and took on another between readings, while each probe's own mapping looks fine alone. The round lands arm 619, _a_placement_run_names_the_same_threads_unbound, measured on the archive: 2 runs file 32 probes in all and each run names one set of 22 threads throughout, 0 breaks, no grandfather set. Arms 610-618 read the same records' cpus against the placement, thread counts, movement, pin state, t_s order, probe numbering, the count across a run and the cpu list's shape; this one reads the thread names across a run, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "123307",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 2c663b183 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:123307-p1",
+ "tl_signoff": "REJECTED"
+}
