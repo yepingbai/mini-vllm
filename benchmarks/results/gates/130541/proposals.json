@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-130541-agent1",
+ "cycle": "130541",
+ "filed_at": "2026-12-30T13:26:39+08:00",
+ "proposals": [
+  {
+   "binds": 32,
+   "breaks": 0,
+   "detail": "本轮用「去重 cpu 数对线程数」的机械扫描挖放置探针（每条 record 同时有 `placement` 映射与 `distinct_cpus` 列表），量到 32 条探针同时有这两样、32 条的去重 cpu 数都不多于线程数（22 条线程上 13 到 19 个 cpu）、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动数、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序已在臂 610-619 里读着（32/32/30/32/30/2/32/2/32/32，全 0 破），十一句话不同。加第 620 条臂 `_a_placement_probe_has_no_more_cpus_than_threads_unbound`：去重 cpu 数不多于线程数；同时按 AST 重生成臂索引 619→620 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T13:26:39+08:00",
+   "filed_clock": "13:26:39",
+   "id": "130541-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "放置探针 `len(distinct_cpus)` -> `len(placement)`（不许 cpu 数多于线程数）",
+   "title": "第 620 条臂：线程放置探针报的去重 cpu 不多于它的线程数（130541，只读）",
+   "why": "去重 cpu 多于线程，等于给并不存在的线程报了 cpu。"
+  }
+ ],
+ "run_id": "130541"
+}
