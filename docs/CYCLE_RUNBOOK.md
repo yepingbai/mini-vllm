@@ -64783,3 +64783,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（626 → 627 行），并加
   `tests/test_check_release_state_placement_named_cpus.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.525 170406 arm 628 线程放置探针报的移动线程数就是它放置里实际移动的那些
+
+- 分支 `bench-dev-improved-170406-agent1`，基线 `c244bf04a07e3c7bddf4a573656f41090e7452d6`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_counts_the_threads_its_placement_moved_unbound`（第 628 个）：首条探针之后，
+  每条探针落 `n_threads_moved_since_last`（相对上一条探针有几个线程换了 cpu），旁边就是它读到的
+  `placement`（线程号 → cpu）。报的移动数少于自己两张映射的差，等于把一次迁移藏进页面印出的移动计数之外；
+  报的多于实际移动，等于把没发生的移动记成发生过，此后所有按这个计数分层/相关/切分的读数都算在错数字上，
+  而两个读数单独看都没毛病。只读一条关系：报的移动数，就是与上一条探针映射相比换了 cpu 的线程号个数
+  （线程出现或消失也算移动）。
+  实测 2 个 run 共 30 对相邻探针同时带这两样，30 对全对得上，0 条破，无需 grandfather 集；首条探针不判
+  （它相对的是文件没落盘的基线）。第 610-627 条臂读的是 `distinct_cpus` 与放置的对应、`threads_seen`
+  计数、跨探针移动号清单、`pinned` 对文件名、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数
+  与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、解码速率的符号、run 级变动清单与逐探针
+  移动读数是否对得上、`values` 与逐探针速率是否逐位对应、run 级 cpu 集合汇总的成员关系、点名 cpu 与声明
+  亲和集的包含关系、窗口数与探针行数的对应、`distinct_cpus` 与 `placement` 取值集合的相等，这条读移动计数
+  与映射实际差的相等，十七句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（627 → 628 行），并加
+  `tests/test_check_release_state_placement_moved_threads.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

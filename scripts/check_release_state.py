@@ -33487,6 +33487,7 @@ def main() -> int:
     bad_a_placement_run_places_cpus_it_declares = _a_placement_run_places_cpus_it_declares_unbound(root)
     bad_a_placement_run_files_a_row_per_window = _a_placement_run_files_a_row_per_window_unbound(root)
     bad_a_placement_run_names_the_cpus_its_placement_reads = _a_placement_run_names_the_cpus_its_placement_reads_unbound(root)
+    bad_a_placement_run_counts_the_threads_its_placement_moved = _a_placement_run_counts_the_threads_its_placement_moved_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33876,6 +33877,9 @@ def main() -> int:
         (not bad_a_placement_run_names_the_cpus_its_placement_reads,
          "a placement probe does not name the cpus its placement reads: "
          + "; ".join(bad_a_placement_run_names_the_cpus_its_placement_reads)),
+        (not bad_a_placement_run_counts_the_threads_its_placement_moved,
+         "a placement probe does not report the threads its placement moved: "
+         + "; ".join(bad_a_placement_run_counts_the_threads_its_placement_moved)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40022,6 +40026,68 @@ def _a_placement_run_names_the_cpus_its_placement_reads_unbound(root) -> list[st
                     f"on {len(placed)} cpus but files {len(filed)} distinct cpus: "
                     f"{placed} vs {filed}"
                 )
+    return bad
+
+
+def _a_placement_run_counts_the_threads_its_placement_moved_unbound(root) -> list[str]:
+    """A placement probe reports the number of threads its placement actually moved.
+
+    Each probe after the first files ``n_threads_moved_since_last``, how many
+    threads changed cpu since the probe before it, beside ``placement``, the
+    thread id to cpu map it read.  A probe that reports fewer moves than its own
+    two maps differ on hides a migration from the movement count the page prints,
+    and one that reports more credits movement it never made, so every reading
+    keyed on that count is taken over the wrong number.
+
+    Read one relation per probe after the first: the reported movement count is
+    the number of thread ids whose cpu differs from the previous probe's map, a
+    thread that appears or disappears counting as moved.
+
+    Measured: 30 consecutive probe pairs across 2 runs file both and all 30
+    agree -- 0 breaks.
+
+    Not judged: the first probe of a run, whose movement is against a baseline
+    the file does not file, and the cpus, thread counts, thread sets, pin state,
+    times, numbering, window counts, affinity, decode rates, change lists, values
+    and summaries, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        rows = doc.get("rows")
+        if not isinstance(rows, list):
+            continue
+
+        previous = None
+        for row in rows:
+            if not isinstance(row, dict):
+                previous = None
+                continue
+            placement = row.get("placement")
+            if not isinstance(placement, dict) or not placement:
+                previous = None
+                continue
+            if not all(isinstance(c, int) and not isinstance(c, bool) for c in placement.values()):
+                previous = None
+                continue
+            moved = row.get("n_threads_moved_since_last")
+            if previous is not None and isinstance(moved, int) and not isinstance(moved, bool):
+                changed = sum(
+                    1 for thread in set(previous) | set(placement)
+                    if previous.get(thread) != placement.get(thread)
+                )
+                if moved != changed:
+                    bad.append(
+                        f"{path.parent.name}/{path.name}: probe {row.get('i')} reports {moved} "
+                        f"threads moved but its placement moves {changed} since the probe before it"
+                    )
+            previous = placement
     return bad
 
 
