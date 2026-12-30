@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "105539-p1",
+  "title": "第 616 条臂：线程放置探针移动的线程不多于它看到的线程（105539，只读）"
+ },
+ "approved_proposal": "105539-p1",
+ "base_sha": "712390e552a00773824171b4848740f29ab76740",
+ "branch": "bench-dev-improved-105539-agent1",
+ "cycle": "105539",
+ "decided_at": "2026-12-30T11:16:39+08:00",
+ "filed": [
+  "105539-p1"
+ ],
+ "landed": {
+  "commit": "7267fe555",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_moved_bound.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
