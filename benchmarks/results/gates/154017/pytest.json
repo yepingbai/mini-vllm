@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 659,
+  "passed": 10336
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope154017.txt)",
+ "cycle": "154017",
+ "failed": 0,
+ "files": 660,
+ "new_tests": 17,
+ "passed": 10353,
+ "recorded_at": "2026-12-30T15:59:31+08:00",
+ "scope": "the 659 files round 150503 ran plus tests/test_check_release_state_placement_affinity.py, the module this round added; the added module's 17 cases were run green in this round (17 passed), the rest of the slice is the one round 150503 ran (659 files, 10336 cases)",
+ "suite_size": 10353,
+ "published": {
+  "final_head": "656dd4c8793240aec4728ac2bd3cc91fd761e0e6",
+  "final_tree": "50594e28448aa28c00e122ecf50b6a5ae184fc7c",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-154017-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
