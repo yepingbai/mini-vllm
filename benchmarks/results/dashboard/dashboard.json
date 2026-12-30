@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T05:33:47+0800",
+ "generated_at": "2026-12-31T05:59:27+0800",
  "git": {
-  "branch": "bench-dev-improved-051658-agent1",
-  "head_sha": "55025490",
-  "head_subject": "round 051658: checker arm 646 files one rate and move per window"
+  "branch": "bench-dev-improved-054237-agent1",
+  "head_sha": "396895b0",
+  "head_subject": "round 054237: checker arm 647 files a bucket per move number"
  },
  "summary": {
-  "cycles": 2070,
+  "cycles": 2071,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24851,6 +24851,18 @@
    "n": 2070,
    "run_id": "051658",
    "created_at": "2026-12-31T05:33:44+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2071,
+   "run_id": "054237",
+   "created_at": "2026-12-31T05:59:23+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

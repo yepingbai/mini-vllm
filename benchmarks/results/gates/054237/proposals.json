@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-054237-agent1",
+ "cycle": "054237",
+ "filed_at": "2026-12-31T05:59:23+08:00",
+ "proposals": [
+  {
+   "binds": 5,
+   "breaks": 0,
+   "detail": "本轮用「桶键集合等于移动数集合」的机械扫描挖放置摘要（只读 1 份 `b1_step_placement_summary.json`），量到 1 份摘要在 20 个窗口上分 5 个桶、键集合 {0,1,2,3,4} 恰好等于它 `moved` 里的 5 个不同移动数、0 条破；同 record 的 `by_moved` 各桶 `n` 对自身序列计数、`windows` 对 `series` 与 `moved` 长度、各桶 `mean`/`sd_pct` 的有限性、摘要自身的 `mean`/`sd_pct`/`corr_moved_vs_toks`/`largest_persistent_split` 的域，以及放置 run 侧的 `distinct_cpus` 对放置、`threads_seen`、移动号清单、`pinned`、`t_s`、编号、线程集合、`decode_tok_s`、`values`、汇总成员与亲和集（自去重、大小、连续性、跨 run 同一性）、`step` 的索引/幅度/时刻/两侧均值已在臂 610-646 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2/2/23/32/2/2/2/2/5/2，全 0 破），二十八句话不同。加第 647 条臂 `_a_placement_summary_files_a_bucket_per_move_number_unbound`：桶键集合必须等于 `moved` 的取值集合；同时按 AST 重生成臂索引 646→647 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-31T05:59:23+08:00",
+   "filed_clock": "05:59:23",
+   "id": "054237-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "摘要的 `by_moved` 桶键集合 -> `moved` 的取值集合",
+   "title": "第 647 条臂：线程放置摘要为每个移动数都留一个桶（054237，只读）",
+   "why": "缺桶的窗口会从每个计数里掉出去，多出的桶带着没有窗口支撑的权重，两者都在各桶自身计数上读不出来。"
+  }
+ ],
+ "run_id": "054237"
+}
