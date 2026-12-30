@@ -64842,3 +64842,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（629 → 630 行），并加
   `tests/test_check_release_state_placement_distinct_summary.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.528 182817 arm 631 线程放置 run 声明的亲和集里每个 cpu 只点名一次
+
+- 分支 `bench-dev-improved-182817-agent1`，基线 `7c4a6826830bb9d439fa7f6e9a0ff8ea96d69d2e`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_names_each_affinity_cpu_once_unbound`（第 631 个）：run 顶层声明 `affinity`
+  （这次测量被允许跑在哪些 cpu 上），它点名的是一个集合，所以同一个 cpu 记两遍就把机器的宽度说宽了：
+  按条数数声明 cpu、或拿某个子集去比这个总数的读者，会把同一个 cpu 算两次，而每一条单独看都没毛病。
+  只读一条关系：`affinity` 里没有哪个 cpu 出现两次。
+  实测 2 个 run 各声明 32 个 cpu，32 个都只点名一次，0 条破，无需 grandfather 集。第 610-630 条臂读的是
+  `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动号清单、`pinned` 对文件名、`t_s` 顺序、
+  编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对
+  线程数、解码速率的符号、run 级变动清单、`values` 与逐探针速率、汇总成员归属与覆盖、点名 cpu 与声明
+  亲和集的包含关系、窗口数与探针行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数与相邻映射
+  实际差的相等、汇总自身的集合去重，这条读亲和集自身的去重，十七句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（630 → 631 行），并加
+  `tests/test_check_release_state_placement_affinity_once.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
