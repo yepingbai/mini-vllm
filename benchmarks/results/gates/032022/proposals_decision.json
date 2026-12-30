@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "032022-p1",
+  "title": "第 642 条臂：线程放置 run 的移动清单按探针号升序（032022，只读）"
+ },
+ "approved_proposal": "032022-p1",
+ "base_sha": "951017eede9b04c20596ba81ebbdda4015b7a9d0",
+ "branch": "bench-dev-improved-032022-agent1",
+ "cycle": "032022",
+ "decided_at": "2026-12-31T03:36:39+08:00",
+ "filed": [
+  "032022-p1"
+ ],
+ "landed": {
+  "commit": "83a9a8c76",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_changes_order.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
