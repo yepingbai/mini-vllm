@@ -33471,6 +33471,7 @@ def main() -> int:
     bad_a_branch_triage_group_count_is_its_branches = _a_branch_triage_group_count_is_its_branches_unbound(root)
     bad_a_placement_probe_lists_the_cpus_it_placed = _a_placement_probe_lists_the_cpus_it_placed_unbound(root)
     bad_a_placement_probe_counts_the_threads_it_placed = _a_placement_probe_counts_the_threads_it_placed_unbound(root)
+    bad_a_placement_probe_counts_the_threads_it_moved = _a_placement_probe_counts_the_threads_it_moved_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33812,6 +33813,9 @@ def main() -> int:
         (not bad_a_placement_probe_counts_the_threads_it_placed,
          "a placement probe does not count the threads its placement shows: "
          + "; ".join(bad_a_placement_probe_counts_the_threads_it_placed)),
+        (not bad_a_placement_probe_counts_the_threads_it_moved,
+         "a placement probe does not count the threads it moved since the last probe: "
+         + "; ".join(bad_a_placement_probe_counts_the_threads_it_moved)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39080,6 +39084,81 @@ def _a_placement_probe_counts_the_threads_it_placed_unbound(root) -> list[str]:
                     f"{path.parent.name}/{path.name}: threads_seen states {seen} "
                     f"thread(s) beside {len(placement)} placed"
                 )
+    return bad
+
+
+def _a_placement_probe_counts_the_threads_it_moved_unbound(root) -> list[str]:
+    """A placement probe's moved-thread count is the count its two mappings show.
+
+    A thread-placement probe files ``placement`` -- one entry per thread, the cpu
+    it was seen on -- beside ``n_threads_moved_since_last``, how many of its
+    threads sit on a different cpu than in the probe before it.  The count is
+    read off the two mappings, and a probe that says no thread moved while two
+    did hides the churn a reader is looking at, while the count and the mappings
+    each read fine alone.
+
+    Read one relation per pair of consecutive probes: where a run files probes
+    numbered ``i`` and ``i+1`` that both map thread ids to integer cpus, the
+    later probe's count is the number of threads both mappings hold whose cpu
+    changed between them.
+
+    Measured: 30 such pairs state a count and all 30 agree -- 0 breaks.
+
+    Not judged: a probe with no predecessor, a pair that shares no thread id, a
+    probe whose ``i`` or count is not an integer, a mapping with non-integer
+    cpus, and ``distinct_cpus``/``threads_seen``, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def probes(node, where: str):
+        if isinstance(node, dict):
+            if "placement" in node and "n_threads_moved_since_last" in node:
+                yield where, node
+            for key, value in node.items():
+                yield from probes(value, f"{where}/{key}")
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                yield from probes(value, f"{where}/{index}")
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        runs: dict[str, list[tuple[int, dict]]] = {}
+        for where, block in probes(doc, ""):
+            placement = block.get("placement")
+            stated = block.get("n_threads_moved_since_last")
+            index = block.get("i")
+            if not isinstance(placement, dict) or not isinstance(index, int) or isinstance(index, bool):
+                continue
+            if not isinstance(stated, int) or isinstance(stated, bool):
+                continue
+            integers = {
+                cpu for cpu in placement.values() if isinstance(cpu, int) and not isinstance(cpu, bool)
+            }
+            if len(integers) != len(placement):
+                continue
+            runs.setdefault(where.rsplit("/", 1)[0], []).append((index, block))
+        for where, blocks in runs.items():
+            blocks.sort(key=lambda item: item[0])
+            previous = None
+            for index, block in blocks:
+                if previous is not None and previous[0] == index - 1:
+                    here = block["placement"]
+                    there = previous[1]["placement"]
+                    shared = set(here) & set(there)
+                    if shared:
+                        moved = sum(1 for tid in shared if here[tid] != there[tid])
+                        if moved != block["n_threads_moved_since_last"]:
+                            bad.append(
+                                f"{path.parent.name}/{path.name}{where}: probe {index} states "
+                                f"{block['n_threads_moved_since_last']} thread(s) moved since probe "
+                                f"{previous[0]}, but {moved} of the {len(shared)} shared threads moved"
+                            )
+                previous = (index, block)
     return bad
 
 
