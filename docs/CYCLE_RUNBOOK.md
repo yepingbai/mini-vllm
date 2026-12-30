@@ -65033,3 +65033,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （它加了 `tests/test_check_release_state_placement_step_fall.py`），所以本轮的 `pytest.json` 记
   673 文件 10574 用例、`baseline` 也记 673/10574、`new_tests` 为 0，`scope` 点名上一轮那个模块；
   检查器两条臂（scope 要点名一个测试模块、baseline 要等于上一轮实际跑的切片）因此都过。
+
+## 8.537 线程放置 run 的 distinct_cpu_sets 条目按 cpu 升序落盘（013524，只读）
+
+- 013524 / agent1，`prerelease` 起点 `d826fd4359fdb926924fa72aac63099ff9709d9a`，
+  分支 `bench-dev-improved-013524-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_files_each_summarised_set_in_ascending_order_unbound`（第 639 个）：放置 run 把
+  `distinct_cpu_sets`（它走过哪些 cpu 集合）当集合用，但落盘是序列。集合无序，读者却按位置读它：逐位对
+  同一条探针的 `distinct_cpus` 时，乱序的一条会被读成同一批 cpu 的另一种排法；把条目开头几个 cpu 当作
+  最低的那几个，就会点名线程根本没坐过的 cpu，而两边成员一模一样。只读一条关系：`distinct_cpu_sets`
+  的每个条目按 cpu 升序落盘。实测 2 个 run 共 23 个条目，23 个都升序（最小集合 13/14 个 cpu），0 条破，
+  无需 grandfather 集。第 610-638 条臂读的是 `distinct_cpus` 对放置、`threads_seen` 计数、
+  `placement_changes_at` 清单、`pinned` 对文件名与逐行 pin、`t_s` 顺序、编号连续性、移动数对看到数、
+  线程数与线程集合、`distinct_cpus` 重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 符号、`values` 对
+  逐探针速率、汇总成员归属与覆盖与自去重、亲和集自去重与包含关系、`windows` 对 `rows`、
+  `distinct_cpus` 对 `placement` 取值集合、移动计数对相邻映射实际差、`step` 的索引/幅度/时刻/两侧均值
+  与两侧均值的高低，这条读汇总条目自身的顺序，二十句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（638 → 639 行），并加
+  `tests/test_check_release_state_placement_summarised_set_order.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

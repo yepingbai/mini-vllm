@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T01:23:55+0800",
+ "generated_at": "2026-12-31T01:56:46+0800",
  "git": {
-  "branch": "bench-dev-improved-004559-agent1",
-  "head_sha": "e27aa58d",
-  "head_subject": "round 004559: timeout record, the placement-set-order arm never landed inside the box"
+  "branch": "bench-dev-improved-013524-agent1",
+  "head_sha": "02b9e88d",
+  "head_subject": "round 013524: checker arm 639 orders the summarised cpu sets"
  },
  "summary": {
-  "cycles": 2062,
+  "cycles": 2063,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24756,6 +24756,18 @@
    "run_id": "004559",
    "created_at": "2026-12-31T01:06:59+08:00",
    "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2063,
+   "run_id": "013524",
+   "created_at": "2026-12-31T01:56:42+08:00",
+   "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
