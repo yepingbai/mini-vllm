@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "045132-p1",
+  "title": "第 645 条臂：线程放置摘要按自己的窗口数给每个移动数计数（045132，只读）"
+ },
+ "approved_proposal": "045132-p1",
+ "base_sha": "d86e060a5436652a3c88a25157dfd54ed1d622bd",
+ "branch": "bench-dev-improved-045132-agent1",
+ "cycle": "045132",
+ "decided_at": "2026-12-31T05:08:06+08:00",
+ "filed": [
+  "045132-p1"
+ ],
+ "landed": {
+  "commit": "6800bc953",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_summary_move_counts.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

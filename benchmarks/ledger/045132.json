@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-045132-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T05:08:06+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/045132/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：04:51:32 取锁，04:52:06 就把施工提交 `6800bc953` 落下（盒 04:57:32 内），然后才跑套件。臂读放置摘要 `by_moved` 的每个桶 `n` 是否等于自身 `moved` 序列里取该移动数的条目数：实测 1 份摘要分 5 桶（6/6/4/3/1）覆盖 20 个窗口、每桶都对、0 条破。这个文件此前 645 条臂都没读过。同 record 的 `windows` 对 `series`/`moved` 长度、`distinct_cpu_sets` 对 run 的去重集合数、各桶 `mean`/`sd_pct` 的有限性、摘要自身的 `mean`/`sd_pct`/`corr_moved_vs_toks`/`largest_persistent_split` 的域，以及放置 run 侧的各关系已在臂 610-644 里读着，二十六句话不同。这是第 645 条臂 `_a_placement_summary_files_the_move_counts_its_windows_hold_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（644→645 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 680 文件 10693 用例（上一轮 679/10676 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "045132-p1",
+ "proposals_record": "benchmarks/results/gates/045132/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a placement summary files moved, the number of threads each window moved, and by_moved, one bucket per move number holding n, how many windows moved that many threads. The buckets are a partition of the windows: a reader who takes a bucket's count as its weight, or adds the buckets up to get the windows the run measured, reads a total the series beside it does not hold, while the move numbers and the rates each read fine alone. The round lands arm 645, _a_placement_summary_files_the_move_counts_its_windows_hold_unbound, measured on the archive: 1 summary files 5 buckets over 20 windows and every bucket's n is the count its own series holds, 0 breaks, no grandfather set. No earlier arm reads this file at all: arms 610-644 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order; this one reads the summary's own buckets, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "045132",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base d86e060a5 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:045132-p1",
+ "tl_signoff": "REJECTED"
+}
