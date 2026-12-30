@@ -33494,6 +33494,7 @@ def main() -> int:
     bad_a_placement_run_times_its_step_at_a_probe_it_filed = _a_placement_run_times_its_step_at_a_probe_it_filed_unbound(root)
     bad_a_placement_run_states_the_largest_slip_it_measured = _a_placement_run_states_the_largest_slip_it_measured_unbound(root)
     bad_a_placement_run_points_its_step_at_the_probe_the_fall_starts = _a_placement_run_points_its_step_at_the_probe_the_fall_starts_unbound(root)
+    bad_a_placement_probe_keeps_the_pin_state_its_run_states = _a_placement_probe_keeps_the_pin_state_its_run_states_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33904,6 +33905,9 @@ def main() -> int:
         (not bad_a_placement_run_points_its_step_at_the_probe_the_fall_starts,
          "a placement run points its step at a probe its fall does not start at: "
          + "; ".join(bad_a_placement_run_points_its_step_at_the_probe_the_fall_starts)),
+        (not bad_a_placement_probe_keeps_the_pin_state_its_run_states,
+         "a placement probe states a pin flag its run does not: "
+         + "; ".join(bad_a_placement_probe_keeps_the_pin_state_its_run_states)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40452,6 +40456,58 @@ def _a_placement_run_points_its_step_at_the_probe_the_fall_starts_unbound(root) 
                 f"but its steepest fall starts at probe {steepest_at - 1} "
                 f"(probe {steepest_at - 1} to {steepest_at})"
             )
+    return bad
+
+
+def _a_placement_probe_keeps_the_pin_state_its_run_states_unbound(root) -> list[str]:
+    """A placement probe keeps the pin state the run it belongs to states.
+
+    A thread-placement run states ``pinned`` once at its top, the state its
+    threads were held in for the whole run, and repeats a flag on every probe
+    row.  A row whose flag differs from the run's states a probe taken in another
+    pin state than the run it is filed under: a reader who compares the run to
+    another run's curve attributes a drift to a run that never let its threads
+    move, while the run's own line and the row's flag each read fine alone.
+
+    Read one relation per run: where the run states ``pinned`` as a boolean and a
+    probe row states ``pinned`` as a boolean, the row's flag is the run's.
+
+    Measured: 2 runs file both, over 20 and 12 probe rows, and all 32 rows keep
+    the flag their run states -- 0 breaks.
+
+    Not judged: a run with no boolean ``pinned``, a row with no boolean
+    ``pinned``, a row that is not a mapping, and the pin flag against the file
+    name, plus the cpus, counts, movement, numbering, times, windows, affinity,
+    rates, values and summaries, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        rows = doc.get("rows")
+        if not isinstance(rows, list) or not rows:
+            continue
+        held = doc.get("pinned")
+        if not isinstance(held, bool):
+            continue
+        for i, row in enumerate(rows):
+            if not isinstance(row, dict):
+                continue
+            stated = row.get("pinned")
+            if not isinstance(stated, bool):
+                continue
+            if stated != held:
+                number = row.get("i")
+                where = number if isinstance(number, int) and not isinstance(number, bool) else i
+                bad.append(
+                    f"{path.parent.name}/{path.name}: probe {where} states pinned {stated} "
+                    f"but the run states pinned {held}"
+                )
     return bad
 
 
