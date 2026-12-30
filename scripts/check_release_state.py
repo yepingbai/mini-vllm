@@ -33496,6 +33496,7 @@ def main() -> int:
     bad_a_placement_run_points_its_step_at_the_probe_the_fall_starts = _a_placement_run_points_its_step_at_the_probe_the_fall_starts_unbound(root)
     bad_a_placement_probe_keeps_the_pin_state_its_run_states = _a_placement_probe_keeps_the_pin_state_its_run_states_unbound(root)
     bad_a_placement_run_clocks_its_step_at_the_probe_it_lands_on = _a_placement_run_clocks_its_step_at_the_probe_it_lands_on_unbound(root)
+    bad_a_placement_run_averages_the_probes_each_side_of_its_step = _a_placement_run_averages_the_probes_each_side_of_its_step_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33912,6 +33913,9 @@ def main() -> int:
         (not bad_a_placement_run_clocks_its_step_at_the_probe_it_lands_on,
          "a placement run clocks its step at a moment no probe was read: "
          + "; ".join(bad_a_placement_run_clocks_its_step_at_the_probe_it_lands_on)),
+        (not bad_a_placement_run_averages_the_probes_each_side_of_its_step,
+         "a placement run states a mean its own probes do not average: "
+         + "; ".join(bad_a_placement_run_averages_the_probes_each_side_of_its_step)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40574,6 +40578,77 @@ def _a_placement_run_clocks_its_step_at_the_probe_it_lands_on_unbound(root) -> l
                 f"{path.parent.name}/{path.name}: the run clocks its step at {at}s "
                 f"but the probe it lands on (probe {landing}) was read at {timed}s"
             )
+    return bad
+
+
+def _a_placement_run_averages_the_probes_each_side_of_its_step_unbound(root) -> list[str]:
+    """A placement run's two means average the probes on each side of its step.
+
+    A thread-placement run files ``step``, the largest split it found, stating
+    ``pre_mean`` and ``post_mean``, the throughput it read before and after the
+    split, and files ``values``, one rate per probe, plus the ``index`` of the
+    probe the split lands after.  A mean that does not average the probes on its
+    own side states a level no probe of this run read: a reader who takes the
+    two means as the size of the step attributes the fall to a window the series
+    does not show, while each mean looks like a plausible rate on its own.
+
+    Read one relation per run: the mean stated for each side is the mean of the
+    rates filed before (through ``index``) or after the split, to the fourth
+    decimal it is filed at.
+
+    Measured: 2 runs file means and a split with rates on both sides, and all
+    four means average their own side (17.286/17.0757 and 17.3299/17.2402) -- 0
+    breaks.
+
+    Not judged: a run whose series is not a list, holds fewer than two numbers,
+    holds a non-number, or leaves one side of the split empty, a step that is not
+    a mapping, has no whole probe number or no numeric mean, and the step's size,
+    clock, percentages and spreads, plus the rows' cpus, counts, movement, pin
+    state, numbering, windows, affinity, rates and summaries, which the earlier
+    arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        values = doc.get("values")
+        step = doc.get("step")
+        if not isinstance(values, list):
+            continue
+        if not isinstance(step, dict):
+            continue
+        index = step.get("index")
+        if not isinstance(index, int) or isinstance(index, bool):
+            continue
+        series: list[float] = []
+        for value in values:
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                series = []
+                break
+            series.append(value)
+        if len(series) < 2:
+            continue
+        if index < 0 or index + 1 > len(series) - 1:
+            continue
+        before = series[: index + 1]
+        after = series[index + 1 :]
+        if not before or not after:
+            continue
+        for field, side in (("pre_mean", before), ("post_mean", after)):
+            stated = step.get(field)
+            if not isinstance(stated, (int, float)) or isinstance(stated, bool):
+                continue
+            actual = sum(side) / len(side)
+            if abs(stated - round(actual, 4)) > 0.00005:
+                bad.append(
+                    f"{path.parent.name}/{path.name}: the run states {field} {stated} "
+                    f"but the {len(side)} probes on that side average {round(actual, 4)}"
+                )
     return bad
 
 
