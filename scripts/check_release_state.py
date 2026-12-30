@@ -33510,6 +33510,7 @@ def main() -> int:
     bad_a_placement_summary_repeats_the_moves_its_run_recorded = _a_placement_summary_repeats_the_moves_its_run_recorded_unbound(root)
     bad_a_placement_summary_counts_the_sets_its_run_files = _a_placement_summary_counts_the_sets_its_run_files_unbound(root)
     bad_a_placement_summary_repeats_the_rates_its_run_recorded = _a_placement_summary_repeats_the_rates_its_run_recorded_unbound(root)
+    bad_a_placement_summary_counts_the_windows_its_run_probed = _a_placement_summary_counts_the_windows_its_run_probed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33968,6 +33969,9 @@ def main() -> int:
         (not bad_a_placement_summary_repeats_the_rates_its_run_recorded,
          "a placement summary files the decode rates its run recorded: "
          + "; ".join(bad_a_placement_summary_repeats_the_rates_its_run_recorded)),
+        (not bad_a_placement_summary_counts_the_windows_its_run_probed,
+         "a placement summary counts the windows its run probed: "
+         + "; ".join(bad_a_placement_summary_counts_the_windows_its_run_probed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41429,6 +41433,53 @@ def _a_placement_summary_repeats_the_rates_its_run_recorded_unbound(root) -> lis
                 f"its run recorded {held!r}"
             )
             break
+    return bad
+
+
+def _a_placement_summary_counts_the_windows_its_run_probed_unbound(root) -> list[str]:
+    """A placement summary counts the windows its run probed.
+
+    A run files ``windows``, how many windows of the step it measured, and the
+    summary of that run states the same number for the reader who only opens the
+    summary.  The two are one measurement by construction, so a summary that counts
+    other windows than its run was not summarised from that run: a reader who takes
+    the summary's window count as the number of probes behind its rates, or divides
+    the run's rates by it, reads a denominator the run never used, while each
+    artifact reads fine alone.
+
+    Read one relation per round directory: where a summary states a whole-number
+    ``windows`` and its run states one too, the two agree.
+
+    Measured: 1 round files both and states 20 windows on each side -- 0 breaks.
+
+    Not judged: a round without a summary or a run, a count that is not a whole
+    number, and the summary's moves, set count and rate series against the run, its
+    buckets against its own series, its own windows against its own lists, its mean,
+    spread, correlation and split, and the run's cpus, counts, movement, pin state,
+    times, numbering, decode rates, affinity and step, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        summary = load(directory / "b1_step_placement_summary.json")
+        run = load(directory / "b1_step_placement_unpinned.json")
+        if not isinstance(summary, dict) or not isinstance(run, dict):
+            continue
+        stated = summary.get("windows")
+        filed = run.get("windows")
+        if not isinstance(stated, int) or isinstance(stated, bool):
+            continue
+        if not isinstance(filed, int) or isinstance(filed, bool):
+            continue
+
+        if stated == filed:
+            continue
+        bad.append(
+            f"{directory.name}: counts {stated} windows where its run probed {filed}"
+        )
     return bad
 
 

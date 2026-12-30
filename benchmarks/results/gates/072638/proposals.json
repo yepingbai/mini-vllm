@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-072638-agent1",
+ "cycle": "072638",
+ "filed_at": "2026-12-31T07:43:19+08:00",
+ "proposals": [
+  {
+   "binds": 1,
+   "breaks": 0,
+   "detail": "本轮用「摘要的 `windows` 对 run 的 `windows`」的机械扫描挖同一轮的两份放置产物（只读 1 份 `b1_step_placement_summary.json` 与同目录的 `b1_step_placement_unpinned.json`），量到两侧都记 20 个窗口、0 条破；同 record 的 `moved` 对 run 各行 `n_threads_moved_since_last`（臂 648）、`distinct_cpu_sets` 计数对 run 列表长度（臂 649）、`series` 对 run 的 `values`（臂 650）也已成立，以及在放置 run 侧的 `distinct_cpus` 对放置、`threads_seen`、移动号清单、`pinned`、`t_s`、编号、线程集合、`decode_tok_s`、汇总成员与亲和集（自去重、大小、连续性、跨 run 同一性）、`step` 的索引/幅度/时刻/两侧均值已在臂 610-650 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2/2/23/32/2/2/2/2/5/2/1/20/20，全 0 破），三十二句话不同。这是第四条把同一轮两份产物互相对照的臂，补上摘要里最后一个 run 也记的字段（移动数、组数、速率序列、窗口数），这一对文件到此没有未读的共享字段。加第 651 条臂 `_a_placement_summary_counts_the_windows_its_run_probed_unbound`：摘要整数 `windows` 必须等于 run 的 `windows`；同时按 AST 重生成臂索引 650→651 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-31T07:43:19+08:00",
+   "filed_clock": "07:43:19",
+   "id": "072638-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "摘要的 `windows` -> run 的 `windows`",
+   "title": "第 651 条臂：线程放置摘要记的窗口数必须等于它那次 run 测的窗口数（072638，只读）",
+   "why": "摘要记的窗口数不是那次 run 测的，就不是从它总结出来的；拿这个数当速率的分母会读到 run 没用过的分母。"
+  }
+ ],
+ "run_id": "072638"
+}

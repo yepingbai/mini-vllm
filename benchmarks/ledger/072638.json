@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-072638-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T07:43:19+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/072638/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：07:26:38 取锁，07:27:03 就把施工提交 `506a8b49c` 落下（盒 07:32:38 内），然后才跑套件。臂读同一轮目录里摘要的 `windows` 是否等于 run 的 `windows`：实测两侧都记 20、0 条破。同 record 的 `moved` 对 run 各行 `n_threads_moved_since_last`（臂 648）、`distinct_cpu_sets` 计数对 run 列表长度（臂 649）、`series` 对 run 的 `values`（臂 650）也成立。这是第四条把同一轮两份不同产物互相对照的臂，补上摘要里最后一个 run 也记的字段，这一对文件到此没有未读的共享字段。同 record 的摘要侧与 run 侧各关系已在臂 610-650 里读着，三十二句话不同。这是第 651 条臂 `_a_placement_summary_counts_the_windows_its_run_probed_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（650→651 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 686 文件 10795 用例（上一轮 685/10778 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "072638-p1",
+ "proposals_record": "benchmarks/results/gates/072638/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a round files two artifacts of one measurement, the run's windows, how many windows of the step it measured, and the summary's windows, the same count for the reader who only opens the summary. The two are one measurement by construction, so a summary that counts other windows than its run was not summarised from that run: a reader who takes the summary's window count as the number of probes behind its rates, or divides the run's rates by it, reads a denominator the run never used, while each artifact reads fine alone. The round lands arm 651, _a_placement_summary_counts_the_windows_its_run_probed_unbound, measured on the archive: 1 round files both and states 20 windows on each side, 0 breaks, no grandfather set. This is the fourth arm to hold two artifacts of the same round against each other: 648 reads the summary's moves against the run's rows, 649 its set count against the run's set list, 650 its rate series against the run's values, and this one its window count against the run's -- which closes the pair, since the summary carries no other field the run also files. Arm 644 compares runs' affinities across rounds and arms 645-647 read the summary alone. Arms 610-650 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves against its run's rows, its set count against its run's list, and its rate series against its run's values; this one reads its window count against the run's, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "072638",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 6c1ab1d87 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:072638-p1",
+ "tl_signoff": "REJECTED"
+}
