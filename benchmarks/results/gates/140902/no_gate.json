@@ -1,0 +1,58 @@
+{
+  "base_sha": "043cba6341f961112a490ac7a6c04e7546818737",
+  "branch": "bench-dev-improved-140902-agent1",
+  "changed_files": [
+    "benchmarks/ledger/140902.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/140902/no_gate.json",
+    "benchmarks/results/gates/140902/proposals.json",
+    "benchmarks/results/gates/140902/proposals_decision.json",
+    "benchmarks/results/gates/140902/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_change_list.py"
+  ],
+  "cycle": "140902",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 622 条臂：线程放置 run 报的变动位置正好是移动过线程的那些探针（140902，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that matches a placement run's placement_changes_at list against the probe numbers whose n_threads_moved_since_last is above zero -- a listed probe that moved nothing, or a mover the run does not list, is a break -- so a run can no longer file a change list that disagrees with the movement its own probes report",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "140902-p1",
+    "filed": [
+      "140902-p1"
+    ],
+    "record": "benchmarks/results/gates/140902/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement run files placement_changes_at, the probe numbers at which the arrangement changed, and each probe files n_threads_moved_since_last, the threads it moved since the probe before it; a listed probe that moved nothing states a change nobody made, and a probe that moved threads while the run does not list it states a change the run does not admit. The round lands arm 622, _a_placement_run_lists_exactly_the_probes_that_moved_unbound, measured on the archive: 2 runs file both and both list exactly the probes that moved (14 of 20 probes, 10 of 12), 0 breaks, no grandfather set. Arms 610-621 read the same records' cpus against the placement, thread counts, thread sets, movement counts, pin state, t_s order, probe numbering, the cpu list's shape, the cpu-vs-thread bound and the decode rate's sign; this one matches the run's change list against the movement each probe reports, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 622 条臂：线程放置 run 报的变动位置正好是移动过线程的那些探针（140902，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/140902/pytest.json",
+    "failed": 0,
+    "files": 657,
+    "passed": 10302
+  },
+  "timed_path_proof": "`git diff --stat` against base 043cba634 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
