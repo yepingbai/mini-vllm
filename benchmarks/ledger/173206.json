@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-173206-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T17:51:32+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/173206/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：17:32:06 取锁，17:35:42 就把施工提交 `0ef4ababc` 落下（盒 17:38:06 内），然后才跑套件。臂逐条读放置探针的 `distinct_cpus` 是否出现在 run 的 `distinct_cpu_sets` 里：实测 2 个 run 共 32 条探针同时带这两样、32 条全被各自 run 汇总的 23 个集合覆盖、0 条破；第 624 条读的是反方向（汇总成员都是探针见过的集合），本条读覆盖。同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、`placement_changes_at` 与移动号清单、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`values` 与逐探针速率、点名 cpu 与 `affinity` 的包含关系、`windows` 与 `rows` 行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数与相邻映射实际差的相等已在臂 610-628 里读着，十七句话不同。这是第 629 条臂 `_a_placement_run_summarises_every_set_its_probes_observed_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（628→629 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 664 文件 10421 用例（上一轮 663/10404 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "173206-p1",
+ "proposals_record": "benchmarks/results/gates/173206/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: each probe files distinct_cpus, the cpus its threads landed on, and the run files distinct_cpu_sets, the sets it says it observed; a run whose summary omits a set one of its own probes observed understates the ground the placement moved over, so a reader counting sets from the summary sees fewer placements than the rows record. The round lands arm 629, _a_placement_run_summarises_every_set_its_probes_observed_unbound, measured on the archive: 32 probes across 2 runs file both and all 32 are covered by the 23 sets their runs summarise, 0 breaks, no grandfather set. Arms 610-628 read the same records' cpus against the placement, thread counts, thread sets, the change list, the movement count against its own maps, pin state, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the named cpus against the declared affinity, the window count against the rows and distinct_cpus against the placement's values; arm 624 read the summary's members against the observed sets, this one reads the observed sets against the summary, the other direction. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "173206",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 8a85b2d55 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:173206-p1",
+ "tl_signoff": "REJECTED"
+}
