@@ -33501,6 +33501,7 @@ def main() -> int:
     bad_a_placement_run_files_each_summarised_set_in_ascending_order = _a_placement_run_files_each_summarised_set_in_ascending_order_unbound(root)
     bad_a_placement_probe_places_its_threads_inside_the_affinity_it_declares = _a_placement_probe_places_its_threads_inside_the_affinity_it_declares_unbound(root)
     bad_a_placement_probe_sees_no_more_threads_than_its_affinity_holds = _a_placement_probe_sees_no_more_threads_than_its_affinity_holds_unbound(root)
+    bad_a_placement_run_lists_its_placement_changes_in_ascending_order = _a_placement_run_lists_its_placement_changes_in_ascending_order_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33932,6 +33933,9 @@ def main() -> int:
         (not bad_a_placement_probe_sees_no_more_threads_than_its_affinity_holds,
          "a placement probe sees more threads than the affinity it declares holds cpus: "
          + "; ".join(bad_a_placement_probe_sees_no_more_threads_than_its_affinity_holds)),
+        (not bad_a_placement_run_lists_its_placement_changes_in_ascending_order,
+         "a placement run lists its placement changes out of ascending order: "
+         + "; ".join(bad_a_placement_run_lists_its_placement_changes_in_ascending_order)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40880,6 +40884,56 @@ def _a_placement_probe_sees_no_more_threads_than_its_affinity_holds_unbound(root
                 f"{path.parent.name}/{path.name}: probe {row.get('i')} sees {seen} threads "
                 f"on an affinity that holds {held} cpus"
             )
+    return bad
+
+
+def _a_placement_run_lists_its_placement_changes_in_ascending_order_unbound(root) -> list[str]:
+    """A placement run lists the probes its placement changed at in ascending order.
+
+    A run files ``placement_changes_at``, the probe numbers at which its threads
+    sat on different cpus than on the probe before.  The field names a sequence
+    of probes, and a reader walks it to find the moments the placement moved: a
+    list that steps back states a change at a probe it already passed, so a
+    reader counting changes before a given probe, or reading the run's last move
+    off the list's tail, places a move where the run did not make it, while every
+    entry is a probe number the run did change at.
+
+    Read one relation per run: the entries of ``placement_changes_at`` ascend
+    strictly.
+
+    Measured: 2 runs list 24 probe numbers between them and all 24 ascend
+    (14 and 10 entries) -- 0 breaks.
+
+    Not judged: a run without a ``placement_changes_at`` list, an entry that is
+    not a whole probe number, and the cpus against the placement set, counts,
+    movement, pin state, times, numbering, windows, decode rates, change lists,
+    values - the summary's members, coverage, order and self-dedup, the
+    affinity's size and self-dedup, and the step's index, slip, start, clock and
+    side means, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        changes = doc.get("placement_changes_at")
+        if not isinstance(changes, list):
+            continue
+        if not all(isinstance(i, int) and not isinstance(i, bool) for i in changes):
+            continue
+
+        for before, after in zip(changes, changes[1:]):
+            if before < after:
+                continue
+            bad.append(
+                f"{path.parent.name}/{path.name}: lists the placement change at probe {after} "
+                f"after the one at probe {before}, so the changes do not ascend"
+            )
+            break
     return bad
 
 

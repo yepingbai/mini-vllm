@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-032022-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T03:36:39+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/032022/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：03:20:22 取锁，03:20:47 就把施工提交 `83a9a8c76` 落下（盒 03:26:22 内），然后才跑套件。臂读 `placement_changes_at` 是否严格升序：实测 2 个 run 共 24 个条目（14 与 10 个）、24 个都升序且都落在探针行范围内、0 条破；同 record 的 `distinct_cpus` 对放置、`threads_seen` 计数与run 内恒定性、移动号清单的成员与移动数、`pinned` 对文件名与逐行 pin、`t_s` 顺序、编号连续性、线程数与线程集合、`distinct_cpus` 重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 符号、`values` 对逐探针速率、汇总成员归属与覆盖与自去重与顺序、`affinity` 自去重、`windows` 对 `rows`、`distinct_cpus` 对 `placement` 取值集合、移动计数对相邻映射实际差、`placement` 取值对亲和集的包含、线程数对亲和集大小的上界、`step` 的索引/幅度/时刻/两侧均值与两侧均值的高低已在臂 610-641 里读着，二十三句话不同。这是第 642 条臂 `_a_placement_run_lists_its_placement_changes_in_ascending_order_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（641→642 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 677 文件 10642 用例（上一轮 676/10625 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "032022-p1",
+ "proposals_record": "benchmarks/results/gates/032022/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a run files placement_changes_at, the probe numbers at which its threads sat on different cpus than on the probe before. The field names a sequence of probes and a reader walks it to find the moments the placement moved: a list that steps back states a change at a probe it already passed, so a reader counting changes before a given probe, or reading the run's last move off the list's tail, places a move where the run did not make it, while every entry is a probe number the run did change at. The round lands arm 642, _a_placement_run_lists_its_placement_changes_in_ascending_order_unbound, measured on the archive: 2 runs list 24 probe numbers between them and all 24 ascend, 0 breaks, no grandfather set. Arms 610-641 read the same records' cpus against the placement, thread counts and thread sets, the change list's members and its count against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup and size, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order; this one reads the order of the change list itself, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "032022",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 951017eed lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:032022-p1",
+ "tl_signoff": "REJECTED"
+}

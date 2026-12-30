@@ -65095,3 +65095,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（640 → 641 行），并加
   `tests/test_check_release_state_placement_threads_vs_affinity.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.540 线程放置 run 的 placement_changes_at 按探针号升序（032022，只读）
+
+- 032022 / agent1，`prerelease` 起点 `951017eede9b04c20596ba81ebbdda4015b7a9d0`，
+  分支 `bench-dev-improved-032022-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_lists_its_placement_changes_in_ascending_order_unbound`（第 642 个）：run 顶层落
+  `placement_changes_at`（线程换了 cpu 的那些探针号）。这个字段是一条探针序列，读者顺着它找放置移动的
+  时刻；倒着走一步的清单会在一个已经走过的探针上再说一次变化，于是按探针数「这之前变了几次」的人、或
+  从清单尾巴读「最后一次移动」的人，会把一次移动放到 run 并没有移动的地方，而每个条目又都是它真的变过
+  的探针号。只读一条关系：`placement_changes_at` 的条目严格升序。实测 2 个 run 共 24 个探针号（14 与
+  10 个），24 个都升序，0 条破，无需 grandfather 集。第 610-641 条臂读的是 `distinct_cpus` 对放置、
+  `threads_seen` 计数与 run 内恒定性、移动号清单的成员与移动数、`pinned` 对文件名与逐行 pin、`t_s`
+  顺序、编号连续性、线程数与线程集合、`distinct_cpus` 重号与顺序、去重 cpu 数对线程数、`decode_tok_s`
+  符号、`values` 对逐探针速率、汇总成员归属与覆盖与自去重与顺序、亲和集自去重、`windows` 对 `rows`、
+  `distinct_cpus` 对 `placement` 取值集合、移动计数对相邻映射实际差、`placement` 取值对亲和集的包含、
+  线程数对亲和集大小的上界、`step` 的索引/幅度/时刻/两侧均值与两侧均值的高低，这条读变化清单自身的
+  顺序，二十三句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（641 → 642 行），并加
+  `tests/test_check_release_state_placement_changes_order.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
