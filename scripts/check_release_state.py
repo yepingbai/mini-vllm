@@ -33470,6 +33470,7 @@ def main() -> int:
     bad_a_lane_verdict_table_approves_at_most_one_lane = _a_lane_verdict_table_approves_at_most_one_lane_unbound(root)
     bad_a_branch_triage_group_count_is_its_branches = _a_branch_triage_group_count_is_its_branches_unbound(root)
     bad_a_placement_probe_lists_the_cpus_it_placed = _a_placement_probe_lists_the_cpus_it_placed_unbound(root)
+    bad_a_placement_probe_counts_the_threads_it_placed = _a_placement_probe_counts_the_threads_it_placed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33808,6 +33809,9 @@ def main() -> int:
         (not bad_a_placement_probe_lists_the_cpus_it_placed,
          "a placement probe does not list the cpus its placement shows: "
          + "; ".join(bad_a_placement_probe_lists_the_cpus_it_placed)),
+        (not bad_a_placement_probe_counts_the_threads_it_placed,
+         "a placement probe does not count the threads its placement shows: "
+         + "; ".join(bad_a_placement_probe_counts_the_threads_it_placed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39023,6 +39027,58 @@ def _a_placement_probe_lists_the_cpus_it_placed_unbound(root) -> list[str]:
                 bad.append(
                     f"{path.parent.name}/{path.name}{where}: distinct_cpus lists {len(stated)} "
                     f"cpu(s) beside {len(placed)} in the placement"
+                )
+    return bad
+
+
+def _a_placement_probe_counts_the_threads_it_placed_unbound(root) -> list[str]:
+    """A placement probe's thread count is the number of entries it placed.
+
+    The probe files ``placement`` -- one entry per thread, the cpu it was seen on
+    -- beside ``threads_seen``, the number of threads it says it placed.  The
+    count is the size of the mapping, and a probe that says it saw 17 threads
+    while placing 18 sends a reader to a thread count the run did not have,
+    while the number and the mapping each read fine alone.
+
+    Read one relation per probe: where ``placement`` is an object and
+    ``threads_seen`` an integer, the count is the number of entries.
+
+    Measured: 32 probes state both and all 32 agree -- 0 breaks.
+
+    Not judged: a probe whose ``placement`` is not an object, a ``threads_seen``
+    that is not an integer (a boolean is not a count), and ``distinct_cpus``,
+    which the arm beside this one reads against the same mapping.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def probes(node):
+        if isinstance(node, dict):
+            if "placement" in node and "threads_seen" in node:
+                yield node
+            for value in node.values():
+                yield from probes(value)
+        elif isinstance(node, list):
+            for value in node:
+                yield from probes(value)
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, (dict, list)):
+            continue
+        for block in probes(doc):
+            placement = block.get("placement")
+            seen = block.get("threads_seen")
+            if not isinstance(placement, dict):
+                continue
+            if not isinstance(seen, int) or isinstance(seen, bool):
+                continue
+            if seen != len(placement):
+                bad.append(
+                    f"{path.parent.name}/{path.name}: threads_seen states {seen} "
+                    f"thread(s) beside {len(placement)} placed"
                 )
     return bad
 
