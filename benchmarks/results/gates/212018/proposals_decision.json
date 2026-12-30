@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "212018-p1",
+  "title": "第 637 条臂：线程放置 run 的两侧均值各自平均自己那一侧的探针（212018，只读）"
+ },
+ "approved_proposal": "212018-p1",
+ "base_sha": "9e1c59248a5328fc7f7aff4d126e2ade46664c59",
+ "branch": "bench-dev-improved-212018-agent1",
+ "cycle": "212018",
+ "decided_at": "2026-12-30T23:54:34+08:00",
+ "filed": [
+  "212018-p1"
+ ],
+ "landed": {
+  "commit": "821e62d54",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_step_means.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

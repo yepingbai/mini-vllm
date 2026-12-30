@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-30T21:11:05+0800",
+ "generated_at": "2026-12-30T23:54:46+0800",
  "git": {
-  "branch": "bench-dev-improved-205405-agent1",
-  "head_sha": "0fcee46e",
-  "head_subject": "round 205405: checker arm 636 -- a placement run clocks its step at the probe it lands on"
+  "branch": "bench-dev-improved-212018-agent1",
+  "head_sha": "821e62d5",
+  "head_subject": "round 212018: checker arm 637 averages the probes each side of a placement step"
  },
  "summary": {
-  "cycles": 2059,
+  "cycles": 2060,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24719,6 +24719,18 @@
    "n": 2059,
    "run_id": "205405",
    "created_at": "2026-12-30T21:11:01+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2060,
+   "run_id": "212018",
+   "created_at": "2026-12-30T23:54:34+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

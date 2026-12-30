@@ -64965,3 +64965,28 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（635 → 636 行），并加
   `tests/test_check_release_state_placement_step_clock.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.534
+
+- 212018 / agent1，`prerelease` 起点 `9e1c59248a5328fc7f7aff4d126e2ade46664c59`，
+  分支 `bench-dev-improved-212018-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_averages_the_probes_each_side_of_its_step_unbound`（第 637 个）：run 顶层落
+  `values`（每条探针一个解码速率）与 `step`，并让 `step` 带上 `index`（切在第几条探针之后）、
+  `pre_mean`、`post_mean`（切点两侧的吞吐水平）。两个均值若不各自平均自己那一侧的探针，就把台阶说成
+  一个这次 run 里没有探针读过的水平：把两个均值当作台阶幅度的读者，会把下跌归到序列并不显示的窗口上，
+  而每个均值单看又都像一个可信的速率。只读一条关系：每一侧声明的均值等于切点该侧探针速率的算术平均
+  （`pre_mean` 取 `values[:index+1]`，`post_mean` 取 `values[index+1:]`），按文件落到的第四位小数比对
+  （容差 0.00005）。
+  实测 2 个 run 同时带均值与两侧都有探针的切点，4 个均值全都平均自己那一侧
+  （17.286/17.0757 与 17.3299/17.2402），0 条破，无需 grandfather 集。第 610-636 条臂读的是
+  `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动号清单、`pinned` 对文件名与逐行 pin 对齐、
+  `t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、
+  去重 cpu 数对线程数、解码速率的符号、run 级变动清单、`values` 与逐探针速率、汇总成员归属与覆盖、点名
+  cpu 与声明亲和集的包含关系、窗口数与探针行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数
+  与相邻映射实际差的相等、汇总与亲和集各自的自去重、step 索引对探针行的归属、`largest_pct` 对序列最陡
+  跌幅的相等、step 索引对跌幅起点的归属、step 时刻对落点探针 `t_s` 的相等，这条读两侧均值对自己那侧
+  探针的相等，十八句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（636 → 637 行），并加
+  `tests/test_check_release_state_placement_step_means.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

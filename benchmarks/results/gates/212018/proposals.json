@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-212018-agent1",
+ "cycle": "212018",
+ "filed_at": "2026-12-30T23:54:34+08:00",
+ "proposals": [
+  {
+   "binds": 4,
+   "breaks": 0,
+   "detail": "本轮用「`step.pre_mean`/`post_mean` vs `values` 在 `index` 两侧的算术平均」的机械扫描挖放置 run（按文件落到的第四位小数，容差 0.00005），量到 2 个 run 同时带均值与两侧都有探针的切点、4 个均值全都平均自己那一侧（pre_mean 17.286 / post_mean 17.0757；pre_mean 17.3299 / post_mean 17.2402）、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、`placement_changes_at` 与移动号清单、`pinned` 对文件名与逐行 pin 对齐、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`values` 与逐探针速率、汇总成员归属与覆盖、点名 cpu 与 `affinity` 的包含关系、`windows` 与 `rows` 行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数与相邻映射实际差的相等、汇总与亲和集各自的自去重、`step.index` 对探针行的归属、`largest_pct` 对序列最陡跌幅的相等、`step.index` 对跌幅起点的归属、`step.at_t_s` 对落点探针 `t_s` 的相等已在臂 610-636 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2，全 0 破），十八句话不同。加第 637 条臂 `_a_placement_run_averages_the_probes_each_side_of_its_step_unbound`：`pre_mean` 必须等于 `values[:index+1]` 的平均、`post_mean` 必须等于 `values[index+1:]` 的平均；同时按 AST 重生成臂索引 636→637 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T23:54:34+08:00",
+   "filed_clock": "23:54:34",
+   "id": "212018-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "run 的 `step.pre_mean`/`post_mean` -> `values` 在 `index` 两侧的算术平均",
+   "title": "第 637 条臂：线程放置 run 的两侧均值各自平均自己那一侧的探针（212018，只读）",
+   "why": "均值不平均自己那一侧的探针，就把台阶说成没人读过的水平，读者会把下跌归到序列不显示的窗口。"
+  }
+ ],
+ "run_id": "212018"
+}
