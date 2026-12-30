@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-051658-agent1",
+ "cycle": "051658",
+ "filed_at": "2026-12-31T05:33:44+08:00",
+ "proposals": [
+  {
+   "binds": 2,
+   "breaks": 0,
+   "detail": "本轮用「窗口数对两列长度」的机械扫描挖放置摘要（只读 1 份 `b1_step_placement_summary.json`），量到 1 份摘要记 20 个 `windows` 与 20 条 `series`、20 条 `moved`，两列都对得齐、0 条破；同 record 的 `by_moved` 各桶 `n` 对自身序列计数、`distinct_cpu_sets` 对 run 的去重集合数、各桶 `mean`/`sd_pct` 的有限性、摘要自身的 `mean`/`sd_pct`/`corr_moved_vs_toks`/`largest_persistent_split` 的域，以及放置 run 侧的 `distinct_cpus` 对放置、`threads_seen`、移动号清单、`pinned`、`t_s`、编号、线程集合、`decode_tok_s`、`values`、汇总成员与亲和集（自去重、大小、连续性、跨 run 同一性）、`step` 的索引/幅度/时刻/两侧均值已在臂 610-645 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2/2/23/32/2/2/2/2/5，全 0 破），二十七句话不同。加第 646 条臂 `_a_placement_summary_files_one_entry_per_window_unbound`：`windows` 必须等于 `series` 与 `moved` 的条目数；同时按 AST 重生成臂索引 645→646 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-31T05:33:44+08:00",
+   "filed_clock": "05:33:44",
+   "id": "051658-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "摘要的 `windows` -> `series` 与 `moved` 的条目数",
+   "title": "第 646 条臂：线程放置摘要每个窗口一条速率与一条移动数（051658，只读）",
+   "why": "按位置把速率与移动数配对、或把末项当作最后一个窗口的人，只在两列对得齐时才真的读到那个配对。"
+  }
+ ],
+ "run_id": "051658"
+}

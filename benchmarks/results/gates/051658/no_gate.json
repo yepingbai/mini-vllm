@@ -1,0 +1,58 @@
+{
+  "base_sha": "2776d4c12228bf4977f6198426bcf495e8daeb92",
+  "branch": "bench-dev-improved-051658-agent1",
+  "changed_files": [
+    "benchmarks/ledger/051658.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/051658/no_gate.json",
+    "benchmarks/results/gates/051658/proposals.json",
+    "benchmarks/results/gates/051658/proposals_decision.json",
+    "benchmarks/results/gates/051658/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_summary_window_entries.py"
+  ],
+  "cycle": "051658",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 646 条臂：线程放置摘要每个窗口一条速率与一条移动数（051658，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a placement summary's windows against the number of entries of its series and of its moved list -- a list that does not line up with the windows is a break -- so a rate can no longer be paired by position with a window the summary does not count",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "051658-p1",
+    "filed": [
+      "051658-p1"
+    ],
+    "record": "benchmarks/results/gates/051658/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a placement summary states windows, the windows the run measured, and does its work window by window: series holds the rate each window read and moved the number of threads each window moved. The three are the same length by construction, so a reader who pairs a rate with a move number by position, or takes the last entry as the run's last window, reads a pairing that only exists where the lists line up, while each list reads fine on its own. The round lands arm 646, _a_placement_summary_files_one_entry_per_window_unbound, measured on the archive: 1 summary files 20 windows and 20 rates and 20 move numbers, so both lists line up, 0 breaks, no grandfather set. Arms 610-645 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, and the summary's move buckets against its own series; this one reads the window count against the lengths of the two lists beside it, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 646 条臂：线程放置摘要每个窗口一条速率与一条移动数（051658，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/051658/pytest.json",
+    "failed": 0,
+    "files": 681,
+    "passed": 10710
+  },
+  "timed_path_proof": "`git diff --stat` against base 2776d4c12 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
