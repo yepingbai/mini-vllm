@@ -33489,6 +33489,7 @@ def main() -> int:
     bad_a_placement_run_names_the_cpus_its_placement_reads = _a_placement_run_names_the_cpus_its_placement_reads_unbound(root)
     bad_a_placement_run_counts_the_threads_its_placement_moved = _a_placement_run_counts_the_threads_its_placement_moved_unbound(root)
     bad_a_placement_run_summarises_every_set_its_probes_observed = _a_placement_run_summarises_every_set_its_probes_observed_unbound(root)
+    bad_a_placement_run_lists_each_set_it_summarises_once = _a_placement_run_lists_each_set_it_summarises_once_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33884,6 +33885,9 @@ def main() -> int:
         (not bad_a_placement_run_summarises_every_set_its_probes_observed,
          "a placement run omits a cpu set one of its probes observed: "
          + "; ".join(bad_a_placement_run_summarises_every_set_its_probes_observed)),
+        (not bad_a_placement_run_lists_each_set_it_summarises_once,
+         "a placement run files a cpu set more than once in its summary: "
+         + "; ".join(bad_a_placement_run_lists_each_set_it_summarises_once)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40150,6 +40154,57 @@ def _a_placement_run_summarises_every_set_its_probes_observed_unbound(root) -> l
                     f"{path.parent.name}/{path.name}: probe {row.get('i')} observed a cpu set "
                     f"the run's distinct_cpu_sets omit: {list(key)}"
                 )
+    return bad
+
+
+def _a_placement_run_lists_each_set_it_summarises_once_unbound(root) -> list[str]:
+    """A placement run lists each cpu set it summarises once.
+
+    A run files ``distinct_cpu_sets``, the sets of cpus its probes observed, under
+    a name that claims each one once.  A set filed twice makes a summary of N
+    entries stand for fewer than N placements: a reader who counts the sets, or
+    divides a total by that count, takes the same placement twice while every
+    entry looks sound on its own.
+
+    Read one relation per run: no cpu set appears twice in ``distinct_cpu_sets``,
+    two entries being the same set when they name the same cpus whatever order
+    they name them in.
+
+    Measured: 2 runs file 23 sets between them and all 23 are distinct -- 0
+    breaks.
+
+    Not judged: a run without a ``distinct_cpu_sets`` list, an entry that is not a
+    list of whole cpus, and the cpus against the placement, counts, movement, pin
+    state, times, numbering, windows, affinity, decode rates, change lists, values
+    and the summary's members and coverage, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        summary = doc.get("distinct_cpu_sets")
+        if not isinstance(summary, list):
+            continue
+
+        seen = set()
+        for group in summary:
+            if not isinstance(group, list):
+                continue
+            if not all(isinstance(c, int) and not isinstance(c, bool) for c in group):
+                continue
+            key = tuple(sorted(group))
+            if key in seen:
+                bad.append(
+                    f"{path.parent.name}/{path.name}: the run files the cpu set {list(key)} "
+                    f"more than once in distinct_cpu_sets"
+                )
+                continue
+            seen.add(key)
     return bad
 
 

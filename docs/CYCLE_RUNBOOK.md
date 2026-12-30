@@ -64823,3 +64823,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（628 → 629 行），并加
   `tests/test_check_release_state_placement_summary_coverage.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.527 180024 arm 630 线程放置 run 汇总里每个 cpu 集合只记一次
+
+- 分支 `bench-dev-improved-180024-agent1`，基线 `09354b12bc8e90dc9f42ac44a67859d823c4c118`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_lists_each_set_it_summarises_once_unbound`（第 630 个）：run 把探针观察到的
+  cpu 集合落在 `distinct_cpu_sets` 里，名字本身就承诺每个集合只出现一次。同一个集合记两遍，等于 N 条
+  汇总只代表少于 N 次放置：按条数数集合、或拿总数除以条数的读者，会把同一次放置算两次，而每一条单独看
+  都没毛病。只读一条关系：`distinct_cpu_sets` 里没有哪个 cpu 集合出现两次（两条点名同一批 cpu 就算同一
+  集合，不管点的顺序）。
+  实测 2 个 run 共 23 个集合，23 个互不相同，0 条破，无需 grandfather 集。第 610-629 条臂读的是
+  `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动号清单、`pinned` 对文件名、`t_s` 顺序、
+  编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对
+  线程数、解码速率的符号、run 级变动清单、`values` 与逐探针速率、汇总成员的归属、点名 cpu 与声明亲和集
+  的包含关系、窗口数与探针行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数与相邻映射实际差
+  的相等、汇总对探针集合的覆盖，这条读汇总自身的集合去重，十七句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（629 → 630 行），并加
+  `tests/test_check_release_state_placement_distinct_summary.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
