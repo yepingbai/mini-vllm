@@ -65240,3 +65240,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `tests/test_check_release_state_placement_summary_repeats_run_moves.py`（17 个用例，已单独跑绿：17
   passed）；`mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为
   `no_perf_claim`。
+
+## 8.547
+
+只读轮，无性能主张：清单臂 649 读放置摘要记的 `distinct_cpu_sets`（去重后的 cpu 组个数）是否等于同一轮放置测量记录里 `distinct_cpu_sets` 列表的长度。该数字按构造就是列表长度，摘要记出别的数就说明它把这一轮窗口分成了和测量不同的组，而两个文件各自单看都自洽。
+
+数据现状：1 轮同时有两个文件，摘要记 13，测量文件列出 13 组，0 处断裂。
+
+边界：缺摘要或测量、计数不是整数、测量里该字段不是列表、以及摘要的移动数/分桶/窗口数/自身均值方差相关性分裂、测量的 cpu/计数/移动/钉核/时间/编号/解码率/亲和性/step 都不在本臂判定范围（前序臂已读）。
+
+改动：`scripts/check_release_state.py` 追加该臂并接线、加报告元组、`docs/CHECKER_ARM_INDEX.md` 重新生成（648→649）、新增 `tests/test_check_release_state_placement_summary_set_counts.py`（17 个用例）与本文件本节。
+
+计时路径与 `mini_vllm/` 一行未动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

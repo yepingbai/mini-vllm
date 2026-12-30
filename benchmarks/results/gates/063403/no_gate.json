@@ -1,0 +1,58 @@
+{
+  "base_sha": "2471dd2258500e8c53e615092ecba8f6be22796c",
+  "branch": "bench-dev-improved-063403-agent1",
+  "changed_files": [
+    "benchmarks/ledger/063403.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/063403/no_gate.json",
+    "benchmarks/results/gates/063403/proposals.json",
+    "benchmarks/results/gates/063403/proposals_decision.json",
+    "benchmarks/results/gates/063403/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_summary_set_counts.py"
+  ],
+  "cycle": "063403",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 649 条臂：线程放置摘要记的去重 cpu 组数必须等于它那次 run 列出的组数（063403，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that holds a placement summary's distinct_cpu_sets count to the length of the set list its own run files -- a summary whose count the run's list does not bear out is a break -- so the two artifacts of a round can no longer disagree about how many placements it visited",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "063403-p1",
+    "filed": [
+      "063403-p1"
+    ],
+    "record": "benchmarks/results/gates/063403/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a round files two artifacts of one measurement, the run's distinct_cpu_sets, the sets of cpus its threads sat on with repeats taken out, and the summary's distinct_cpu_sets, the same thing stated as a count. The count is the length of the run's list by construction, so a summary that states a different number groups the run's windows differently than the run did: a reader who takes the count as the number of placements the run visited, or divides the windows by it, reads a grouping the run does not file, while the list and the count each read fine alone. The round lands arm 649, _a_placement_summary_counts_the_sets_its_run_files_unbound, measured on the archive: 1 round files both and the summary counts 13 where the run files 13 sets, 0 breaks, no grandfather set. This is the second arm to hold two artifacts of the same round against each other, and it reads a count where arm 648 reads an elementwise series: arm 644 compares runs' affinities across rounds, arms 645-647 read the summary alone, and 648 reads the summary's moves against the run's rows. Arms 610-648 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, and its moves against its run's rows; this one reads the summary's set count against the run's set list, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 649 条臂：线程放置摘要记的去重 cpu 组数必须等于它那次 run 列出的组数（063403，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/063403/pytest.json",
+    "failed": 0,
+    "files": 684,
+    "passed": 10761
+  },
+  "timed_path_proof": "`git diff --stat` against base 2471dd225 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
