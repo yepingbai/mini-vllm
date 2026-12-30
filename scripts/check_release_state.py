@@ -33481,6 +33481,7 @@ def main() -> int:
     bad_a_placement_run_names_the_same_threads = _a_placement_run_names_the_same_threads_unbound(root)
     bad_a_placement_probe_has_no_more_cpus_than_threads = _a_placement_probe_has_no_more_cpus_than_threads_unbound(root)
     bad_a_placement_probe_reads_a_positive_decode_rate = _a_placement_probe_reads_a_positive_decode_rate_unbound(root)
+    bad_a_placement_run_lists_exactly_the_probes_that_moved = _a_placement_run_lists_exactly_the_probes_that_moved_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33852,6 +33853,9 @@ def main() -> int:
         (not bad_a_placement_probe_reads_a_positive_decode_rate,
          "a placement probe reads a decode rate that is not above zero: "
          + "; ".join(bad_a_placement_probe_reads_a_positive_decode_rate)),
+        (not bad_a_placement_run_lists_exactly_the_probes_that_moved,
+         "a placement run does not list exactly the probes that moved threads: "
+         + "; ".join(bad_a_placement_run_lists_exactly_the_probes_that_moved)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39683,6 +39687,60 @@ def _a_placement_probe_reads_a_positive_decode_rate_unbound(root) -> list[str]:
                     f"{path.parent.name}/{path.name}{where}: probe {block.get('i')} reads "
                     f"decode_tok_s={rate}, not a rate above zero"
                 )
+    return bad
+
+
+def _a_placement_run_lists_exactly_the_probes_that_moved_unbound(root) -> list[str]:
+    """A placement run lists as its changes exactly the probes that moved threads.
+
+    A thread-placement run files ``placement_changes_at``, the probe numbers at
+    which the arrangement changed, and every probe files
+    ``n_threads_moved_since_last``, the threads it moved since the probe before
+    it.  A number the run lists that reports no movement states a change nobody
+    made; a probe that reports movement but is not listed states a change the
+    run does not admit.
+
+    Read one relation per run: the numbers the run lists are the probe numbers
+    whose movement since the previous probe is above zero.
+
+    Measured: 2 runs file both, and both list exactly the probes that moved
+    (14 of 20 probes, 10 of 12) -- 0 breaks.
+
+    Not judged: a run whose change list is not a list, and the probes' cpus,
+    counts, numbering, times, movement bounds, thread sets, decode rates and
+    pin state, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        rows = doc.get("rows")
+        changes = doc.get("placement_changes_at")
+        if not isinstance(rows, list) or not isinstance(changes, list):
+            continue
+        listed = [n for n in changes if isinstance(n, int) and not isinstance(n, bool)]
+        moved: list[int] = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            number = row.get("i")
+            moved_since = row.get("n_threads_moved_since_last")
+            if not isinstance(number, int) or isinstance(number, bool):
+                continue
+            if not isinstance(moved_since, (int, float)) or isinstance(moved_since, bool):
+                continue
+            if moved_since > 0:
+                moved.append(number)
+        if sorted(listed) != sorted(moved):
+            bad.append(
+                f"{path.parent.name}/{path.name}: the run lists {len(listed)} placement changes "
+                f"{sorted(listed)} but {len(moved)} probes report moved threads {sorted(moved)}"
+            )
     return bad
 
 
