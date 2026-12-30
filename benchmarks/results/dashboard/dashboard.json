@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-30T17:51:36+0800",
+ "generated_at": "2026-12-30T18:19:48+0800",
  "git": {
-  "branch": "bench-dev-improved-173206-agent1",
-  "head_sha": "0ef4abab",
-  "head_subject": "round 173206: checker arm 629 -- a placement run summarises every cpu set its probes observed"
+  "branch": "bench-dev-improved-180024-agent1",
+  "head_sha": "38df4db0",
+  "head_subject": "round 180024: checker arm 630 -- a placement run lists each cpu set it summarises once"
  },
  "summary": {
-  "cycles": 2052,
+  "cycles": 2053,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24635,6 +24635,18 @@
    "n": 2052,
    "run_id": "173206",
    "created_at": "2026-12-30T17:51:32+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2053,
+   "run_id": "180024",
+   "created_at": "2026-12-30T18:19:44+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
