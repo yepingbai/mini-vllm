@@ -1,0 +1,58 @@
+{
+  "base_sha": "a9c8b09f0a530ec6e723626bd4b72526977a0768",
+  "branch": "bench-dev-improved-025204-r2-agent1",
+  "changed_files": [
+    "benchmarks/ledger/025204-r2.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/025204-r2/no_gate.json",
+    "benchmarks/results/gates/025204-r2/proposals.json",
+    "benchmarks/results/gates/025204-r2/proposals_decision.json",
+    "benchmarks/results/gates/025204-r2/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_threads_vs_affinity.py"
+  ],
+  "cycle": "025204-r2",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 641 条臂：线程放置探针看到的线程数不超过 affinity 的 cpu 数（025204-r2，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a placement probe's threads_seen against the number of distinct cpus the run's affinity declares -- more threads than cpus is a break -- so a probe can no longer report more threads than the ground it declares could seat",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "025204-r2-p1",
+    "filed": [
+      "025204-r2-p1"
+    ],
+    "record": "benchmarks/results/gates/025204-r2/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a run declares affinity, the cpus its measurement was allowed to run on, and each probe files threads_seen, the threads it says it read. A probe that reads more threads than the declared set holds cpus reports threads that had no cpu of their own to sit on: a reader who takes the affinity as the ground the numbers came from counts a machine wider than the run says it had, while the thread count and the affinity each read fine alone. The round lands arm 641, _a_placement_probe_sees_no_more_threads_than_its_affinity_holds_unbound, measured on the archive: 32 probes across 2 runs file both and the widest reads 22 threads against an affinity of 32 cpus, 0 breaks, no grandfather set. Arms 610-640 read the same records' cpus against the placement, thread counts and thread sets, the change list, the movement count against its own maps, pin state against the file name and against the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound on the observed set, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, the placement's values against the declared set, the window count against the rows, the step's index, slip, start, clock and side means and the two means' order; this one reads the thread count against the size of the declared set, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 641 条臂：线程放置探针看到的线程数不超过 affinity 的 cpu 数（025204-r2，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/025204-r2/pytest.json",
+    "failed": 0,
+    "files": 676,
+    "passed": 10625
+  },
+  "timed_path_proof": "`git diff --stat` against base a9c8b09f0 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

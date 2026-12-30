@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-025204-r2-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T03:11:46+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/025204-r2/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：02:52:04 取锁，02:52:30 就把施工提交 `24507b279` 落下（盒 02:58:04 内），然后才跑套件。臂读探针 `threads_seen` 是否不超过 `affinity` 去重后的 cpu 数：实测 2 个 run 共 32 条探针、最宽的一条读到 22 个线程对 32 个 cpu 的 affinity、0 条破；同 record 的 `distinct_cpus` 对放置、`threads_seen` 计数与 run 内恒定性、`placement_changes_at` 清单、`pinned` 对文件名与逐行 pin、`t_s` 顺序、编号连续性、移动数对看到数、线程数与线程集合、`distinct_cpus` 重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 符号、`values` 对逐探针速率、汇总成员归属与覆盖与自去重与顺序、`affinity` 自去重、`windows` 对 `rows`、`distinct_cpus` 对 `placement` 取值集合、移动计数对相邻映射实际差、`placement` 取值对亲和集的包含、`step` 的索引/幅度/时刻/两侧均值与两侧均值的高低已在臂 610-640 里读着，二十二句话不同。这是第 641 条臂 `_a_placement_probe_sees_no_more_threads_than_its_affinity_holds_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（640→641 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 676 文件 10625 用例（上一轮 675/10608 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "025204-r2-p1",
+ "proposals_record": "benchmarks/results/gates/025204-r2/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a run declares affinity, the cpus its measurement was allowed to run on, and each probe files threads_seen, the threads it says it read. A probe that reads more threads than the declared set holds cpus reports threads that had no cpu of their own to sit on: a reader who takes the affinity as the ground the numbers came from counts a machine wider than the run says it had, while the thread count and the affinity each read fine alone. The round lands arm 641, _a_placement_probe_sees_no_more_threads_than_its_affinity_holds_unbound, measured on the archive: 32 probes across 2 runs file both and the widest reads 22 threads against an affinity of 32 cpus, 0 breaks, no grandfather set. Arms 610-640 read the same records' cpus against the placement, thread counts and thread sets, the change list, the movement count against its own maps, pin state against the file name and against the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound on the observed set, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, the placement's values against the declared set, the window count against the rows, the step's index, slip, start, clock and side means and the two means' order; this one reads the thread count against the size of the declared set, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "025204-r2",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base a9c8b09f0 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:025204-r2-p1",
+ "tl_signoff": "REJECTED"
+}
