@@ -64563,3 +64563,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（613 → 614 行），并加
   `tests/test_check_release_state_placement_times.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.512 101940 arm 615 线程放置 run 的探针编号从零起不跳号
+
+- 分支 `bench-dev-improved-101940-agent1`，基线 `6f2aa6815d452c1015324379c93084cec5a3d76e`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_probe_numbers_run_from_zero_unbound`（第 615 个）：放置探针把 `i`（它在 run
+  里的序号）落盘，一个 run 的探针就该从 0 起一个接一个编号。编号从 1 起、中间跳号、或同一个号落两次
+  的 run，等于声明一串有洞或有重复的读数，而每一条探针单独看都没毛病。只读一条关系：一个 run 里的
+  探针按文件顺序读出的 `i` 恰好是 `0, 1, 2, ...` 直到它们的个数。
+  实测 2 个 run 共 32 条探针，两个都从 0 起、不缺号不重号，0 条破，无需 grandfather 集。第 610/611/
+  612/613/614 条臂读的是 `distinct_cpus`、`threads_seen`、跨探针移动数、`pinned` 对文件名、`t_s` 顺序，
+  这条读编号本身，六句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（614 → 615 行），并加
+  `tests/test_check_release_state_placement_numbering.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

@@ -1,0 +1,58 @@
+{
+  "base_sha": "6f2aa6815d452c1015324379c93084cec5a3d76e",
+  "branch": "bench-dev-improved-101940-agent1",
+  "changed_files": [
+    "benchmarks/ledger/101940.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/101940/no_gate.json",
+    "benchmarks/results/gates/101940/proposals.json",
+    "benchmarks/results/gates/101940/proposals_decision.json",
+    "benchmarks/results/gates/101940/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_numbering.py"
+  ],
+  "cycle": "101940",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 615 条臂：线程放置 run 的探针编号从零起不跳号（101940，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the numbers a placement run files its probes under -- the probes of a run are numbered 0, 1, 2 ... up to the count of them, with no gap and no repeat -- so a run can no longer file a series with a hole or a repeat in it",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "101940-p1",
+    "filed": [
+      "101940-p1"
+    ],
+    "record": "benchmarks/results/gates/101940/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement probe files i, its place in the run, and a run files its probes numbered 0, 1, 2 on; a run whose numbers start above zero, skip one, or file the same number twice states a series of readings with a hole or a repeat in it, while every single probe still reads fine alone. The round lands arm 615, _a_placement_probe_numbers_run_from_zero_unbound, measured on the archive: 2 runs file 32 probes in all and both number them 0, 1, 2 ... without a gap or a repeat, 0 breaks, no grandfather set. Arms 610-614 read the same records' distinct_cpus, threads_seen, movement, pin state and t_s order; this one reads the numbers themselves, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 615 条臂：线程放置 run 的探针编号从零起不跳号（101940，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/101940/pytest.json",
+    "failed": 0,
+    "files": 650,
+    "passed": 10183
+  },
+  "timed_path_proof": "`git diff --stat` against base 6f2aa6815 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
