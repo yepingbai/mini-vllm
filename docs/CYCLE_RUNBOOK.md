@@ -64943,3 +64943,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（634 → 635 行），并加
   `tests/test_check_release_state_placement_pin_run.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.533 205405 arm 636 线程放置 run 把 step 的时刻打在它落点那条探针上
+
+- 分支 `bench-dev-improved-205405-agent1`，基线 `0a8b4b9d161e0aef8a9d07875e3891a386834e97`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_clocks_its_step_at_the_probe_it_lands_on_unbound`（第 636 个）：run 顶层落
+  `step`（它找到的最大一次台阶），用 `index` 点名它切在哪条探针上、用 `at_t_s` 记下它发生在第几秒，同时
+  又按探针落 `rows`，每条带着自己被计时的 `t_s`。时刻若不是落点那条探针的读数，就把台阶说到了一个没有
+  探针被读过的瞬间：把 step 的秒数带到序列上的读者，找到的是另一个窗口的读数、或者什么也找不到，于是
+  把这次下跌对到错的吞吐上。只读一条关系：`step.at_t_s` 等于它落点那条探针（`index + 1` 行）的 `t_s`，
+  容差 0.0005 秒。
+  实测 2 个 run 同时带这两样，2 个都把 step 打在落点那条探针上（20 条探针的 run 记 5.012 秒落第 3 条、
+  12 条探针的 run 记 9.673 秒落第 7 条），0 条破，无需 grandfather 集。第 610-635 条臂读的是
+  `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动号清单、`pinned` 对文件名与逐行 pin 对齐、
+  `t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、
+  去重 cpu 数对线程数、解码速率的符号、run 级变动清单、`values` 与逐探针速率、汇总成员归属与覆盖、点名
+  cpu 与声明亲和集的包含关系、窗口数与探针行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数
+  与相邻映射实际差的相等、汇总与亲和集各自的自去重、step 索引对探针行的归属、`largest_pct` 对序列最陡
+  跌幅的相等、step 索引对跌幅起点的归属，这条读 step 时刻对落点探针 `t_s` 的相等，十七句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（635 → 636 行），并加
+  `tests/test_check_release_state_placement_step_clock.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

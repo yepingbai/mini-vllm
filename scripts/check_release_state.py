@@ -33495,6 +33495,7 @@ def main() -> int:
     bad_a_placement_run_states_the_largest_slip_it_measured = _a_placement_run_states_the_largest_slip_it_measured_unbound(root)
     bad_a_placement_run_points_its_step_at_the_probe_the_fall_starts = _a_placement_run_points_its_step_at_the_probe_the_fall_starts_unbound(root)
     bad_a_placement_probe_keeps_the_pin_state_its_run_states = _a_placement_probe_keeps_the_pin_state_its_run_states_unbound(root)
+    bad_a_placement_run_clocks_its_step_at_the_probe_it_lands_on = _a_placement_run_clocks_its_step_at_the_probe_it_lands_on_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33908,6 +33909,9 @@ def main() -> int:
         (not bad_a_placement_probe_keeps_the_pin_state_its_run_states,
          "a placement probe states a pin flag its run does not: "
          + "; ".join(bad_a_placement_probe_keeps_the_pin_state_its_run_states)),
+        (not bad_a_placement_run_clocks_its_step_at_the_probe_it_lands_on,
+         "a placement run clocks its step at a moment no probe was read: "
+         + "; ".join(bad_a_placement_run_clocks_its_step_at_the_probe_it_lands_on)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40508,6 +40512,68 @@ def _a_placement_probe_keeps_the_pin_state_its_run_states_unbound(root) -> list[
                     f"{path.parent.name}/{path.name}: probe {where} states pinned {stated} "
                     f"but the run states pinned {held}"
                 )
+    return bad
+
+
+def _a_placement_run_clocks_its_step_at_the_probe_it_lands_on_unbound(root) -> list[str]:
+    """A placement run clocks its step at the probe the split lands on.
+
+    A thread-placement run files ``step``, the largest split it found, naming the
+    probe it splits at by ``index`` and the second it happened at by ``at_t_s``,
+    and files ``rows``, one record per probe with the ``t_s`` that probe was
+    timed at.  A clock that is not the clock of the probe the split lands on
+    dates the split at a moment no probe was read: a reader who carries the
+    step's second to the series finds a reading from another window, or none,
+    and lines the fall up against the wrong throughputs.
+
+    Read one relation per run: the step's second is the ``t_s`` of the probe it
+    lands on, the row after the one its probe number names.
+
+    Measured: 2 runs file a step with both fields and both clock it at the probe
+    it lands on (5.012s at probe 3 of 20, 9.673s at probe 7 of 12) -- 0 breaks.
+
+    Not judged: a run whose rows or step is missing or not a container, a step
+    without a whole probe number or a numeric second, a landing probe past the
+    rows, a row whose ``t_s`` is not a number, and the step's size, probe number,
+    means, spreads and percentages, plus the rows' cpus, counts, movement, pin
+    state, numbering, windows, affinity, rates and summaries, which the earlier
+    arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        rows = doc.get("rows")
+        step = doc.get("step")
+        if not isinstance(rows, list) or not rows:
+            continue
+        if not isinstance(step, dict):
+            continue
+        index = step.get("index")
+        if not isinstance(index, int) or isinstance(index, bool):
+            continue
+        at = step.get("at_t_s")
+        if not isinstance(at, (int, float)) or isinstance(at, bool):
+            continue
+        landing = index + 1
+        if landing < 0 or landing >= len(rows):
+            continue
+        row = rows[landing]
+        if not isinstance(row, dict):
+            continue
+        timed = row.get("t_s")
+        if not isinstance(timed, (int, float)) or isinstance(timed, bool):
+            continue
+        if abs(at - timed) > 0.0005:
+            bad.append(
+                f"{path.parent.name}/{path.name}: the run clocks its step at {at}s "
+                f"but the probe it lands on (probe {landing}) was read at {timed}s"
+            )
     return bad
 
 
