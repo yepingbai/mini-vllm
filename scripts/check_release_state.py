@@ -33483,6 +33483,7 @@ def main() -> int:
     bad_a_placement_probe_reads_a_positive_decode_rate = _a_placement_probe_reads_a_positive_decode_rate_unbound(root)
     bad_a_placement_run_lists_exactly_the_probes_that_moved = _a_placement_run_lists_exactly_the_probes_that_moved_unbound(root)
     bad_a_placement_run_files_the_rates_its_probes_read = _a_placement_run_files_the_rates_its_probes_read_unbound(root)
+    bad_a_placement_run_summarises_sets_its_probes_observed = _a_placement_run_summarises_sets_its_probes_observed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33860,6 +33861,9 @@ def main() -> int:
         (not bad_a_placement_run_files_the_rates_its_probes_read,
          "a placement run does not file the decode rates its probes read: "
          + "; ".join(bad_a_placement_run_files_the_rates_its_probes_read)),
+        (not bad_a_placement_run_summarises_sets_its_probes_observed,
+         "a placement run summarises a cpu set none of its probes observed: "
+         + "; ".join(bad_a_placement_run_summarises_sets_its_probes_observed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39801,6 +39805,58 @@ def _a_placement_run_files_the_rates_its_probes_read_unbound(root) -> list[str]:
             position = next(i for i, (a, b) in enumerate(zip(values, rates)) if a != b)
             detail = f"position {position} files {values[position]} where probe {rows[position].get('i')} reads {rates[position]}"
         bad.append(f"{path.parent.name}/{path.name}: {detail}")
+    return bad
+
+
+def _a_placement_run_summarises_sets_its_probes_observed_unbound(root) -> list[str]:
+    """A placement run summarises only cpu sets one of its probes observed.
+
+    A thread-placement run files ``rows``, one record per probe with the
+    ``distinct_cpus`` that probe saw, and ``distinct_cpu_sets``, the run's
+    summary of the cpu sets it went through.  A summary entry no probe observed
+    states an arrangement that never sat under a probe, while the rows beside
+    it read fine.
+
+    Read one relation per run: every cpu set the run summarises is, read as a
+    sorted list, one of the cpu sets its probes filed.
+
+    Measured: 2 runs file both and all 23 summarised sets are observed by a
+    probe (13 over 20 probes, 10 over 12) -- 0 breaks.
+
+    Not judged: a run whose summary is not a list, a listed entry that is not a
+    list, and the cpus against the placement, thread counts, thread sets,
+    movement, times, numbering, the cpu-vs-thread bound, decode rates and change
+    lists, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        rows = doc.get("rows")
+        summary = doc.get("distinct_cpu_sets")
+        if not isinstance(rows, list) or not isinstance(summary, list):
+            continue
+        observed = [
+            sorted(row["distinct_cpus"])
+            for row in rows
+            if isinstance(row, dict) and isinstance(row.get("distinct_cpus"), list)
+        ]
+        if not observed:
+            continue
+        for entry in summary:
+            if not isinstance(entry, list):
+                continue
+            if sorted(entry) not in observed:
+                bad.append(
+                    f"{path.parent.name}/{path.name}: the run summarises {len(summary)} cpu sets "
+                    f"but {entry} is not one of the {len(observed)} probe readings"
+                )
+                break
     return bad
 
 

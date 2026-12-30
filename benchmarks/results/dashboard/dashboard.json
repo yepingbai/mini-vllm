@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-30T14:56:39+0800",
+ "generated_at": "2026-12-30T15:24:00+0800",
  "git": {
-  "branch": "bench-dev-improved-143722-agent1",
-  "head_sha": "c469e891",
-  "head_subject": "round 143722: checker arm 623 -- a placement run files the rates its probes read"
+  "branch": "bench-dev-improved-150503-agent1",
+  "head_sha": "ab84f41d",
+  "head_subject": "round 150503: checker arm 624 -- a placement run summarises only cpu sets its probes saw"
  },
  "summary": {
-  "cycles": 2046,
+  "cycles": 2047,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24563,6 +24563,18 @@
    "n": 2046,
    "run_id": "143722",
    "created_at": "2026-12-30T14:56:35+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2047,
+   "run_id": "150503",
+   "created_at": "2026-12-30T15:23:56+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

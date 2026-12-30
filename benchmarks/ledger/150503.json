@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-150503-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T15:23:56+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/150503/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：15:05:03 取锁，15:08:23 就把施工提交 `ab84f41d4` 落下（盒 15:11:03 内），然后才跑套件。臂读放置 run 的 `distinct_cpu_sets` 里每个集合是否都是某条探针的 `distinct_cpus`：实测 2 个 run 同时带这两样、2 个汇总出的 23 个集合全都被某条探针见过（20 条探针上 13 个、12 条上 10 个）、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动数、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`placement_changes_at` 与移动读数、`values` 与逐探针速率已在臂 610-623 里读着，十五句话不同。这是第 624 条臂 `_a_placement_run_summarises_sets_its_probes_observed_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（623→624 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 659 文件 10336 用例（上一轮 658/10319 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "150503-p1",
+ "proposals_record": "benchmarks/results/gates/150503/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement run files distinct_cpu_sets, its summary of the cpu sets it went through, and rows, one record per probe with the distinct_cpus that probe saw; a summary entry no probe observed states an arrangement that never sat under a probe, while the rows beside it read fine. The round lands arm 624, _a_placement_run_summarises_sets_its_probes_observed_unbound, measured on the archive: 2 runs file both and all 23 summarised sets are observed by a probe (13 over 20 probes, 10 over 12), 0 breaks, no grandfather set. Arms 610-623 read the same records' cpus against the placement, thread counts, thread sets, movement, pin state, t_s order, probe numbering, the cpu list's shape, the cpu-vs-thread bound, the decode rate's sign, the change list against the movement each probe reports and the values series against the rates its probes read; this one reads membership between the run's cpu-set summary and the sets its probes filed, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "150503",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base d09bea080 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:150503-p1",
+ "tl_signoff": "REJECTED"
+}
