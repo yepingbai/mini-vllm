@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-150503-agent1",
+ "cycle": "150503",
+ "filed_at": "2026-12-30T15:23:56+08:00",
+ "proposals": [
+  {
+   "binds": 23,
+   "breaks": 0,
+   "detail": "本轮用「run 级 cpu 集合汇总 vs 逐探针 cpu 集合」的机械扫描挖放置探针（顶层 `distinct_cpu_sets` 对每行 `distinct_cpus`），量到 2 个 run 同时带这两样、2 个汇总出的 23 个集合全都被某条探针见过（20 条探针上 13 个、12 条上 10 个）、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动数、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`placement_changes_at` 与移动读数、`values` 与逐探针速率已在臂 610-623 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2，全 0 破），十五句话不同。加第 624 条臂 `_a_placement_run_summarises_sets_its_probes_observed_unbound`：汇总的每个集合必须等于某条探针的 `distinct_cpus`；同时按 AST 重生成臂索引 623→624 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T15:23:56+08:00",
+   "filed_clock": "15:23:56",
+   "id": "150503-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "放置 run 的 `distinct_cpu_sets` -> 每个集合都是某条探针的 `distinct_cpus`",
+   "title": "第 624 条臂：线程放置 run 汇总的 cpu 集合都是它探针见过的（150503，只读）",
+   "why": "汇总里出现没人观测到的集合，等于 run 汇报了一套它没真正经历过的排布。"
+  }
+ ],
+ "run_id": "150503"
+}
