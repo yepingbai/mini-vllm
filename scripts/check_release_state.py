@@ -33484,6 +33484,7 @@ def main() -> int:
     bad_a_placement_run_lists_exactly_the_probes_that_moved = _a_placement_run_lists_exactly_the_probes_that_moved_unbound(root)
     bad_a_placement_run_files_the_rates_its_probes_read = _a_placement_run_files_the_rates_its_probes_read_unbound(root)
     bad_a_placement_run_summarises_sets_its_probes_observed = _a_placement_run_summarises_sets_its_probes_observed_unbound(root)
+    bad_a_placement_run_places_cpus_it_declares = _a_placement_run_places_cpus_it_declares_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33864,6 +33865,9 @@ def main() -> int:
         (not bad_a_placement_run_summarises_sets_its_probes_observed,
          "a placement run summarises a cpu set none of its probes observed: "
          + "; ".join(bad_a_placement_run_summarises_sets_its_probes_observed)),
+        (not bad_a_placement_run_places_cpus_it_declares,
+         "a placement run places a cpu outside the affinity it declares: "
+         + "; ".join(bad_a_placement_run_places_cpus_it_declares)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39857,6 +39861,61 @@ def _a_placement_run_summarises_sets_its_probes_observed_unbound(root) -> list[s
                     f"but {entry} is not one of the {len(observed)} probe readings"
                 )
                 break
+    return bad
+
+
+def _a_placement_run_places_cpus_it_declares_unbound(root) -> list[str]:
+    """A placement run places only cpus inside the affinity it declares.
+
+    A thread-placement run files ``affinity``, the cpus it was allowed to use,
+    and ``rows``, one record per probe naming the cpus that probe saw in
+    ``distinct_cpus`` and the cpus it placed its threads on in ``placement``.
+    A cpu outside the declared affinity states a thread that sat somewhere the
+    run was not allowed to put it, while the affinity and the readings beside it
+    each read fine.
+
+    Read one relation per run: every cpu its probes name, in either reading, is
+    one of the cpus in the affinity the run declares.
+
+    Measured: 2 runs file both and all their named cpus are inside the declared
+    affinity (32 cpus, 0 breaks).
+
+    Not judged: a run whose affinity or rows is not a list, and the counts,
+    numbering, times, movement, thread sets, cpus' order, decode rates, change
+    lists and summaries, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        affinity = doc.get("affinity")
+        rows = doc.get("rows")
+        if not isinstance(affinity, list) or not isinstance(rows, list):
+            continue
+        allowed = {c for c in affinity if isinstance(c, int) and not isinstance(c, bool)}
+        named: set[int] = set()
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            cpus = row.get("distinct_cpus")
+            if isinstance(cpus, list):
+                named |= {c for c in cpus if isinstance(c, int) and not isinstance(c, bool)}
+            placement = row.get("placement")
+            if isinstance(placement, dict):
+                named |= {
+                    c for c in placement.values() if isinstance(c, int) and not isinstance(c, bool)
+                }
+        outside = sorted(named - allowed)
+        if outside:
+            bad.append(
+                f"{path.parent.name}/{path.name}: the run declares {len(allowed)} cpus of "
+                f"affinity but its probes name {len(outside)} outside it: {outside}"
+            )
     return bad
 
 

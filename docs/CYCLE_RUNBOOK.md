@@ -64728,3 +64728,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（623 → 624 行），并加
   `tests/test_check_release_state_placement_cpu_summary.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.522 154017 arm 625 线程放置 run 只把线程放在它声明的亲和集里的 cpu 上
+
+- 分支 `bench-dev-improved-154017-agent1`，基线 `f51ee4910db7849e5cda6d86b1f979431ddf25b3`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_places_cpus_it_declares_unbound`（第 625 个）：放置 run 顶层把 `affinity`
+  （这轮被允许用的 cpu）落盘，`rows` 里每条探针又落 `distinct_cpus`（它看见的 cpu）与 `placement`
+  （线程落在哪个 cpu）。出现亲和集外的 cpu，等于声明一条线程坐在本轮不许坐的地方，而亲和集与两处读数
+  单独看都没毛病。只读一条关系：run 的探针在两处读数里点名的每个 cpu，都在它声明的 `affinity` 里。
+  实测 2 个 run 同时带这两样，2 个点名的 cpu 全都在声明的亲和集里（32 个 cpu），0 条破，无需
+  grandfather 集。第 610-624 条臂读的是 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针
+  移动数、`pinned` 对文件名、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、
+  `distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、解码速率的符号、run 级变动清单与逐探针移动读数是否
+  对得上、`values` 与逐探针速率是否逐位对应、run 级 cpu 集合汇总的成员关系，这条读点名 cpu 与声明亲和集
+  之间的包含关系，十六句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（624 → 625 行），并加
+  `tests/test_check_release_state_placement_affinity.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
