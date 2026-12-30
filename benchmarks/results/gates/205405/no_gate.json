@@ -1,0 +1,58 @@
+{
+  "base_sha": "0a8b4b9d161e0aef8a9d07875e3891a386834e97",
+  "branch": "bench-dev-improved-205405-agent1",
+  "changed_files": [
+    "benchmarks/ledger/205405.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/205405/no_gate.json",
+    "benchmarks/results/gates/205405/proposals.json",
+    "benchmarks/results/gates/205405/proposals_decision.json",
+    "benchmarks/results/gates/205405/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_step_clock.py"
+  ],
+  "cycle": "205405",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 636 条臂：线程放置 run 把 step 的时刻打在它落点那条探针上（205405，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a placement run's step clock against the t_s of the probe row the split lands on -- more than half a millisecond away is a break -- so a run can no longer date its step at a moment no probe was read",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "205405-p1",
+    "filed": [
+      "205405-p1"
+    ],
+    "record": "benchmarks/results/gates/205405/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a run files step, the largest split it found, naming the probe it splits at by index and the second it happened at by at_t_s, and files rows, one record per probe with the t_s that probe was timed at; a clock that is not the clock of the probe the split lands on dates the split at a moment no probe was read, so a reader who carries the step's second to the series finds a reading from another window, or none, and lines the fall up against the wrong throughputs. The round lands arm 636, _a_placement_run_clocks_its_step_at_the_probe_it_lands_on_unbound, measured on the archive: 2 runs file a step with both fields and both clock it at the probe it lands on (5.012s at probe 3 of 20, 9.673s at probe 7 of 12), 0 breaks, no grandfather set. Arms 610-635 read the same records' cpus against the placement, thread counts, thread sets, the change list, the movement count against its own maps, pin state against the file name and against the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage and self-dedup, the affinity's self-dedup, the named cpus against the declared affinity, the window count against the rows, the step's probe index against the rows, the step's stated slip against the series and the step's probe number against the fall's start; this one reads the step's clock against the t_s of the probe it lands on, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 636 条臂：线程放置 run 把 step 的时刻打在它落点那条探针上（205405，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/205405/pytest.json",
+    "failed": 0,
+    "files": 671,
+    "passed": 10540
+  },
+  "timed_path_proof": "`git diff --stat` against base 0a8b4b9d1 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

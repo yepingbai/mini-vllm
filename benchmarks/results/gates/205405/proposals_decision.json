@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "205405-p1",
+  "title": "第 636 条臂：线程放置 run 把 step 的时刻打在它落点那条探针上（205405，只读）"
+ },
+ "approved_proposal": "205405-p1",
+ "base_sha": "0a8b4b9d161e0aef8a9d07875e3891a386834e97",
+ "branch": "bench-dev-improved-205405-agent1",
+ "cycle": "205405",
+ "decided_at": "2026-12-30T21:11:01+08:00",
+ "filed": [
+  "205405-p1"
+ ],
+ "landed": {
+  "commit": "0fcee46ea",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_step_clock.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

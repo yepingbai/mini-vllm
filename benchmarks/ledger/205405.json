@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-205405-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T21:11:01+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/205405/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：20:54:06 取锁，20:54:42 就把施工提交 `0fcee46ea` 落下（盒 21:00:06 内），然后才跑套件。臂读 run 的 `step.at_t_s` 是否等于它落点那条探针（`index + 1` 行）的 `t_s`：实测 2 个 run 同时带这两样、2 个都把 step 打在落点那条探针上（20 条探针的 run 记 5.012 秒落第 3 条、12 条探针的 run 记 9.673 秒落第 7 条）、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、`placement_changes_at` 与移动号清单、`pinned` 对文件名与逐行 pin 对齐、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`values` 与逐探针速率、汇总成员归属与覆盖、点名 cpu 与 `affinity` 的包含关系、`windows` 与 `rows` 行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数与相邻映射实际差的相等、汇总与亲和集各自的自去重、`step.index` 对探针行的归属、`largest_pct` 对序列最陡跌幅的相等、`step.index` 对跌幅起点的归属已在臂 610-635 里读着，十七句话不同。这是第 636 条臂 `_a_placement_run_clocks_its_step_at_the_probe_it_lands_on_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（635→636 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 671 文件 10540 用例（上一轮 670/10523 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "205405-p1",
+ "proposals_record": "benchmarks/results/gates/205405/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a run files step, the largest split it found, naming the probe it splits at by index and the second it happened at by at_t_s, and files rows, one record per probe with the t_s that probe was timed at; a clock that is not the clock of the probe the split lands on dates the split at a moment no probe was read, so a reader who carries the step's second to the series finds a reading from another window, or none, and lines the fall up against the wrong throughputs. The round lands arm 636, _a_placement_run_clocks_its_step_at_the_probe_it_lands_on_unbound, measured on the archive: 2 runs file a step with both fields and both clock it at the probe it lands on (5.012s at probe 3 of 20, 9.673s at probe 7 of 12), 0 breaks, no grandfather set. Arms 610-635 read the same records' cpus against the placement, thread counts, thread sets, the change list, the movement count against its own maps, pin state against the file name and against the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage and self-dedup, the affinity's self-dedup, the named cpus against the declared affinity, the window count against the rows, the step's probe index against the rows, the step's stated slip against the series and the step's probe number against the fall's start; this one reads the step's clock against the t_s of the probe it lands on, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "205405",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 0a8b4b9d1 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:205405-p1",
+ "tl_signoff": "REJECTED"
+}
