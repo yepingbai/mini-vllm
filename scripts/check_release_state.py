@@ -33485,6 +33485,7 @@ def main() -> int:
     bad_a_placement_run_files_the_rates_its_probes_read = _a_placement_run_files_the_rates_its_probes_read_unbound(root)
     bad_a_placement_run_summarises_sets_its_probes_observed = _a_placement_run_summarises_sets_its_probes_observed_unbound(root)
     bad_a_placement_run_places_cpus_it_declares = _a_placement_run_places_cpus_it_declares_unbound(root)
+    bad_a_placement_run_files_a_row_per_window = _a_placement_run_files_a_row_per_window_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33868,6 +33869,9 @@ def main() -> int:
         (not bad_a_placement_run_places_cpus_it_declares,
          "a placement run places a cpu outside the affinity it declares: "
          + "; ".join(bad_a_placement_run_places_cpus_it_declares)),
+        (not bad_a_placement_run_files_a_row_per_window,
+         "a placement run does not file one probe row per window it declares: "
+         + "; ".join(bad_a_placement_run_files_a_row_per_window)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39915,6 +39919,48 @@ def _a_placement_run_places_cpus_it_declares_unbound(root) -> list[str]:
             bad.append(
                 f"{path.parent.name}/{path.name}: the run declares {len(allowed)} cpus of "
                 f"affinity but its probes name {len(outside)} outside it: {outside}"
+            )
+    return bad
+
+
+def _a_placement_run_files_a_row_per_window_unbound(root) -> list[str]:
+    """A placement run files as many probe rows as windows it declares.
+
+    A thread-placement run declares ``windows``, the number of measurement
+    windows it took, and files ``rows``, one record per window.  A run that
+    declares more windows than it files states windows it never recorded, and
+    one that files more than it declares hides a reading from the count its page
+    prints.
+
+    Read one relation per run: the number of windows the run declares is the
+    number of probe rows it files.
+
+    Measured: 2 runs file both and both agree (20 windows, 12 windows) -- 0
+    breaks.
+
+    Not judged: a run whose ``windows`` is not a whole number, and the cpus,
+    counts per probe, numbering, times, movement, thread sets, affinity, decode
+    rates, change lists and summaries, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        windows = doc.get("windows")
+        rows = doc.get("rows")
+        if not isinstance(windows, int) or isinstance(windows, bool):
+            continue
+        if not isinstance(rows, list):
+            continue
+        if windows != len(rows):
+            bad.append(
+                f"{path.parent.name}/{path.name}: the run declares {windows} windows "
+                f"but files {len(rows)} probe rows"
             )
     return bad
 
