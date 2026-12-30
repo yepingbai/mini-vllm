@@ -33482,6 +33482,7 @@ def main() -> int:
     bad_a_placement_probe_has_no_more_cpus_than_threads = _a_placement_probe_has_no_more_cpus_than_threads_unbound(root)
     bad_a_placement_probe_reads_a_positive_decode_rate = _a_placement_probe_reads_a_positive_decode_rate_unbound(root)
     bad_a_placement_run_lists_exactly_the_probes_that_moved = _a_placement_run_lists_exactly_the_probes_that_moved_unbound(root)
+    bad_a_placement_run_files_the_rates_its_probes_read = _a_placement_run_files_the_rates_its_probes_read_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33856,6 +33857,9 @@ def main() -> int:
         (not bad_a_placement_run_lists_exactly_the_probes_that_moved,
          "a placement run does not list exactly the probes that moved threads: "
          + "; ".join(bad_a_placement_run_lists_exactly_the_probes_that_moved)),
+        (not bad_a_placement_run_files_the_rates_its_probes_read,
+         "a placement run does not file the decode rates its probes read: "
+         + "; ".join(bad_a_placement_run_files_the_rates_its_probes_read)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39741,6 +39745,62 @@ def _a_placement_run_lists_exactly_the_probes_that_moved_unbound(root) -> list[s
                 f"{path.parent.name}/{path.name}: the run lists {len(listed)} placement changes "
                 f"{sorted(listed)} but {len(moved)} probes report moved threads {sorted(moved)}"
             )
+    return bad
+
+
+def _a_placement_run_files_the_rates_its_probes_read_unbound(root) -> list[str]:
+    """A placement run files the decode rates its probes read, in probe order.
+
+    A thread-placement run files ``values``, the series its page draws, and
+    ``rows``, one record per probe with the ``decode_tok_s`` that probe read.
+    A series that is another length, or that steps in another order, states a
+    curve no probe of this run produced, while the rows beside it read fine.
+
+    Read one relation per run: where every probe files a numeric decode rate,
+    the run's ``values`` are those rates, in row order.
+
+    Measured: 2 runs file both and both agree (20 and 12 rates) -- 0 breaks.
+
+    Not judged: a run whose ``values`` or ``rows`` is not a list, a run with a
+    probe whose rate is not a number, and the cpus, counts, numbering, times,
+    movement, thread sets, change lists and rates' signs, which the earlier
+    arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        rows = doc.get("rows")
+        values = doc.get("values")
+        if not isinstance(rows, list) or not isinstance(values, list):
+            continue
+        rates: list[float] = []
+        for row in rows:
+            if not isinstance(row, dict):
+                rates = []
+                break
+            rate = row.get("decode_tok_s")
+            if not isinstance(rate, (int, float)) or isinstance(rate, bool):
+                rates = []
+                break
+            rates.append(rate)
+        if not rows or not rates:
+            continue
+        if any(not isinstance(v, (int, float)) or isinstance(v, bool) for v in values):
+            continue
+        if list(values) == rates:
+            continue
+        if len(values) != len(rates):
+            detail = f"it files {len(values)} rates over {len(rates)} probe readings"
+        else:
+            position = next(i for i, (a, b) in enumerate(zip(values, rates)) if a != b)
+            detail = f"position {position} files {values[position]} where probe {rows[position].get('i')} reads {rates[position]}"
+        bad.append(f"{path.parent.name}/{path.name}: {detail}")
     return bad
 
 
