@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T07:17:44+0800",
+ "generated_at": "2026-12-31T07:43:23+0800",
  "git": {
-  "branch": "bench-dev-improved-070028-agent1",
-  "head_sha": "74c47fa5",
-  "head_subject": "check: judge a placement summary's rate series against its run's values"
+  "branch": "bench-dev-improved-072638-agent1",
+  "head_sha": "506a8b49",
+  "head_subject": "check: judge a placement summary's window count against its run's"
  },
  "summary": {
-  "cycles": 2074,
+  "cycles": 2075,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24899,6 +24899,18 @@
    "n": 2074,
    "run_id": "070028",
    "created_at": "2026-12-31T07:17:39+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2075,
+   "run_id": "072638",
+   "created_at": "2026-12-31T07:43:19+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
