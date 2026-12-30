@@ -33503,6 +33503,7 @@ def main() -> int:
     bad_a_placement_probe_sees_no_more_threads_than_its_affinity_holds = _a_placement_probe_sees_no_more_threads_than_its_affinity_holds_unbound(root)
     bad_a_placement_run_lists_its_placement_changes_in_ascending_order = _a_placement_run_lists_its_placement_changes_in_ascending_order_unbound(root)
     bad_a_placement_run_declares_an_affinity_without_a_gap = _a_placement_run_declares_an_affinity_without_a_gap_unbound(root)
+    bad_a_placement_runs_probe_one_affinity = _a_placement_runs_probe_one_affinity_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33940,6 +33941,9 @@ def main() -> int:
         (not bad_a_placement_run_declares_an_affinity_without_a_gap,
          "the affinity a placement run declares leaves no gap between its cpus: "
          + "; ".join(bad_a_placement_run_declares_an_affinity_without_a_gap)),
+        (not bad_a_placement_runs_probe_one_affinity,
+         "the placement runs are measured on the one affinity they all declare: "
+         + "; ".join(bad_a_placement_runs_probe_one_affinity)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40986,6 +40990,61 @@ def _a_placement_run_declares_an_affinity_without_a_gap_unbound(root) -> list[st
                 f"cpu {nxt} in the affinity it declares"
             )
             break
+    return bad
+
+
+def _a_placement_runs_probe_one_affinity_unbound(root) -> list[str]:
+    """The placement runs are measured on the one affinity they all declare.
+
+    Each run files ``affinity``, the cpus its threads were allowed to sit on, and
+    the cpus a run can pin to are the ground every rate in the file was read on.
+    A run that declares a different set was measured on a different machine than
+    the run beside it: a reader who compares two runs' decode rates, or treats
+    the second as a repetition of the first, compares numbers taken on grounds
+    that do not overlap, while each run's own affinity reads fine alone.
+
+    Read one relation across the archive: every run that files an ``affinity``
+    declares the same set of distinct cpus as the first run that files one.
+
+    Measured: 2 runs file an affinity and both declare the same 32 cpus -- 0
+    breaks.
+
+    Not judged: a run without an ``affinity`` list of whole cpus, and one run's
+    self-dedup, size and continuity, the placement's values against the declared
+    set, counts, movement, pin state, times, numbering, windows, decode rates,
+    change lists, values, the summary's members, coverage, order and self-dedup,
+    and the step's index, slip, start, clock and side means, which the earlier
+    arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    first: tuple[str, tuple[int, ...]] | None = None
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        affinity = doc.get("affinity")
+        if not isinstance(affinity, list):
+            continue
+        if not all(isinstance(c, int) and not isinstance(c, bool) for c in affinity):
+            continue
+        cpus = tuple(sorted(set(affinity)))
+        if not cpus:
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        if first is None:
+            first = (label, cpus)
+            continue
+        if cpus == first[1]:
+            continue
+        bad.append(
+            f"{label}: declares {len(cpus)} cpus where {first[0]} declares "
+            f"{len(first[1])}, so the runs were not measured on the same affinity"
+        )
+        break
     return bad
 
 

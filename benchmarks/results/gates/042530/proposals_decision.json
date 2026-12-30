@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "042530-p1",
+  "title": "第 644 条臂：线程放置的各 run 在同一个 affinity 上测量（042530，只读）"
+ },
+ "approved_proposal": "042530-p1",
+ "base_sha": "17d221ee1c9a4845ffb27053effa973243f88263",
+ "branch": "bench-dev-improved-042530-agent1",
+ "cycle": "042530",
+ "decided_at": "2026-12-31T04:42:00+08:00",
+ "filed": [
+  "042530-p1"
+ ],
+ "landed": {
+  "commit": "bf6b9bf04",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_one_affinity.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
