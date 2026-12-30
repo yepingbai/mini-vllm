@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-095242-agent1",
+ "cycle": "095242",
+ "filed_at": "2026-12-30T10:11:03+08:00",
+ "proposals": [
+  {
+   "binds": 30,
+   "breaks": 0,
+   "detail": "本轮用「序号对时间」的机械扫描挖放置探针（同一份 run 里每条 record 既有 `i`（序号）又有 `t_s`（取样时已跑的秒数）），量到 30 对相邻探针同时有这两样、30 对都保持顺序、0 条破；同 record 的 `distinct_cpus`、`threads_seen`、跨探针移动数、`pinned` 已在臂 610-613 里读着（32/32/30/32，全 0 破），五句话不同。加第 614 条臂 `_a_placement_probe_times_do_not_go_backwards_unbound`：i 与 i+1 两侧都有数值 t_s 时，后一条不小于前一条；同时按 AST 重生成臂索引 613→614 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T10:11:03+08:00",
+   "filed_clock": "10:11:03",
+   "id": "095242-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "放置探针的 t_s -> 前一条编号探针的 t_s（不许倒退）",
+   "title": "第 614 条臂：线程放置探针的时间不会倒着走（095242，只读）",
+   "why": "编号在后而时间更小，等于声明这一轮倒着走了。"
+  }
+ ],
+ "run_id": "095242"
+}

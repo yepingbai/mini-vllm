@@ -64549,3 +64549,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（612 → 613 行），并加
   `tests/test_check_release_state_placement_pin.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.511 095242 arm 614 线程放置探针的时间不会倒着走
+
+- 分支 `bench-dev-improved-095242-agent1`，基线 `4f01cd7502860d2f8ae59f3adce6ef8d7511922a`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_probe_times_do_not_go_backwards_unbound`（第 614 个）：放置探针把 `i`（它在
+  run 里的序号）与 `t_s`（取样时这一轮已经跑了多少秒）并排落盘；时间是序号所排序的那个读数——编号在
+  后而 `t_s` 更小，等于声明这一轮倒着走了，而序号与时间单独看都没毛病。只读一条关系：同一份记录里
+  编号 `i` 与 `i+1`、两侧都有数值 `t_s` 的相邻探针，后一条的时间不小于前一条。
+  实测 30 对相邻探针同时有这两样，30 对都保持顺序，0 条破，无需 grandfather 集。第 610/611/612/613 条
+  臂读的是 `distinct_cpus`、`threads_seen`、跨探针移动数、`pinned` 对文件名，这条读时间顺序，五句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（613 → 614 行），并加
+  `tests/test_check_release_state_placement_times.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
