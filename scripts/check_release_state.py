@@ -33478,6 +33478,7 @@ def main() -> int:
     bad_a_placement_probe_moves_no_more_threads_than_it_saw = _a_placement_probe_moves_no_more_threads_than_it_saw_unbound(root)
     bad_a_placement_run_keeps_one_thread_count = _a_placement_run_keeps_one_thread_count_unbound(root)
     bad_a_placement_probe_names_its_cpus_once_in_order = _a_placement_probe_names_its_cpus_once_in_order_unbound(root)
+    bad_a_placement_run_names_the_same_threads = _a_placement_run_names_the_same_threads_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33840,6 +33841,9 @@ def main() -> int:
         (not bad_a_placement_probe_names_its_cpus_once_in_order,
          "a placement probe does not name its distinct cpus once each in order: "
          + "; ".join(bad_a_placement_probe_names_its_cpus_once_in_order)),
+        (not bad_a_placement_run_names_the_same_threads,
+         "a placement run does not name the same threads in every probe: "
+         + "; ".join(bad_a_placement_run_names_the_same_threads)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39511,6 +39515,66 @@ def _a_placement_probe_names_its_cpus_once_in_order_unbound(root) -> list[str]:
                     f"{path.parent.name}/{path.name}{where}: probe {block.get('i')} names its distinct cpus "
                     f"{cpus}, not each once in order"
                 )
+    return bad
+
+
+def _a_placement_run_names_the_same_threads_unbound(root) -> list[str]:
+    """Every probe of a placement run names the same set of threads.
+
+    A thread-placement probe files ``placement``, the threads it placed mapped
+    to the cpus they sit on, and a run is one set of threads being probed over
+    time.  Probes that read the same number of threads but not the same
+    threads describe a run that dropped one thread and took on another between
+    readings, while each probe's own mapping looks fine alone.
+
+    Read one relation per run: the thread names the probes of a run map are the
+    same set for every probe of that run.
+
+    Measured: 2 runs file 32 probes in all and each run names one set of 22
+    threads throughout -- 0 breaks.
+
+    Not judged: a probe whose ``placement`` is not a mapping, and the cpu
+    lists, counts, numbering, times, movement and pin state, which the earlier
+    arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def probes(node, where: str):
+        if isinstance(node, dict):
+            if "placement" in node and "i" in node:
+                yield where, node
+            for key, value in node.items():
+                yield from probes(value, f"{where}/{key}")
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                yield from probes(value, f"{where}/{index}")
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        runs: dict[str, list[tuple[object, frozenset]]] = {}
+        for where, block in probes(doc, ""):
+            placement = block.get("placement")
+            if not isinstance(placement, dict):
+                continue
+            runs.setdefault(where.rsplit("/", 1)[0], []).append(
+                (block.get("i"), frozenset(placement))
+            )
+        for where, seen in runs.items():
+            first = seen[0][1]
+            for number, threads in seen[1:]:
+                if threads != first:
+                    dropped = sorted(map(str, first - threads))
+                    added = sorted(map(str, threads - first))
+                    bad.append(
+                        f"{path.parent.name}/{path.name}{where}: probe {number} names {len(threads)} threads "
+                        f"but the run's first probe names {len(first)}; dropped {dropped}, added {added}"
+                    )
+                    break
     return bad
 
 

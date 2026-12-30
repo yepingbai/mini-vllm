@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-123307-agent1",
+ "cycle": "123307",
+ "filed_at": "2026-12-30T12:54:07+08:00",
+ "proposals": [
+  {
+   "binds": 2,
+   "breaks": 0,
+   "detail": "本轮用「同一 run 内线程集合是否恒等」的机械扫描挖放置探针（每条 record 都有 `placement` 映射），量到 2 个 run、共 32 条探针，每个 run 全程都是同一批 22 个线程、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动数、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数恒等、`distinct_cpus` 的重号与顺序已在臂 610-618 里读着（32/32/30/32/30/2/32/2/32，全 0 破），十句话不同。加第 619 条臂 `_a_placement_run_names_the_same_threads_unbound`：同一 run 内各条探针映射的线程名集合必须相同；同时按 AST 重生成臂索引 618→619 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T12:54:07+08:00",
+   "filed_clock": "12:54:07",
+   "id": "123307-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "同一 run 内各条探针的 `placement` 线程名集合 -> 同一批（不许中途换线程）",
+   "title": "第 619 条臂：线程放置 run 的每条探针都报同一批线程（123307，只读）",
+   "why": "线程数一样而线程不是同一批，等于声明这一轮在两次读数之间换了线程。"
+  }
+ ],
+ "run_id": "123307"
+}

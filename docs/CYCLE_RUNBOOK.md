@@ -64626,3 +64626,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（617 → 618 行），并加
   `tests/test_check_release_state_placement_distinct_cpus.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.516 123307 arm 619 线程放置 run 的每条探针都报同一批线程
+
+- 分支 `bench-dev-improved-123307-agent1`，基线 `2c663b183901dfb248255d48f19a97a67d647e4c`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_names_the_same_threads_unbound`（第 619 个）：放置探针把 `placement`
+  （它放下的线程到所在 cpu 的映射）落盘，而一个 run 就是一批线程被反复测量的过程；读到的线程数一样但
+  线程本身不是同一批的两条探针，等于声明这一轮在两次读数之间丢了一个线程又换来另一个，而每条探针自己的
+  映射单独看都没毛病。只读一条关系：一个 run 里各条探针映射里的线程名是同一批（集合相等）。
+  实测 2 个 run、共 32 条探针，每个 run 全程都是同一批 22 个线程，0 条破，无需 grandfather 集。第
+  610/611/612/613/614/615/616/617/618 条臂读的是 `distinct_cpus` 与放置的对应、`threads_seen` 计数、
+  跨探针移动数、`pinned` 对文件名、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数恒等、
+  `distinct_cpus` 的重号与顺序，这条读同一 run 内线程**集合**是否恒等（第 617 条只读计数），十句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（618 → 619 行），并加
+  `tests/test_check_release_state_placement_thread_set.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
