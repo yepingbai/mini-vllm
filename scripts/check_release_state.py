@@ -33480,6 +33480,7 @@ def main() -> int:
     bad_a_placement_probe_names_its_cpus_once_in_order = _a_placement_probe_names_its_cpus_once_in_order_unbound(root)
     bad_a_placement_run_names_the_same_threads = _a_placement_run_names_the_same_threads_unbound(root)
     bad_a_placement_probe_has_no_more_cpus_than_threads = _a_placement_probe_has_no_more_cpus_than_threads_unbound(root)
+    bad_a_placement_probe_reads_a_positive_decode_rate = _a_placement_probe_reads_a_positive_decode_rate_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33848,6 +33849,9 @@ def main() -> int:
         (not bad_a_placement_probe_has_no_more_cpus_than_threads,
          "a placement probe names more distinct cpus than it has threads: "
          + "; ".join(bad_a_placement_probe_has_no_more_cpus_than_threads)),
+        (not bad_a_placement_probe_reads_a_positive_decode_rate,
+         "a placement probe reads a decode rate that is not above zero: "
+         + "; ".join(bad_a_placement_probe_reads_a_positive_decode_rate)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39630,6 +39634,54 @@ def _a_placement_probe_has_no_more_cpus_than_threads_unbound(root) -> list[str]:
                 bad.append(
                     f"{path.parent.name}/{path.name}{where}: probe {block.get('i')} names "
                     f"{len(cpus)} distinct cpus for {len(placement)} threads"
+                )
+    return bad
+
+
+def _a_placement_probe_reads_a_positive_decode_rate_unbound(root) -> list[str]:
+    """A placement probe files a decode rate above zero.
+
+    A thread-placement probe files ``decode_tok_s``, the tokens per second it
+    measured on the arrangement it just placed.  A rate of zero or less states
+    a run that produced no tokens, or gave them back, while the placement it
+    files beside the rate reads fine.
+
+    Read one relation per probe: where a probe files ``decode_tok_s`` as a
+    number, it is greater than zero.
+
+    Measured: 32 probes file such a rate and all 32 are above zero (14.65 to
+    18.18 tok/s) -- 0 breaks.
+
+    Not judged: a probe whose rate is not a number, and the cpus, counts,
+    numbering, times, movement and pin state, which the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def probes(node, where: str):
+        if isinstance(node, dict):
+            if "placement" in node and "decode_tok_s" in node:
+                yield where, node
+            for key, value in node.items():
+                yield from probes(value, f"{where}/{key}")
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                yield from probes(value, f"{where}/{index}")
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for where, block in probes(doc, ""):
+            rate = block.get("decode_tok_s")
+            if not isinstance(rate, (int, float)) or isinstance(rate, bool):
+                continue
+            if rate <= 0:
+                bad.append(
+                    f"{path.parent.name}/{path.name}{where}: probe {block.get('i')} reads "
+                    f"decode_tok_s={rate}, not a rate above zero"
                 )
     return bad
 
