@@ -1,0 +1,58 @@
+{
+  "base_sha": "c244bf04a07e3c7bddf4a573656f41090e7452d6",
+  "branch": "bench-dev-improved-170406-agent1",
+  "changed_files": [
+    "benchmarks/ledger/170406.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/170406/no_gate.json",
+    "benchmarks/results/gates/170406/proposals.json",
+    "benchmarks/results/gates/170406/proposals_decision.json",
+    "benchmarks/results/gates/170406/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_moved_threads.py"
+  ],
+  "cycle": "170406",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 628 条臂：线程放置探针报的移动线程数就是它放置里实际移动的那些（170406，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads each placement probe's reported movement count against the number of thread ids its own placement map moved since the probe before it -- any difference in either direction is a break -- so a probe can no longer file a movement count its own two maps do not support",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "170406-p1",
+    "filed": [
+      "170406-p1"
+    ],
+    "record": "benchmarks/results/gates/170406/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: each probe after the first files n_threads_moved_since_last, how many threads changed cpu since the probe before it, beside placement, the thread id to cpu map it read; a probe that reports fewer moves than its own two maps differ on hides a migration from the movement count the page prints, and one that reports more credits movement it never made, so every reading keyed on that count is taken over the wrong number. The round lands arm 628, _a_placement_run_counts_the_threads_its_placement_moved_unbound, measured on the archive: 30 consecutive probe pairs across 2 runs file both and all 30 agree, 0 breaks, no grandfather set; the first probe of a run is not judged because its baseline is not filed. Arms 610-627 read the same records' cpus against the placement, thread counts, thread sets, the change list, pin state, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the cpu-set summary, the named cpus against the declared affinity, the window count against the rows and distinct_cpus against the placement's values; this one reads the movement count against the difference between consecutive placement maps, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 628 条臂：线程放置探针报的移动线程数就是它放置里实际移动的那些（170406，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/170406/pytest.json",
+    "failed": 0,
+    "files": 663,
+    "passed": 10404
+  },
+  "timed_path_proof": "`git diff --stat` against base c244bf04a lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
