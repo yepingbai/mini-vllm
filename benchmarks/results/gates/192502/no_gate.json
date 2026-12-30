@@ -1,0 +1,58 @@
+{
+  "base_sha": "8d71f5b338abd8b9f3dc5465b95812afe3d82530",
+  "branch": "bench-dev-improved-192502-agent1",
+  "changed_files": [
+    "benchmarks/ledger/192502.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/192502/no_gate.json",
+    "benchmarks/results/gates/192502/proposals.json",
+    "benchmarks/results/gates/192502/proposals_decision.json",
+    "benchmarks/results/gates/192502/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_largest_slip.py"
+  ],
+  "cycle": "192502",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 633 条臂：线程放置 run 报出的最大跌幅就是它自己序列的跌幅（192502，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a placement run's stated largest slip against the steepest fall its own values series measures -- more than half a hundredth away is a break -- so a run can no longer state a split nobody measured",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "192502-p1",
+    "filed": [
+      "192502-p1"
+    ],
+    "record": "benchmarks/results/gates/192502/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a run files values, the throughput each probe read, and step, the largest split it found, stating that split's size as largest_pct; a size the series does not produce is a fall nobody measured, so a reader who checks the curve for the stated drop finds a gentler one, or a steeper one the run never admitted, and re-times the step against the wrong number. The round lands arm 633, _a_placement_run_states_the_largest_slip_it_measured_unbound, measured on the archive: 2 runs file a series and a size and both state the fall their own series shows (-14.94% over 20 probes, -8.69% over 12), 0 breaks, no grandfather set. Arms 610-632 read the same records' cpus against the placement, thread counts, thread sets, the change list, the movement count against its own maps, pin state, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage and self-dedup, the affinity's self-dedup, the named cpus against the declared affinity, the window count against the rows and the step's probe index against the rows; this one reads the step's stated slip against the steepest fall its own series shows, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 633 条臂：线程放置 run 报出的最大跌幅就是它自己序列的跌幅（192502，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/192502/pytest.json",
+    "failed": 0,
+    "files": 668,
+    "passed": 10489
+  },
+  "timed_path_proof": "`git diff --stat` against base 8d71f5b33 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
