@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-101940-agent1",
+ "cycle": "101940",
+ "filed_at": "2026-12-30T10:40:54+08:00",
+ "proposals": [
+  {
+   "binds": 2,
+   "breaks": 0,
+   "detail": "本轮用「编号是否连续」的机械扫描挖放置探针（同一份 run 里每条 record 既有 `i`（序号）又有 `placement`），量到 2 个 run 共 32 条探针、两个都从 0 起不缺号不重号、0 条破；同 record 的 `distinct_cpus`、`threads_seen`、跨探针移动数、`pinned`、`t_s` 顺序已在臂 610-614 里读着（32/32/30/32/30，全 0 破），六句话不同。加第 615 条臂 `_a_placement_probe_numbers_run_from_zero_unbound`：一个 run 里的探针按文件顺序读出的 `i` 必须恰好是 0..n-1；同时按 AST 重生成臂索引 614→615 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T10:40:54+08:00",
+   "filed_clock": "10:40:54",
+   "id": "101940-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "放置 run 里探针的 `i` 序号 -> 0..n-1 的连续编号（不许跳号/重号）",
+   "title": "第 615 条臂：线程放置 run 的探针编号从零起不跳号（101940，只读）",
+   "why": "编号从 1 起、跳号或重号，等于声明一串有洞或有重复的读数。"
+  }
+ ],
+ "run_id": "101940"
+}

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-30T10:11:06+0800",
+ "generated_at": "2026-12-30T10:43:52+0800",
  "git": {
-  "branch": "bench-dev-improved-095242-agent1",
-  "head_sha": "7a733611",
-  "head_subject": "checker: arm 614 a placement probe's times do not go backwards"
+  "branch": "bench-dev-improved-101940-agent1",
+  "head_sha": "c378b0c8",
+  "head_subject": "round 101940: checker arm 615 -- a placement run numbers its probes from zero without a gap"
  },
  "summary": {
-  "cycles": 2037,
+  "cycles": 2038,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24455,6 +24455,18 @@
    "n": 2037,
    "run_id": "095242",
    "created_at": "2026-12-30T10:11:03+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2038,
+   "run_id": "101940",
+   "created_at": "2026-12-30T10:40:54+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
