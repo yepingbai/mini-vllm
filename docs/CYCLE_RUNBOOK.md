@@ -64659,3 +64659,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（619 → 620 行），并加
   `tests/test_check_release_state_placement_cpu_bound.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.518 133814 arm 621 线程放置探针报的解码速率大于零
+
+- 分支 `bench-dev-improved-133814-agent1`，基线 `2b53f6a13bc05508201f6f0cae27a2fdd2eee87c`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_probe_reads_a_positive_decode_rate_unbound`（第 621 个）：放置探针把
+  `decode_tok_s`（它刚摆好的这套放置上量到的每秒 token 数）落盘；速率是零或负数，等于声明这一轮没产出
+  token、或者把 token 还回去了，而它并排落盘的放置读数单独看都没毛病。只读一条关系：把 `decode_tok_s`
+  写成数字的探针，这个数大于零。
+  实测 32 条探针都带这样的速率，32 条都大于零（14.65 到 18.18 tok/s），0 条破，无需 grandfather 集。
+  第 610-620 条臂读的是 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动数、`pinned` 对
+  文件名、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号
+  与顺序、去重 cpu 数对线程数，这条读速率本身的符号，十二句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（620 → 621 行），并加
+  `tests/test_check_release_state_placement_decode_rate.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
