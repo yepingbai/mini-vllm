@@ -65013,3 +65013,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（637 → 638 行），并加
   `tests/test_check_release_state_placement_step_fall.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.536 线程放置 run 的 distinct_cpu_sets 条目按 cpu 升序落盘，按 timeout 记（004559，只读）
+
+- 分支 `bench-dev-improved-004559-agent1`，基线 `53fdabd7a3b086195563b9c35fa5d5a33a043a9b`，
+  读-only 检查臂轮次：本想只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 00:45:59 取锁，T+6 盒 00:51:59。盒内量到一条成立的关系、也把臂与用例写完了（17 passed），但**施工
+  提交始终没在盒内落下**（臂定稿时已 00:55:43，超盒 3 分 44 秒）——时间盒按字面算，所以停止施工：
+  这条臂连同它的 17 个用例、臂索引的 638→639 行一起撤掉，`scripts/check_release_state.py` 与
+  `docs/CHECKER_ARM_INDEX.md` 回到基线，什么都没落地，按 timeout 记。
+- 盒内量到的东西记在这里，别浪费：放置 run 把 `distinct_cpu_sets`（它走过哪些 cpu 集合）当集合用，
+  但落盘是序列。集合无序，读者却按位置读它：逐位对同一条探针的 `distinct_cpus` 时，乱序的一条会被读成
+  同一批 cpu 的另一种排法；把条目开头几个 cpu 当作最低的那几个，就会点名线程根本没坐过的 cpu，而两边
+  成员一模一样。实测 2 个 run 共 23 个条目，23 个都升序，0 条破，无需 grandfather 集。
+- 这一轮没有落地源码、测试或检查器改动，所以套件切片与计数沿用上一轮已测的 672 文件 10557 用例
+  （本轮 `new_tests` 为 0）；`mini_vllm/` 与计时路径一行没动（`git diff --stat` 对基线只有本文件与
+  自己的产物），未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `construction_timeout`。
