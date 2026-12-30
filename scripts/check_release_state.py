@@ -33511,6 +33511,7 @@ def main() -> int:
     bad_a_placement_summary_counts_the_sets_its_run_files = _a_placement_summary_counts_the_sets_its_run_files_unbound(root)
     bad_a_placement_summary_repeats_the_rates_its_run_recorded = _a_placement_summary_repeats_the_rates_its_run_recorded_unbound(root)
     bad_a_placement_summary_counts_the_windows_its_run_probed = _a_placement_summary_counts_the_windows_its_run_probed_unbound(root)
+    bad_a_comparison_counts_the_rounds_it_files = _a_comparison_counts_the_rounds_it_files_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33972,6 +33973,9 @@ def main() -> int:
         (not bad_a_placement_summary_counts_the_windows_its_run_probed,
          "a placement summary counts the windows its run probed: "
          + "; ".join(bad_a_placement_summary_counts_the_windows_its_run_probed)),
+        (not bad_a_comparison_counts_the_rounds_it_files,
+         "a gate comparison declares the number of rounds it files: "
+         + "; ".join(bad_a_comparison_counts_the_rounds_it_files)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41479,6 +41483,53 @@ def _a_placement_summary_counts_the_windows_its_run_probed_unbound(root) -> list
             continue
         bad.append(
             f"{directory.name}: counts {stated} windows where its run probed {filed}"
+        )
+    return bad
+
+
+def _a_comparison_counts_the_rounds_it_files_unbound(root) -> list[str]:
+    """A gate comparison declares the number of rounds it files.
+
+    A comparison records the config it ran under, with ``rounds``, and the rounds
+    themselves as a list.  The count is the length of that list by construction, so a
+    comparison that declares another number was not written by the run it reports: a
+    reader who takes the declared count as the number of rounds behind the median, or
+    checks the gate's sample floor against it, reads a sample size the file's own
+    rounds do not bear out, while the count and the list each read fine alone.
+
+    Read one relation per comparison: where a comparison records an integer
+    ``config.rounds`` and files a list of ``rounds``, the count is the length of that
+    list.
+
+    Measured: 74 comparisons declare 4 rounds and file 4 -- 0 breaks.
+
+    Not judged: a comparison whose config or rounds is not the expected shape, one
+    without an integer count, the rounds' own numbering, order and case values, the
+    metrics, perf_index, passed flag, accuracy, failure reasons, candidate and
+    baseline shas, model digest and the thresholds, which the earlier arms read or
+    which the gate clauses own.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        config = comparison.get("config")
+        rounds = comparison.get("rounds")
+        if not isinstance(config, dict) or not isinstance(rounds, list):
+            continue
+        stated = config.get("rounds")
+        if not isinstance(stated, int) or isinstance(stated, bool):
+            continue
+
+        if stated == len(rounds):
+            continue
+        bad.append(
+            f"{directory.name}: declares {stated} rounds where it files {len(rounds)}"
         )
     return bad
 
