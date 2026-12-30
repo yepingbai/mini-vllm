@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-202840-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T20:45:10+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/202840/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：20:28:40 取锁，20:29:06 就把施工提交 `4b043fa2f` 落下（盒 20:34:40 内），然后才跑套件。臂读每条探针行的 `pinned` 是否等于 run 顶层声明的 `pinned`（两边都是布尔才判）：实测 2 个 run 同时带这两样（20 行和 12 行共 32 行）、32 行全都保持 run 声明的标记、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、`placement_changes_at` 与移动号清单、`pinned` 对文件名、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`values` 与逐探针速率、汇总成员归属与覆盖、点名 cpu 与 `affinity` 的包含关系、`windows` 与 `rows` 行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数与相邻映射实际差的相等、汇总与亲和集各自的自去重、`step.index` 对探针行的归属、`largest_pct` 对序列最陡跌幅的相等、`step.index` 对跌幅起点的归属已在臂 610-634 里读着，十七句话不同。这是第 635 条臂 `_a_placement_probe_keeps_the_pin_state_its_run_states_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（634→635 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 670 文件 10523 用例（上一轮 669/10506 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "202840-p1",
+ "proposals_record": "benchmarks/results/gates/202840/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a run states pinned once at its top, the state its threads were held in for the whole run, and repeats a flag on every probe row; a row whose flag differs from the run's states a probe taken in another pin state than the run it is filed under, so a reader who compares the run to another run's curve attributes a drift to a run that never let its threads move, while the run's own line and the row's flag each read fine alone. The round lands arm 635, _a_placement_probe_keeps_the_pin_state_its_run_states_unbound, measured on the archive: 2 runs file both, over 20 and 12 probe rows, and all 32 rows keep the flag their run states, 0 breaks, no grandfather set. Arms 610-634 read the same records' cpus against the placement, thread counts, thread sets, the change list, the movement count against its own maps, pin state against the file name, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage and self-dedup, the affinity's self-dedup, the named cpus against the declared affinity, the window count against the rows, the step's probe index against the rows, the step's stated slip against the series and the step's probe number against the fall's start; this one reads each row's pin flag against the run's own, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "202840",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 798256ef2 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:202840-p1",
+ "tl_signoff": "REJECTED"
+}
