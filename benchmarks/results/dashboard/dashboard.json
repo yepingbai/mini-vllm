@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-30T11:16:44+0800",
+ "generated_at": "2026-12-30T11:49:20+0800",
  "git": {
-  "branch": "bench-dev-improved-105539-agent1",
-  "head_sha": "7267fe55",
-  "head_subject": "round 105539: checker arm 616 -- a placement probe moves no more threads than it saw"
+  "branch": "bench-dev-improved-112811-agent1",
+  "head_sha": "0aea4c8c",
+  "head_subject": "round 112811: checker arm 617 -- a placement run keeps one thread count"
  },
  "summary": {
-  "cycles": 2039,
+  "cycles": 2040,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24479,6 +24479,18 @@
    "n": 2039,
    "run_id": "105539",
    "created_at": "2026-12-30T11:16:39+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2040,
+   "run_id": "112811",
+   "created_at": "2026-12-30T11:49:15+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
