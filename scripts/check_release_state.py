@@ -33497,6 +33497,7 @@ def main() -> int:
     bad_a_placement_probe_keeps_the_pin_state_its_run_states = _a_placement_probe_keeps_the_pin_state_its_run_states_unbound(root)
     bad_a_placement_run_clocks_its_step_at_the_probe_it_lands_on = _a_placement_run_clocks_its_step_at_the_probe_it_lands_on_unbound(root)
     bad_a_placement_run_averages_the_probes_each_side_of_its_step = _a_placement_run_averages_the_probes_each_side_of_its_step_unbound(root)
+    bad_a_placement_run_states_its_step_as_a_fall = _a_placement_run_states_its_step_as_a_fall_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33916,6 +33917,9 @@ def main() -> int:
         (not bad_a_placement_run_averages_the_probes_each_side_of_its_step,
          "a placement run states a mean its own probes do not average: "
          + "; ".join(bad_a_placement_run_averages_the_probes_each_side_of_its_step)),
+        (not bad_a_placement_run_states_its_step_as_a_fall,
+         "a placement run states a step whose pre level is not above its post level: "
+         + "; ".join(bad_a_placement_run_states_its_step_as_a_fall)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40649,6 +40653,57 @@ def _a_placement_run_averages_the_probes_each_side_of_its_step_unbound(root) -> 
                     f"{path.parent.name}/{path.name}: the run states {field} {stated} "
                     f"but the {len(side)} probes on that side average {round(actual, 4)}"
                 )
+    return bad
+
+
+def _a_placement_run_states_its_step_as_a_fall_unbound(root) -> list[str]:
+    """A placement run's step falls: the level before it is above the level after.
+
+    A thread-placement run files ``step``, the largest split it found, stating
+    ``pre_mean`` and ``post_mean``, the throughput it read on each side, and it
+    files ``largest_pct``, the size of that split.  A split it calls a fall whose
+    pre level is not above its post level states a step that did not happen: a
+    reader who takes the means as the two levels of the decline reads a rise
+    where the record claims the worst fall of the run, and every later arm that
+    trusts the sign of the step inherits the inversion.
+
+    Read one relation per run: the level stated before the split is strictly
+    above the level stated after it.
+
+    Measured: 2 runs file a step with both means, and both state the level before
+    the split above the level after it (17.286 > 17.0757 and 17.3299 > 17.2402)
+    -- 0 breaks.
+
+    Not judged: a step that is not a mapping or carries no numeric pre_mean or
+    post_mean, and the means' own arithmetic, the step's index, clock, size,
+    percentages and spreads, plus the rows' cpus, counts, movement, pin state,
+    numbering, windows, affinity, rates and summaries, which the earlier arms
+    read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        step = doc.get("step")
+        if not isinstance(step, dict):
+            continue
+        pre = step.get("pre_mean")
+        post = step.get("post_mean")
+        if not isinstance(pre, (int, float)) or isinstance(pre, bool):
+            continue
+        if not isinstance(post, (int, float)) or isinstance(post, bool):
+            continue
+        if pre > post:
+            continue
+        bad.append(
+            f"{path.parent.name}/{path.name}: states pre_mean {pre!r} at or below "
+            f"post_mean {post!r}, so the split it calls a fall is not one"
+        )
     return bad
 
 

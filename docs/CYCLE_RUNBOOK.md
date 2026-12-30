@@ -64990,3 +64990,26 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（636 → 637 行），并加
   `tests/test_check_release_state_placement_step_means.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.535
+
+- 000946 / agent1，`prerelease` 起点 `8053d8c994c6ff8a569b435bcc8a52f83cc0618d`，
+  分支 `bench-dev-improved-000946-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_states_its_step_as_a_fall_unbound`（第 638 个）：run 顶层落 `step`（它找到的
+  最大一次台阶），同时给出 `pre_mean` 与 `post_mean`（切点两侧的吞吐水平），并给出 `largest_pct`
+  （这次台阶的幅度，归档里为负）。若它称作下跌的切点，切点前的水平不高于切点后的水平，这个台阶就没
+  发生过：把两个均值当作这次下跌两端的读者，会在记录声称本轮最惨一跌的地方读到一次上升，后面所有信
+  这颗台阶符号的臂都继承这次颠倒。只读一条关系：切点前声明的水平严格高于切点后声明的水平。
+  实测 2 个 run 带两侧均值，2 个都把切点前记在切点后之上（17.286 > 17.0757 与 17.3299 > 17.2402），
+  0 条破，无需 grandfather 集。第 610-637 条臂读的是 `distinct_cpus` 与放置的对应、`threads_seen`
+  计数、跨探针移动号清单、`pinned` 对文件名与逐行 pin 对齐、`t_s` 顺序、编号连续性、移动数对看到数、
+  同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、解码速率的符号、
+  run 级变动清单、`values` 与逐探针速率、汇总成员归属与覆盖、点名 cpu 与声明亲和集的包含关系、窗口数
+  与探针行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数与相邻映射实际差的相等、汇总与
+  亲和集各自的自去重、step 索引对探针行的归属、`largest_pct` 对序列最陡跌幅的相等、step 索引对跌幅
+  起点的归属、step 时刻对落点探针 `t_s` 的相等、两侧均值对自己那侧探针的相等，这条读切点前水平对
+  切点后水平的高低，十九句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（637 → 638 行），并加
+  `tests/test_check_release_state_placement_step_fall.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
