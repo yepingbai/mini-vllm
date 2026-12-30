@@ -65053,3 +65053,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（638 → 639 行），并加
   `tests/test_check_release_state_placement_summarised_set_order.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.538 线程放置探针把线程放在它声明的 affinity 之内（021856，只读）
+
+- 021856 / agent1，`prerelease` 起点 `ab07ed5d13ee56f897f007e633393ab96072884b`，
+  分支 `bench-dev-improved-021856-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_probe_places_its_threads_inside_the_affinity_it_declares_unbound`（第 640 个）：
+  run 顶层声明 `affinity`（这轮测量被允许跑在哪些 cpu 上），每条探针再落 `placement`（每线程一条，值
+  是它被看到的 cpu）。探针把线程放到声明集合之外的 cpu 上，就是在报一台 run 自己说它不能用的机器：
+  把 affinity 当作数据来源范围的读者会数进一台记录自相矛盾的机器，而 placement 与 affinity 单看都没
+  毛病。只读一条关系：探针 `placement` 的每个 cpu 都在 `affinity` 声明的集合里。实测 2 个 run 共 32 条
+  探针、32 条都把线程放在声明集合之内，0 条破，无需 grandfather 集。第 610-639 条臂读的是
+  `distinct_cpus` 对放置、`threads_seen` 计数、`placement_changes_at` 清单、`pinned` 对文件名与逐行
+  pin、`t_s` 顺序、编号连续性、移动数对看到数、线程数与线程集合、`distinct_cpus` 重号与顺序、去重 cpu
+  数对线程数、`decode_tok_s` 符号、`values` 对逐探针速率、汇总成员归属与覆盖与自去重与顺序、亲和集
+  自去重、`windows` 对 `rows`、`distinct_cpus` 对 `placement` 取值集合、移动计数对相邻映射实际差、
+  `step` 的索引/幅度/时刻/两侧均值与两侧均值的高低，这条读 placement 的取值对声明集合的包含，二十一
+  句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（639 → 640 行），并加
+  `tests/test_check_release_state_placement_affinity_containment.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

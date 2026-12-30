@@ -33499,6 +33499,7 @@ def main() -> int:
     bad_a_placement_run_averages_the_probes_each_side_of_its_step = _a_placement_run_averages_the_probes_each_side_of_its_step_unbound(root)
     bad_a_placement_run_states_its_step_as_a_fall = _a_placement_run_states_its_step_as_a_fall_unbound(root)
     bad_a_placement_run_files_each_summarised_set_in_ascending_order = _a_placement_run_files_each_summarised_set_in_ascending_order_unbound(root)
+    bad_a_placement_probe_places_its_threads_inside_the_affinity_it_declares = _a_placement_probe_places_its_threads_inside_the_affinity_it_declares_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33924,6 +33925,9 @@ def main() -> int:
         (not bad_a_placement_run_files_each_summarised_set_in_ascending_order,
          "a placement run files a summarised cpu set out of ascending order: "
          + "; ".join(bad_a_placement_run_files_each_summarised_set_in_ascending_order)),
+        (not bad_a_placement_probe_places_its_threads_inside_the_affinity_it_declares,
+         "a placement probe places a thread on a cpu outside the affinity it declares: "
+         + "; ".join(bad_a_placement_probe_places_its_threads_inside_the_affinity_it_declares)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40757,6 +40761,66 @@ def _a_placement_run_files_each_summarised_set_in_ascending_order_unbound(root) 
             bad.append(
                 f"{path.parent.name}/{path.name}: files the cpu set {group} out of "
                 "ascending order in distinct_cpu_sets"
+            )
+    return bad
+
+
+def _a_placement_probe_places_its_threads_inside_the_affinity_it_declares_unbound(root) -> list[str]:
+    """A placement probe places its threads on cpus inside the affinity it declares.
+
+    A run declares ``affinity``, the cpus its measurement was allowed to run on,
+    and each probe files ``placement``, one cpu per thread it read.  A probe that
+    places a thread on a cpu outside the declared set reports a run that sat on a
+    cpu the run itself says it was not allowed to use: a reader who takes the
+    affinity as the ground the numbers came from counts a machine the record
+    contradicts, while the placement and the affinity each read fine alone.
+
+    Read one relation per probe: every cpu the probe's ``placement`` names is one
+    of the cpus ``affinity`` declares.
+
+    Measured: 32 probes across 2 runs file both and all place their threads
+    inside the declared affinity -- 0 breaks.
+
+    Not judged: a run whose ``affinity`` is missing, empty or not a list of whole
+    cpus, a row whose ``placement`` is not an object, a placement value that is
+    not a whole cpu, and the cpus against the placement set, counts, movement,
+    pin state, times, numbering, windows, decode rates, change lists, values and
+    the summary's members, coverage, order and self-dedup, which the earlier arms
+    read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        affinity = doc.get("affinity")
+        rows = doc.get("rows")
+        if not isinstance(affinity, list) or not isinstance(rows, list):
+            continue
+        if not all(isinstance(c, int) and not isinstance(c, bool) for c in affinity):
+            continue
+        allowed = set(affinity)
+
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            placement = row.get("placement")
+            if not isinstance(placement, dict):
+                continue
+            outside = sorted({
+                cpu
+                for cpu in placement.values()
+                if isinstance(cpu, int) and not isinstance(cpu, bool) and cpu not in allowed
+            })
+            if not outside:
+                continue
+            bad.append(
+                f"{path.parent.name}/{path.name}: probe {row.get('i')} places threads on cpus "
+                f"outside the affinity it declares: {outside}"
             )
     return bad
 
