@@ -1,0 +1,58 @@
+{
+  "base_sha": "17d221ee1c9a4845ffb27053effa973243f88263",
+  "branch": "bench-dev-improved-042530-agent1",
+  "changed_files": [
+    "benchmarks/ledger/042530.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/042530/no_gate.json",
+    "benchmarks/results/gates/042530/proposals.json",
+    "benchmarks/results/gates/042530/proposals_decision.json",
+    "benchmarks/results/gates/042530/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_one_affinity.py"
+  ],
+  "cycle": "042530",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 644 条臂：线程放置的各 run 在同一个 affinity 上测量（042530，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the distinct cpus every placement run declares and holds each to the set the first run declares -- a run on another ground is a break -- so two runs' rates can no longer be read off affinities that do not overlap",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "042530-p1",
+    "filed": [
+      "042530-p1"
+    ],
+    "record": "benchmarks/results/gates/042530/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: each placement run files the affinity it measured on, the cpus its threads were allowed to sit on, and the cpus a run can pin to are the ground every rate in the file was read on. A run that declares a different set was measured on a different machine than the run beside it: a reader who compares two runs' decode rates, or treats the second as a repetition of the first, compares numbers taken on grounds that do not overlap, while each run's own affinity reads fine alone. The round lands arm 644, _a_placement_runs_probe_one_affinity_unbound, measured across the archive: 2 runs file an affinity and both declare the same 32 cpus, 0 breaks, no grandfather set. Arms 610-643 read one run's own cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size and continuity, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order; this one reads two runs against each other, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 644 条臂：线程放置的各 run 在同一个 affinity 上测量（042530，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/042530/pytest.json",
+    "failed": 0,
+    "files": 679,
+    "passed": 10676
+  },
+  "timed_path_proof": "`git diff --stat` against base 17d221ee1 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
