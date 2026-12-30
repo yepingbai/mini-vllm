@@ -64675,3 +64675,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（620 → 621 行），并加
   `tests/test_check_release_state_placement_decode_rate.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.519 140902 arm 622 线程放置 run 报的变动位置正好是移动过线程的那些探针
+
+- 分支 `bench-dev-improved-140902-agent1`，基线 `043cba6341f961112a490ac7a6c04e7546818737`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_lists_exactly_the_probes_that_moved_unbound`（第 622 个）：放置 run 顶层把
+  `placement_changes_at`（放置发生变化的探针编号）落盘，每条探针又各自落 `n_threads_moved_since_last`
+  （相对上一条探针移动了几条线程）。列了却没移动，等于声明一次没人做过的变动；移动了却没列，等于瞒下一次
+  变动，而两个读数单独看都没毛病。只读一条关系：run 列的编号集合，等于移动数大于零的探针编号集合。
+  实测 2 个 run 同时带这两样，2 个都正好列全（20 条探针里 14 条、12 条探针里 10 条），0 条破，无需
+  grandfather 集。第 610-621 条臂读的是 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动数、
+  `pinned` 对文件名、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、
+  `distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、解码速率的符号，这条读 run 级变动清单与逐探针移动
+  读数是否对得上，十三句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（621 → 622 行），并加
+  `tests/test_check_release_state_placement_change_list.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
