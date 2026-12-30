@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-31T01:07:03+0800",
+ "generated_at": "2026-12-31T01:23:55+0800",
  "git": {
   "branch": "bench-dev-improved-004559-agent1",
-  "head_sha": "4b0e86bf",
-  "head_subject": "round 004559: runbook record for the timed-out placement-set-order round"
+  "head_sha": "e27aa58d",
+  "head_subject": "round 004559: timeout record, the placement-set-order arm never landed inside the box"
  },
  "summary": {
   "cycles": 2062,

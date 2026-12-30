@@ -1,55 +1,52 @@
 {
-  "base_sha": "53fdabd7a3b086195563b9c35fa5d5a33a043a9b",
-  "branch": "bench-dev-improved-004559-agent1",
-  "changed_files": [
-    "benchmarks/ledger/004559.json",
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
-    "benchmarks/results/gate_registry.json",
-    "benchmarks/results/gates/004559/no_gate.json",
-    "benchmarks/results/gates/004559/proposals.json",
-    "benchmarks/results/gates/004559/proposals_decision.json",
-    "benchmarks/results/gates/004559/pytest.json",
-    "docs/CYCLE_RUNBOOK.md"
+ "base_sha": "53fdabd7a3b086195563b9c35fa5d5a33a043a9b",
+ "branch": "bench-dev-improved-004559-agent1",
+ "changed_files": [
+  "benchmarks/ledger/004559.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/004559/no_gate.json",
+  "benchmarks/results/gates/004559/proposals.json",
+  "benchmarks/results/gates/004559/proposals_decision.json",
+  "benchmarks/results/gates/004559/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "004559",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "gist": "线程放置 run 的 distinct_cpu_sets 条目按 cpu 升序落盘，按 timeout 记（004559，只读）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "no variable landed: the candidate was one read-only checker arm reading each entry of a placement run's distinct_cpu_sets for ascending cpu order, measured clean on 23 sets, and it was discarded when the timebox ran out before the construction commit",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "004559-p1",
+  "filed": [
+   "004559-p1"
   ],
-  "cycle": "004559",
-  "decision": "rejected",
-  "failure_reasons": [
-    "construction_timeout"
-  ],
-  "gist": "线程放置 run 的 distinct_cpu_sets 条目按 cpu 升序落盘，按 timeout 记（004559，只读）",
-  "kind": "no_gate",
-  "main_touched": false,
-  "one_variable": "no variable landed: the candidate was one read-only checker arm reading each entry of a placement run's distinct_cpu_sets for ascending cpu order, measured clean on 23 sets, and it was discarded when the timebox ran out before the construction commit",
-  "passed": false,
-  "perf_index": null,
-  "proposals": {
-    "approved": "004559-p1",
-    "filed": [
-      "004559-p1"
-    ],
-    "record": "benchmarks/results/gates/004559/proposals_decision.json"
-  },
-  "reason": "construction_timeout: the lock was taken at 00:45:59 and the T+6 box ran out at 00:51:59 with nothing committed -- the round measured one relation that holds, a thread-placement run filing each cpu set in distinct_cpu_sets in ascending cpu order (2 runs state 23 sets between them and all 23 ascend, 0 breaks), and wrote the arm, its 17 tests and the index bump, but the arm was only final at 00:55:43, three minutes and change past the box, so construction was stopped and the branch taken back to its base. Nothing under mini_vllm/, scripts/, tests/ or docs/CHECKER_ARM_INDEX.md changed; no gate ran, so there is no perf_index to file and the failure reason is construction_timeout",
-  "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
-    "benchmarks/results/dashboard/dashboard.json",
-    "benchmarks/results/dashboard/index.html",
-    "benchmarks/results/dashboard/ledger-index.json",
-    "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
-  ],
-  "runbook_heading": "线程放置 run 的 distinct_cpu_sets 条目按 cpu 升序落盘，按 timeout 记（004559，只读）",
-  "schema_version": 1,
-  "test_suite": {
-    "artifact": "benchmarks/results/gates/004559/pytest.json",
-    "failed": 0,
-    "files": 672,
-    "passed": 10557
-  },
-  "timed_path_proof": "`git diff --stat` against base 53fdabd7a lists only docs/CYCLE_RUNBOOK.md and the round's own artifacts and boards: no file under mini_vllm/ changed, and no source, test or checker change landed either, so the timed path is untouched",
-  "timed_path_untouched": true,
-  "verdict": "rejected"
+  "record": "benchmarks/results/gates/004559/proposals_decision.json"
+ },
+ "reason": "construction_timeout: the lock was taken at 00:45:59 and the T+6 box ran out at 00:51:59 with nothing committed -- the round measured one relation that holds, a thread-placement run filing each cpu set in distinct_cpu_sets in ascending cpu order (2 runs state 23 sets between them and all 23 ascend, 0 breaks), and wrote the arm, its 17 tests and the index bump, but the arm was only final at 00:55:43, three minutes and change past the box, so construction was stopped and the branch taken back to its base. Nothing under mini_vllm/, scripts/, tests/ or docs/CHECKER_ARM_INDEX.md changed; no gate ran, so there is no perf_index to file and the failure reason is construction_timeout",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "runbook_heading": "线程放置 run 的 distinct_cpu_sets 条目按 cpu 升序落盘，按 timeout 记（004559，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/004559/pytest.json",
+  "failed": 0,
+  "files": 673,
+  "passed": 10574
+ },
+ "timed_path_proof": "`git diff --stat` against base 53fdabd7a lists only docs/CYCLE_RUNBOOK.md and the round's own artifacts and boards: no file under mini_vllm/ changed, and no source, test or checker change landed either, so the timed path is untouched",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
 }
