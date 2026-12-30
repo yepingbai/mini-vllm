@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-30T08:00:21+0800",
+ "generated_at": "2026-12-30T08:00:34+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "470447e2",
-  "head_subject": "merge cycle 073245 (read-only checker arm 610: placement probe cpu list)"
+  "head_sha": "6a3746e2",
+  "head_subject": "round 073245 errata: the suite sentence counts the 645 files that ran (10097 cases)"
  },
  "summary": {
   "cycles": 2033,
