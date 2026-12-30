@@ -64900,3 +64900,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（632 → 633 行），并加
   `tests/test_check_release_state_placement_largest_slip.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.531 200242 arm 634 线程放置 run 把 step 指在它自己那次跌幅起步的探针上
+
+- 分支 `bench-dev-improved-200242-agent1`，基线 `2f7a6aeb6db5f832ef071e4135b79c2c3902dc61`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_run_points_its_step_at_the_probe_the_fall_starts_unbound`（第 634 个）：run 顶层落
+  `values`（逐探针读到的吞吐）和 `step`（它找到的最大一次台阶），用 `index` 点名它切在哪条探针上，同时把
+  这次台阶的幅度记成 `largest_pct`。指到和自己序列里那次下跌不同的探针，就把台阶说到了错的一侧：顺着
+  run 点名的探针去追这次下跌的读者会看到它晚一条才开始，run 对「吞吐在哪一个窗口断掉」的交代整体错开一
+  格。只读一条关系：`step.index` 就是 `values` 里最陡那次相邻下跌的起点，即最陡跌幅从探针 `index` 落到
+  探针 `index + 1`。
+  实测 2 个 run 同时带序列和 step，2 个都指在自己那次最陡下跌的起点上（20 条探针指第 2 条、12 条探针指
+  第 6 条），0 条破，无需 grandfather 集。第 610-633 条臂读的是 `distinct_cpus` 与放置的对应、
+  `threads_seen` 计数、跨探针移动号清单、`pinned` 对文件名、`t_s` 顺序、编号连续性、移动数对看到数、同一
+  run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、解码速率的符号、run 级变动
+  清单、`values` 与逐探针速率、汇总成员归属与覆盖、点名 cpu 与声明亲和集的包含关系、窗口数与探针行数、
+  `distinct_cpus` 与 `placement` 取值集合的相等、移动计数与相邻映射实际差的相等、汇总与亲和集各自的自去
+  重、step 索引对探针行的归属、`largest_pct` 对序列最陡跌幅的相等，这条读 step 索引对那次跌幅起点的归属，
+  十七句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（633 → 634 行），并加
+  `tests/test_check_release_state_placement_step_start.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
