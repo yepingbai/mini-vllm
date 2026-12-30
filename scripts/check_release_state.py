@@ -33473,6 +33473,7 @@ def main() -> int:
     bad_a_placement_probe_counts_the_threads_it_placed = _a_placement_probe_counts_the_threads_it_placed_unbound(root)
     bad_a_placement_probe_counts_the_threads_it_moved = _a_placement_probe_counts_the_threads_it_moved_unbound(root)
     bad_a_placement_probe_keeps_the_pin_state_its_file_names = _a_placement_probe_keeps_the_pin_state_its_file_names_unbound(root)
+    bad_a_placement_probe_times_do_not_go_backwards = _a_placement_probe_times_do_not_go_backwards_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33820,6 +33821,9 @@ def main() -> int:
         (not bad_a_placement_probe_keeps_the_pin_state_its_file_names,
          "a placement probe does not keep the pin state its file name claims: "
          + "; ".join(bad_a_placement_probe_keeps_the_pin_state_its_file_names)),
+        (not bad_a_placement_probe_times_do_not_go_backwards,
+         "a placement probe is filed with an elapsed time earlier than the probe before it: "
+         + "; ".join(bad_a_placement_probe_times_do_not_go_backwards)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -39221,6 +39225,67 @@ def _a_placement_probe_keeps_the_pin_state_its_file_names_unbound(root) -> list[
                     f"{path.parent.name}/{path.name}{where}: pinned is {stated} in a file "
                     f"whose name claims {claimed}"
                 )
+    return bad
+
+
+def _a_placement_probe_times_do_not_go_backwards_unbound(root) -> list[str]:
+    """A later placement probe is not filed with an earlier elapsed time.
+
+    A thread-placement probe files ``i``, its place in the run, beside ``t_s``,
+    the seconds the run had been going when it was taken.  The time is the
+    reading ``i`` orders, and a probe numbered after another with a smaller
+    ``t_s`` states a run that went backwards, while the number and the time
+    each read fine alone.
+
+    Read one relation per pair of consecutive probes: where a run files probes
+    numbered ``i`` and ``i+1`` that both state a numeric ``t_s``, the later
+    probe's time is not less than the earlier one's.
+
+    Measured: 30 such pairs state a time and all 30 hold the order -- 0 breaks.
+
+    Not judged: a probe whose ``i`` or ``t_s`` is not a number, a pair with a
+    hole in its numbering, and ``placement``/``pinned``, which the earlier arms
+    read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def probes(node, where: str):
+        if isinstance(node, dict):
+            if "placement" in node and "t_s" in node:
+                yield where, node
+            for key, value in node.items():
+                yield from probes(value, f"{where}/{key}")
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                yield from probes(value, f"{where}/{index}")
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        runs: dict[str, dict[int, dict]] = {}
+        for where, block in probes(doc, ""):
+            index = block.get("i")
+            clock = block.get("t_s")
+            if not isinstance(index, int) or isinstance(index, bool):
+                continue
+            if not isinstance(clock, (int, float)) or isinstance(clock, bool):
+                continue
+            runs.setdefault(where.rsplit("/", 1)[0], {})[index] = block
+        for where, by_number in runs.items():
+            for number in sorted(by_number):
+                earlier = by_number.get(number)
+                later = by_number.get(number + 1)
+                if earlier is None or later is None:
+                    continue
+                if later["t_s"] < earlier["t_s"]:
+                    bad.append(
+                        f"{path.parent.name}/{path.name}{where}: probe {number + 1} is filed at "
+                        f"t_s={later['t_s']} after probe {number} at t_s={earlier['t_s']}"
+                    )
     return bad
 
 
