@@ -64922,3 +64922,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（633 → 634 行），并加
   `tests/test_check_release_state_placement_step_start.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.532 202840 arm 635 线程放置探针的 pin 标记就是它所属 run 声明的那个
+
+- 分支 `bench-dev-improved-202840-agent1`，基线 `798256ef273759c7f8a5b2f2c275b4885d61c33a`，
+  读-only 检查臂轮次：只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_placement_probe_keeps_the_pin_state_its_run_states_unbound`（第 635 个）：run 顶层把
+  `pinned` 声明一次（整轮线程被钉住的状态），每条探针行又各重复一个 `pinned`。某行的标记和 run 的不一样，
+  就等于说这条探针是在另一种 pin 状态下取的：拿这个 run 去和别的 run 比曲线的读者，会把一次漂移算到一个
+  从没让线程动过的 run 头上，而 run 自己那行和这条行的标记单看都没毛病。只读一条关系：run 的 `pinned`
+  是布尔、某条探针行的 `pinned` 也是布尔时，两者相等。
+  实测 2 个 run 同时带这两样（20 行和 12 行共 32 行），32 行全都保持 run 声明的标记，0 条破，无需
+  grandfather 集。第 610-634 条臂读的是 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动号
+  清单、`pinned` 对文件名、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、
+  `distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、解码速率的符号、run 级变动清单、`values` 与逐探针
+  速率、汇总成员归属与覆盖、点名 cpu 与声明亲和集的包含关系、窗口数与探针行数、`distinct_cpus` 与
+  `placement` 取值集合的相等、移动计数与相邻映射实际差的相等、汇总与亲和集各自的自去重、step 索引对探针
+  行的归属、`largest_pct` 对序列最陡跌幅的相等、step 索引对跌幅起点的归属，这条读逐行 pin 标记对 run 级
+  pin 标记的相等，十七句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（634 → 635 行），并加
+  `tests/test_check_release_state_placement_pin_run.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
