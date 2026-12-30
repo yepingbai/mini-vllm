@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "025204-r2-p1",
+  "title": "第 641 条臂：线程放置探针看到的线程数不超过 affinity 的 cpu 数（025204-r2，只读）"
+ },
+ "approved_proposal": "025204-r2-p1",
+ "base_sha": "a9c8b09f0a530ec6e723626bd4b72526977a0768",
+ "branch": "bench-dev-improved-025204-r2-agent1",
+ "cycle": "025204-r2",
+ "decided_at": "2026-12-31T03:11:46+08:00",
+ "filed": [
+  "025204-r2-p1"
+ ],
+ "landed": {
+  "commit": "24507b279",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_threads_vs_affinity.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
