@@ -33490,6 +33490,7 @@ def main() -> int:
     bad_a_placement_run_counts_the_threads_its_placement_moved = _a_placement_run_counts_the_threads_its_placement_moved_unbound(root)
     bad_a_placement_run_summarises_every_set_its_probes_observed = _a_placement_run_summarises_every_set_its_probes_observed_unbound(root)
     bad_a_placement_run_lists_each_set_it_summarises_once = _a_placement_run_lists_each_set_it_summarises_once_unbound(root)
+    bad_a_placement_run_names_each_affinity_cpu_once = _a_placement_run_names_each_affinity_cpu_once_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33888,6 +33889,9 @@ def main() -> int:
         (not bad_a_placement_run_lists_each_set_it_summarises_once,
          "a placement run files a cpu set more than once in its summary: "
          + "; ".join(bad_a_placement_run_lists_each_set_it_summarises_once)),
+        (not bad_a_placement_run_names_each_affinity_cpu_once,
+         "a placement run names a cpu more than once in its affinity: "
+         + "; ".join(bad_a_placement_run_names_each_affinity_cpu_once)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -40205,6 +40209,52 @@ def _a_placement_run_lists_each_set_it_summarises_once_unbound(root) -> list[str
                 )
                 continue
             seen.add(key)
+    return bad
+
+
+def _a_placement_run_names_each_affinity_cpu_once_unbound(root) -> list[str]:
+    """A placement run names each cpu of the affinity it declares once.
+
+    A run declares ``affinity``, the cpus its measurement was allowed to run on.
+    The list names a set, so a cpu filed twice states a wider machine than the
+    run had: a reader who counts the declared cpus, or reads a share of them,
+    takes one cpu twice while each entry looks sound on its own.
+
+    Read one relation per run: no cpu appears twice in ``affinity``.
+
+    Measured: 2 runs declare 32 cpus each and both name all 32 once -- 0 breaks.
+
+    Not judged: a run whose ``affinity`` is missing or not a list of whole cpus,
+    and the cpus against the placement, counts, movement, pin state, times,
+    numbering, windows, decode rates, change lists, values and summaries, which
+    the earlier arms read.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        affinity = doc.get("affinity")
+        if not isinstance(affinity, list) or not affinity:
+            continue
+        if not all(isinstance(c, int) and not isinstance(c, bool) for c in affinity):
+            continue
+
+        seen = set()
+        repeated = []
+        for cpu in affinity:
+            if cpu in seen and cpu not in repeated:
+                repeated.append(cpu)
+            seen.add(cpu)
+        if repeated:
+            bad.append(
+                f"{path.parent.name}/{path.name}: the run's affinity names the cpu "
+                f"{repeated[0]} more than once over {len(affinity)} entries"
+            )
     return bad
 
 
