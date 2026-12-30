@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T04:42:04+0800",
+ "generated_at": "2026-12-31T05:08:10+0800",
  "git": {
-  "branch": "bench-dev-improved-042530-agent1",
-  "head_sha": "bf6b9bf0",
-  "head_subject": "round 042530: checker arm 644 holds the placement runs to one affinity"
+  "branch": "bench-dev-improved-045132-agent1",
+  "head_sha": "6800bc95",
+  "head_subject": "round 045132: checker arm 645 counts each move bucket over the summary's windows"
  },
  "summary": {
-  "cycles": 2068,
+  "cycles": 2069,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24827,6 +24827,18 @@
    "n": 2068,
    "run_id": "042530",
    "created_at": "2026-12-31T04:42:00+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2069,
+   "run_id": "045132",
+   "created_at": "2026-12-31T05:08:06+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

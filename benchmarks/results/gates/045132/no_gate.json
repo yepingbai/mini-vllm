@@ -1,0 +1,58 @@
+{
+  "base_sha": "d86e060a5436652a3c88a25157dfd54ed1d622bd",
+  "branch": "bench-dev-improved-045132-agent1",
+  "changed_files": [
+    "benchmarks/ledger/045132.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/045132/no_gate.json",
+    "benchmarks/results/gates/045132/proposals.json",
+    "benchmarks/results/gates/045132/proposals_decision.json",
+    "benchmarks/results/gates/045132/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_summary_move_counts.py"
+  ],
+  "cycle": "045132",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 645 条臂：线程放置摘要按自己的窗口数给每个移动数计数（045132，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a placement summary's by_moved buckets and holds each n to the number of entries of its own moved series that carry that move number -- a bucket that counts windows its series does not hold is a break -- so the buckets can no longer part the windows differently from the series they summarise",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "045132-p1",
+    "filed": [
+      "045132-p1"
+    ],
+    "record": "benchmarks/results/gates/045132/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a placement summary files moved, the number of threads each window moved, and by_moved, one bucket per move number holding n, how many windows moved that many threads. The buckets are a partition of the windows: a reader who takes a bucket's count as its weight, or adds the buckets up to get the windows the run measured, reads a total the series beside it does not hold, while the move numbers and the rates each read fine alone. The round lands arm 645, _a_placement_summary_files_the_move_counts_its_windows_hold_unbound, measured on the archive: 1 summary files 5 buckets over 20 windows and every bucket's n is the count its own series holds, 0 breaks, no grandfather set. No earlier arm reads this file at all: arms 610-644 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order; this one reads the summary's own buckets, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 645 条臂：线程放置摘要按自己的窗口数给每个移动数计数（045132，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/045132/pytest.json",
+    "failed": 0,
+    "files": 680,
+    "passed": 10693
+  },
+  "timed_path_proof": "`git diff --stat` against base d86e060a5 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
