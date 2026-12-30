@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T06:51:24+0800",
+ "generated_at": "2026-12-31T07:17:44+0800",
  "git": {
-  "branch": "bench-dev-improved-063403-agent1",
-  "head_sha": "fa2a8811",
-  "head_subject": "check: judge a placement summary's distinct cpu set count against its run's list"
+  "branch": "bench-dev-improved-070028-agent1",
+  "head_sha": "74c47fa5",
+  "head_subject": "check: judge a placement summary's rate series against its run's values"
  },
  "summary": {
-  "cycles": 2073,
+  "cycles": 2074,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24887,6 +24887,18 @@
    "n": 2073,
    "run_id": "063403",
    "created_at": "2026-12-31T06:51:17+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2074,
+   "run_id": "070028",
+   "created_at": "2026-12-31T07:17:39+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
