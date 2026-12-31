@@ -36790,15 +36790,23 @@ def _a_record_is_stamped_after_the_clock_it_is_named_for_unbound(root) -> list[s
     time the row cannot legitimately predate, because the run it records did not
     exist yet.
 
-    Read one relation per record whose id opens with six digits: the time of day
-    in ``created_at`` is at or after that id clock.  The date is not compared,
-    and rerun suffixes (``-rN``) keep the parent clock.
+    Read one relation per record whose id opens with six digits: ``created_at``
+    is not earlier than the clock the id names, read as the nearest instance of
+    that time of day to the stamp.  A row filed at 00:23 names a run locked at
+    23:57 the evening before, so it is read against that evening rather than
+    against a same-day 23:57 still to come; a row filed a second before its own
+    same-day clock is read against that clock.  Rerun suffixes (``-rN``) keep
+    the parent clock.
 
-    Measured: 1935 records carry both a six-digit clock and a parseable stamp and
-    1924 of them are filed at or after their clock.  Eleven are filed before it --
-    five by under an hour of same-day skew and six just after midnight on the day
-    after their id, where the stamp wraps past 00:00 on the next calendar day.
-    The archive only appends, so all eleven are grandfathered below.
+    Measured: 2107 records carry both a six-digit clock and a parseable stamp;
+    2102 are filed at or after the instance their id names, and the five that
+    are not are grandfathered below -- three backfilled under one later stamp
+    (``160133``, ``162206``, ``163340``, all written at 2026-12-21T15:37:10 with
+    their work already merged) and two filed under an hour before their own
+    clock (``135001-r5``, ``200137``).  The six rows once read as midnight wraps
+    (``232209``, ``232842``, ``233808``, ``234634``, ``235754``, ``235932``) are
+    filed after the evening before their id and now read clean; they stay in the
+    set so the arm's answer for them cannot change silently.
 
     Not judged: an id with no six-digit clock, a record with no ``created_at``,
     a stamp that does not parse, and the stamps the arms beside this one already
@@ -36839,9 +36847,14 @@ def _a_record_is_stamped_after_the_clock_it_is_named_for_unbound(root) -> list[s
         except ValueError:
             continue
         digits = match.group(1)
-        clock = int(digits[0:2]) * 3600 + int(digits[2:4]) * 60 + int(digits[4:6])
-        filed = when.hour * 3600 + when.minute * 60 + when.second
-        if filed >= clock:
+        same_day = when.replace(
+            hour=int(digits[0:2]), minute=int(digits[2:4]), second=int(digits[4:6]),
+            microsecond=0,
+        )
+        if same_day <= when:
+            continue
+        evening_before = same_day - timedelta(days=1)
+        if when - evening_before < same_day - when:
             continue
         bad.append(
             f"benchmarks/ledger/{run_id}.json is stamped {stamp}, which is before the "

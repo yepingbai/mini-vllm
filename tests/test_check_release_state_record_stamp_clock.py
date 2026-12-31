@@ -51,11 +51,13 @@ def test_a_row_stamped_hours_later_the_same_day_is_silent(tmp_path: Path) -> Non
     assert arm(tmp_path) == []
 
 
-def test_a_row_stamped_the_next_morning_is_reported(tmp_path: Path) -> None:
+def test_a_row_is_read_against_the_evening_clock_of_the_day_it_can_name(tmp_path: Path) -> None:
     write_row(tmp_path, "230000", "2025-11-21T00:02:11+0800")
+    assert arm(tmp_path) == []
+    write_row(tmp_path, "140000", "2025-11-20T13:59:00+0800")
     bad = arm(tmp_path)
     assert len(bad) == 1
-    assert "230000" in bad[0]
+    assert "140000" in bad[0]
 
 
 def test_a_rerun_suffix_keeps_the_parent_clock(tmp_path: Path) -> None:
