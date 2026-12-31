@@ -33551,6 +33551,7 @@ def main() -> int:
     bad_a_comparison_warmup_counts_are_counts = _a_comparison_warmup_counts_are_counts_unbound(root)
     bad_a_comparison_command_names_each_flag_once = _a_comparison_command_names_each_flag_once_unbound(root)
     bad_a_comparison_published_rate_pair_is_ordered = _a_comparison_published_rate_pair_is_ordered_unbound(root)
+    bad_a_comparison_command_names_the_baseline_it_compared_against = _a_comparison_command_names_the_baseline_it_compared_against_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34132,6 +34133,9 @@ def main() -> int:
         (not bad_a_comparison_published_rate_pair_is_ordered,
          "a gate comparison's published rate pair is ordered: "
          + "; ".join(bad_a_comparison_published_rate_pair_is_ordered)),
+        (not bad_a_comparison_command_names_the_baseline_it_compared_against,
+         "a gate comparison's command names the baseline it compared against: "
+         + "; ".join(bad_a_comparison_command_names_the_baseline_it_compared_against)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43940,6 +43944,66 @@ def _a_comparison_published_rate_pair_is_ordered_unbound(root) -> list[str]:
                         f"{case}.{side} out_tok_s {whole!r} above its decode_tok_s "
                         f"{decode!r}"
                     )
+    return bad
+
+
+def _a_comparison_command_names_the_baseline_it_compared_against_unbound(root) -> list[str]:
+    """The command a comparison keeps names the baseline it compared against.
+
+    ``provenance.argv`` is the command line the timed run was launched with, and
+    ``baseline.ref`` is the revision the record says it compared against.  The arms
+    beside this one read the other values inside that command -- ``--model`` against
+    the checkpoint, ``--rounds`` and ``--reps`` against the config, ``--accuracy``,
+    ``--no-consistency`` and ``--sentinel-cases`` against what the config records,
+    the program the command starts and whether a flag is named twice -- but nothing
+    reads the baseline: a record launched ``--baseline-ref prerelease`` that files
+    ``baseline.ref`` ``main`` compares against one revision and certifies another,
+    while every other value inside the command reads fine.
+
+    Read one relation per comparison: where ``provenance.argv`` is a non-empty list
+    or a non-empty string and ``baseline.ref`` is a string, every ``--baseline-ref``
+    value in the command equals that ref.
+
+    Measured: 44 archived comparisons name ``--baseline-ref`` and file a
+    ``baseline.ref``; all 44 agree -- 0 breaks -- and the records that keep no argv
+    or no ref are left alone.
+
+    Not judged: a comparison with no provenance or no ``argv`` (an older record), a
+    command that does not pass ``--baseline-ref``, a ``baseline.ref`` that is absent
+    or not a string, a flag with no value after it, and the other flags in the
+    command (the arms beside this one read those).
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        provenance = doc.get("provenance")
+        if not isinstance(provenance, dict):
+            continue
+        argv = provenance.get("argv")
+        if isinstance(argv, str):
+            argv = argv.split()
+        if not isinstance(argv, list) or not argv:
+            continue
+        baseline = doc.get("baseline")
+        ref = baseline.get("ref") if isinstance(baseline, dict) else None
+        if not isinstance(ref, str):
+            continue
+        args = [str(item) for item in argv]
+        for index, token in enumerate(args):
+            if token != "--baseline-ref" or index + 1 >= len(args):
+                continue
+            if args[index + 1] == ref:
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/comparison.json was launched against "
+                f"--baseline-ref {args[index + 1]}, but it records baseline.ref {ref!r}"
+            )
     return bad
 
 
