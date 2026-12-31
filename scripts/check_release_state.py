@@ -33537,6 +33537,7 @@ def main() -> int:
     bad_a_comparison_ttft_samples_count_the_samples_they_file = _a_comparison_ttft_samples_count_the_samples_they_file_unbound(root)
     bad_a_comparison_accuracy_mode_is_the_exact_match_it_files = _a_comparison_accuracy_mode_is_the_exact_match_it_files_unbound(root)
     bad_a_comparison_accuracy_read_the_commit_the_comparison_timed = _a_comparison_accuracy_read_the_commit_the_comparison_timed_unbound(root)
+    bad_a_comparison_accuracy_read_the_branch_the_comparison_timed = _a_comparison_accuracy_read_the_branch_the_comparison_timed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34076,6 +34077,9 @@ def main() -> int:
         (not bad_a_comparison_accuracy_read_the_commit_the_comparison_timed,
          "a gate comparison's accuracy block ran on the commit the comparison timed: "
          + "; ".join(bad_a_comparison_accuracy_read_the_commit_the_comparison_timed)),
+        (not bad_a_comparison_accuracy_read_the_branch_the_comparison_timed,
+         "a gate comparison's accuracy block ran on the branch the comparison timed: "
+         + "; ".join(bad_a_comparison_accuracy_read_the_branch_the_comparison_timed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43083,6 +43087,56 @@ def _a_comparison_accuracy_read_the_commit_the_comparison_timed_unbound(root) ->
             continue
         bad.append(
             f"{directory.name}: its accuracy block was run on commit {read!r} where the "
+            f"comparison timed {named!r}"
+        )
+    return bad
+
+
+def _a_comparison_accuracy_read_the_branch_the_comparison_timed_unbound(root) -> list[str]:
+    """A gate comparison's accuracy block ran on the branch the comparison timed.
+
+    The comparison names the candidate tree it timed in ``candidate.branch``, and its
+    accuracy block names the branch its twelve prompts were run on in ``git_branch``.
+    The two name the same tree, and the ledger row files one branch for the round: a
+    block that names another branch reports a sweep of a tree the timings were never
+    taken on, so its twelve exact matches certify a round that was never measured, while
+    the timings and the accuracy counts each read fine alone.
+
+    Read one relation per comparison: where a comparison names a candidate ``branch`` and
+    its accuracy block files a ``git_branch``, the two name the same branch.
+
+    Measured: 74 comparisons file 72 accuracy blocks; every block names the branch the
+    comparison timed -- 0 breaks.
+
+    Not judged: a comparison without a candidate branch or an accuracy block, a block
+    that files no branch, the commit beside it (arm 677), the weights (arm 674), the mode
+    (arm 676), the counts (arm 666), the marks (arm 667), the verdict (arm 668), the
+    numbering (arm 670), the token agreement (arm 671), perf_index, passed flag, failure
+    reasons and the thresholds, which the earlier arms read.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        accuracy = comparison.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        timed = comparison.get("candidate")
+        if not isinstance(timed, dict):
+            continue
+        named = timed.get("branch")
+        read = accuracy.get("git_branch")
+        if not isinstance(named, str) or not isinstance(read, str):
+            continue
+        if read == named:
+            continue
+        bad.append(
+            f"{directory.name}: its accuracy block was run on branch {read!r} where the "
             f"comparison timed {named!r}"
         )
     return bad
