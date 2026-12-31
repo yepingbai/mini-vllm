@@ -33513,6 +33513,7 @@ def main() -> int:
     bad_a_placement_summary_counts_the_windows_its_run_probed = _a_placement_summary_counts_the_windows_its_run_probed_unbound(root)
     bad_a_comparison_counts_the_rounds_it_files = _a_comparison_counts_the_rounds_it_files_unbound(root)
     bad_a_comparison_numbers_its_rounds_in_order = _a_comparison_numbers_its_rounds_in_order_unbound(root)
+    bad_a_comparison_rounds_carry_the_cases_it_configured = _a_comparison_rounds_carry_the_cases_it_configured_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33980,6 +33981,9 @@ def main() -> int:
         (not bad_a_comparison_numbers_its_rounds_in_order,
          "a gate comparison numbers its rounds from one without a gap: "
          + "; ".join(bad_a_comparison_numbers_its_rounds_in_order)),
+        (not bad_a_comparison_rounds_carry_the_cases_it_configured,
+         "a gate comparison's rounds carry the cases its config names: "
+         + "; ".join(bad_a_comparison_rounds_carry_the_cases_it_configured)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41593,6 +41597,66 @@ def _a_comparison_numbers_its_rounds_in_order_unbound(root) -> list[str]:
             bad.append(
                 f"{directory.name}: files round {label} at position {index}, so its "
                 f"rounds are not numbered in order"
+            )
+            break
+    return bad
+
+
+def _a_comparison_rounds_carry_the_cases_it_configured_unbound(root) -> list[str]:
+    """A gate comparison's rounds carry the cases its config names.
+
+    A comparison records the cases it ran under ``config.cases`` and files, per round,
+    one entry per case.  The round entries are the cases by construction, so a round
+    that carries only some of them was measured under a config the file does not name:
+    a reader who sums a round's entries as the configured cases, or compares round k's
+    case to the config's, misses a case the run did configure, while the config and
+    the rounds each read fine alone.
+
+    Read one relation per comparison: where a comparison names a list of ``cases``
+    and files rounds that all carry at least one of them, each round's case keys are
+    the configured cases.
+
+    Measured: 74 comparisons name 3 cases and every round carries those 3 -- 0
+    breaks.
+
+    Not judged: a comparison whose config or rounds is not the expected shape, one
+    without a case list, a round that carries none of the configured cases (an empty
+    round says nothing about coverage), the rounds' values, the metrics, perf_index,
+    passed flag, accuracy, failure reasons, shas, model digest and the thresholds,
+    which the earlier arms read or the gate clauses own.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        config = comparison.get("config")
+        rounds = comparison.get("rounds")
+        if not isinstance(config, dict) or not isinstance(rounds, list):
+            continue
+        cases = config.get("cases")
+        if not isinstance(cases, list) or not cases:
+            continue
+        wanted = {c for c in cases if isinstance(c, str)}
+        if not wanted:
+            continue
+
+        for index, entry in enumerate(rounds):
+            if not isinstance(entry, dict):
+                continue
+            carried = {k for k in entry if k in wanted}
+            if not carried:
+                continue
+            missing = sorted(wanted - carried)
+            if not missing:
+                continue
+            bad.append(
+                f"{directory.name}: round {index + 1} is missing the case "
+                f"{missing[0]} its config names"
             )
             break
     return bad
