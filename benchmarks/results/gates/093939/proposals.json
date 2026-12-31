@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-093939-agent1",
+ "cycle": "093939",
+ "filed_at": "2026-12-31T09:57:29+08:00",
+ "proposals": [
+  {
+   "binds": 222,
+   "breaks": 0,
+   "detail": "本轮继续挖门禁比较产物，进到单个 case 内部：机械扫描全部 `comparison.json`（只读 74 份、共 222 个 case），量每个 case 的 `baseline` 与 `candidate` 两块报的测量项名集合是否相同，222 对都报同样 9 个项、0 条破；同族的 `config.rounds` 对长度（臂 652）、`rounds[i].round` 对位置（臂 653）、各轮 case 覆盖（臂 654）、metrics 的 case 键（臂 655）已读着，各测量项的数值关系与 `ratio_tok_s` 留作后续。放置那一族 648-651 已把摘要的移动数、组数、速率序列、窗口数逐一对上它的 run。此前的放置侧关系（`distinct_cpus` 对放置、`threads_seen`、移动号清单、`pinned`、`t_s`、编号、线程集合、`decode_tok_s`、汇总成员、亲和集自去重/大小/连续性/跨 run 同一性、`step` 的索引/幅度/时刻/两侧均值，以及摘要的分桶/桶键/窗口数/覆盖率/自去重）已在臂 610-655 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2/2/23/32/2/2/2/2/5/2/1/20/20/1/74/74/74/74，全 0 破），三十七句话不同。加第 656 条臂 `_a_comparison_reports_the_same_measures_on_both_sides_unbound`：同名 case 的 `candidate` 必须与 `baseline` 报同一组测量项（先报缺的，再报多的）；同时按 AST 重生成臂索引 655→656 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-31T09:57:29+08:00",
+   "filed_clock": "09:57:29",
+   "id": "093939-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "case 的 `candidate` 测量项集合 == 其 `baseline` 的",
+   "title": "第 656 条臂：门禁比较产物每个 case 的两侧必须报同一组测量项（093939，只读）",
+   "why": "两侧报的不是同一组测量项，这个 case 的比值就是在除两个从未同时测过的量；单看任一块都自洽。"
+  }
+ ],
+ "run_id": "093939"
+}

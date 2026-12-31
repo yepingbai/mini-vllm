@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "093939-p1",
+  "title": "第 656 条臂：门禁比较产物每个 case 的两侧必须报同一组测量项（093939，只读）"
+ },
+ "approved_proposal": "093939-p1",
+ "base_sha": "beeb14ffb301ba12cdf2a5422a3ea50373fdfaf1",
+ "branch": "bench-dev-improved-093939-agent1",
+ "cycle": "093939",
+ "decided_at": "2026-12-31T09:57:29+08:00",
+ "filed": [
+  "093939-p1"
+ ],
+ "landed": {
+  "commit": "277b83c68",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_side_measures.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
