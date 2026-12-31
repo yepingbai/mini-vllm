@@ -33546,6 +33546,7 @@ def main() -> int:
     bad_a_comparison_latency_reading_is_a_duration = _a_comparison_latency_reading_is_a_duration_unbound(root)
     bad_a_comparison_golden_config_names_the_frozen_archive = _a_comparison_golden_config_names_the_frozen_archive_unbound(root)
     bad_a_comparison_files_the_accuracy_block_its_config_asks_for = _a_comparison_files_the_accuracy_block_its_config_asks_for_unbound(root)
+    bad_a_comparison_command_runs_the_gate_script = _a_comparison_command_runs_the_gate_script_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34112,6 +34113,9 @@ def main() -> int:
         (not bad_a_comparison_files_the_accuracy_block_its_config_asks_for,
          "a gate comparison files the accuracy block its config asks for: "
          + "; ".join(bad_a_comparison_files_the_accuracy_block_its_config_asks_for)),
+        (not bad_a_comparison_command_runs_the_gate_script,
+         "a gate comparison's command runs the gate script: "
+         + "; ".join(bad_a_comparison_command_runs_the_gate_script)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43631,6 +43635,58 @@ def _a_comparison_files_the_accuracy_block_its_config_asks_for_unbound(root) -> 
             bad.append(
                 f"{label} files an accuracy block though its config asked for none"
             )
+    return bad
+
+
+def _a_comparison_command_runs_the_gate_script_unbound(root) -> list[str]:
+    """The command a comparison keeps runs the gate script it pinned.
+
+    ``provenance.argv`` is the command line the timed run was launched with, and
+    ``provenance.gate_script_sha256`` is the digest of ``scripts/run_gate.py`` at the
+    commit that ran it.  The arms beside this one read the flags inside that command --
+    ``--model`` against the checkpoint the record timed, ``--rounds`` and ``--reps``
+    against the config, ``--accuracy``, ``--no-consistency`` and ``--sentinel-cases``
+    against what the config records -- but nothing reads the program the command
+    starts: a record whose command ran some other script keeps a digest for a gate it
+    never invoked, and every flag inside it still reads fine.
+
+    Read one relation per comparison: where ``provenance.argv`` is a non-empty list or
+    a non-empty string, its first token ends in ``scripts/run_gate.py``.
+
+    Measured: 65 archived comparisons record a command; all 65 start with the gate
+    script's own path -- 0 breaks -- and the 9 records that keep no argv are left
+    alone.
+
+    Not judged: a comparison with no provenance or no ``argv`` (an older record), an
+    empty command, the flags inside it (the arms beside this one read those), and
+    whether the digest beside the command matches the file.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        provenance = doc.get("provenance")
+        if not isinstance(provenance, dict):
+            continue
+        argv = provenance.get("argv")
+        if isinstance(argv, str):
+            argv = argv.split()
+        if not isinstance(argv, list) or not argv:
+            continue
+        first = argv[0]
+        if not isinstance(first, str):
+            continue
+        if first.strip().endswith("scripts/run_gate.py"):
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/comparison.json records a command that runs "
+            f"{first!r}, not scripts/run_gate.py"
+        )
     return bad
 
 

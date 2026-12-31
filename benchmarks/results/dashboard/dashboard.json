@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T04:28:47+0800",
+ "generated_at": "2027-01-01T05:02:20+0800",
  "git": {
-  "branch": "bench-dev-improved-040126-agent1",
-  "head_sha": "384584b4",
-  "head_subject": "round 040126: file only the proposal that bound a set"
+  "branch": "bench-dev-improved-044601-agent1",
+  "head_sha": "867aee07",
+  "head_subject": "checker: a gate comparison's command runs the gate script (arm 687)"
  },
  "summary": {
-  "cycles": 2113,
+  "cycles": 2114,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25369,6 +25369,18 @@
    "created_at": "2027-01-01T04:02:00+08:00",
    "decision": "timeout",
    "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2114,
+   "run_id": "044601",
+   "created_at": "2027-01-01T05:02:16+08:00",
+   "decision": "rejected",
+   "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
    "b8": null,
