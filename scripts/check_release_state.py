@@ -33541,6 +33541,7 @@ def main() -> int:
     bad_a_comparison_accuracy_started_after_the_comparison_it_certifies = _a_comparison_accuracy_started_after_the_comparison_it_certifies_unbound(root)
     bad_a_comparison_accuracy_read_the_golden_prompts_it_files = _a_comparison_accuracy_read_the_golden_prompts_it_files_unbound(root)
     bad_a_comparison_accuracy_files_every_case_of_the_golden_set = _a_comparison_accuracy_files_every_case_of_the_golden_set_unbound(root)
+    bad_a_comparison_accuracy_read_the_repo_the_comparison_timed = _a_comparison_accuracy_read_the_repo_the_comparison_timed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34092,6 +34093,9 @@ def main() -> int:
         (not bad_a_comparison_accuracy_files_every_case_of_the_golden_set,
          "a gate comparison's accuracy block sweeps every case of the golden set: "
          + "; ".join(bad_a_comparison_accuracy_files_every_case_of_the_golden_set)),
+        (not bad_a_comparison_accuracy_read_the_repo_the_comparison_timed,
+         "a gate comparison's accuracy block ran in the repo the comparison timed: "
+         + "; ".join(bad_a_comparison_accuracy_read_the_repo_the_comparison_timed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43335,6 +43339,57 @@ def _a_comparison_accuracy_files_every_case_of_the_golden_set_unbound(root) -> l
         if not parts:
             continue
         bad.append(f"{directory.name}: its accuracy block " + "; ".join(parts))
+    return bad
+
+
+def _a_comparison_accuracy_read_the_repo_the_comparison_timed_unbound(root) -> list[str]:
+    """A gate comparison's accuracy block ran in the repo the comparison timed.
+
+    ``comparison.json`` names, under ``candidate``, the repository the timings were
+    taken in, and the accuracy block it embeds names the repository its twelve
+    prompts were scored in.  The arms that read the block tie its weights, its
+    commit and its branch to the timed run, but none of them reads the repo: a
+    block that scored the prompts in another checkout keeps every one of those
+    arms green -- the digest, the commit and the branch can all be strings that
+    read fine -- and its twelve exact matches then certify output from a tree the
+    comparison never timed.
+
+    Read one relation per comparison: where both the candidate and the accuracy
+    block name a repo, the two name the same repository.
+
+    Measured: 72 comparisons file such a block and all 72 name the repo the
+    comparison timed -- 0 breaks.
+
+    Not judged: a comparison with no accuracy block, a block or a candidate with
+    no repo, a repo that is not a string, and the path's shape, its existence on
+    this machine and whether it is the archive's own checkout -- silence, not a
+    clean reading.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        accuracy = comparison.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        candidate = comparison.get("candidate")
+        if not isinstance(candidate, dict):
+            continue
+        read = accuracy.get("repo")
+        named = candidate.get("repo")
+        if not isinstance(read, str) or not isinstance(named, str):
+            continue
+        if read == named:
+            continue
+        bad.append(
+            f"{directory.name}: its accuracy block was run in repo {read!r} where "
+            f"the comparison timed {named!r}"
+        )
     return bad
 
 

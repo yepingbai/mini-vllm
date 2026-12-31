@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T23:21:31+0800",
+ "generated_at": "2026-12-31T23:48:48+0800",
  "git": {
-  "branch": "bench-dev-improved-230139-agent1",
-  "head_sha": "317cf436",
-  "head_subject": "wip(checker): arm 681 reads the golden cases a comparison's accuracy block covers"
+  "branch": "bench-dev-improved-232952-agent1",
+  "head_sha": "168872f7",
+  "head_subject": "wip(checker): arm 682 reads the repo a comparison's accuracy block ran in"
  },
  "summary": {
-  "cycles": 2106,
+  "cycles": 2107,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25283,6 +25283,18 @@
    "n": 2106,
    "run_id": "230139",
    "created_at": "2026-12-31T23:21:27+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2107,
+   "run_id": "232952",
+   "created_at": "2026-12-31T23:48:44+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
