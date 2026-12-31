@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-100653-agent1",
+ "cycle": "100653",
+ "filed_at": "2026-12-31T10:14:44+08:00",
+ "proposals": [
+  {
+   "binds": 148,
+   "breaks": 0,
+   "detail": "本轮继续挖门禁比较产物内部：机械扫描全部 `comparison.json`（只读 74 份、共 222 个 case），量每个 case 的 `ratio_tok_s` 是否等于它自己 `candidate.primary_tok_s` 除以 `baseline.primary_tok_s`（相对容差 1e-9）。148 个 case（decode_b8、decode_b1）两侧速率与比值都是数字，148 个都跟上自己那两档速率、0 条破；另外 74 个 prefill_512 的 `ratio_tok_s` 落盘是 null，没有比值可对，跳过。同族的 `config.rounds` 对长度（臂 652）、`rounds[i].round` 对位置（臂 653）、各轮 case 覆盖（臂 654）、metrics 的 case 键（臂 655）、两侧测量项名集合（臂 656）已读着。臂本体、接线与报告行在盒内写完并跑过检查器（该臂 0 破），但臂索引重生成、17 个用例的测试模块与 runbook 段没写完，提交没落在 T+6 盒（10:12:53）内，按时间盒撤掉、什么都没落地，按 timeout 记",
+   "filed_at": "2026-12-31T10:14:44+08:00",
+   "filed_clock": "10:14:44",
+   "id": "100653-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "盒内量到关系成立，但施工提交超盒，按 timeout 记",
+   "rel": "case 的 `ratio_tok_s` == `candidate.primary_tok_s` / `baseline.primary_tok_s`（相对容差 1e-9）",
+   "title": "门禁比较产物的 case 比值要等于它自己报的两侧速率之比，按 timeout 记（100653，只读）",
+   "why": "比值不跟上自己那两档速率，裁决就是在一个从没测过的数上做的；两侧速率单看都自洽。"
+  }
+ ],
+ "run_id": "100653"
+}

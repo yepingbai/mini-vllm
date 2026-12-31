@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T09:57:35+0800",
+ "generated_at": "2026-12-31T10:14:53+0800",
  "git": {
-  "branch": "bench-dev-improved-093939-agent1",
-  "head_sha": "277b83c6",
-  "head_subject": "check: judge a gate comparison's per-case side measures against each other"
+  "branch": "bench-dev-improved-100653-agent1",
+  "head_sha": "0518ba80",
+  "head_subject": "merge cycle 093939 (arm 656)"
  },
  "summary": {
-  "cycles": 2080,
+  "cycles": 2081,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24972,6 +24972,18 @@
    "run_id": "093939",
    "created_at": "2026-12-31T09:57:29+08:00",
    "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2081,
+   "run_id": "100653",
+   "created_at": "2026-12-31T10:14:44+08:00",
+   "decision": "timeout",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,

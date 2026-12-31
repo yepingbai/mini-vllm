@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-100653-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T10:14:44+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "gate_artifact": "benchmarks/results/gates/100653/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮按 timeout 记：10:06:53 取锁，T+6 盒 10:12:53。盒内把第 657 条臂 `_a_comparison_ratios_follow_the_rates_it_files_unbound` 连同接线与报告行写完并跑过检查器，该臂在档案上 0 破（74 份比较共 222 个 case，其中 148 个 decode case 的 `ratio_tok_s` 都等于自己`candidate.primary_tok_s`/`baseline.primary_tok_s`，相对 1e-9；74 个 prefill_512 的比值落盘是 null，跳过）——但臂索引重生成、17 个用例的测试模块与 runbook 段还没写完，施工提交没落在盒内（臂定稿已 10:07:41，收尾拖到 10:14 之后），于是停止施工、`scripts/check_release_state.py` 回基线，臂与用例一起撤掉，什么都没落地。臂 652-656 读的是比较产物的声明轮数、轮号、各轮 case 覆盖、metrics 的 case 键与两侧测量项名，这条本想读单个 case 的比值对它自己两档速率。本轮没有落地源码、测试或检查器改动，套件切片与计数沿用上一轮已测的 691 文件 10881 用例（`new_tests` 为 0）；mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 construction_timeout",
+ "perf_index": null,
+ "proposal_id": "100653-p1",
+ "proposals_record": "benchmarks/results/gates/100653/proposals.json",
+ "provenance": null,
+ "reason": "construction was stopped by the timebox and nothing landed: the candidate was one read-only checker arm holding a comparison's case ratio to the two rates that same case reports. A comparison files, per case, the measured rate of both sides and the ratio it read between them, and the ratio is what a reviewer decides on -- it is compared with min_perf_index and with the per-case floors -- so a ratio that does not follow from the two rates the same case files decides on a number the comparison never took, while both rates read fine alone. The arm was written and probed inside the box and came back clean over the archive: 74 comparisons file 222 cases, 148 of them (decode_b8 and decode_b1) file a numeric ratio with numeric rates on both sides, all 148 follow candidate over baseline within a relative 1e-9, 0 breaks, no grandfather set; the other 74 cases (prefill_512) file a null ratio and are skipped. It would have stayed in the comparison family arm 652 opened, one case inside where 652-656 read the file's frame. But the index regeneration, the test module and this round's runbook section were still unwritten when the T+6 box passed, so construction was stopped and the arm was reverted rather than carried past the box. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "100653",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 0518ba80f lists only docs/CYCLE_RUNBOOK.md, this round's own artifacts and the boards publish regenerates: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:100653-p1",
+ "tl_signoff": "REJECTED"
+}
