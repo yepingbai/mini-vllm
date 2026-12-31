@@ -33533,6 +33533,7 @@ def main() -> int:
     bad_a_comparison_accuracy_agreement = _a_comparison_accuracy_token_agreement_measures_the_matches_it_files_unbound(root)
     bad_a_comparison_round_indexes = _a_comparison_rounds_file_a_usable_perf_index_unbound(root)
     bad_a_comparison_load_average = _a_comparison_files_the_load_average_of_three_windows_unbound(root)
+    bad_a_comparison_accuracy_weights = _a_comparison_accuracy_read_the_weights_the_comparison_names_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34060,6 +34061,9 @@ def main() -> int:
         (not bad_a_comparison_load_average,
          "a gate comparison files a load average of three non-negative numbers: "
          + "; ".join(bad_a_comparison_load_average)),
+        (not bad_a_comparison_accuracy_weights,
+         "a gate comparison's accuracy block was run on the weights the comparison names: "
+         + "; ".join(bad_a_comparison_accuracy_weights)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -42867,6 +42871,51 @@ def _a_comparison_files_the_load_average_of_three_windows_unbound(root) -> list[
                     f"non-negative load"
                 )
                 break
+    return bad
+
+
+def _a_comparison_accuracy_read_the_weights_the_comparison_names_unbound(root) -> list[str]:
+    """A gate comparison's accuracy block was run on the weights the comparison names.
+
+    A comparison names the model file it measured by its sha256, and the accuracy block
+    it files names the weights its prompts were run against the same way.  The accuracy
+    block is the evidence that the timings and the tokens came from one model: an
+    accuracy block that names other weights passes a sweep of a model the timings were
+    never taken on, and one that names no digest at all cannot be tied to them, while
+    the timings and the accuracy counts each read fine alone.
+
+    Read one relation per comparison: where the comparison files a ``model_sha256`` and
+    its accuracy block files one too, the two digests are equal.
+
+    Measured: 72 of 74 comparisons file such a block (2 predate it); every block names
+    the digest the comparison names -- 0 breaks.
+
+    Not judged: whether the digest is well formed, the model path, the accuracy counts
+    (arm 666), the marks (667), the verdict (668), the numbering (670), the agreement
+    (671), the rounds (652-654, 658), perf_index, the thresholds and the golden digest.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        accuracy = comparison.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        named = comparison.get("model_sha256")
+        read = accuracy.get("model_sha256")
+        if not isinstance(named, str) or not isinstance(read, str):
+            continue
+        if named == read:
+            continue
+        bad.append(
+            f"{directory.name}: its accuracy block was run on {read!r} where the comparison "
+            f"names {named!r}"
+        )
     return bad
 
 

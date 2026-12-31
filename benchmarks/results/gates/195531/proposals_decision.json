@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "195531-p1",
+  "title": "第 674 条臂：门禁比较精度块指认的权重必须就是比较产物指认的那一份（195531，只读）"
+ },
+ "approved_proposal": "195531-p1",
+ "base_sha": "6c2e8013498de91e814e6a6c46bce1b03503345c",
+ "branch": "bench-dev-improved-195531-agent1",
+ "cycle": "195531",
+ "decided_at": "2026-12-31T20:11:05+08:00",
+ "filed": [
+  "195531-p1"
+ ],
+ "landed": {
+  "commit": "1a6030018",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_accuracy_weights.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
