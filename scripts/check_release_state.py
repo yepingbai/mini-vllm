@@ -33532,6 +33532,7 @@ def main() -> int:
     bad_a_comparison_accuracy_case_ids = _a_comparison_accuracy_cases_number_themselves_in_order_unbound(root)
     bad_a_comparison_accuracy_agreement = _a_comparison_accuracy_token_agreement_measures_the_matches_it_files_unbound(root)
     bad_a_comparison_round_indexes = _a_comparison_rounds_file_a_usable_perf_index_unbound(root)
+    bad_a_comparison_load_average = _a_comparison_files_the_load_average_of_three_windows_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34056,6 +34057,9 @@ def main() -> int:
         (not bad_a_comparison_round_indexes,
          "a gate comparison files a finite positive index for every round: "
          + "; ".join(bad_a_comparison_round_indexes)),
+        (not bad_a_comparison_load_average,
+         "a gate comparison files a load average of three non-negative numbers: "
+         + "; ".join(bad_a_comparison_load_average)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -42811,6 +42815,58 @@ def _a_comparison_rounds_file_a_usable_perf_index_unbound(root) -> list[str]:
                     f"{directory.name}: round {number!r} files perf_index={index!r}, which is "
                     f"not a finite positive ratio"
                 )
+    return bad
+
+
+def _a_comparison_files_the_load_average_of_three_windows_unbound(root) -> list[str]:
+    """A gate comparison files a load average of three non-negative numbers.
+
+    A comparison records the machine's load beside its numbers so a reader can tell a
+    quiet host from a busy one.  The load average is three figures, the one, five and
+    fifteen minute windows: a shorter list says nothing about the longer windows, a
+    longer list has no window to name, a negative or non-finite figure is not a load at
+    all, and a string sits in the same place where the comparison's own readers expect
+    numbers, while the timings it was measured under read fine alone.
+
+    Read one relation per comparison: where the comparison files a ``loadavg``, it is a
+    list of exactly three numbers, each finite and not negative.
+
+    Measured: 74 of 74 comparisons file one; every one holds three such numbers -- 0
+    breaks.
+
+    Not judged: duration_s, the timings themselves (arms 652-664), the accuracy block
+    (666-671), the verdict (665), perf_index, the shas and the thresholds.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        average = comparison.get("loadavg")
+        if average is None:
+            continue
+        if not isinstance(average, list) or len(average) != 3:
+            bad.append(
+                f"{directory.name}: its loadavg is {average!r}, not the three windows a load "
+                f"average names"
+            )
+            continue
+        for figure in average:
+            if not isinstance(figure, (int, float)) or isinstance(figure, bool):
+                bad.append(
+                    f"{directory.name}: its loadavg holds {figure!r}, which is not a load figure"
+                )
+                break
+            if not math.isfinite(figure) or figure < 0:
+                bad.append(
+                    f"{directory.name}: its loadavg holds {figure!r}, which is not a finite "
+                    f"non-negative load"
+                )
+                break
     return bad
 
 

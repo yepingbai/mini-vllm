@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "192221-p1",
+  "title": "第 673 条臂：门禁比较落下的负载平均必须是三个有限非负的窗口数（192221，只读）"
+ },
+ "approved_proposal": "192221-p1",
+ "base_sha": "eba12980182b76e36c7407e452a300aaa75c2ec9",
+ "branch": "bench-dev-improved-192221-agent1",
+ "cycle": "192221",
+ "decided_at": "2026-12-31T19:39:09+08:00",
+ "filed": [
+  "192221-p1"
+ ],
+ "landed": {
+  "commit": "27d012bdf",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_loadavg.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
