@@ -1,0 +1,24 @@
+{
+ "approved": {
+  "id": "040126-p1",
+  "title": "每侧的样本数对声明的重复与轮数"
+ },
+ "approved_proposal": "040126-p1",
+ "base_sha": "66314c375dc14bf68f2d6a2f01c091993b9ec2af",
+ "branch": "bench-dev-improved-040126-agent1",
+ "cycle": "040126",
+ "decided_at": "2027-01-01T04:02:00+08:00",
+ "filed": [
+  "040126-p1",
+  "040126-p2"
+ ],
+ "lane_count": 2,
+ "rejected": [
+  {
+   "id": "040126-p2",
+   "reason": "`sentinel_cases` 在 74 份比较产物里全是空列表，一条也绑不上"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

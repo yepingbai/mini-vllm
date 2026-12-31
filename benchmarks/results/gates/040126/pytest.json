@@ -1,0 +1,25 @@
+{
+ "baseline": {
+  "files": 721,
+  "passed": 11394
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope040126.txt)",
+ "cycle": "040126",
+ "failed": 0,
+ "files": 721,
+ "new_tests": 0,
+ "passed": 11394,
+ "recorded_at": "2027-01-01T04:02:00+08:00",
+ "scope": "the same 721 files round 032528 ran, including tests/test_check_release_state_comparison_accuracy_flag.py, the module that round added; this round landed no source, test or checker change, so the counts are the standing ones the previous round measured and no new case was added",
+ "suite_size": 11394,
+ "published": {
+  "final_head": "66314c375dc14bf68f2d6a2f01c091993b9ec2af",
+  "final_tree": "f5fc1c048115e52fbf965a41bb91b7a601f6318f",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-040126-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

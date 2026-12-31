@@ -1,0 +1,38 @@
+{
+ "branch": "bench-dev-improved-040126-agent1",
+ "cycle": "040126",
+ "filed_at": "2027-01-01T04:02:00+08:00",
+ "proposals": [
+  {
+   "binds": 444,
+   "breaks": 0,
+   "detail": "候选一：每侧 `samples` 必须等于 `config.reps` × `config.rounds` × 两遍。机械扫描 74 份比较产物：444 个 case-侧全部报 `samples` 8，而配置里 `reps` 是 1、`rounds` 是 4，能对上的只有 1×4×2；那个 2 是从自由文本 `config.order`（「two passes with opposite start order」）读出来的，不是任何一个字段声明的量。落成臂就是把一个归档自己没写过的常数钉死，TL 判为不可落。",
+   "filed_at": "2027-01-01T04:02:00+08:00",
+   "filed_clock": "04:02:00",
+   "id": "040126-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选",
+   "rel": "`samples` = `reps` × `rounds` × 2",
+   "title": "每侧的样本数对声明的重复与轮数",
+   "why": "样本数是每条速率与每个时延的来源，数错了整份比较产物都在读一个没跑过的样本集。"
+  },
+  {
+   "binds": 0,
+   "breaks": 0,
+   "detail": "候选二：`config.sentinel_cases` 里点名的 case 必须在 metrics 里有对应块。机械扫描 74 份比较产物：`sentinel_cases` 全部是空列表，一条也绑不上——归档里没有一次跑过哨兵 case，落下来是一条量不到东西的臂。",
+   "filed_at": "2027-01-01T04:02:00+08:00",
+   "filed_clock": "04:02:00",
+   "id": "040126-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选",
+   "rel": "`sentinel_cases` 点名的 case 都在 metrics 里",
+   "title": "哨兵 case 对 metrics 的键",
+   "why": "点名的哨兵 case 若不在 metrics 里，就是一次没落地的检查。"
+  }
+ ],
+ "run_id": "040126"
+}
