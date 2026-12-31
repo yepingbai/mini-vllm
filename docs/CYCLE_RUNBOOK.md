@@ -65571,3 +65571,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.593
 
 第 692 条只读臂 `_a_comparison_command_names_the_baseline_it_compared_against_unbound`：`provenance.argv` 是计时那次运行被启动时的命令行，`baseline.ref` 是记录声称它拿去比较的那一版。同族的臂读着这条命令里的其他值——`--model` 对 checkpoint、`--rounds` 与 `--reps` 对配置、`--accuracy`、`--no-consistency`、`--sentinel-cases` 对配置记下的那些、命令启动的是哪个程序、有没有旗标被写两次——但没有一条读基准：一条用 `--baseline-ref prerelease` 启动、却把 `baseline.ref` 记成 `main` 的记录，比较的是一个版本、认证的是另一个版本，而命令里其他每个值都读着没问题。实测 74 份比较产物里 44 份既写了 `--baseline-ref` 又记了 `baseline.ref`，全部一致，0 条破；不记 argv、不写 ref 的那些不判。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 727 文件 11495 用例（上一轮 726/11478 加本轮 17 个用例）。06:59:42 取锁（T+6 盒 07:05:42），臂与索引按 AST 重生成到 692 行。
+
+## 8.594
+
+第 693 条只读臂 `_a_comparison_floors_name_the_cases_it_measures_unbound`：`config.cases` 是门禁量过的 case 清单，`config.floors` 是每个 case 必须过的那条线。同族的臂把线值对冻结契约、把 case 清单对记录打开的 metrics，但没有一条把两者互相对上：一份量 `decode_b8`、却为 `decode_b1` 声明底线的配置，等于给比较产物一条它没量过的 case 的线，而量过的那个 case 什么都没被判，记录里每个数单独读着还都没问题。实测 74 份比较产物里 65 份两个字段都写，65 份点的都是同一组三个 case，0 条破；两个字段缺一个的不判。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 728 文件 11512 用例（上一轮 727/11495 加本轮 17 个用例）。07:29:58 取锁（T+6 盒 07:35:58），臂与索引按 AST 重生成到 693 行。

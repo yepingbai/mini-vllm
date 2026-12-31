@@ -33552,6 +33552,7 @@ def main() -> int:
     bad_a_comparison_command_names_each_flag_once = _a_comparison_command_names_each_flag_once_unbound(root)
     bad_a_comparison_published_rate_pair_is_ordered = _a_comparison_published_rate_pair_is_ordered_unbound(root)
     bad_a_comparison_command_names_the_baseline_it_compared_against = _a_comparison_command_names_the_baseline_it_compared_against_unbound(root)
+    bad_a_comparison_floors_name_the_cases_it_measures = _a_comparison_floors_name_the_cases_it_measures_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34136,6 +34137,9 @@ def main() -> int:
         (not bad_a_comparison_command_names_the_baseline_it_compared_against,
          "a gate comparison's command names the baseline it compared against: "
          + "; ".join(bad_a_comparison_command_names_the_baseline_it_compared_against)),
+        (not bad_a_comparison_floors_name_the_cases_it_measures,
+         "a gate comparison's floors name the cases it measures: "
+         + "; ".join(bad_a_comparison_floors_name_the_cases_it_measures)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44004,6 +44008,57 @@ def _a_comparison_command_names_the_baseline_it_compared_against_unbound(root) -
                 f"gates/{path.parent.name}/comparison.json was launched against "
                 f"--baseline-ref {args[index + 1]}, but it records baseline.ref {ref!r}"
             )
+    return bad
+
+
+def _a_comparison_floors_name_the_cases_it_measures_unbound(root) -> list[str]:
+    """The floors a comparison declares name the cases it measures.
+
+    ``config.cases`` is the list of cases the gate measured and ``config.floors`` is
+    the per-case bar each of them had to clear.  The arms beside this one read the
+    floor values against the frozen contract and the case list against the metrics
+    the record opens, but nothing reads the two against each other: a config that
+    measures ``decode_b8`` and declares a floor for ``decode_b1`` hands the
+    comparison a bar for a case it never ran while the measured case is judged
+    against nothing, and every number in the record still reads fine alone.
+
+    Read one relation per comparison: where ``config.cases`` is a list of strings and
+    ``config.floors`` is a mapping, the set of case names in the list equals the set
+    of keys in the mapping.
+
+    Measured: 65 archived comparisons file both fields and all 65 name the same
+    three cases -- 0 breaks -- and the records that file neither are left alone.
+
+    Not judged: a comparison with no config, a ``cases`` that is absent or not a
+    list, a ``floors`` that is absent or not a mapping, the floor values themselves
+    (the contract arm beside this one reads those), and the order of either field.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        if not isinstance(config, dict):
+            continue
+        cases = config.get("cases")
+        floors = config.get("floors")
+        if not isinstance(cases, list) or not isinstance(floors, dict):
+            continue
+        named = {str(case) for case in cases if isinstance(case, str)}
+        if len(named) != sum(1 for case in cases if isinstance(case, str)):
+            continue
+        barred = {str(key) for key in floors}
+        if named == barred:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/comparison.json measures cases "
+            f"{sorted(named)} but declares floors for {sorted(barred)}"
+        )
     return bad
 
 
