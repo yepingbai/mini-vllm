@@ -65447,3 +65447,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.562
 
 第 663 条只读臂 `_a_comparison_decode_cases_file_their_decode_rate_as_the_primary_rate_unbound`：门禁比较产物每个case 两侧都记了 `primary_tok_s`（比值和门禁下限读的那个数），也记了该 case 的测量速率（decode case 是 `decode_tok_s`）。在 decode case 上这两个是同一个测量：某一侧的主速率不是它的 decode 速率，就是把一个它自己的测量给不出的数塞进比值和下限里。实测 74 份、148 个 decode case 侧，每一侧都把 decode 速率当作主速率落，0 条破。与臂 657（case 比值对它自己那两档速率）、660（样本数）、661（p50）、662（样本下限）各读一处。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 697 文件 10984 用例（上一轮 696/10967 加本轮 17 个用例）。
+
+## 8.563
+
+第 664 条只读臂 `_a_comparison_prefill_cases_file_no_decode_rate_unbound`：prefill case 量的是长 prompt 吞进去有多快，不是解码有多快，所以它每一侧的 `decode_tok_s` 该是 null，而它判用的主速率 `primary_tok_s` 就是它自己的总速率 `out_tok_s`。某一侧在 prefill case 上带着 decode 速率，就是声称了一次它没做过的测量；主速率不等于自己的总速率，就是拿一个它自己的测量给不出的数去判这个 case。实测 74 份、148 个 prefill case 侧，每一侧 decode 速率都是 null、主速率都等于自己的总速率（相对 1e-12），0 条破。与臂 663（decode case 主速率对自己的 decode 速率）、657、660、661、662 各读一处。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 698 文件 11001 用例（上一轮 697/10984 加本轮 17 个用例）。

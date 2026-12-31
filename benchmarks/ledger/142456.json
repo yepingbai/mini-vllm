@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-142456-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T14:42:51+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/142456/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：14:24:55 取锁，14:25:27 就把施工提交 `0cffa1bdd` 落下（盒 14:30:55 内），然后才跑套件。臂看门禁比较产物里的 prefill case：它量的是长 prompt 吞进去有多快，不是解码有多快，所以每一侧的 `decode_tok_s` 该是 null、判用的主速率 `primary_tok_s` 就是它自己的总速率 `out_tok_s`。实测 74 份、148 个 prefill case 侧，两侧字段都对上（相对 1e-12），0 条破；这是臂 663 的 prefill 镜像。同族 652-663 已读着轮数、轮号、各轮 case 覆盖、metrics 的 case 键、两侧测量项名、case 比值、相邻轮次顺序、每轮每 case 的正有限取值、样本计数、p50、样本下限、decode case 主速率。这是第 664 条臂 `_a_comparison_prefill_cases_file_no_decode_rate_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（663→664 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 699 文件 11018 用例（上一轮 698/11001 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "142456-p1",
+ "proposals_record": "benchmarks/results/gates/142456/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a prefill case measures how fast a long prompt is swallowed, not how fast tokens are decoded, so each of its sides files decode_tok_s as null and files the overall rate it measured (out_tok_s) as the primary rate the case is judged by. A prefill side carrying a decode rate claims a measurement the case never took; a primary rate that is not its overall rate judges the case by a number its own measurement does not give, while each field reads fine alone. The round lands arm 664, _a_comparison_prefill_cases_file_no_decode_rate_unbound, measured on the archive: 74 comparisons file 148 prefill case sides, and every one files a null decode rate and its overall rate as the primary rate within 1e-12 relative, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened and is the prefill mirror of arm 663, which reads a decode case's primary rate against its decode rate: 652 the declared round count, 653 the round labels, 654 each round's case coverage, 655 the metrics' case keys, 656 the two blocks' measure names, 657 one case's ratio against its two rates, 658 the rotation between rounds, 659 the value each round files per case, 660 the sample count against the rate list, 661 the p50 against the latency samples, 662 the sample count against the declared minimum, 663 the decode case's primary rate against its decode rate, and this one the prefill case's decode rate and primary rate against its overall rate. Arms 610-663 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets, bucket keys, windows, moves, set count, rate series and window count against its run, the comparison's declared round count, round labels, rounds' case coverage, metrics' case keys, cases' two measure lists, cases' ratios, rounds' rotation, values per round, sample counts, p50, sample floors and the decode cases' primary rates; this one reads a prefill case's decode rate and primary rate against its overall rate, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "142456",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base e5f0e1fd8 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:142456-p1",
+ "tl_signoff": "REJECTED"
+}

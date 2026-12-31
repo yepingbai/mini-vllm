@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "142456-p1",
+  "title": "第 664 条臂：门禁比较产物 prefill case 不带 decode 速率且主速率即它自己的总速率（142456，只读）"
+ },
+ "approved_proposal": "142456-p1",
+ "base_sha": "e5f0e1fd803780dff35e96cd5851b7d5db5d7369",
+ "branch": "bench-dev-improved-142456-agent1",
+ "cycle": "142456",
+ "decided_at": "2026-12-31T14:42:51+08:00",
+ "filed": [
+  "142456-p1"
+ ],
+ "landed": {
+  "commit": "0cffa1bdd",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_prefill_rate.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

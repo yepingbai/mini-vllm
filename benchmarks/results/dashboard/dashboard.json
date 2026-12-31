@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T14:14:39+0800",
+ "generated_at": "2026-12-31T14:42:55+0800",
  "git": {
-  "branch": "bench-dev-improved-135634-agent1",
-  "head_sha": "1af8d2fc",
-  "head_subject": "perf(checker): 第 663 条臂读门禁比较 decode case 主速率对其 decode 速率（135634，只读）"
+  "branch": "bench-dev-improved-142456-agent1",
+  "head_sha": "0cffa1bd",
+  "head_subject": "perf(checker): 第 664 条臂读门禁比较 prefill case 无 decode 速率且主速率即总速率（142456，只读）"
  },
  "summary": {
-  "cycles": 2088,
+  "cycles": 2089,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25067,6 +25067,18 @@
    "n": 2088,
    "run_id": "135634",
    "created_at": "2026-12-31T14:14:35+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2089,
+   "run_id": "142456",
+   "created_at": "2026-12-31T14:42:51+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
