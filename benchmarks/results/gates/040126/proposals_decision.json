@@ -9,16 +9,10 @@
  "cycle": "040126",
  "decided_at": "2027-01-01T04:02:00+08:00",
  "filed": [
-  "040126-p1",
-  "040126-p2"
+  "040126-p1"
  ],
- "lane_count": 2,
- "rejected": [
-  {
-   "id": "040126-p2",
-   "reason": "`sentinel_cases` 在 74 份比较产物里全是空列表，一条也绑不上"
-  }
- ],
+ "lane_count": 1,
+ "rejected": [],
  "schema_version": 1,
  "tl_signoff": "REJECTED"
 }
