@@ -33525,6 +33525,7 @@ def main() -> int:
     bad_a_comparison_decode_cases_file_their_decode_rate = _a_comparison_decode_cases_file_their_decode_rate_as_the_primary_rate_unbound(root)
     bad_a_comparison_prefill_cases_file_no_decode_rate = _a_comparison_prefill_cases_file_no_decode_rate_unbound(root)
     bad_a_comparison_verdict_is_the_emptiness = _a_comparison_verdict_is_the_emptiness_of_the_reasons_it_files_unbound(root)
+    bad_a_comparison_accuracy_counts_its_cases = _a_comparison_accuracy_counts_the_cases_it_files_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34028,6 +34029,9 @@ def main() -> int:
         (not bad_a_comparison_verdict_is_the_emptiness,
          "a gate comparison passes exactly when it files no failure reason: "
          + "; ".join(bad_a_comparison_verdict_is_the_emptiness)),
+        (not bad_a_comparison_accuracy_counts_its_cases,
+         "a gate comparison counts the accuracy cases it files: "
+         + "; ".join(bad_a_comparison_accuracy_counts_its_cases)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -42386,6 +42390,65 @@ def _a_comparison_verdict_is_the_emptiness_of_the_reasons_it_files_unbound(root)
             f"{directory.name}: files passed={passed!r} beside {len(reasons)} failure reasons, "
             f"so its verdict is not the reasons it files"
         )
+    return bad
+
+
+def _a_comparison_accuracy_counts_the_cases_it_files_unbound(root) -> list[str]:
+    """A gate comparison's accuracy counts are the cases it files.
+
+    A comparison files an accuracy block with one entry per prompt, each marking whether
+    its own tokens matched, plus a ``total`` count and an ``exact`` count.  Those two
+    counts are the claim a reader checks the run by: a total that is not the number of
+    entries counts prompts that were never run, and an exact count that is not the
+    number of entries marked exact turns a partial run into a clean one, while the
+    counts and the entries each read fine alone.
+
+    Read two relations per comparison: where the accuracy block files a list of cases,
+    an integer ``total`` and an integer ``exact``, the total is the length of that list
+    and the exact count is the number of entries it marks ``exact`` true.
+
+    Measured: 72 of 74 comparisons file an accuracy block with a case list (2 predate
+    it), 864 case entries in all; every block's counts match the entries it files --
+    0 breaks.
+
+    Not judged: whether the tokens themselves matched, the token agreement and invalid
+    token id counts, a block without a case list, the per-case cells (arms 655-664),
+    the verdict flag (arm 665), the rounds (652-654, 658), perf_index, shas, model
+    digest and the thresholds.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        accuracy = comparison.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        cases = accuracy.get("cases")
+        if not isinstance(cases, list):
+            continue
+        total = accuracy.get("total")
+        exact = accuracy.get("exact")
+        if not isinstance(total, int) or isinstance(total, bool):
+            continue
+        if not isinstance(exact, int) or isinstance(exact, bool):
+            continue
+        if total != len(cases):
+            bad.append(
+                f"{directory.name}: its accuracy block declares {total} cases where it files "
+                f"{len(cases)} case entries"
+            )
+            continue
+        marked = sum(1 for c in cases if isinstance(c, dict) and c.get("exact") is True)
+        if exact != marked:
+            bad.append(
+                f"{directory.name}: its accuracy block declares {exact} exact cases where "
+                f"{marked} of the entries it files are marked exact"
+            )
     return bad
 
 
