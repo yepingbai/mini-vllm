@@ -65467,3 +65467,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.567
 
 第 668 条只读臂 `_a_comparison_accuracy_passes_when_every_case_matched_unbound`：精度块落了它跑过的 prompt 数、token 相符的条数和一个 `passed` 标记，这个标记就是这次运行被认证的依据。相符数少于 prompt 数却判通过，就是给一次漏了 prompt 的运行发了证；全部相符却判失败，就是把一次没漏的拒了。实测 74 份里 72 份带这样的精度块（2 份更早、没有），72 份的标记都与它的两个计数一致，0 条破。与臂 665（比较级判定对原因清单）、666（计数对记录条数）、667（记录标记对它自己的 token 列表）各读一处；不判期望 token 是否就是 golden、不判 token_agreement 与非法 token id。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 702 文件 11069 用例（上一轮 701/11052 加本轮 17 个用例）。
+
+## 8.568
+
+第 669 条只读臂 `_a_comparison_config_cases_name_the_metrics_it_files_unbound`：比较产物把配置和结果装在一个文件里，配置声明这次要量哪些 case，`metrics` 才是真落了的那几张。声明了却没量，那个格子就悄悄没了；量了却没声明，就藏了配置不肯承认的活；同一个 case 声明两次，声明本身就说不清；名字对、顺序不对，则与后面每一轮的表都对不上，而配置与 `metrics` 单看都自洽。实测 74 份全带这两块，74 份的声明都与它的 `metrics` 键同集同序、无重复，0 条破。与 655（`metrics` 的 case 键）、666-668（精度块）各读一处；不判每个 cell 的取值、轮次、判定、perf_index 与阈值。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 703 文件 11086 用例（上一轮 702/11069 加本轮 17 个用例）。

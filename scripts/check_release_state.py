@@ -33528,6 +33528,7 @@ def main() -> int:
     bad_a_comparison_accuracy_counts_its_cases = _a_comparison_accuracy_counts_the_cases_it_files_unbound(root)
     bad_a_comparison_accuracy_cases_mark_their_matches = _a_comparison_accuracy_cases_mark_the_matches_they_file_unbound(root)
     bad_a_comparison_accuracy_passes_when_all_matched = _a_comparison_accuracy_passes_when_every_case_matched_unbound(root)
+    bad_a_comparison_config_cases_names = _a_comparison_config_cases_name_the_metrics_it_files_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34040,6 +34041,9 @@ def main() -> int:
         (not bad_a_comparison_accuracy_passes_when_all_matched,
          "a gate comparison passes its accuracy block exactly when every case matched: "
          + "; ".join(bad_a_comparison_accuracy_passes_when_all_matched)),
+        (not bad_a_comparison_config_cases_names,
+         "a gate comparison declares exactly the cases its metrics file, in order: "
+         + "; ".join(bad_a_comparison_config_cases_names)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -42582,6 +42586,65 @@ def _a_comparison_accuracy_passes_when_every_case_matched_unbound(root) -> list[
         bad.append(
             f"{directory.name}: its accuracy block files passed={passed!r} beside {exact} exact "
             f"of {total} cases"
+        )
+    return bad
+
+
+def _a_comparison_config_cases_name_the_metrics_it_files_unbound(root) -> list[str]:
+    """A gate comparison declares exactly the cases its metrics file, in that order.
+
+    A comparison files its configuration beside its results, and the configuration
+    names the cases the run was asked to measure.  The metrics block is what the run
+    actually filed, one entry per case.  A case declared but never measured leaves a
+    promised cell silently missing, a case measured but never declared hides work the
+    configuration does not admit to, a case declared twice makes the declaration
+    ambiguous, and a declaration that names the right cases in a different order
+    disagrees with every per-round table that follows it, while the configuration and
+    the metrics each read fine alone.
+
+    Read one relation per comparison: where the configuration files a list of case
+    names and the metrics file a mapping, the declared list is exactly the metrics'
+    keys in the metrics' order, and no case is declared twice.
+
+    Measured: 74 of 74 comparisons file both; every declaration matches its metrics'
+    keys in order and is free of duplicates -- 0 breaks.
+
+    Not judged: what each case's cells hold (arms 655-664), the accuracy block (666-668),
+    the rounds (652-654, 658), the verdict (665), perf_index, the shas, the thresholds
+    and the declared count of rounds.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        config = comparison.get("config")
+        metrics = comparison.get("metrics")
+        if not isinstance(config, dict) or not isinstance(metrics, dict):
+            continue
+        cases = config.get("cases")
+        if not isinstance(cases, list) or not cases:
+            continue
+        names = [case for case in cases if isinstance(case, str)]
+        if len(names) != len(cases):
+            continue
+        filed = list(metrics.keys())
+        if len(set(names)) != len(names):
+            seen: set[str] = set()
+            repeats = [name for name in names if name in seen or seen.add(name)]
+            bad.append(
+                f"{directory.name}: its config declares {repeats!r} more than once"
+            )
+            continue
+        if names == filed:
+            continue
+        bad.append(
+            f"{directory.name}: its config declares the cases {names!r} where its metrics "
+            f"file {filed!r}"
         )
     return bad
 
