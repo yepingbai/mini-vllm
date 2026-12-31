@@ -65535,3 +65535,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.584
 
 第 684 条只读臂 `_a_comparison_latency_reading_is_a_duration_unbound`：比较产物为每个 case、每一侧印出 `ttft_values`——门禁每次重复取到的首字时延——round 被认证的那个 p50 就是从这张表上取的。同族已把表的长度对上 `samples`、把 p50 对上表里的读数、把离散度对上台账行，没有一条把一条读数当作时长来读：表里塞一个负数、一个字符串或一个布尔，长度照样对得上计数，从它取出的中位数却是一个任何重复都没产出过的数，而计数与印出的 p50 彼此自洽。实测 74 份比较产物共 444 个 case-侧、3552 条读数，全部是有限非负的实数，0 条破。与 `_a_comparison_ttft_samples_count_the_samples_they_file_unbound`（长度对计数）、`_gate_ttft_spread_is_the_rows_spread_unbound`（离散度对台账）、读 p50 取自同一张表的臂各读一处；不判读数的量级、表的长度、单位与阈值。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 719 文件 11358 用例（上一轮 718/11341 加本轮 17 个用例）。
+
+## 8.585
+
+第 685 条只读臂 `_a_comparison_golden_config_names_the_frozen_archive_unbound`：比较产物的 `config.golden` 是门禁被要求据以判分的答案文件，`accuracy.golden_sha256` 说的是 `benchmarks/golden/golden.json` 那一份冻结集。同族的臂只把这条路解开、问它指向的文件在不在树上：一份比较产物若指向另一份可读的答案文件——一个诱饵集、一份草稿副本、别的目录下的同名文件——照样过那一道读，而它的 12/12 引的是归档从没冻结过的答案。实测 65 份比较产物记下字符串 `config.golden`（64 份是跑它的那份克隆的绝对路径，1 份是相对路径 `benchmarks/golden/golden.json`），65 份全都落在 `benchmarks/golden/golden.json` 这三个路径分量上，0 条破。与解路径、问文件在不在的臂相邻；不判值是否为字符串、文件在不在、克隆当时住在哪里。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 720 文件 11377 用例（上一轮 719/11358 加本轮 19 个用例）。02:19:06 取锁（T+6 盒 02:25:06），臂在第 684 条之后落地，臂索引按 AST 重生成到 685 行。

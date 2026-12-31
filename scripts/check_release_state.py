@@ -33544,6 +33544,7 @@ def main() -> int:
     bad_a_comparison_accuracy_read_the_repo_the_comparison_timed = _a_comparison_accuracy_read_the_repo_the_comparison_timed_unbound(root)
     bad_a_comparison_accuracy_files_a_positive_sweep_duration = _a_comparison_accuracy_files_a_positive_sweep_duration_unbound(root)
     bad_a_comparison_latency_reading_is_a_duration = _a_comparison_latency_reading_is_a_duration_unbound(root)
+    bad_a_comparison_golden_config_names_the_frozen_archive = _a_comparison_golden_config_names_the_frozen_archive_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34104,6 +34105,9 @@ def main() -> int:
         (not bad_a_comparison_latency_reading_is_a_duration,
          "a gate comparison's latency reading is a non-negative duration: "
          + "; ".join(bad_a_comparison_latency_reading_is_a_duration)),
+        (not bad_a_comparison_golden_config_names_the_frozen_archive,
+         "a gate comparison's config names the frozen golden set: "
+         + "; ".join(bad_a_comparison_golden_config_names_the_frozen_archive)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43523,6 +43527,56 @@ def _a_comparison_latency_reading_is_a_duration_unbound(root) -> list[str]:
                         f"reading of {reading!r} at position {position}, which is not "
                         "a non-negative finite number of milliseconds"
                     )
+    return bad
+
+
+def _a_comparison_golden_config_names_the_frozen_archive_unbound(root) -> list[str]:
+    """A gate comparison's config names the frozen golden set, not some other file.
+
+    ``config.golden`` is the scoring file the gate was told to compare against, and
+    ``accuracy.golden_sha256`` speaks for the one frozen set at
+    ``benchmarks/golden/golden.json``.  The arm beside this one resolves the path and
+    asks that the file it names exists; a comparison that named any other readable
+    file -- a decoy set of answers, a scratch copy, a file under another directory --
+    would pass that read while its 12/12 cites answers the archive never froze.
+
+    Read one relation per comparison: where ``config.golden`` is a non-empty string,
+    its last three path components are ``benchmarks``, ``golden`` and ``golden.json``,
+    so the value names the frozen set at the archive's own path rather than a file of
+    that name somewhere else on the host.
+
+    Measured: 65 archived comparisons record a string ``config.golden`` -- 64 name the
+    clone's absolute ``.../benchmarks/golden/golden.json``, one names the relative
+    ``benchmarks/golden/golden.json`` -- and all 65 end in those three components,
+    0 breaks.
+
+    Not judged: a comparison with no config or no ``golden`` key (an absence is not a
+    citation), a value that is not a non-empty string (the arm beside this one and the
+    digest arm read those), whether the file is there, and where the clone lived.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        if not isinstance(config, dict):
+            continue
+        named = config.get("golden")
+        if not isinstance(named, str) or not named.strip():
+            continue
+        raw = named.strip()
+        parts = os.path.normpath(raw).replace(os.sep, "/").split("/")
+        if parts[-3:] == ["benchmarks", "golden", "golden.json"]:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/comparison.json scores against {raw!r}, which does "
+            "not name the frozen golden set benchmarks/golden/golden.json"
+        )
     return bad
 
 
