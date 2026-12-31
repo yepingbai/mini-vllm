@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T06:46:09+0800",
+ "generated_at": "2027-01-01T07:17:26+0800",
  "git": {
-  "branch": "bench-dev-improved-062824-agent1",
-  "head_sha": "7771ce2a",
-  "head_subject": "round 062824: ledger, proposals, no_gate, pytest records"
+  "branch": "bench-dev-improved-065941-agent1",
+  "head_sha": "5f2e242b",
+  "head_subject": "round 065941: ledger, proposals, no_gate, pytest records"
  },
  "summary": {
-  "cycles": 2118,
+  "cycles": 2119,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25427,6 +25427,18 @@
    "n": 2118,
    "run_id": "062824",
    "created_at": "2027-01-01T06:46:03+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2119,
+   "run_id": "065941",
+   "created_at": "2027-01-01T07:17:23+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
