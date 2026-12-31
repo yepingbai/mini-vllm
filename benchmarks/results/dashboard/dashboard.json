@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T17:30:58+0800",
+ "generated_at": "2026-12-31T18:00:54+0800",
  "git": {
-  "branch": "bench-dev-improved-170636-agent1",
-  "head_sha": "b0071e40",
-  "head_subject": "perf(checker): 第 669 条臂读门禁比较配置声明的 case 对上 metrics 的键（170636，只读）"
+  "branch": "bench-dev-improved-174239-agent1",
+  "head_sha": "e02c0fb3",
+  "head_subject": "perf(checker): 第 670 条臂读门禁比较精度 case 的编号（174239，只读）"
  },
  "summary": {
-  "cycles": 2094,
+  "cycles": 2095,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25139,6 +25139,18 @@
    "n": 2094,
    "run_id": "170636",
    "created_at": "2026-12-31T17:30:54+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2095,
+   "run_id": "174239",
+   "created_at": "2026-12-31T18:00:50+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
