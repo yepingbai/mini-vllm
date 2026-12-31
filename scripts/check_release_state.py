@@ -33540,6 +33540,7 @@ def main() -> int:
     bad_a_comparison_accuracy_read_the_branch_the_comparison_timed = _a_comparison_accuracy_read_the_branch_the_comparison_timed_unbound(root)
     bad_a_comparison_accuracy_started_after_the_comparison_it_certifies = _a_comparison_accuracy_started_after_the_comparison_it_certifies_unbound(root)
     bad_a_comparison_accuracy_read_the_golden_prompts_it_files = _a_comparison_accuracy_read_the_golden_prompts_it_files_unbound(root)
+    bad_a_comparison_accuracy_files_every_case_of_the_golden_set = _a_comparison_accuracy_files_every_case_of_the_golden_set_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34088,6 +34089,9 @@ def main() -> int:
         (not bad_a_comparison_accuracy_read_the_golden_prompts_it_files,
          "a gate comparison's accuracy block names the golden prompts it swept: "
          + "; ".join(bad_a_comparison_accuracy_read_the_golden_prompts_it_files)),
+        (not bad_a_comparison_accuracy_files_every_case_of_the_golden_set,
+         "a gate comparison's accuracy block sweeps every case of the golden set: "
+         + "; ".join(bad_a_comparison_accuracy_files_every_case_of_the_golden_set)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43258,6 +43262,79 @@ def _a_comparison_accuracy_read_the_golden_prompts_it_files_unbound(root) -> lis
             f"{directory.name}: its accuracy block names golden prompts {filed!r} where "
             f"{named} on the tree digests to {digest!r}"
         )
+    return bad
+
+
+def _a_comparison_accuracy_files_every_case_of_the_golden_set_unbound(root) -> list[str]:
+    """A gate comparison's accuracy block sweeps every case of the golden set.
+
+    ``config.golden`` names the frozen set of prompts the block certifies against,
+    and the block files the cases it ran.  The arms that read the block tie its
+    count to its entries (arm 666), its numbering to its own length (arm 670) and
+    each embedded case to the golden case of the same id -- but none of them reads
+    the set the block *covers*: a block that drops the prompt its engine missed and
+    files the other eleven keeps every one of those arms green and still reports a
+    pass, while the release it certifies was never measured on the whole sweep the
+    archive keeps frozen.
+
+    Read one relation per comparison: where the block files a list of cases and the
+    tree holds the golden set, the ids the block files are exactly the golden set's
+    ids -- every one, once, and nothing else.
+
+    Measured: 72 comparisons file such a block and each files the golden set's 12
+    ids exactly -- 0 breaks.
+
+    Not judged: a comparison with no accuracy block, a block with no cases, an
+    entry with no string id, a tree without the golden file, and a golden file that
+    is not an object or holds no string ids -- silence, not a clean reading.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks" / "results" / "gates"
+    golden_path = root / "benchmarks" / "golden" / "golden.json"
+    if not gates.is_dir() or not golden_path.is_file():
+        return bad
+    try:
+        archived = load(golden_path)
+    except (OSError, ValueError):
+        return bad
+    wanted = archived.get("accuracy_cases") if isinstance(archived, dict) else None
+    if not isinstance(wanted, list) or not wanted:
+        return bad
+    sweep = [
+        entry.get("id")
+        for entry in wanted
+        if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+    ]
+    if not sweep or len(sweep) != len(wanted):
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        accuracy = comparison.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        cases = accuracy.get("cases")
+        if not isinstance(cases, list) or not cases:
+            continue
+        ids = [entry.get("id") for entry in cases if isinstance(entry, dict)]
+        if len(ids) != len(cases) or not all(isinstance(i, str) for i in ids):
+            continue
+        parts: list[str] = []
+        if len(set(ids)) != len(ids):
+            parts.append("files a case id more than once")
+        missing = [cid for cid in sweep if cid not in ids]
+        if missing:
+            parts.append(f"does not file golden case(s) {', '.join(missing)}")
+        extra = [cid for cid in ids if cid not in sweep]
+        if extra:
+            parts.append(
+                f"files case(s) the golden set does not hold: {', '.join(extra)}"
+            )
+        if not parts:
+            continue
+        bad.append(f"{directory.name}: its accuracy block " + "; ".join(parts))
     return bad
 
 
