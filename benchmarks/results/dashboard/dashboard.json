@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-01T02:39:24+0800",
+ "generated_at": "2027-01-01T02:58:04+0800",
  "git": {
-  "branch": "bench-dev-improved-021906-agent1",
-  "head_sha": "91bb3403",
-  "head_subject": "wip(checker): arm 685 holds a comparison's config.golden to the frozen archive path"
+  "branch": "prerelease",
+  "head_sha": "441bd8cc",
+  "head_subject": "merge round 021906: checker arm 685 on the scoring path a comparison names (no perf claim)"
  },
  "summary": {
   "cycles": 2111,

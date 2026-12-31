@@ -9,15 +9,16 @@
  "files": 720,
  "new_tests": 19,
  "passed": 11377,
- "recorded_at": "2027-01-01T02:39:21+08:00",
- "scope": "the 718 files round 012135 ran plus tests/test_check_release_state_comparison_golden_path.py, the module this round added; the added module's 19 cases were run green in this round, so the slice's totals are the ones round 012135 ran (719 files, 11358 cases) plus one new module of 19 cases",
- "suite_size": 11377,
  "published": {
-  "final_head": "91bb3403bb437156ab87af90e85b861ed2807995",
-  "final_tree": "a8f21d7dfea1dddde18c6001e841b45b8c96b511",
+  "contract": "run-tree-sha/1",
+  "final_head": "441bd8cc76bc6855285febdb7fee64931337de6a",
+  "final_tree": "70e00426c486b8d3ffc33d84aed814042bce7f7d",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-021906-agent1"
-  ],
-  "contract": "run-tree-sha/1"
- }
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ]
+ },
+ "recorded_at": "2027-01-01T02:39:21+08:00",
+ "scope": "the 719 files round 012135 ran plus tests/test_check_release_state_comparison_golden_path.py, the module this round added; the added module's 19 cases were run green in this round, so the slice's totals are the ones round 012135 ran (719 files, 11358 cases) plus one new module of 19 cases",
+ "suite_size": 11377
 }
