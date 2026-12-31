@@ -33522,6 +33522,7 @@ def main() -> int:
     bad_a_comparison_sample_counts_count_their_rates = _a_comparison_sample_counts_count_the_rate_samples_they_file_unbound(root)
     bad_a_comparison_ttft_p50_is_the_median = _a_comparison_ttft_p50_is_the_median_of_its_samples_unbound(root)
     bad_a_comparison_sides_meet_the_minimum = _a_comparison_sides_meet_the_minimum_sample_count_it_declares_unbound(root)
+    bad_a_comparison_decode_cases_file_their_decode_rate = _a_comparison_decode_cases_file_their_decode_rate_as_the_primary_rate_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34016,6 +34017,9 @@ def main() -> int:
         (not bad_a_comparison_sides_meet_the_minimum,
          "a gate comparison files at least the minimum samples its config declares: "
          + "; ".join(bad_a_comparison_sides_meet_the_minimum)),
+        (not bad_a_comparison_decode_cases_file_their_decode_rate,
+         "a gate comparison files its decode rate as the primary rate of a decode case: "
+         + "; ".join(bad_a_comparison_decode_cases_file_their_decode_rate)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -42177,6 +42181,79 @@ def _a_comparison_sides_meet_the_minimum_sample_count_it_declares_unbound(root) 
                     f"{directory.name}: the {side} of {case} files {filed} samples, fewer than "
                     f"the minimum of {minimum} its own config declares"
                 )
+                break
+            else:
+                continue
+            break
+    return bad
+
+
+def _a_comparison_decode_cases_file_their_decode_rate_as_the_primary_rate_unbound(root) -> list[str]:
+    """A gate comparison's decode cases file the decode rate as the primary rate.
+
+    Every side of a case files a ``primary_tok_s`` -- the number the case's ratio and
+    the gate's floors are read against -- and, beside it, the rate the run measured for
+    that case (``decode_tok_s`` on a decode case).  On a decode case those are the same
+    measurement: a side whose primary rate is not its decode rate puts a number into
+    the ratio and the floors that its own measurement does not give, while the two
+    fields each read fine alone.
+
+    Read one relation per side: where a case's name starts with ``decode`` and the side
+    files finite numeric ``primary_tok_s`` and ``decode_tok_s``, the two are equal
+    within a relative tolerance of 1e-12.
+
+    Measured: 74 comparisons file 148 decode case sides; every one files its decode
+    rate as the primary rate -- 0 breaks.
+
+    Not judged: a prefill case, whose primary rate is not a decode rate; a side without
+    both numbers; the sample counts (arms 660, 662), the p50 (arm 661), the ratios
+    (arm 657), the case cells (arms 655-659), the rounds (652-654, 658), perf_index,
+    passed flag, accuracy, failure reasons, shas, model digest and the thresholds,
+    which the earlier arms read.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    tolerance = 1e-12
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        metrics = comparison.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        for case in sorted(k for k in metrics if isinstance(k, str) and k.startswith("decode")):
+            entry = metrics[case]
+            if not isinstance(entry, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                block = entry.get(side)
+                if not isinstance(block, dict):
+                    continue
+                primary = block.get("primary_tok_s")
+                rate = block.get("decode_tok_s")
+                for value in (primary, rate):
+                    if not isinstance(value, (int, float)) or isinstance(value, bool):
+                        break
+                    if not math.isfinite(value):
+                        break
+                else:
+                    if primary == 0 or rate == 0:
+                        if primary == rate:
+                            continue
+                    if rate == 0:
+                        scale = abs(primary)
+                    else:
+                        scale = max(abs(primary), abs(rate))
+                    if abs(primary - rate) <= tolerance * scale:
+                        continue
+                    bad.append(
+                        f"{directory.name}: the {side} of {case} files a primary rate of {primary!r} "
+                        f"tok/s where its decode rate is {rate!r} tok/s"
+                    )
+                    break
                 break
             else:
                 continue

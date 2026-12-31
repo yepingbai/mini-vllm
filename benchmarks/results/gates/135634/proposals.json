@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-135634-agent1",
+ "cycle": "135634",
+ "filed_at": "2026-12-31T14:14:35+08:00",
+ "proposals": [
+  {
+   "binds": 148,
+   "breaks": 0,
+   "detail": "本轮继续挖门禁比较产物内部：机械扫描全部 `comparison.json`（只读 74 份），量每个 decode case（`decode_b8`/`decode_b1`）每一侧的 `primary_tok_s` 是否等于它自己落的 `decode_tok_s`（相对 1e-12）。148 个 decode case 侧都相等、0 条破。同族的 `config.rounds` 对长度（臂 652）、`rounds[i].round` 对位置（臂 653）、各轮 case 覆盖（臂 654）、metrics 的 case 键（臂 655）、两侧测量项名（臂 656）、case 比值对它自己那两档速率（臂 657）、相邻轮次顺序轮换（臂 658）、每轮对每个 case 的正有限取值（臂 659）、每侧 samples 对自己那张速率列表（臂 660）、每侧 p50 对自己那批时延样本（臂 661）、每侧 samples 对`config.min_samples`（臂 662）已读着，其余数值关系留作后续。放置那一族 648-651 已把摘要的移动数、组数、速率序列、窗口数逐一对上它的 run。此前的放置侧关系（`distinct_cpus` 对放置、`threads_seen`、移动号清单、`pinned`、`t_s`、编号、线程集合、`decode_tok_s`、汇总成员、亲和集自去重/大小/连续性/跨 run 同一性、`step` 的索引/幅度/时刻/两侧均值，以及摘要的分桶/桶键/窗口数/覆盖率/自去重）已在臂 610-662 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2/2/23/32/2/2/2/2/5/2/1/20/20/1/74/74/74/74/74/148/222/888/444/444/390，全 0 破），四十四句话不同。加第 663 条臂 `_a_comparison_decode_cases_file_their_decode_rate_as_the_primary_rate_unbound`：decode case 的主速率必须等于它自己的 decode 速率；同时按 AST 重生成臂索引 662→663 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-31T14:14:35+08:00",
+   "filed_clock": "14:14:35",
+   "id": "135634-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "decode case 每一侧的 `primary_tok_s` == `decode_tok_s`（相对 1e-12）",
+   "title": "第 663 条臂：门禁比较产物 decode case 的主速率必须等于它自己落的 decode 速率（135634，只读）",
+   "why": "主速率不是自己的 decode 速率，就是把比值和门禁下限读到一个这次没测出来的数上，而两个字段单看都自洽。"
+  }
+ ],
+ "run_id": "135634"
+}
