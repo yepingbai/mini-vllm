@@ -65451,3 +65451,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.563
 
 第 664 条只读臂 `_a_comparison_prefill_cases_file_no_decode_rate_unbound`：prefill case 量的是长 prompt 吞进去有多快，不是解码有多快，所以它每一侧的 `decode_tok_s` 该是 null，而它判用的主速率 `primary_tok_s` 就是它自己的总速率 `out_tok_s`。某一侧在 prefill case 上带着 decode 速率，就是声称了一次它没做过的测量；主速率不等于自己的总速率，就是拿一个它自己的测量给不出的数去判这个 case。实测 74 份、148 个 prefill case 侧，每一侧 decode 速率都是 null、主速率都等于自己的总速率（相对 1e-12），0 条破。与臂 663（decode case 主速率对自己的 decode 速率）、657、660、661、662 各读一处。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 698 文件 11001 用例（上一轮 697/10984 加本轮 17 个用例）。
+
+## 8.564
+
+第 665 条只读臂 `_a_comparison_verdict_is_the_emptiness_of_the_reasons_it_files_unbound`：门禁比较产物同时落了 `passed` 标记和它背后的 `failure_reasons` 清单，两者都是这次运行的判词。空清单被读成一次干净的运行，标记也被读成同一个判词；判定通过却列着原因、或判定失败却一条原因都没有，就是两份互相矛盾的判词。实测 74 份：4 份通过且无原因，70 份失败且至少一条原因，0 条破。与臂 655-664（case 单元、轮次、样本计数、p50、样本下限、两档主速率）各读一处；本轮只核标记与原因清单的一一对应，不判原因本身是否完整、不判阈值。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 699 文件 11018 用例（上一轮 698/11001 加本轮 17 个用例）。

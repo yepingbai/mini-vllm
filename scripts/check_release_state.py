@@ -33524,6 +33524,7 @@ def main() -> int:
     bad_a_comparison_sides_meet_the_minimum = _a_comparison_sides_meet_the_minimum_sample_count_it_declares_unbound(root)
     bad_a_comparison_decode_cases_file_their_decode_rate = _a_comparison_decode_cases_file_their_decode_rate_as_the_primary_rate_unbound(root)
     bad_a_comparison_prefill_cases_file_no_decode_rate = _a_comparison_prefill_cases_file_no_decode_rate_unbound(root)
+    bad_a_comparison_verdict_is_the_emptiness = _a_comparison_verdict_is_the_emptiness_of_the_reasons_it_files_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34024,6 +34025,9 @@ def main() -> int:
         (not bad_a_comparison_prefill_cases_file_no_decode_rate,
          "a gate comparison files no decode rate on a prefill case and its overall rate as primary: "
          + "; ".join(bad_a_comparison_prefill_cases_file_no_decode_rate)),
+        (not bad_a_comparison_verdict_is_the_emptiness,
+         "a gate comparison passes exactly when it files no failure reason: "
+         + "; ".join(bad_a_comparison_verdict_is_the_emptiness)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -42339,6 +42343,49 @@ def _a_comparison_prefill_cases_file_no_decode_rate_unbound(root) -> list[str]:
             else:
                 continue
             break
+    return bad
+
+
+def _a_comparison_verdict_is_the_emptiness_of_the_reasons_it_files_unbound(root) -> list[str]:
+    """A gate comparison passes exactly when it files no failure reason.
+
+    A comparison files a ``passed`` flag and the ``failure_reasons`` behind it, and both
+    are read as the verdict of the run: a reader who sees an empty reason list reads a
+    clean run, and a reader who sees the flag reads the same verdict.  A comparison that
+    passes while listing reasons, or fails while listing none, files two verdicts that
+    disagree -- the flag says one thing and the reasons say another, while the flag and
+    the list each read fine alone.
+
+    Read one relation per comparison: where ``passed`` is a boolean and
+    ``failure_reasons`` is a list, the flag is true exactly when the list is empty.
+
+    Measured: 74 comparisons; 4 pass and file no reason, 70 fail and file at least one
+    -- 0 breaks.
+
+    Not judged: whether the reasons themselves are complete or the right threshold
+    (other arms read the CV and regression bounds), the per-case cells (arms 655-664),
+    the rounds (652-654, 658), perf_index against the floor, accuracy, shas, model
+    digest and the thresholds.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        passed = comparison.get("passed")
+        reasons = comparison.get("failure_reasons")
+        if not isinstance(passed, bool) or not isinstance(reasons, list):
+            continue
+        if passed == (len(reasons) == 0):
+            continue
+        bad.append(
+            f"{directory.name}: files passed={passed!r} beside {len(reasons)} failure reasons, "
+            f"so its verdict is not the reasons it files"
+        )
     return bad
 
 
