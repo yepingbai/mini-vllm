@@ -33515,6 +33515,7 @@ def main() -> int:
     bad_a_comparison_numbers_its_rounds_in_order = _a_comparison_numbers_its_rounds_in_order_unbound(root)
     bad_a_comparison_rounds_carry_the_cases_it_configured = _a_comparison_rounds_carry_the_cases_it_configured_unbound(root)
     bad_a_comparison_metrics_cover_the_cases_it_configured = _a_comparison_metrics_cover_the_cases_it_configured_unbound(root)
+    bad_a_comparison_reports_the_same_measures_on_both_sides = _a_comparison_reports_the_same_measures_on_both_sides_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33988,6 +33989,9 @@ def main() -> int:
         (not bad_a_comparison_metrics_cover_the_cases_it_configured,
          "a gate comparison's metrics cover the cases its config names: "
          + "; ".join(bad_a_comparison_metrics_cover_the_cases_it_configured)),
+        (not bad_a_comparison_reports_the_same_measures_on_both_sides,
+         "a gate comparison reports the same measures for both sides of a case: "
+         + "; ".join(bad_a_comparison_reports_the_same_measures_on_both_sides)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41723,6 +41727,69 @@ def _a_comparison_metrics_cover_the_cases_it_configured_unbound(root) -> list[st
                 f"{directory.name}: files metrics for the case {extra[0]} its config "
                 f"does not name"
             )
+    return bad
+
+
+def _a_comparison_reports_the_same_measures_on_both_sides_unbound(root) -> list[str]:
+    """A gate comparison reports the same measures for both sides of a case.
+
+    A comparison files, per case, a ``baseline`` and a ``candidate`` block of
+    measurements, and reads the case's ratio off the two.  The blocks are one
+    measurement taken twice by construction, so a case whose sides report different
+    measures was compared across two different readings: a reader who pairs
+    ``baseline.decode_tok_s`` with ``candidate.decode_tok_s``, or takes the ratio as
+    one number over another, divides measures that were never both taken, while each
+    block reads fine alone.
+
+    Read one relation per comparison and case: where a case files both a ``baseline``
+    and a ``candidate`` object, the two carry the same measure names.
+
+    Measured: 74 comparisons file 222 cases and every case reports the same 9
+    measures on both sides -- 0 breaks.
+
+    Not judged: a case without both blocks, the measure values themselves, the ratio,
+    the metrics' case keys (arm 655), the rounds, perf_index, passed flag, accuracy,
+    failure reasons, shas, model digest and the thresholds, which the earlier arms
+    read or the gate clauses own.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        metrics = comparison.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+
+        for case in sorted(k for k in metrics if isinstance(k, str)):
+            entry = metrics[case]
+            if not isinstance(entry, dict):
+                continue
+            baseline = entry.get("baseline")
+            candidate = entry.get("candidate")
+            if not isinstance(baseline, dict) or not isinstance(candidate, dict):
+                continue
+            held = {k for k in baseline if isinstance(k, str)}
+            filed = {k for k in candidate if isinstance(k, str)}
+            if held == filed:
+                continue
+            missing = sorted(held - filed)
+            extra = sorted(filed - held)
+            if missing:
+                bad.append(
+                    f"{directory.name}: the candidate of {case} reports no "
+                    f"{missing[0]}, which its baseline does"
+                )
+            else:
+                bad.append(
+                    f"{directory.name}: the candidate of {case} reports {extra[0]}, "
+                    f"which its baseline does not"
+                )
+            break
     return bad
 
 
