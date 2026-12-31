@@ -33527,6 +33527,7 @@ def main() -> int:
     bad_a_comparison_verdict_is_the_emptiness = _a_comparison_verdict_is_the_emptiness_of_the_reasons_it_files_unbound(root)
     bad_a_comparison_accuracy_counts_its_cases = _a_comparison_accuracy_counts_the_cases_it_files_unbound(root)
     bad_a_comparison_accuracy_cases_mark_their_matches = _a_comparison_accuracy_cases_mark_the_matches_they_file_unbound(root)
+    bad_a_comparison_accuracy_passes_when_all_matched = _a_comparison_accuracy_passes_when_every_case_matched_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34036,6 +34037,9 @@ def main() -> int:
         (not bad_a_comparison_accuracy_cases_mark_their_matches,
          "a gate comparison marks the token match its accuracy entries show: "
          + "; ".join(bad_a_comparison_accuracy_cases_mark_their_matches)),
+        (not bad_a_comparison_accuracy_passes_when_all_matched,
+         "a gate comparison passes its accuracy block exactly when every case matched: "
+         + "; ".join(bad_a_comparison_accuracy_passes_when_all_matched)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -42528,6 +42532,57 @@ def _a_comparison_accuracy_cases_mark_the_matches_they_file_unbound(root) -> lis
                     f"{directory.name}: accuracy entry {name} is marked inexact where it files no "
                     f"first mismatch"
                 )
+    return bad
+
+
+def _a_comparison_accuracy_passes_when_every_case_matched_unbound(root) -> list[str]:
+    """A gate comparison's accuracy block passes exactly when every case matched.
+
+    An accuracy block files the number of prompts it ran, the number whose tokens
+    matched, and a passed flag.  The flag is what the run is certified by: a block that
+    passes with fewer matches than prompts certifies a run that missed a prompt, and a
+    block that fails with every prompt matched refuses one that did not, while the
+    counts and the flag each read fine alone.
+
+    Read one relation per comparison: where the accuracy block files integer ``total``
+    and ``exact`` counts and a boolean ``passed`` flag, the flag is true exactly when
+    the two counts are equal.
+
+    Measured: 72 of 74 comparisons file such a block (2 predate it); 72 pass or fail
+    with their counts agreeing -- 0 breaks.
+
+    Not judged: the counts against the entries (arm 666), the entries' flags (arm 667),
+    whether the expected tokens are the golden ones, the token agreement, the invalid
+    token id count, the comparison-level verdict (arm 665), the per-case cells (arms
+    655-664), the rounds (652-654, 658), perf_index, shas and the thresholds.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        accuracy = comparison.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        total = accuracy.get("total")
+        exact = accuracy.get("exact")
+        passed = accuracy.get("passed")
+        if not isinstance(total, int) or isinstance(total, bool):
+            continue
+        if not isinstance(exact, int) or isinstance(exact, bool):
+            continue
+        if not isinstance(passed, bool):
+            continue
+        if passed == (exact == total):
+            continue
+        bad.append(
+            f"{directory.name}: its accuracy block files passed={passed!r} beside {exact} exact "
+            f"of {total} cases"
+        )
     return bad
 
 
