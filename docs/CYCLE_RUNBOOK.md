@@ -65463,3 +65463,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.566
 
 第 667 条只读臂 `_a_comparison_accuracy_cases_mark_the_matches_they_file_unbound`：精度块的每条记录都落了它期望的 token ids、它拿到的 ids、布尔 `exact` 标记和首个失配位置，这个标记正是精度计数与判词所依赖的结论。两个 token 列表不同却标成 exact，就是把失配说成相符；两个列表相同却标成 inexact，就是把相符说成失配；而失配位置必须恰在标记说相符时缺席。实测 72 份、864 条记录，每条的标记都与它自己的 token 列表和失配位置相符，0 条破。与臂 666（计数对记录条数）各读一处；不判期望 token 是否就是 golden、不判 token_agreement 与非法 token id。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 701 文件 11052 用例（上一轮 700/11035 加本轮 17 个用例）。
+
+## 8.567
+
+第 668 条只读臂 `_a_comparison_accuracy_passes_when_every_case_matched_unbound`：精度块落了它跑过的 prompt 数、token 相符的条数和一个 `passed` 标记，这个标记就是这次运行被认证的依据。相符数少于 prompt 数却判通过，就是给一次漏了 prompt 的运行发了证；全部相符却判失败，就是把一次没漏的拒了。实测 74 份里 72 份带这样的精度块（2 份更早、没有），72 份的标记都与它的两个计数一致，0 条破。与臂 665（比较级判定对原因清单）、666（计数对记录条数）、667（记录标记对它自己的 token 列表）各读一处；不判期望 token 是否就是 golden、不判 token_agreement 与非法 token id。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 702 文件 11069 用例（上一轮 701/11052 加本轮 17 个用例）。

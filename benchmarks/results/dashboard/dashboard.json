@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T16:08:15+0800",
+ "generated_at": "2026-12-31T16:37:38+0800",
  "git": {
-  "branch": "bench-dev-improved-154949-agent1",
-  "head_sha": "ce26bd81",
-  "head_subject": "perf(checker): 第 667 条臂读门禁比较精度记录标记对它自己的 token 列表（154949，只读）"
+  "branch": "bench-dev-improved-161752-agent1",
+  "head_sha": "fb909d02",
+  "head_subject": "perf(checker): 第 668 条臂读门禁比较精度块判定对它的两个计数（161752，只读）"
  },
  "summary": {
-  "cycles": 2092,
+  "cycles": 2093,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25115,6 +25115,18 @@
    "n": 2092,
    "run_id": "154949",
    "created_at": "2026-12-31T16:08:11+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2093,
+   "run_id": "161752",
+   "created_at": "2026-12-31T16:37:33+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
