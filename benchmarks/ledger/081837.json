@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-081837-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T08:35:48+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/081837/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：08:18:37 取锁，08:19:03 就把施工提交 `84ba636bc` 落下（盒 08:24:37 内），然后才跑套件。臂继续读门禁比较产物，看 `rounds[i].round` 是否按列表顺序为 1..n：实测 74 份都按 1..4 顺序编号、0 条破。同族 `config.rounds` 对长度由臂 652 管着，本轮补上标签对位置这一句；各轮 `order`/各 case 值与 `metrics` 的关系留作后续。这是第 653 条臂 `_a_comparison_numbers_its_rounds_in_order_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（652→653 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 688 文件 10829 用例（上一轮 687/10812 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "081837-p1",
+ "proposals_record": "benchmarks/results/gates/081837/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a comparison files its rounds as a list, each labelled with the round it was. The labels are the position in the list by construction, so a comparison that numbers them otherwise -- from zero, out of order, or with a gap -- has a list whose order no longer says which round a reader is looking at: a reader who takes the third entry as the third round, or pairs round k with the k-th entry, reads a round the file does not put there, while the list and the labels each read fine alone. The round lands arm 653, _a_comparison_numbers_its_rounds_in_order_unbound, measured on the archive: 74 comparisons number 1..4 in order, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened, reading the labels' order where 652 reads the declared count: 652 says the file holds as many rounds as it claims, and this one says the rounds it holds are labelled in the order it files them. Arms 610-652 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves, set count, rate series and window count against its run, and the comparison's declared round count against the rounds it files; this one reads its rounds' labels against their positions, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "081837",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 8e8e7f790 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:081837-p1",
+ "tl_signoff": "REJECTED"
+}
