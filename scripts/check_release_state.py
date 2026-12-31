@@ -33539,6 +33539,7 @@ def main() -> int:
     bad_a_comparison_accuracy_read_the_commit_the_comparison_timed = _a_comparison_accuracy_read_the_commit_the_comparison_timed_unbound(root)
     bad_a_comparison_accuracy_read_the_branch_the_comparison_timed = _a_comparison_accuracy_read_the_branch_the_comparison_timed_unbound(root)
     bad_a_comparison_accuracy_started_after_the_comparison_it_certifies = _a_comparison_accuracy_started_after_the_comparison_it_certifies_unbound(root)
+    bad_a_comparison_accuracy_read_the_golden_prompts_it_files = _a_comparison_accuracy_read_the_golden_prompts_it_files_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34084,6 +34085,9 @@ def main() -> int:
         (not bad_a_comparison_accuracy_started_after_the_comparison_it_certifies,
          "a gate comparison's accuracy sweep started after the comparison it certifies: "
          + "; ".join(bad_a_comparison_accuracy_started_after_the_comparison_it_certifies)),
+        (not bad_a_comparison_accuracy_read_the_golden_prompts_it_files,
+         "a gate comparison's accuracy block names the golden prompts it swept: "
+         + "; ".join(bad_a_comparison_accuracy_read_the_golden_prompts_it_files)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43194,6 +43198,65 @@ def _a_comparison_accuracy_started_after_the_comparison_it_certifies_unbound(roo
         bad.append(
             f"{directory.name}: its accuracy sweep started at {started!r}, before the "
             f"comparison it certifies was written at {written!r}"
+        )
+    return bad
+
+
+def _a_comparison_accuracy_read_the_golden_prompts_it_files_unbound(root) -> list[str]:
+    """A gate comparison's accuracy block names the golden prompts it swept.
+
+    ``config.golden`` names the file of twelve prompts the accuracy sweep compares
+    against, and the block files that file's sha256 as ``golden_sha256``.  The archive
+    keeps the golden file frozen, so the digest of the prompts on the tree is the one the
+    block must name: a block that names another digest swept a different set of prompts
+    and its twelve exact matches then certify the wrong question, while the counts and
+    the verdict read fine alone.
+
+    Read one relation per comparison: where ``config.golden`` names a file on the tree and
+    the accuracy block files a ``golden_sha256``, the digest is the file's own sha256.
+
+    Measured: 74 comparisons file 72 accuracy blocks; every block names the digest of the
+    golden prompts on the tree -- 0 breaks.
+
+    Not judged: a comparison without an accuracy block, a config without a golden path, a
+    path that is not on the tree (the arm skips it), a digest that is not a string, the
+    prompts' content, the weights (arm 674), the mode (arm 676), the commit (arm 677), the
+    branch (arm 678), the start (arm 679), the counts (arm 666), the marks (arm 667), the
+    verdict (arm 668), perf_index, passed flag, failure reasons and the thresholds, which
+    the earlier arms read.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    digests: dict[str, str] = {}
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        accuracy = comparison.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        config = comparison.get("config")
+        named = config.get("golden") if isinstance(config, dict) else None
+        filed = accuracy.get("golden_sha256")
+        if not isinstance(named, str) or not named:
+            continue
+        if not isinstance(filed, str) or not filed:
+            continue
+        golden = root / named
+        if not golden.is_file():
+            continue
+        digest = digests.get(named)
+        if digest is None:
+            digest = hashlib.sha256(golden.read_bytes()).hexdigest()
+            digests[named] = digest
+        if filed == digest:
+            continue
+        bad.append(
+            f"{directory.name}: its accuracy block names golden prompts {filed!r} where "
+            f"{named} on the tree digests to {digest!r}"
         )
     return bad
 
