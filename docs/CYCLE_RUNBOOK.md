@@ -65388,3 +65388,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（657 → 658 行），并加
   `tests/test_check_release_state_comparison_round_order.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.558 门禁比较产物每轮对每个配置 case 都要落一个正有限比值（120559，只读）
+
+- 120559 / agent1，`prerelease` 起点 `cedb46a0086068e92ba6e78d994f5220d221999e`，
+  分支 `bench-dev-improved-120559-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_comparison_rounds_file_a_measurable_ratio_for_each_case_unbound`（第 659 个）：每轮为比较
+  配置的每个 case 落一个它读出的比值，该轮自己的 `perf_index` 与各 case 的 floor 都从这些数上读。某轮对
+  某 case 落 null / 字符串 / 0 / 负数 / 非有限值，就是这一格没测到：该轮的索引是在一个从未测过的 case
+  上算的，而 0 或负数还会像候选退化那样把中位数往下拽；键还在，只数键的读者会把这轮当完整。只读一条关系：
+  轮次对配置 case 落的值（有落的话）必须是正有限数。实测 74 份比较共 296 轮 × 3 个配置 case，888 个值
+  全是正有限数，0 条破，无需 grandfather 集。第 652-658 条臂读的是比较产物的声明轮数、轮号、各轮 case
+  覆盖、metrics 的 case 键、两侧测量项名、case 比值对它自己那两档速率、相邻轮次顺序，这条读轮次里
+  每个 case 的取值本身，八句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（658 → 659 行），并加
+  `tests/test_check_release_state_comparison_round_case_values.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

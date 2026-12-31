@@ -1,0 +1,58 @@
+{
+  "base_sha": "cedb46a0086068e92ba6e78d994f5220d221999e",
+  "branch": "bench-dev-improved-120559-agent1",
+  "changed_files": [
+    "benchmarks/ledger/120559.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/120559/no_gate.json",
+    "benchmarks/results/gates/120559/proposals.json",
+    "benchmarks/results/gates/120559/proposals_decision.json",
+    "benchmarks/results/gates/120559/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_comparison_round_case_values.py"
+  ],
+  "cycle": "120559",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 659 条臂：门禁比较产物每轮对每个配置 case 都要落一个正有限比值（120559，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that holds every round's value for every configured case to a positive finite number -- a null, a string, a zero, a negative or a non-finite value is a break -- so no round's index is computed over a case cell that was never measured",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "120559-p1",
+    "filed": [
+      "120559-p1"
+    ],
+    "record": "benchmarks/results/gates/120559/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: each round of a comparison files, for every case the comparison configured, the ratio it read for that case, and the round's own index and the per-case floors are read off those numbers. A round that files a null, a string, a zero, a negative number or a non-finite value for a case files no measurement there: the round's index is then computed over a case that was never measured, a zero or a negative one drags the median down as if the candidate had regressed, and the key is still present so a reader counting keys sees the round as complete. The round lands arm 659, _a_comparison_rounds_file_a_measurable_ratio_for_each_case_unbound, measured on the archive: 74 comparisons file 296 rounds against 3 configured cases and all 888 case values are positive finite numbers, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened and moves inside a round's case cells where 652-658 read the frame and the rotation: 652 holds the declared round count, 653 the round labels, 654 each round's case coverage, 655 the metrics' case keys, 656 the two blocks' measure names, 657 one case's ratio against its two rates, 658 the order of neighbouring rounds, and this one the value each round files per configured case. Arms 610-658 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves, set count, rate series and window count against its run, the comparison's declared round count, its round labels, its rounds' case coverage, its metrics' case keys, its cases' two measure lists, its cases' ratios against their rates and its rounds' rotation; this one reads the numbers a round files inside its case cells, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 659 条臂：门禁比较产物每轮对每个配置 case 都要落一个正有限比值（120559，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/120559/pytest.json",
+    "failed": 0,
+    "files": 694,
+    "passed": 10933
+  },
+  "timed_path_proof": "`git diff --stat` against base cedb46a00 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
