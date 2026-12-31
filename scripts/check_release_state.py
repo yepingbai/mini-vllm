@@ -33550,6 +33550,7 @@ def main() -> int:
     bad_a_comparison_environment_snapshot_is_a_reading = _a_comparison_environment_snapshot_is_a_reading_unbound(root)
     bad_a_comparison_warmup_counts_are_counts = _a_comparison_warmup_counts_are_counts_unbound(root)
     bad_a_comparison_command_names_each_flag_once = _a_comparison_command_names_each_flag_once_unbound(root)
+    bad_a_comparison_published_rate_pair_is_ordered = _a_comparison_published_rate_pair_is_ordered_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34128,6 +34129,9 @@ def main() -> int:
         (not bad_a_comparison_command_names_each_flag_once,
          "a gate comparison's command names each flag once: "
          + "; ".join(bad_a_comparison_command_names_each_flag_once)),
+        (not bad_a_comparison_published_rate_pair_is_ordered,
+         "a gate comparison's published rate pair is ordered: "
+         + "; ".join(bad_a_comparison_published_rate_pair_is_ordered)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43873,6 +43877,69 @@ def _a_comparison_command_names_each_flag_once_unbound(root) -> list[str]:
             if seen[flag] > 1:
                 bad.append(f"gates/{path.parent.name}/comparison.json records "
                            f"{flag} {seen[flag]} times in one command")
+    return bad
+
+
+def _a_comparison_published_rate_pair_is_ordered_unbound(root) -> list[str]:
+    """The two rates a comparison publishes for one side must keep their order.
+
+    ``metrics.<case>.{baseline,candidate}`` prints two rates per side:
+    ``out_tok_s``, the output tokens over the whole wall time the request took,
+    and ``decode_tok_s``, the same tokens over the decode phase alone.  The
+    decode phase is the wall time minus the time to the first token, so the
+    end-to-end rate can be lower but never higher: a side publishing an
+    end-to-end rate above its decode rate claims that taking the prefill out of
+    the request cost it throughput.  The reader that orders this pair works on
+    ``raw.json`` -- the samples behind the numbers -- and the readers of this
+    block take each rate against the median of its own series, so the pair the
+    block itself publishes is read by nothing.
+
+    Read one ordering per side: where both rates are present and numeric,
+    ``out_tok_s`` is at most ``decode_tok_s``.  Equality is allowed -- a case too
+    short for the prefill to matter can hold the same two numbers -- so only an
+    end-to-end rate strictly above its decode rate is reported.
+
+    Measured: 296 side blocks across 74 archived comparisons publish both rates,
+    and every one keeps the order -- 0 breaks.  The other 148 side blocks state
+    no decode rate at all (a single-token case has no decode phase to divide) and
+    are not judged.
+
+    Not judged: a side that is not an object, a case whose block is not a
+    mapping, a rate that is absent or not a number, and the samples behind the
+    pair (the raw.json reader beside this one takes those).
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                stat = block.get(side)
+                if not isinstance(stat, dict):
+                    continue
+                whole = stat.get("out_tok_s")
+                decode = stat.get("decode_tok_s")
+                if isinstance(whole, bool) or not isinstance(whole, (int, float)):
+                    continue
+                if isinstance(decode, bool) or not isinstance(decode, (int, float)):
+                    continue
+                if whole > decode:
+                    bad.append(
+                        f"gates/{path.parent.name}/comparison.json publishes "
+                        f"{case}.{side} out_tok_s {whole!r} above its decode_tok_s "
+                        f"{decode!r}"
+                    )
     return bad
 
 
