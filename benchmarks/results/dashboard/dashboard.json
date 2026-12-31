@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T23:48:48+0800",
+ "generated_at": "2027-01-01T00:37:26+0800",
  "git": {
-  "branch": "bench-dev-improved-232952-agent1",
-  "head_sha": "168872f7",
-  "head_subject": "wip(checker): arm 682 reads the repo a comparison's accuracy block ran in"
+  "branch": "bench-dev-improved-235702-agent1",
+  "head_sha": "bff9ac85",
+  "head_subject": "wip(checker): arm 683 reads the sweep duration a comparison's accuracy block files"
  },
  "summary": {
-  "cycles": 2107,
+  "cycles": 2108,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25295,6 +25295,18 @@
    "n": 2107,
    "run_id": "232952",
    "created_at": "2026-12-31T23:48:44+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2108,
+   "run_id": "235702",
+   "created_at": "2027-01-01T00:37:22+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

@@ -33542,6 +33542,7 @@ def main() -> int:
     bad_a_comparison_accuracy_read_the_golden_prompts_it_files = _a_comparison_accuracy_read_the_golden_prompts_it_files_unbound(root)
     bad_a_comparison_accuracy_files_every_case_of_the_golden_set = _a_comparison_accuracy_files_every_case_of_the_golden_set_unbound(root)
     bad_a_comparison_accuracy_read_the_repo_the_comparison_timed = _a_comparison_accuracy_read_the_repo_the_comparison_timed_unbound(root)
+    bad_a_comparison_accuracy_files_a_positive_sweep_duration = _a_comparison_accuracy_files_a_positive_sweep_duration_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34096,6 +34097,9 @@ def main() -> int:
         (not bad_a_comparison_accuracy_read_the_repo_the_comparison_timed,
          "a gate comparison's accuracy block ran in the repo the comparison timed: "
          + "; ".join(bad_a_comparison_accuracy_read_the_repo_the_comparison_timed)),
+        (not bad_a_comparison_accuracy_files_a_positive_sweep_duration,
+         "a gate comparison's accuracy block files a positive sweep duration: "
+         + "; ".join(bad_a_comparison_accuracy_files_a_positive_sweep_duration)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -36786,15 +36790,23 @@ def _a_record_is_stamped_after_the_clock_it_is_named_for_unbound(root) -> list[s
     time the row cannot legitimately predate, because the run it records did not
     exist yet.
 
-    Read one relation per record whose id opens with six digits: the time of day
-    in ``created_at`` is at or after that id clock.  The date is not compared,
-    and rerun suffixes (``-rN``) keep the parent clock.
+    Read one relation per record whose id opens with six digits: ``created_at``
+    is not earlier than the clock the id names, read as the nearest instance of
+    that time of day to the stamp.  A row filed at 00:23 names a run locked at
+    23:57 the evening before, so it is read against that evening rather than
+    against a same-day 23:57 still to come; a row filed a second before its own
+    same-day clock is read against that clock.  Rerun suffixes (``-rN``) keep
+    the parent clock.
 
-    Measured: 1935 records carry both a six-digit clock and a parseable stamp and
-    1924 of them are filed at or after their clock.  Eleven are filed before it --
-    five by under an hour of same-day skew and six just after midnight on the day
-    after their id, where the stamp wraps past 00:00 on the next calendar day.
-    The archive only appends, so all eleven are grandfathered below.
+    Measured: 2107 records carry both a six-digit clock and a parseable stamp;
+    2102 are filed at or after the instance their id names, and the five that
+    are not are grandfathered below -- three backfilled under one later stamp
+    (``160133``, ``162206``, ``163340``, all written at 2026-12-21T15:37:10 with
+    their work already merged) and two filed under an hour before their own
+    clock (``135001-r5``, ``200137``).  The six rows once read as midnight wraps
+    (``232209``, ``232842``, ``233808``, ``234634``, ``235754``, ``235932``) are
+    filed after the evening before their id and now read clean; they stay in the
+    set so the arm's answer for them cannot change silently.
 
     Not judged: an id with no six-digit clock, a record with no ``created_at``,
     a stamp that does not parse, and the stamps the arms beside this one already
@@ -36835,9 +36847,14 @@ def _a_record_is_stamped_after_the_clock_it_is_named_for_unbound(root) -> list[s
         except ValueError:
             continue
         digits = match.group(1)
-        clock = int(digits[0:2]) * 3600 + int(digits[2:4]) * 60 + int(digits[4:6])
-        filed = when.hour * 3600 + when.minute * 60 + when.second
-        if filed >= clock:
+        same_day = when.replace(
+            hour=int(digits[0:2]), minute=int(digits[2:4]), second=int(digits[4:6]),
+            microsecond=0,
+        )
+        if same_day <= when:
+            continue
+        evening_before = same_day - timedelta(days=1)
+        if when - evening_before < same_day - when:
             continue
         bad.append(
             f"benchmarks/ledger/{run_id}.json is stamped {stamp}, which is before the "
@@ -43389,6 +43406,54 @@ def _a_comparison_accuracy_read_the_repo_the_comparison_timed_unbound(root) -> l
         bad.append(
             f"{directory.name}: its accuracy block was run in repo {read!r} where "
             f"the comparison timed {named!r}"
+        )
+    return bad
+
+
+def _a_comparison_accuracy_files_a_positive_sweep_duration_unbound(root) -> list[str]:
+    """A gate comparison's accuracy block files a positive sweep duration.
+
+    The accuracy block reports, in ``duration_s``, how long its twelve prompts took
+    to score.  The arm that holds that number against the gate's total reads only
+    the case where both are present and the certified side is larger; nothing reads
+    the number itself.  A block that files zero, a negative figure or a value that
+    is not finite describes a sweep that took no time or could not have run at all,
+    while its counts, its marks and its verdict read fine alone -- a reader timing
+    the release against the block is then handed a number no run can produce.
+
+    Read one relation per comparison: where the accuracy block files a
+    ``duration_s``, the number is a real number, finite, and greater than zero.
+
+    Measured: 72 comparisons file such a block and all 72 report a positive finite
+    sweep -- 0 breaks.
+
+    Not judged: a comparison with no accuracy block, a block with no ``duration_s``,
+    a flag filed in the slot, and the duration's size against the gate's total
+    (``_gate_accuracy_duration_unbound`` reads that pair) -- silence, not a clean reading.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        accuracy = comparison.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        sweep = accuracy.get("duration_s")
+        if sweep is None or isinstance(sweep, bool):
+            continue
+        if not isinstance(sweep, (int, float)):
+            continue
+        number = float(sweep)
+        if math.isfinite(number) and number > 0.0:
+            continue
+        bad.append(
+            f"{directory.name}: its accuracy block files a sweep of {sweep!r}s, "
+            f"which is not a positive number of seconds"
         )
     return bad
 
