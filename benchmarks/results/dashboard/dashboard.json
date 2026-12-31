@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T10:14:53+0800",
+ "generated_at": "2026-12-31T10:59:16+0800",
  "git": {
-  "branch": "bench-dev-improved-100653-agent1",
-  "head_sha": "0518ba80",
-  "head_subject": "merge cycle 093939 (arm 656)"
+  "branch": "bench-dev-improved-102404-agent1",
+  "head_sha": "caea42ee",
+  "head_subject": "fix(runbook): 102404 段号改 8.556（100653 已占 8.555）"
  },
  "summary": {
-  "cycles": 2081,
+  "cycles": 2082,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24984,6 +24984,18 @@
    "run_id": "100653",
    "created_at": "2026-12-31T10:14:44+08:00",
    "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2082,
+   "run_id": "102404",
+   "created_at": "2026-12-31T10:59:12+08:00",
+   "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
