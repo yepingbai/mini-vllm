@@ -65559,3 +65559,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.590
 
 第 689 条只读臂 `_a_comparison_warmup_counts_are_counts_unbound`：`config.burn_in` 是每轮丢掉多少个样本再取中位数，`config.cooldown` 是轮与轮之间停多少秒。同族的热身臂只读三个热身字段「一起声明」——读的是在不在，不是值——所以配置里写 `"burn_in": -1`、`"cooldown": "1s"` 或一个分数样本数，所有读者照旧绿，而记录声称了一次谁也跑不起来的热身。实测 74 份比较产物里 65 份两个都声明，65 个 burn_in 全是非负整数、65 个 cooldown 全是有限非负实数，0 条破；9 份两个都不声明的不判。与 `_gate_warmup_fields_unbound`（三个字段一起声明）各读一处；不判热身的量级、不判缺失、不判 `min_samples`。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 724 文件 11445 用例（上一轮 723/11428 加本轮 17 个用例）。05:38:42 取锁（T+6 盒 05:44:42），臂与索引按 AST 重生成到 689 行。
+
+## 8.591
+
+第 690 条只读臂 `_a_comparison_command_names_each_flag_once_unbound`：`provenance.argv` 是计时那次运行被启动时的命令行，同族的臂读着里面的值——`--model` 对 checkpoint、`--rounds` 与 `--reps` 对配置、`--accuracy`/`--no-consistency`/`--sentinel-cases` 对配置记下的那些、以及这条命令启动的是哪个程序——但没有一条读「同一个旗标是否出现两次」：一条写着 `--rounds 4 --rounds 2` 的命令对自己的解析器是有歧义的（后一个胜出），而里面每个值都读着没问题，记录的命令于是不再陈述记录描述的那次运行。实测 65 份比较产物记下命令行，共 9 个旗标（`--accuracy`、`--baseline-ref`、`--candidate-repo`、`--golden`、`--model`、`--out`、`--reps`、`--rounds`、`--run-id`），没有一个重复，0 条破；9 份不记 argv 的不判。与读旗标值的臂、读命令启动哪个程序的臂各读一处；不判旗标的值、出现次序与单横线 token。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 725 文件 11462 用例（上一轮 724/11445 加本轮 17 个用例）。06:03:30 取锁（T+6 盒 06:09:30），臂与索引按 AST 重生成到 690 行。

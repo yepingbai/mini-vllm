@@ -33549,6 +33549,7 @@ def main() -> int:
     bad_a_comparison_command_runs_the_gate_script = _a_comparison_command_runs_the_gate_script_unbound(root)
     bad_a_comparison_environment_snapshot_is_a_reading = _a_comparison_environment_snapshot_is_a_reading_unbound(root)
     bad_a_comparison_warmup_counts_are_counts = _a_comparison_warmup_counts_are_counts_unbound(root)
+    bad_a_comparison_command_names_each_flag_once = _a_comparison_command_names_each_flag_once_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34124,6 +34125,9 @@ def main() -> int:
         (not bad_a_comparison_warmup_counts_are_counts,
          "a gate comparison's warm-up counts are counts: "
          + "; ".join(bad_a_comparison_warmup_counts_are_counts)),
+        (not bad_a_comparison_command_names_each_flag_once,
+         "a gate comparison's command names each flag once: "
+         + "; ".join(bad_a_comparison_command_names_each_flag_once)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43814,6 +43818,61 @@ def _a_comparison_warmup_counts_are_counts_unbound(root) -> list[str]:
             elif cooldown < 0:
                 bad.append(f"{name} declares cooldown as {cooldown!r}, which is a "
                            f"negative pause")
+    return bad
+
+
+def _a_comparison_command_names_each_flag_once_unbound(root) -> list[str]:
+    """The command a comparison keeps names each of its flags once.
+
+    ``provenance.argv`` is the command line the timed run was launched with, and
+    the arms beside this one read the values inside it -- ``--model`` against the
+    checkpoint, ``--rounds`` and ``--reps`` against the config, ``--accuracy``,
+    ``--no-consistency`` and ``--sentinel-cases`` against what the config records,
+    and the program the command starts.  None reads whether a flag appears twice:
+    a command that says ``--rounds 4 --rounds 2`` is ambiguous to its own parser
+    (the last one wins) while every value inside it still reads fine, so the
+    record's command no longer states the run the record describes.
+
+    Read one relation per comparison: where ``provenance.argv`` is a non-empty
+    list or a non-empty string, no token that starts with ``--`` appears more than
+    once.
+
+    Measured: 65 archived comparisons record a command, 9 distinct flags
+    (``--accuracy``, ``--baseline-ref``, ``--candidate-repo``, ``--golden``,
+    ``--model``, ``--out``, ``--reps``, ``--rounds``, ``--run-id``) and not one of
+    them repeated -- 0 breaks -- and the 9 records that keep no argv are left
+    alone.
+
+    Not judged: a comparison with no provenance or no ``argv``, an empty command,
+    the values the flags carry (the arms beside this one read those), the order
+    the flags appear in, and single-dash tokens.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        provenance = doc.get("provenance")
+        if not isinstance(provenance, dict):
+            continue
+        argv = provenance.get("argv")
+        if isinstance(argv, str):
+            argv = argv.split()
+        if not isinstance(argv, list) or not argv:
+            continue
+        seen: dict[str, int] = {}
+        for token in argv:
+            if not isinstance(token, str) or not token.startswith("--"):
+                continue
+            seen[token] = seen.get(token, 0) + 1
+        for flag in sorted(seen):
+            if seen[flag] > 1:
+                bad.append(f"gates/{path.parent.name}/comparison.json records "
+                           f"{flag} {seen[flag]} times in one command")
     return bad
 
 
