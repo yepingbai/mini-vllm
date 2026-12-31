@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-120559-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T12:23:47+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/120559/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：12:05:59 取锁，12:06:33 就把施工提交 `5720aa2fd` 落下（盒 12:11:59 内），然后才跑套件。臂看门禁比较产物每轮对每个配置 case 落的取值：null / 字符串 / 0 / 负数 / 非有限值都算这一格没测到，而键还在，只数键的读者会把这轮当完整，0 与负数还会把中位数往下拽。实测 74 份共 296 轮 × 3 个 case，888 个值全是正有限数，0 条破。同族 `config.rounds` 对长度（臂 652）、`rounds[i].round` 对位置（臂 653）、各轮 case 覆盖（臂 654）、metrics 的 case 键（臂 655）、两侧测量项名（臂 656）、case 比值对它自己那两档速率（臂 657）、相邻轮次顺序轮换（臂 658）已读着，其余数值关系留作后续。这是第 659 条臂 `_a_comparison_rounds_file_a_measurable_ratio_for_each_case_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（658→659 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 694 文件 10933 用例（上一轮 693/10916 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "120559-p1",
+ "proposals_record": "benchmarks/results/gates/120559/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: each round of a comparison files, for every case the comparison configured, the ratio it read for that case, and the round's own index and the per-case floors are read off those numbers. A round that files a null, a string, a zero, a negative number or a non-finite value for a case files no measurement there: the round's index is then computed over a case that was never measured, a zero or a negative one drags the median down as if the candidate had regressed, and the key is still present so a reader counting keys sees the round as complete. The round lands arm 659, _a_comparison_rounds_file_a_measurable_ratio_for_each_case_unbound, measured on the archive: 74 comparisons file 296 rounds against 3 configured cases and all 888 case values are positive finite numbers, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened and moves inside a round's case cells where 652-658 read the frame and the rotation: 652 holds the declared round count, 653 the round labels, 654 each round's case coverage, 655 the metrics' case keys, 656 the two blocks' measure names, 657 one case's ratio against its two rates, 658 the order of neighbouring rounds, and this one the value each round files per configured case. Arms 610-658 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves, set count, rate series and window count against its run, the comparison's declared round count, its round labels, its rounds' case coverage, its metrics' case keys, its cases' two measure lists, its cases' ratios against their rates and its rounds' rotation; this one reads the numbers a round files inside its case cells, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "120559",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base cedb46a00 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:120559-p1",
+ "tl_signoff": "REJECTED"
+}
