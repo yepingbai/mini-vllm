@@ -1,0 +1,58 @@
+{
+  "base_sha": "2d1a93c103801ddf1fadf4a5212b72771e1cf39b",
+  "branch": "bench-dev-improved-130008-agent1",
+  "changed_files": [
+    "benchmarks/ledger/130008.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/130008/no_gate.json",
+    "benchmarks/results/gates/130008/proposals.json",
+    "benchmarks/results/gates/130008/proposals_decision.json",
+    "benchmarks/results/gates/130008/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_comparison_ttft_p50.py"
+  ],
+  "cycle": "130008",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 661 条臂：门禁比较产物每侧的 ttft p50 必须等于它自己那批样本的中位数（130008，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that holds a case side's ttft_p50_ms to the median of the ttft_values beside it (relative 1e-9, even counts averaging the middle pair) -- a p50 that is not that median is a break -- so no side quotes a latency its own samples do not give",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "130008-p1",
+    "filed": [
+      "130008-p1"
+    ],
+    "record": "benchmarks/results/gates/130008/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: each side of a case files the time-to-first-token of every sample it took plus a ttft_p50_ms summary, and that summary is what a reader quotes as the latency of that side. A p50 that is not the median of the samples beside it quotes a latency the run never measured, next to samples from which a median is computed elsewhere, while the samples and the summary each read fine alone. The round lands arm 661, _a_comparison_ttft_p50_is_the_median_of_its_samples_unbound, measured on the archive: 74 comparisons file 222 cases and 444 sides, and every side's p50 is the median of the ttft samples it files, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened and moves to the latency summary where 652-660 read the frame, the rotation, the case cells and the rate samples: 652 the declared round count, 653 the round labels, 654 each round's case coverage, 655 the metrics' case keys, 656 the two blocks' measure names, 657 one case's ratio against its two rates, 658 the rotation between rounds, 659 the value each round files per case, 660 the sample count against the rate list, and this one the p50 against the latency samples. Arms 610-660 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves, set count, rate series and window count against its run, the comparison's declared round count, its round labels, its rounds' case coverage, its metrics' case keys, its cases' two measure lists, its cases' ratios against their rates, its rounds' rotation, the values it files per round and its sample counts; this one reads a side's p50 against its latency samples, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 661 条臂：门禁比较产物每侧的 ttft p50 必须等于它自己那批样本的中位数（130008，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/130008/pytest.json",
+    "failed": 0,
+    "files": 696,
+    "passed": 10967
+  },
+  "timed_path_proof": "`git diff --stat` against base 2d1a93c10 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
