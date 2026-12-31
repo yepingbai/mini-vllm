@@ -13,8 +13,8 @@
  "scope": "the same 721 files round 032528 ran, including tests/test_check_release_state_comparison_accuracy_flag.py, the module that round added; this round landed no source, test or checker change, so the counts are the standing ones the previous round measured and no new case was added",
  "suite_size": 11394,
  "published": {
-  "final_head": "cc482e55ef3834b5beace31717d4e168f7bf32b2",
-  "final_tree": "5531c64f55418fbd0ba99f89eae1c8eedac98204",
+  "final_head": "384584b4d37ad98828330a6245bbbac91e5cfa3e",
+  "final_tree": "37fece8ba730abb12f23ad7ab941056a7d945886",
   "refs_containing": [
    "refs/heads/bench-dev-improved-040126-agent1",
    "refs/heads/prerelease",
