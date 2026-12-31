@@ -65555,3 +65555,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.589
 
 第 688 条只读臂 `_a_comparison_environment_snapshot_is_a_reading_unbound`：`provenance.env_start` 与 `provenance.env_end` 是门禁开跑与收尾时看见的那台机器——各三个负载窗口，与 `loadavg` 记的是同一种一/五/十五分钟均值。同族的 `provenance` 臂取五个字段（脚本摘要、两个版本、平台、核数），负载臂取 `loadavg`，两条都不碰这两个快照：一份快照塞两个窗口、一个负值或一个字符串，所有读者照旧绿，而记录仍在声称一次它不可能看见的机器状态。实测 74 份比较产物里 17 份带这两个快照，两端的三个窗口全是有限非负实数，0 条破。与 `_gate_provenance_is_a_reading_the_machine_can_have_unbound`（五个字段的形状）、`_gate_load_average_is_a_reading_the_machine_can_have_unbound`（运行途中那三个窗口）各读一处；不判负载的数值、不判快照缺失、不判两个快照之间的大小关系（十五分钟窗口在两端本就没有次序）。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 723 文件 11428 用例（上一轮 722/11411 加本轮 17 个用例）。05:10:54 取锁（T+6 盒 05:16:54），臂与索引按 AST 重生成到 688 行。
+
+## 8.590
+
+第 689 条只读臂 `_a_comparison_warmup_counts_are_counts_unbound`：`config.burn_in` 是每轮丢掉多少个样本再取中位数，`config.cooldown` 是轮与轮之间停多少秒。同族的热身臂只读三个热身字段「一起声明」——读的是在不在，不是值——所以配置里写 `"burn_in": -1`、`"cooldown": "1s"` 或一个分数样本数，所有读者照旧绿，而记录声称了一次谁也跑不起来的热身。实测 74 份比较产物里 65 份两个都声明，65 个 burn_in 全是非负整数、65 个 cooldown 全是有限非负实数，0 条破；9 份两个都不声明的不判。与 `_gate_warmup_fields_unbound`（三个字段一起声明）各读一处；不判热身的量级、不判缺失、不判 `min_samples`。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 724 文件 11445 用例（上一轮 723/11428 加本轮 17 个用例）。05:38:42 取锁（T+6 盒 05:44:42），臂与索引按 AST 重生成到 689 行。

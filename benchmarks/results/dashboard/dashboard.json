@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T05:27:05+0800",
+ "generated_at": "2027-01-01T05:54:49+0800",
  "git": {
-  "branch": "bench-dev-improved-051054-agent1",
-  "head_sha": "44782662",
-  "head_subject": "checker: a gate comparison's environment snapshots are readings (arm 688)"
+  "branch": "bench-dev-improved-053842-agent1",
+  "head_sha": "09a5d58c",
+  "head_subject": "checker: a gate comparison's warm-up counts are counts (arm 689)"
  },
  "summary": {
-  "cycles": 2115,
+  "cycles": 2116,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25391,6 +25391,18 @@
    "n": 2115,
    "run_id": "051054",
    "created_at": "2027-01-01T05:27:01+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2116,
+   "run_id": "053842",
+   "created_at": "2027-01-01T05:54:45+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
