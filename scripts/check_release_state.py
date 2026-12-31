@@ -33547,6 +33547,7 @@ def main() -> int:
     bad_a_comparison_golden_config_names_the_frozen_archive = _a_comparison_golden_config_names_the_frozen_archive_unbound(root)
     bad_a_comparison_files_the_accuracy_block_its_config_asks_for = _a_comparison_files_the_accuracy_block_its_config_asks_for_unbound(root)
     bad_a_comparison_command_runs_the_gate_script = _a_comparison_command_runs_the_gate_script_unbound(root)
+    bad_a_comparison_environment_snapshot_is_a_reading = _a_comparison_environment_snapshot_is_a_reading_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34116,6 +34117,9 @@ def main() -> int:
         (not bad_a_comparison_command_runs_the_gate_script,
          "a gate comparison's command runs the gate script: "
          + "; ".join(bad_a_comparison_command_runs_the_gate_script)),
+        (not bad_a_comparison_environment_snapshot_is_a_reading,
+         "a gate comparison's environment snapshots are readings: "
+         + "; ".join(bad_a_comparison_environment_snapshot_is_a_reading)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43687,6 +43691,67 @@ def _a_comparison_command_runs_the_gate_script_unbound(root) -> list[str]:
             f"gates/{path.parent.name}/comparison.json records a command that runs "
             f"{first!r}, not scripts/run_gate.py"
         )
+    return bad
+
+
+def _a_comparison_environment_snapshot_is_a_reading_unbound(root) -> list[str]:
+    """The environment snapshots a comparison files at start and end are readings.
+
+    ``provenance.env_start`` and ``provenance.env_end`` are the machine the gate
+    found when it opened and when it closed: three load windows each, the same
+    one/five/fifteen-minute averages ``loadavg`` carries for the run itself.  The
+    ``provenance`` reader beside this one takes five fields -- the script digest,
+    two versions, the platform and the core count -- and the load-average reader
+    takes ``loadavg``; no reader touches these two, so a snapshot can hold two
+    windows, a negative load or a string while every reader stays green, and the
+    record still claims a machine state it cannot have seen.
+
+    Read one domain per comparison: when a snapshot is present it is a list of
+    three numbers, none of them negative, none of them booleans and none of them
+    infinite -- and when both snapshots are present they hold the same number of
+    windows, since the two ends of one run are read the same way.
+
+    Measured: 17 archived comparisons carry both snapshots and all 17 file three
+    non-negative finite windows at each end -- 0 breaks.
+
+    Not judged: a comparison with no ``provenance`` or no snapshot (an older
+    record), a snapshot that is not a list, and the load values themselves -- the
+    rule is that each end is a reading at all, not that the machine was idle.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        provenance = doc.get("provenance")
+        if not isinstance(provenance, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        for field in ("env_start", "env_end"):
+            snapshot = provenance.get(field)
+            if not isinstance(snapshot, list):
+                continue
+            if len(snapshot) != 3:
+                bad.append(f"{name} files {field} with {len(snapshot)} window(s) "
+                           f"instead of three")
+                continue
+            for position, value in enumerate(snapshot):
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    bad.append(f"{name} files {field} window {position} as "
+                               f"{value!r}, which is not a number")
+                    break
+                if value != value or value in (float("inf"), float("-inf")):
+                    bad.append(f"{name} files {field} window {position} as "
+                               f"{value!r}, which is not a finite reading")
+                    break
+                if value < 0:
+                    bad.append(f"{name} files {field} window {position} as {value!r}, "
+                               f"which is a negative load")
+                    break
     return bad
 
 
