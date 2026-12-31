@@ -65455,3 +65455,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.564
 
 第 665 条只读臂 `_a_comparison_verdict_is_the_emptiness_of_the_reasons_it_files_unbound`：门禁比较产物同时落了 `passed` 标记和它背后的 `failure_reasons` 清单，两者都是这次运行的判词。空清单被读成一次干净的运行，标记也被读成同一个判词；判定通过却列着原因、或判定失败却一条原因都没有，就是两份互相矛盾的判词。实测 74 份：4 份通过且无原因，70 份失败且至少一条原因，0 条破。与臂 655-664（case 单元、轮次、样本计数、p50、样本下限、两档主速率）各读一处；本轮只核标记与原因清单的一一对应，不判原因本身是否完整、不判阈值。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 699 文件 11018 用例（上一轮 698/11001 加本轮 17 个用例）。
+
+## 8.565
+
+第 666 条只读臂 `_a_comparison_accuracy_counts_the_cases_it_files_unbound`：门禁比较产物的精度块每个 prompt 一条记录（各自标了 `exact`），另加 `total` 与 `exact` 两个计数，这两个数就是读者用来核对这次运行的结论。`total` 不等于记录条数，等于把没跑过的 prompt 也计进去了；`exact` 不等于标记为 exact 的条数，等于把一次半截的运行说成干净的。实测 74 份里 72 份带精度块与 case 清单（2 份更早、没有），共 864 条记录，每份的两个计数都与记录条数、标记条数相符，0 条破。与臂 665（判定对原因清单）、655-664（case 单元、轮次、样本、p50、速率形状）各读一处；不判 token 是否真的相同、不判 token_agreement 与非法 token id。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 700 文件 11035 用例（上一轮 699/11018 加本轮 17 个用例）。
