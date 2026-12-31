@@ -1,0 +1,15 @@
+{
+ "baseline": {
+  "files": 725,
+  "passed": 11462
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope062824.txt)",
+ "cycle": "062824",
+ "failed": 0,
+ "files": 726,
+ "new_tests": 16,
+ "passed": 11478,
+ "recorded_at": "2027-01-01T06:46:03+08:00",
+ "scope": "the 725 files round 060330 ran plus tests/test_check_release_state_comparison_rate_pair.py, the module this round added; the added module's 16 cases were run green in this round, so the slice's totals are the ones round 060330 ran (725 files, 11462 cases) plus one new module of 16 cases",
+ "suite_size": 11478
+}
