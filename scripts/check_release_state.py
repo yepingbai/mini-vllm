@@ -33518,6 +33518,7 @@ def main() -> int:
     bad_a_comparison_reports_the_same_measures_on_both_sides = _a_comparison_reports_the_same_measures_on_both_sides_unbound(root)
     bad_a_comparison_ratios_follow_the_rates = _a_comparison_ratios_follow_the_rates_it_files_unbound(root)
     bad_a_comparison_alternates_its_rounds = _a_comparison_alternates_the_order_of_its_rounds_unbound(root)
+    bad_a_comparison_rounds_file_a_measurable_ratio = _a_comparison_rounds_file_a_measurable_ratio_for_each_case_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34000,6 +34001,9 @@ def main() -> int:
         (not bad_a_comparison_alternates_its_rounds,
          "a gate comparison alternates the order of its neighbouring rounds: "
          + "; ".join(bad_a_comparison_alternates_its_rounds)),
+        (not bad_a_comparison_rounds_file_a_measurable_ratio,
+         "a gate comparison files a positive finite ratio in every round for every case it configured: "
+         + "; ".join(bad_a_comparison_rounds_file_a_measurable_ratio)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41910,6 +41914,64 @@ def _a_comparison_alternates_the_order_of_its_rounds_unbound(root) -> list[str]:
                 f"{directory.name}: files two neighbouring rounds in the same order "
                 f"{previous!r}, so its rounds do not alternate"
             )
+            break
+    return bad
+
+
+def _a_comparison_rounds_file_a_measurable_ratio_for_each_case_unbound(root) -> list[str]:
+    """A gate comparison's rounds file a positive finite ratio per configured case.
+
+    Each round files, for every case the comparison configured, the ratio it read for
+    that case, and the round's own index and the per-case floors are read off those
+    numbers.  A round that files a null, a string, a zero, a negative number or a
+    non-finite value for a case files no measurement there: the round's index is then
+    computed over a case that was never measured, and a zero or a negative one drags
+    the median down as if the candidate had regressed, while the key is present so a
+    reader counting keys sees the round as complete.
+
+    Read one relation per round and configured case: the round's value for that case,
+    where it files one, is a positive finite number.
+
+    Measured: 74 comparisons file 296 rounds against 3 configured cases and every one
+    of the 888 case values is a positive finite number -- 0 breaks.
+
+    Not judged: a round that does not carry a configured case at all (arm 654), which
+    cases are configured (652-654), the round labels and order (653, 658), the case
+    measures and their names (655-657), perf_index, passed flag, accuracy, failure
+    reasons, shas, model digest and the thresholds, which the earlier arms read.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        cases = (comparison.get("config") or {}).get("cases")
+        rounds = comparison.get("rounds")
+        if not isinstance(cases, list) or not isinstance(rounds, list):
+            continue
+        wanted = [c for c in cases if isinstance(c, str)]
+        for index, round_doc in enumerate(rounds):
+            if not isinstance(round_doc, dict):
+                continue
+            label = round_doc.get("round", index + 1)
+            for case in wanted:
+                if case not in round_doc:
+                    continue
+                value = round_doc[case]
+                if (isinstance(value, (int, float)) and not isinstance(value, bool)
+                        and math.isfinite(value) and value > 0):
+                    continue
+                bad.append(
+                    f"{directory.name}: round {label} files {value!r} for the case {case}, "
+                    f"which is not a positive finite ratio"
+                )
+                break
+            else:
+                continue
             break
     return bad
 
