@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T22:29:09+0800",
+ "generated_at": "2026-12-31T22:53:19+0800",
  "git": {
-  "branch": "bench-dev-improved-221318-agent1",
-  "head_sha": "0d8c7477",
-  "head_subject": "perf(checker): 第 679 条臂读门禁比较精度扫描晚于它作证的产物落盘（221318，只读）"
+  "branch": "bench-dev-improved-223731-agent1",
+  "head_sha": "b2f252d8",
+  "head_subject": "perf(checker): 第 680 条臂读门禁比较精度块写的是树上那份 golden 的摘要（223731，只读）"
  },
  "summary": {
-  "cycles": 2104,
+  "cycles": 2105,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25259,6 +25259,18 @@
    "n": 2104,
    "run_id": "221318",
    "created_at": "2026-12-31T22:29:05+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2105,
+   "run_id": "223731",
+   "created_at": "2026-12-31T22:53:14+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
