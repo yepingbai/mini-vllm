@@ -65324,3 +65324,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 改动：`scripts/check_release_state.py` 追加该臂并接线、加报告元组、`docs/CHECKER_ARM_INDEX.md` 重新生成（654→655）、新增 `tests/test_check_release_state_comparison_metrics_cases.py`（17 个用例）与本文件本节。
 
 计时路径与 `mini_vllm/` 一行未动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.554
+
+只读轮，无性能主张：清单臂 656 读门禁比较产物里每个 case 的 `baseline` 与 `candidate` 两块是否报同一组测量项。两块按构造是同一次测量测两遍，报的项不同就说明这个 case 是拿两种读法比出来的；把 `baseline.decode_tok_s` 和 `candidate.decode_tok_s` 配对、或把比值当成一个数比另一个数的人，是在除两个从未同时测过的量。
+
+数据现状：74 份比较共 222 个 case，每个 case 两侧都报同样 9 个测量项，0 处断裂。
+
+边界：缺任一侧、各测量项的具体数值、比值、metrics 的 case 键（由臂 655 管）、各轮、perf_index、passed、accuracy、失败原因、sha、模型摘要、阈值都不在本臂判定范围。
+
+改动：`scripts/check_release_state.py` 追加该臂并接线、加报告元组、`docs/CHECKER_ARM_INDEX.md` 重新生成（655→656）、新增 `tests/test_check_release_state_comparison_side_measures.py`（17 个用例）与本文件本节。
+
+计时路径与 `mini_vllm/` 一行未动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
