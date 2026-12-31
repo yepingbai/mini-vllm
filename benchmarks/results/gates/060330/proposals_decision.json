@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "060330-p1",
+  "title": "第 690 条臂：门禁比较记下的命令里每个旗标只出现一次（060330，只读）"
+ },
+ "approved_proposal": "060330-p1",
+ "base_sha": "054d3de3571e608430fe9320ed1bf6d25a2c61d1",
+ "branch": "bench-dev-improved-060330-agent1",
+ "cycle": "060330",
+ "decided_at": "2027-01-01T06:19:39+08:00",
+ "filed": [
+  "060330-p1"
+ ],
+ "landed": {
+  "commit": "b6fe708ec",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_command_flags.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
