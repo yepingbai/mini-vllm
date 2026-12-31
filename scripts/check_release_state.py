@@ -33538,6 +33538,7 @@ def main() -> int:
     bad_a_comparison_accuracy_mode_is_the_exact_match_it_files = _a_comparison_accuracy_mode_is_the_exact_match_it_files_unbound(root)
     bad_a_comparison_accuracy_read_the_commit_the_comparison_timed = _a_comparison_accuracy_read_the_commit_the_comparison_timed_unbound(root)
     bad_a_comparison_accuracy_read_the_branch_the_comparison_timed = _a_comparison_accuracy_read_the_branch_the_comparison_timed_unbound(root)
+    bad_a_comparison_accuracy_started_after_the_comparison_it_certifies = _a_comparison_accuracy_started_after_the_comparison_it_certifies_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34080,6 +34081,9 @@ def main() -> int:
         (not bad_a_comparison_accuracy_read_the_branch_the_comparison_timed,
          "a gate comparison's accuracy block ran on the branch the comparison timed: "
          + "; ".join(bad_a_comparison_accuracy_read_the_branch_the_comparison_timed)),
+        (not bad_a_comparison_accuracy_started_after_the_comparison_it_certifies,
+         "a gate comparison's accuracy sweep started after the comparison it certifies: "
+         + "; ".join(bad_a_comparison_accuracy_started_after_the_comparison_it_certifies)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43138,6 +43142,58 @@ def _a_comparison_accuracy_read_the_branch_the_comparison_timed_unbound(root) ->
         bad.append(
             f"{directory.name}: its accuracy block was run on branch {read!r} where the "
             f"comparison timed {named!r}"
+        )
+    return bad
+
+
+def _a_comparison_accuracy_started_after_the_comparison_it_certifies_unbound(root) -> list[str]:
+    """A gate comparison's accuracy sweep started after the comparison was written.
+
+    The comparison stamps ``created_at`` when the timed rounds finish, and its accuracy
+    block stamps ``started_at`` when the twelve prompts were swept; the sweep runs after
+    the timings so that the block can be filed beside them.  A block that starts before
+    the comparison it certifies was written describes a sweep of something other than
+    the run the timings behind it record -- the two moments are out of order, while the
+    counts and the verdict read fine alone.
+
+    Read one relation per comparison: where the comparison stamps ``created_at`` and its
+    accuracy block stamps ``started_at``, the sweep starts no earlier than the write.
+
+    Measured: 74 comparisons file 72 accuracy blocks; every block starts after its
+    comparison was written, by 192 to 247 seconds -- 0 breaks.
+
+    Not judged: a comparison without an accuracy block, a stamp that does not parse, the
+    sweep's duration, the gap between the two moments, the commit (arm 677), the branch
+    (arm 678), the weights (arm 674), the mode (arm 676), the counts (arm 666), the marks
+    (arm 667), the verdict (arm 668), the numbering (arm 670), perf_index, passed flag,
+    failure reasons and the thresholds, which the earlier arms read.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        accuracy = comparison.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        written = comparison.get("created_at")
+        started = accuracy.get("started_at")
+        if not isinstance(written, str) or not isinstance(started, str):
+            continue
+        try:
+            written_at = datetime.fromisoformat(written.replace("Z", "+00:00"))
+            started_at = datetime.fromisoformat(started.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if started_at >= written_at:
+            continue
+        bad.append(
+            f"{directory.name}: its accuracy sweep started at {started!r}, before the "
+            f"comparison it certifies was written at {written!r}"
         )
     return bad
 
