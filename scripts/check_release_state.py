@@ -33530,6 +33530,7 @@ def main() -> int:
     bad_a_comparison_accuracy_passes_when_all_matched = _a_comparison_accuracy_passes_when_every_case_matched_unbound(root)
     bad_a_comparison_config_cases_names = _a_comparison_config_cases_name_the_metrics_it_files_unbound(root)
     bad_a_comparison_accuracy_case_ids = _a_comparison_accuracy_cases_number_themselves_in_order_unbound(root)
+    bad_a_comparison_accuracy_agreement = _a_comparison_accuracy_token_agreement_measures_the_matches_it_files_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34048,6 +34049,9 @@ def main() -> int:
         (not bad_a_comparison_accuracy_case_ids,
          "a gate comparison numbers its accuracy cases from one, in order, without gaps: "
          + "; ".join(bad_a_comparison_accuracy_case_ids)),
+        (not bad_a_comparison_accuracy_agreement,
+         "a gate comparison's token agreement is the share of cases that matched: "
+         + "; ".join(bad_a_comparison_accuracy_agreement)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -42699,6 +42703,58 @@ def _a_comparison_accuracy_cases_number_themselves_in_order_unbound(root) -> lis
         bad.append(
             f"{directory.name}: its accuracy block numbers its {len(cases)} cases {ids!r} "
             f"where they read acc-01..acc-{len(cases):02d}"
+        )
+    return bad
+
+
+def _a_comparison_accuracy_token_agreement_measures_the_matches_it_files_unbound(root) -> list[str]:
+    """A gate comparison's token agreement is the share of cases that matched.
+
+    An accuracy block files the number of prompts it ran, the number whose tokens
+    matched, and a token agreement.  The agreement is the summary figure a reader quotes
+    when the per-case list is not in front of them, so a figure above the share its own
+    counts give overstates a run, a figure below it understates one, and the counts and
+    the figure each read fine alone.
+
+    Read one relation per comparison: where the accuracy block files integer ``total``,
+    ``exact`` and a numeric ``token_agreement``, the agreement equals exact/total.
+
+    Measured: 72 of 74 comparisons file such a block (2 predate it); 72 file an agreement
+    their own counts give -- 0 breaks.
+
+    Not judged: the agreement's type beyond number-ness, the counts against the entries
+    (arm 666), the entries' marks (arm 667), the block's verdict (arm 668), the case ids
+    (arm 670), the mode word, the golden set, the per-case cells (arms 655-664), the
+    rounds (652-654, 658), perf_index, the shas and the thresholds.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        accuracy = comparison.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        total = accuracy.get("total")
+        exact = accuracy.get("exact")
+        agreement = accuracy.get("token_agreement")
+        if not isinstance(total, int) or isinstance(total, bool):
+            continue
+        if not isinstance(exact, int) or isinstance(exact, bool):
+            continue
+        if not isinstance(agreement, (int, float)) or isinstance(agreement, bool):
+            continue
+        if total <= 0:
+            continue
+        if math.isclose(agreement, exact / total, rel_tol=1e-9, abs_tol=1e-12):
+            continue
+        bad.append(
+            f"{directory.name}: its accuracy block files token_agreement={agreement!r} "
+            f"beside {exact} exact of {total} cases"
         )
     return bad
 
