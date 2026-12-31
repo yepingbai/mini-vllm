@@ -65563,3 +65563,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.591
 
 第 690 条只读臂 `_a_comparison_command_names_each_flag_once_unbound`：`provenance.argv` 是计时那次运行被启动时的命令行，同族的臂读着里面的值——`--model` 对 checkpoint、`--rounds` 与 `--reps` 对配置、`--accuracy`/`--no-consistency`/`--sentinel-cases` 对配置记下的那些、以及这条命令启动的是哪个程序——但没有一条读「同一个旗标是否出现两次」：一条写着 `--rounds 4 --rounds 2` 的命令对自己的解析器是有歧义的（后一个胜出），而里面每个值都读着没问题，记录的命令于是不再陈述记录描述的那次运行。实测 65 份比较产物记下命令行，共 9 个旗标（`--accuracy`、`--baseline-ref`、`--candidate-repo`、`--golden`、`--model`、`--out`、`--reps`、`--rounds`、`--run-id`），没有一个重复，0 条破；9 份不记 argv 的不判。与读旗标值的臂、读命令启动哪个程序的臂各读一处；不判旗标的值、出现次序与单横线 token。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 725 文件 11462 用例（上一轮 724/11445 加本轮 17 个用例）。06:03:30 取锁（T+6 盒 06:09:30），臂与索引按 AST 重生成到 690 行。
+
+## 8.592
+
+第 691 条只读臂 `_a_comparison_published_rate_pair_is_ordered_unbound`：`metrics.<case>.{baseline,candidate}` 为每一侧印两个速率——`out_tok_s` 是输出 token 除以请求的整段墙钟，`decode_tok_s` 是同样的 token 除以 decode 阶段本身。decode 阶段就是墙钟减去首字时延，因此端到端速率可以更低、却不可能更高：一侧把端到端速率印在 decode 速率之上，就是声称把 prefill 从请求里拿掉反而让它丢了吞吐。同族把这一对排序的臂读的是 `raw.json`（数字背后的那些样本），这一块的读者又各自拿一个速率去对它自己序列的中位数，于是这一块自己印出的这对速率没人读。实测 74 份比较产物里 296 个侧块同时印出两个速率，全部保持次序，0 条破；另外 148 个侧块根本没有 decode 速率（单 token 的 case 没有 decode 阶段可除），不判。与 `_raw_sample_decode_rate_clears_its_end_to_end_rate_unbound`（样本级）、读主速率与 decode 速率的臂各读一处；不判速率的量级、不判样本、不判相等（prefill 无关紧要的短 case 可以两个数相同）。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 726 文件 11478 用例（上一轮 725/11462 加本轮 16 个用例）。06:28:23 取锁（T+6 盒 06:34:23），臂与索引按 AST 重生成到 691 行。
