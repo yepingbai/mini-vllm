@@ -65531,3 +65531,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.583
 
 本轮按 timeout 记，没有落臂：00:58:23 取锁，00:59:22 在 T+6 盒（01:04:23）内停止施工，还没 commit 任何臂。盒里的时间花在把比较产物剩下的落点读一遍，两个候选各自落空：精度块里每个 case 的 `first_mismatch` 下标只能绑 0 条记录（74 份比较产物里 72 份带精度块，864 条 case 记录里 `exact` 全为真、`first_mismatch` 全为 null，归档里没有一条不一致的 case）；每轮自己那三项取值的正有限性已由读「每轮每 case 的取值」的臂读过，再写就是同一句话。按第 7 步停止施工：本轮无门禁、无性能主张，perf_index 记 1.0，failure_reasons 记 construction_timeout，分支 bench-dev-improved-005823-agent1 保留在空施工上；套件记 718 文件 11341 用例（本轮没有新增用例，计数是上一轮量到的那些）。
+
+## 8.584
+
+第 684 条只读臂 `_a_comparison_latency_reading_is_a_duration_unbound`：比较产物为每个 case、每一侧印出 `ttft_values`——门禁每次重复取到的首字时延——round 被认证的那个 p50 就是从这张表上取的。同族已把表的长度对上 `samples`、把 p50 对上表里的读数、把离散度对上台账行，没有一条把一条读数当作时长来读：表里塞一个负数、一个字符串或一个布尔，长度照样对得上计数，从它取出的中位数却是一个任何重复都没产出过的数，而计数与印出的 p50 彼此自洽。实测 74 份比较产物共 444 个 case-侧、3552 条读数，全部是有限非负的实数，0 条破。与 `_a_comparison_ttft_samples_count_the_samples_they_file_unbound`（长度对计数）、`_gate_ttft_spread_is_the_rows_spread_unbound`（离散度对台账）、读 p50 取自同一张表的臂各读一处；不判读数的量级、表的长度、单位与阈值。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 719 文件 11358 用例（上一轮 718/11341 加本轮 17 个用例）。

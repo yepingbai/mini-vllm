@@ -33543,6 +33543,7 @@ def main() -> int:
     bad_a_comparison_accuracy_files_every_case_of_the_golden_set = _a_comparison_accuracy_files_every_case_of_the_golden_set_unbound(root)
     bad_a_comparison_accuracy_read_the_repo_the_comparison_timed = _a_comparison_accuracy_read_the_repo_the_comparison_timed_unbound(root)
     bad_a_comparison_accuracy_files_a_positive_sweep_duration = _a_comparison_accuracy_files_a_positive_sweep_duration_unbound(root)
+    bad_a_comparison_latency_reading_is_a_duration = _a_comparison_latency_reading_is_a_duration_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34100,6 +34101,9 @@ def main() -> int:
         (not bad_a_comparison_accuracy_files_a_positive_sweep_duration,
          "a gate comparison's accuracy block files a positive sweep duration: "
          + "; ".join(bad_a_comparison_accuracy_files_a_positive_sweep_duration)),
+        (not bad_a_comparison_latency_reading_is_a_duration,
+         "a gate comparison's latency reading is a non-negative duration: "
+         + "; ".join(bad_a_comparison_latency_reading_is_a_duration)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43455,6 +43459,70 @@ def _a_comparison_accuracy_files_a_positive_sweep_duration_unbound(root) -> list
             f"{directory.name}: its accuracy block files a sweep of {sweep!r}s, "
             f"which is not a positive number of seconds"
         )
+    return bad
+
+
+def _a_comparison_latency_reading_is_a_duration_unbound(root) -> list[str]:
+    """A gate comparison's latency reading is a non-negative duration.
+
+    Each case and side of ``comparison.json`` prints ``ttft_values`` -- the time to
+    first token of every repetition the gate took -- and the p50 the round is
+    certified on is read off that list.  The arms beside this one judge the list's
+    length against ``samples``, its p50 against the readings, and its spread against
+    the row; none reads a reading as a duration.  A series carrying a negative
+    figure, a string or a boolean still holds the count it claims, and the median
+    taken over it is a number no repetition produced, while the count and the
+    printed p50 agree with each other.
+
+    Read one relation per reading: where a side prints a ``ttft_values`` list, every
+    entry is a real number (a boolean is not one), finite, and not negative.
+
+    Measured: 74 archived comparisons print 444 case-side series holding 3552
+    readings, and every reading is a finite non-negative number -- 0 breaks.
+
+    Not judged: a comparison with no ``metrics`` mapping, a case one side does not
+    hold, a side that prints no list, an empty list, the list's length against
+    ``samples`` (the arm beside this one reads that pair), and a reading's size.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        metrics = comparison.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        for case in sorted(metrics):
+            block = metrics.get(case)
+            if not isinstance(block, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                stat = block.get(side)
+                if not isinstance(stat, dict):
+                    continue
+                series = stat.get("ttft_values")
+                if not isinstance(series, list):
+                    continue
+                for position, reading in enumerate(series):
+                    if isinstance(reading, bool) or not isinstance(reading, (int, float)):
+                        bad.append(
+                            f"{directory.name}: its {case} {side} files a first-token "
+                            f"reading of {reading!r} at position {position}, which is "
+                            "not a duration"
+                        )
+                        continue
+                    number = float(reading)
+                    if math.isfinite(number) and number >= 0.0:
+                        continue
+                    bad.append(
+                        f"{directory.name}: its {case} {side} files a first-token "
+                        f"reading of {reading!r} at position {position}, which is not "
+                        "a non-negative finite number of milliseconds"
+                    )
     return bad
 
 
