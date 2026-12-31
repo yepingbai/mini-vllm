@@ -65405,3 +65405,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（658 → 659 行），并加
   `tests/test_check_release_state_comparison_round_case_values.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.559 门禁比较产物每侧声明的 samples 必须等于它落盘的速率样本数（123304，只读）
+
+- 123304 / agent1，`prerelease` 起点 `2fab603dbf98b67e94fd20be44192fd248af8f4e`，
+  分支 `bench-dev-improved-123304-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_comparison_sample_counts_count_the_rate_samples_they_file_unbound`（第 660 个）：case 的每一侧
+  把测到的速率按列表落盘，另落一个 `samples` 计数——门禁拿它去对 `config.min_samples`，CV 也算在它上面。
+  计数不等于它落的那张列表的长度，就是声称取了另一个数：只信计数的读者会去核一个这侧从没达到的下限，
+  而按较短列表算出的 CV 描述的是没跑过的运行，列表与计数单看都自洽。只读一条关系：某一侧的 `samples` 为
+  整数、且落了 `primary_tok_s_values` 列表时，计数等于该列表长度。实测 74 份比较共 222 个 case、444 个侧，
+  每侧都等于它落的速率样本数，0 条破，无需 grandfather 集。第 655-659 条臂读的是 metrics 的 case 键、
+  两侧测量项名、case 比值对它自己那两档速率、相邻轮次顺序、每轮对每个 case 的正有限取值，这条读每侧的
+  计数对它自己那张列表，九句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（659 → 660 行），并加
+  `tests/test_check_release_state_comparison_sample_counts.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

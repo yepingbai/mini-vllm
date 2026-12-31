@@ -33519,6 +33519,7 @@ def main() -> int:
     bad_a_comparison_ratios_follow_the_rates = _a_comparison_ratios_follow_the_rates_it_files_unbound(root)
     bad_a_comparison_alternates_its_rounds = _a_comparison_alternates_the_order_of_its_rounds_unbound(root)
     bad_a_comparison_rounds_file_a_measurable_ratio = _a_comparison_rounds_file_a_measurable_ratio_for_each_case_unbound(root)
+    bad_a_comparison_sample_counts_count_their_rates = _a_comparison_sample_counts_count_the_rate_samples_they_file_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34004,6 +34005,9 @@ def main() -> int:
         (not bad_a_comparison_rounds_file_a_measurable_ratio,
          "a gate comparison files a positive finite ratio in every round for every case it configured: "
          + "; ".join(bad_a_comparison_rounds_file_a_measurable_ratio)),
+        (not bad_a_comparison_sample_counts_count_their_rates,
+         "a gate comparison declares a sample count that is the number of rate samples it files: "
+         + "; ".join(bad_a_comparison_sample_counts_count_their_rates)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41968,6 +41972,67 @@ def _a_comparison_rounds_file_a_measurable_ratio_for_each_case_unbound(root) -> 
                 bad.append(
                     f"{directory.name}: round {label} files {value!r} for the case {case}, "
                     f"which is not a positive finite ratio"
+                )
+                break
+            else:
+                continue
+            break
+    return bad
+
+
+def _a_comparison_sample_counts_count_the_rate_samples_they_file_unbound(root) -> list[str]:
+    """A gate comparison's sample count is the number of rate samples it files.
+
+    Each side of a case files the rates it measured as a list, plus a ``samples`` count
+    that the gate reads against ``config.min_samples`` and the CV is computed over.  A
+    side whose count is not the length of the list it files says it took a different
+    number of samples than it shows: a reader who trusts the count checks a minimum the
+    side never met, and a CV over the shorter list describes a run that was never
+    taken, while the list and the count each read fine alone.
+
+    Read one relation per case and side: where a side files an integer ``samples`` and
+    a ``primary_tok_s_values`` list, the count equals that list's length.
+
+    Measured: 74 comparisons file 222 cases and 444 sides; every side declares the
+    length of the rate list it files -- 0 breaks.
+
+    Not judged: a side without an integer count or a rate list, the count against
+    ``config.min_samples``, the ``ttft_values`` list (shorter on some sides), the
+    measures' names (arm 656), the case cells (arms 655, 657, 659), the rounds
+    (652-654, 658), perf_index, passed flag, accuracy, failure reasons, shas, model
+    digest and the thresholds, which the earlier arms read.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        metrics = comparison.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        for case in sorted(k for k in metrics if isinstance(k, str)):
+            entry = metrics[case]
+            if not isinstance(entry, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                block = entry.get(side)
+                if not isinstance(block, dict):
+                    continue
+                declared = block.get("samples")
+                filed = block.get("primary_tok_s_values")
+                if not isinstance(declared, int) or isinstance(declared, bool):
+                    continue
+                if not isinstance(filed, list):
+                    continue
+                if declared == len(filed):
+                    continue
+                bad.append(
+                    f"{directory.name}: the {side} of {case} declares {declared} samples "
+                    f"where it files {len(filed)} rate samples"
                 )
                 break
             else:
