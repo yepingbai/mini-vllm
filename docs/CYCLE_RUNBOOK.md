@@ -65372,3 +65372,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（656 → 657 行），并加
   `tests/test_check_release_state_comparison_case_ratio.py`（18 个用例，已单独跑绿：18 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.557 门禁比较产物的相邻轮次必须轮换测试顺序（113524，只读）
+
+- 113524 / agent1，`prerelease` 起点 `c7828904476b811b62444c2b4b3a6342ecfffaa2`，
+  分支 `bench-dev-improved-113524-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_comparison_alternates_the_order_of_its_rounds_unbound`（第 658 个）：门禁比较每轮按两个
+  相反顺序轮换跑（`ABBA` / `BAAB`），这样整轮的热漂移落在两侧而不是只落在一边，产物也把每轮的 `order`
+  落盘。相邻两轮落成同一个顺序，就是让某一边连着两轮排在后头、热漂移全记到它身上，逐轮比值一边倒，而
+  单看每一轮都自洽。只读一条关系：相邻两轮落盘的 `order` 不相等。实测 74 份比较共 296 轮（每份 4 轮）、
+  222 对相邻轮，222 对都轮换，0 条破；档案里出现过的顺序只有 `ABBA` 与 `BAAB` 两种，无需 grandfather 集。
+  第 652-657 条臂读的是比较产物的声明轮数、轮号、各轮 case 覆盖、metrics 的 case 键、两侧测量项名与
+  case 比值对它自己那两档速率，这条读相邻轮次的顺序，七句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（657 → 658 行），并加
+  `tests/test_check_release_state_comparison_round_order.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

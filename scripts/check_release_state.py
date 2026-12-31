@@ -33517,6 +33517,7 @@ def main() -> int:
     bad_a_comparison_metrics_cover_the_cases_it_configured = _a_comparison_metrics_cover_the_cases_it_configured_unbound(root)
     bad_a_comparison_reports_the_same_measures_on_both_sides = _a_comparison_reports_the_same_measures_on_both_sides_unbound(root)
     bad_a_comparison_ratios_follow_the_rates = _a_comparison_ratios_follow_the_rates_it_files_unbound(root)
+    bad_a_comparison_alternates_its_rounds = _a_comparison_alternates_the_order_of_its_rounds_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33996,6 +33997,9 @@ def main() -> int:
         (not bad_a_comparison_ratios_follow_the_rates,
          "a gate comparison files a case ratio that follows from the two rates on that case's sides: "
          + "; ".join(bad_a_comparison_ratios_follow_the_rates)),
+        (not bad_a_comparison_alternates_its_rounds,
+         "a gate comparison alternates the order of its neighbouring rounds: "
+         + "; ".join(bad_a_comparison_alternates_its_rounds)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41857,6 +41861,54 @@ def _a_comparison_ratios_follow_the_rates_it_files_unbound(root) -> list[str]:
             bad.append(
                 f"{directory.name}: files a ratio of {ratio!r} for {case} where its "
                 f"own rates give {computed!r}"
+            )
+            break
+    return bad
+
+
+def _a_comparison_alternates_the_order_of_its_rounds_unbound(root) -> list[str]:
+    """A gate comparison alternates the order of consecutive rounds.
+
+    A comparison runs its cases in a rotation of two opposite passes -- ``ABBA`` then
+    ``BAAB``, or the reverse -- so that a drift across the run lands on both sides
+    instead of on one.  It files that rotation per round.  Two neighbouring rounds
+    filed in the same order hand the drift of the run to whichever side went second
+    twice in a row, and the comparison's per-round ratios then lean one way while each
+    round reads fine alone.
+
+    Read one relation per comparison: the rounds' filed ``order`` values alternate, so
+    no two neighbouring rounds carry the same order.
+
+    Measured: 74 comparisons file 296 rounds (4 each) with 222 neighbouring pairs, and
+    every pair alternates -- 0 breaks; the orders in the archive are ``ABBA`` and
+    ``BAAB`` only.
+
+    Not judged: which order a comparison starts with, its ``start_order`` prose,
+    ``config.order``'s prose, the round labels (arm 653), the round count (arm 652),
+    the case coverage (arm 654), the metrics (655-657), perf_index, passed flag,
+    accuracy, failure reasons, shas, model digest and the thresholds, which the earlier
+    arms read.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        rounds = comparison.get("rounds")
+        if not isinstance(rounds, list):
+            continue
+        filed = [r.get("order") for r in rounds
+                 if isinstance(r, dict) and isinstance(r.get("order"), str)]
+        for previous, following in zip(filed, filed[1:]):
+            if previous != following:
+                continue
+            bad.append(
+                f"{directory.name}: files two neighbouring rounds in the same order "
+                f"{previous!r}, so its rounds do not alternate"
             )
             break
     return bad
