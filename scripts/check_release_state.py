@@ -33520,6 +33520,7 @@ def main() -> int:
     bad_a_comparison_alternates_its_rounds = _a_comparison_alternates_the_order_of_its_rounds_unbound(root)
     bad_a_comparison_rounds_file_a_measurable_ratio = _a_comparison_rounds_file_a_measurable_ratio_for_each_case_unbound(root)
     bad_a_comparison_sample_counts_count_their_rates = _a_comparison_sample_counts_count_the_rate_samples_they_file_unbound(root)
+    bad_a_comparison_ttft_p50_is_the_median = _a_comparison_ttft_p50_is_the_median_of_its_samples_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34008,6 +34009,9 @@ def main() -> int:
         (not bad_a_comparison_sample_counts_count_their_rates,
          "a gate comparison declares a sample count that is the number of rate samples it files: "
          + "; ".join(bad_a_comparison_sample_counts_count_their_rates)),
+        (not bad_a_comparison_ttft_p50_is_the_median,
+         "a gate comparison files a ttft p50 that is the median of the samples beside it: "
+         + "; ".join(bad_a_comparison_ttft_p50_is_the_median)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -42033,6 +42037,77 @@ def _a_comparison_sample_counts_count_the_rate_samples_they_file_unbound(root) -
                 bad.append(
                     f"{directory.name}: the {side} of {case} declares {declared} samples "
                     f"where it files {len(filed)} rate samples"
+                )
+                break
+            else:
+                continue
+            break
+    return bad
+
+
+def _a_comparison_ttft_p50_is_the_median_of_its_samples_unbound(root) -> list[str]:
+    """A gate comparison's ttft p50 is the median of the ttft samples it files.
+
+    Each side of a case files the time-to-first-token of every sample it took plus a
+    ``ttft_p50_ms`` summary.  The summary is what a reader quotes as the latency of that
+    side: a p50 that is not the median of the samples beside it quotes a latency the
+    run never measured, and it is quoted beside a median computed from those samples
+    elsewhere, while the samples and the summary each read fine alone.
+
+    Read one relation per case and side: where a side files a numeric ``ttft_p50_ms``
+    and a non-empty list of numeric ``ttft_values``, the p50 equals their median within
+    a relative tolerance of 1e-9.
+
+    Measured: 74 comparisons file 222 cases and 444 sides; every side's p50 is the
+    median of the ttft samples it files -- 0 breaks.
+
+    Not judged: a side without a numeric p50 or without numeric samples, the rate
+    samples and their count (arm 660), the rate CV, the measures' names (arm 656), the
+    case cells (arms 655-659), the rounds (652-654, 658), perf_index, passed flag,
+    accuracy, failure reasons, shas, model digest and the thresholds, which the earlier
+    arms read.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    tolerance = 1e-9
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        metrics = comparison.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        for case in sorted(k for k in metrics if isinstance(k, str)):
+            entry = metrics[case]
+            if not isinstance(entry, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                block = entry.get(side)
+                if not isinstance(block, dict):
+                    continue
+                filed = block.get("ttft_p50_ms")
+                samples = block.get("ttft_values")
+                if not isinstance(filed, (int, float)) or isinstance(filed, bool):
+                    continue
+                if not isinstance(samples, list) or not samples:
+                    continue
+                if not all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                           for v in samples):
+                    continue
+                computed = sorted(samples)
+                middle = len(computed) // 2
+                if len(computed) % 2:
+                    median = computed[middle]
+                else:
+                    median = (computed[middle - 1] + computed[middle]) / 2
+                if abs(median - filed) <= tolerance * max(1.0, abs(median)):
+                    continue
+                bad.append(
+                    f"{directory.name}: the {side} of {case} files a p50 of {filed!r} ms "
+                    f"where its own samples give {median!r} ms"
                 )
                 break
             else:
