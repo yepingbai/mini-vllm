@@ -65475,3 +65475,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.569
 
 第 670 条只读臂 `_a_comparison_accuracy_cases_number_themselves_in_order_unbound`：精度块按 golden 集的顺序落 case，每条带一个 id，失配就是靠这个 id 报出去的。从 0 起编号、重号、跳号、补零位数不同，都会把读者送到这块并不那样命名的条目上，而 prompt 与 token 单看都自洽。实测 74 份里 72 份带这样的 case 清单（2 份更早、没有），72 份都恰好按 `acc-01`、`acc-02` … 逐条同序编号，0 条破。与 666（条数对 total）、667（标记对 token 列表）、668（判定对计数）各读一处；不判 id 的措辞、golden 集本身、每个 cell 的取值、轮次、perf_index 与阈值。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 705 文件 11120 用例（上一轮 704/11103 加本轮 17 个用例）。
+
+## 8.570
+
+第 671 条只读臂 `_a_comparison_accuracy_token_agreement_measures_the_matches_it_files_unbound`：精度块除了落相符条数，还落一个 `token_agreement`，那是读者手里没打开逐条清单时会引用的汇总数。这个数高于它自己的两个计数给出的比例，就是把一次没扫干净的运行说大；低于是说小；两个计数与这个比例单看都自洽。实测 74 份里 72 份带这样的块（2 份更早、没有），72 份的比例都等于 `exact/total`，0 条破。与 666（条数对 total）、667（标记对 token 列表）、668（判定对计数）、670（编号）各读一处；不判 mode 的措辞、golden 集本身、每个 cell 的取值、轮次、perf_index 与阈值。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 706 文件 11137 用例（上一轮 705/11120 加本轮 17 个用例）。
