@@ -1,58 +1,54 @@
 {
- "base_sha": "66314c375dc14bf68f2d6a2f01c091993b9ec2af",
- "branch": "bench-dev-improved-040126-agent1",
- "changed_files": [
-  "benchmarks/ledger/040126.json",
-  "benchmarks/results/GATE_REGISTRY.md",
-  "benchmarks/results/PERF_TREND.md",
-  "benchmarks/results/gate_registry.json",
-  "benchmarks/results/gates/040126/no_gate.json",
-  "benchmarks/results/gates/040126/proposals.json",
-  "benchmarks/results/gates/040126/proposals_decision.json",
-  "benchmarks/results/gates/040126/pytest.json",
-  "docs/CYCLE_RUNBOOK.md"
- ],
- "cycle": "040126",
- "decision": "rejected",
- "failure_reasons": [
-  "construction_timeout: the lock was taken at 04:01:26 and construction was stopped at 04:02:00 = T+0:0:34, inside the T+6 box (04:07:26), with nothing committed -- the box went on re-reading what is left of the comparison family and both candidates fell through: the sample count each case-side files is 8 in all 444 sides while the config declares reps 1 and rounds 4, so the only identity available needs a factor of two taken from the free-text order sentence rather than from a declared field; and config.sentinel_cases is the empty list in all 74 comparisons, so an arm on the sentinel set would bind nothing. No gate was burned and no perf claim is made: the branch keeps the empty construction and the suite records the standing counts"
- ],
- "gist": "一轮读完比较产物剩下的落点、一个都不可落：按 timeout 记（只读，040126）",
- "kind": "no_gate",
- "main_touched": false,
- "one_variable": "one variable: nothing landed -- the round read the comparison family's remaining relations and both candidates fell through, so no source or test file moved",
- "passed": false,
- "perf_index": 1.0,
- "proposals": {
-  "approved": "040126-p1",
-  "filed": [
-   "040126-p1",
-   "040126-p2"
+  "base_sha": "66314c375dc14bf68f2d6a2f01c091993b9ec2af",
+  "branch": "bench-dev-improved-040126-agent1",
+  "changed_files": [
+    "benchmarks/ledger/040126.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/040126/no_gate.json",
+    "benchmarks/results/gates/040126/proposals.json",
+    "benchmarks/results/gates/040126/proposals_decision.json",
+    "benchmarks/results/gates/040126/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
   ],
-  "record": "benchmarks/results/gates/040126/proposals_decision.json"
- },
- "reason": "construction was stopped inside the T+6 box with nothing committed and no perf claim: the box went on re-reading what is left of the comparison family and both candidates fell through. The sample count each case-side files is 8 in all 444 sides while the config declares reps 1 and rounds 4, so the only identity available is samples = reps x rounds x two passes, and the factor of two is an inference from the free-text order sentence rather than a declared field -- landing it would bind a constant the archive never states. config.sentinel_cases is the empty list in all 74 comparisons, so an arm on the sentinel set would bind nothing. The relations already carrying a reading -- the declared round count against the round entries, the p50 and CV against the archived samples, the sample count against both value lists, the accuracy block against its counts, marks, verdict, weights, commit, branch, prompts, repo, sweep time, scoring path and the flag that asked for it -- are all read by arms 652-686. No gate was burned: the branch keeps an empty construction and the suite records the standing counts",
- "regenerated_artifacts_by_publish": [
-  "benchmarks/results/GATE_REGISTRY.md",
-  "benchmarks/results/PERF_TREND.md",
-  "benchmarks/results/dashboard/dashboard.json",
-  "benchmarks/results/dashboard/index.html",
-  "benchmarks/results/dashboard/ledger-index.json",
-  "benchmarks/results/dashboard/live-cycles-data.js",
-  "benchmarks/results/dashboard/live.html",
-  "benchmarks/results/figs/perf_trend.svg",
-  "benchmarks/results/gate_registry.json"
- ],
- "rule7_note": "T0 04:01:26. construction stopped at 04:02:00 = T+0:34, inside the T+6 box 04:07:26, with nothing landed and no gate burned.",
- "runbook_heading": "一轮读完比较产物剩下的落点、一个都不可落：按 timeout 记（只读，040126）",
- "schema_version": 1,
- "test_suite": {
-  "artifact": "benchmarks/results/gates/040126/pytest.json",
-  "failed": 0,
-  "files": 721,
-  "passed": 11394
- },
- "timed_path_proof": "`git diff --stat` against base 66314c375 lists no source, test or checker file at all: the round left the tree it took the lock on untouched, so the timed path is untouched",
- "timed_path_untouched": true,
- "verdict": "rejected"
+  "cycle": "040126",
+  "decision": "rejected",
+  "failure_reasons": [
+    "construction_timeout: the lock was taken at 04:01:26 and construction was stopped at 04:02:00 = T+0:0:34, inside the T+6 box (04:07:26), with nothing committed -- the box went on re-reading what is left of the comparison family and both candidates fell through: the sample count each case-side files is 8 in all 444 sides while the config declares reps 1 and rounds 4, so the only identity available needs a factor of two taken from the free-text order sentence rather than from a declared field; and config.sentinel_cases is the empty list in all 74 comparisons, so an arm on the sentinel set would bind nothing. No gate was burned and no perf claim is made: the branch keeps the empty construction and the suite records the standing counts"
+  ],
+  "gist": "一轮读完比较产物剩下的落点、一个都不可落：按 timeout 记（只读，040126）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: nothing landed -- the round read the comparison family's remaining relations and both candidates fell through, so no source or test file moved",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "040126-p1",
+    "filed": [
+      "040126-p1",
+      "040126-p2"
+    ],
+    "record": "benchmarks/results/gates/040126/proposals_decision.json"
+  },
+  "reason": "construction was stopped inside the T+6 box with nothing committed and no perf claim: the box went on re-reading what is left of the comparison family and both candidates fell through. The sample count each case-side files is 8 in all 444 sides while the config declares reps 1 and rounds 4, so the only identity available is samples = reps x rounds x two passes, and the factor of two is an inference from the free-text order sentence rather than a declared field -- landing it would bind a constant the archive never states. config.sentinel_cases is the empty list in all 74 comparisons, so an arm on the sentinel set would bind nothing. The relations already carrying a reading -- the declared round count against the round entries, the p50 and CV against the archived samples, the sample count against both value lists, the accuracy block against its counts, marks, verdict, weights, commit, branch, prompts, repo, sweep time, scoring path and the flag that asked for it -- are all read by arms 652-686. No gate was burned: the branch keeps an empty construction and the suite records the standing counts",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "rule7_note": "T0 04:01:26. construction stopped at 04:02:00 = T+0:34, inside the T+6 box 04:07:26, with nothing landed and no gate burned.",
+  "runbook_heading": "一轮读完比较产物剩下的落点、一个都不可落：按 timeout 记（只读，040126）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/040126/pytest.json",
+    "failed": 0,
+    "files": 721,
+    "passed": 11394
+  },
+  "timed_path_proof": "`git diff --stat` against base 66314c375 lists no source, test or checker file at all: the round left the tree it took the lock on untouched, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
 }
