@@ -33548,6 +33548,7 @@ def main() -> int:
     bad_a_comparison_files_the_accuracy_block_its_config_asks_for = _a_comparison_files_the_accuracy_block_its_config_asks_for_unbound(root)
     bad_a_comparison_command_runs_the_gate_script = _a_comparison_command_runs_the_gate_script_unbound(root)
     bad_a_comparison_environment_snapshot_is_a_reading = _a_comparison_environment_snapshot_is_a_reading_unbound(root)
+    bad_a_comparison_warmup_counts_are_counts = _a_comparison_warmup_counts_are_counts_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34120,6 +34121,9 @@ def main() -> int:
         (not bad_a_comparison_environment_snapshot_is_a_reading,
          "a gate comparison's environment snapshots are readings: "
          + "; ".join(bad_a_comparison_environment_snapshot_is_a_reading)),
+        (not bad_a_comparison_warmup_counts_are_counts,
+         "a gate comparison's warm-up counts are counts: "
+         + "; ".join(bad_a_comparison_warmup_counts_are_counts)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43752,6 +43756,64 @@ def _a_comparison_environment_snapshot_is_a_reading_unbound(root) -> list[str]:
                     bad.append(f"{name} files {field} window {position} as {value!r}, "
                                f"which is a negative load")
                     break
+    return bad
+
+
+def _a_comparison_warmup_counts_are_counts_unbound(root) -> list[str]:
+    """The warm-up a comparison declares is two counts, not two placeholders.
+
+    ``config.burn_in`` is how many samples of each round are dropped before the
+    median is taken and ``config.cooldown`` is the pause in seconds between
+    rounds.  The warm-up arm beside this one reads only that the three warm-up
+    fields are declared together -- presence, not value -- so a config can file
+    ``"burn_in": -1``, ``"cooldown": "1s"`` or a fractional sample count and every
+    reader stays green, while the record claims a warm-up nobody could run.
+
+    Read one domain per comparison: where ``burn_in`` is present it is a whole
+    number of samples, not negative and not a boolean; where ``cooldown`` is
+    present it is a finite real number of seconds, not negative and not a
+    boolean.
+
+    Measured: 74 archived comparisons -- 65 declare both, all 65 burn-ins whole
+    non-negative numbers and all 65 cooldowns finite non-negative reals -- 0
+    breaks -- and the 9 that declare neither are left alone.
+
+    Not judged: a comparison with no config, a field it does not state (the older
+    schema declares none of the three), and the warm-up's size -- the rule is that
+    each count is a count, not that it is large.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        if not isinstance(config, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        burn_in = config.get("burn_in")
+        if burn_in is not None:
+            if isinstance(burn_in, bool) or not isinstance(burn_in, int):
+                bad.append(f"{name} declares burn_in as {burn_in!r}, which is not a "
+                           f"whole number of samples")
+            elif burn_in < 0:
+                bad.append(f"{name} declares burn_in as {burn_in!r}, which is a "
+                           f"negative number of samples")
+        cooldown = config.get("cooldown")
+        if cooldown is not None:
+            if isinstance(cooldown, bool) or not isinstance(cooldown, (int, float)):
+                bad.append(f"{name} declares cooldown as {cooldown!r}, which is not a "
+                           f"number of seconds")
+            elif cooldown != cooldown or cooldown in (float("inf"), float("-inf")):
+                bad.append(f"{name} declares cooldown as {cooldown!r}, which is not a "
+                           f"finite pause")
+            elif cooldown < 0:
+                bad.append(f"{name} declares cooldown as {cooldown!r}, which is a "
+                           f"negative pause")
     return bad
 
 
