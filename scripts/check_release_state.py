@@ -33545,6 +33545,7 @@ def main() -> int:
     bad_a_comparison_accuracy_files_a_positive_sweep_duration = _a_comparison_accuracy_files_a_positive_sweep_duration_unbound(root)
     bad_a_comparison_latency_reading_is_a_duration = _a_comparison_latency_reading_is_a_duration_unbound(root)
     bad_a_comparison_golden_config_names_the_frozen_archive = _a_comparison_golden_config_names_the_frozen_archive_unbound(root)
+    bad_a_comparison_files_the_accuracy_block_its_config_asks_for = _a_comparison_files_the_accuracy_block_its_config_asks_for_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34108,6 +34109,9 @@ def main() -> int:
         (not bad_a_comparison_golden_config_names_the_frozen_archive,
          "a gate comparison's config names the frozen golden set: "
          + "; ".join(bad_a_comparison_golden_config_names_the_frozen_archive)),
+        (not bad_a_comparison_files_the_accuracy_block_its_config_asks_for,
+         "a gate comparison files the accuracy block its config asks for: "
+         + "; ".join(bad_a_comparison_files_the_accuracy_block_its_config_asks_for)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43577,6 +43581,56 @@ def _a_comparison_golden_config_names_the_frozen_archive_unbound(root) -> list[s
             f"gates/{path.parent.name}/comparison.json scores against {raw!r}, which does "
             "not name the frozen golden set benchmarks/golden/golden.json"
         )
+    return bad
+
+
+def _a_comparison_files_the_accuracy_block_its_config_asks_for_unbound(root) -> list[str]:
+    """A gate comparison files an accuracy block exactly when its config asked for one.
+
+    ``config.accuracy`` is the flag the timed run was launched with: true means the
+    gate was told to score the model's answers against the frozen set.  The accuracy
+    arms beside this one read the block's own counts, marks, verdict, weights, commit,
+    branch and prompts, but nothing ties the block's *presence* back to the flag that
+    asked for it: a record that says accuracy was on while filing no block claims a
+    correctness sweep nobody can read, and a record that says it was off while filing
+    a block leaves the block's verdict explaining a measurement the run did not make.
+
+    Read one relation per comparison: where ``config.accuracy`` is a boolean, true
+    requires an ``accuracy`` mapping and false forbids one.
+
+    Measured: 74 archived comparisons, 63 flag true and all 63 file a block, 2 flag
+    false and neither files one -- 65 decisive flags, 0 breaks, and the 9 that carry no
+    flag are left alone.
+
+    Not judged: a comparison with no config or no ``accuracy`` key (an older record
+    that predates the flag), a flag that is not a boolean, the block's contents, and
+    what the block's verdict says.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        if not isinstance(config, dict):
+            continue
+        asked = config.get("accuracy")
+        if not isinstance(asked, bool):
+            continue
+        files = isinstance(doc.get("accuracy"), dict)
+        label = f"gates/{path.parent.name}/comparison.json"
+        if asked and not files:
+            bad.append(
+                f"{label} was launched to score accuracy but files no accuracy block"
+            )
+        elif not asked and files:
+            bad.append(
+                f"{label} files an accuracy block though its config asked for none"
+            )
     return bad
 
 
