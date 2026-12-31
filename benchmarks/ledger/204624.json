@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-204624-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T21:01:59+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/204624/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：20:46:24 取锁，20:46:51 就把施工提交 `218027118` 落下（盒 20:52:24 内），然后才跑套件。臂读精度块记「怎么比」的那个词：`accuracy.mode` 说明十二个 prompt 的 token 是怎么比的，台账行、runbook 与发布规范都把结论读成「十二次逐 token 相同」；块里记着更松的模式，就是数了一件比逐字节相同更松的事，计数照样加得上、案例照样有标记，而结论是一场没做过的比对。实测 72 块的 `mode` 全是逐 token 模式，0 条破。同族 652-675 已读着轮数、轮号、各轮 case 覆盖、metrics 的 case 键、两侧测量项名、case 比值、相邻轮次顺序、每轮每 case 的正有限取值、速率列表对样本计数、p50 取自同一张表、计数对样本下限、decode 主速率、prefill 速率形状、比较级判定对原因清单、精度计数对记录、记录标记对它自己的 token 列表、精度块判定对计数、配置声明的 case 对 metrics 的键、精度记录的编号、`token_agreement` 对计数、每轮 index 的有限正性、`loadavg` 的三个窗口、精度块的权重摘要、时延列表对样本数。这是第 676 条臂 `_a_comparison_accuracy_mode_is_the_exact_match_it_files_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（675→676 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 711 文件 11222 用例（上一轮 710/11205 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "204624-p1",
+ "proposals_record": "benchmarks/results/gates/204624/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the accuracy block files the mode its twelve prompts were compared in, and the ledger row, the runbook and the release standard all report that verdict as twelve exact matches. A block that names another mode counted something looser than byte-identical tokens: its counts still add up and it still marks its cases, but the verdict a reader takes from it is a match the sweep never checked. The round lands arm 676, _a_comparison_accuracy_mode_is_the_exact_match_it_files_unbound, measured on the archive: 72 comparisons file such a block and every block names the exact-token mode, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened: 652 the declared round count, 653 the round labels, 654 each round's case coverage, 655 the metrics' case keys, 656 the two blocks' measure names, 657 one case's ratio against its two rates, 658 the rotation between rounds, 659 the value each round files per case, 660 the sample count against the rate list, 661 the p50 against the latency samples, 662 the sample count against the declared minimum, 663 the decode case's primary rate against its decode rate, 664 the prefill case's rate shape, 665 the verdict against the reason list, 666 the accuracy counts against the entries, 667 each entry's mark against its own tokens, 668 the block's verdict against its counts, 669 the declared case list against the metrics it opens, 670 the entries' numbering, 671 the token agreement against the counts, 672 each round's own ratio, 673 the load the machine carried, 674 the weights the accuracy sweep ran on, 675 the latency list against the sample count, and this one the word that says how the tokens were compared. Arms 610-675 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets, bucket keys, windows, moves, set count, rate series and window count against its run, the comparison's round count, round labels, rounds' case coverage, metrics' case keys, cases' two measure lists, cases' ratios, rounds' rotation, values per round, sample counts, p50, sample floors, decode cases' primary rates, prefill cases' rate shape, the verdict flag, the accuracy counts, the accuracy marks, the accuracy verdict, the declared case list, the case numbering, the token agreement, the rounds' indexes, the load average, the accuracy block's weights and the latency list's length; this one reads the mode word beside them, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "204624",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 3e6cf8508 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:204624-p1",
+ "tl_signoff": "REJECTED"
+}
