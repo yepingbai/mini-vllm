@@ -65355,7 +65355,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （本轮 `new_tests` 为 0）；`mini_vllm/` 与计时路径一行没动（`git diff --stat` 对基线只有本文件与
   自己的产物），未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `construction_timeout`。
 
-## 8.555 门禁比较产物的 case 比值要等于它自己报的两侧速率之比（102404，只读）
+## 8.556 门禁比较产物的 case 比值要等于它自己报的两侧速率之比（102404，只读）
 
 - 102404 / agent1，`prerelease` 起点 `9c3f894cc6e2535b6012891203c9948a02a3bd1e`，
   分支 `bench-dev-improved-102404-agent1`，读-only 检查臂轮次：只动
