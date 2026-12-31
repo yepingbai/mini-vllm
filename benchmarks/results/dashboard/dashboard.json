@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T19:10:33+0800",
+ "generated_at": "2026-12-31T19:39:13+0800",
  "git": {
-  "branch": "bench-dev-improved-185250-agent1",
-  "head_sha": "44469fa9",
-  "head_subject": "perf(checker): 第 672 条臂读门禁比较每轮的 perf_index 是有限正数（185250，只读）"
+  "branch": "bench-dev-improved-192221-agent1",
+  "head_sha": "27d012bd",
+  "head_subject": "perf(checker): 第 673 条臂读门禁比较落下的负载平均是三个非负数（192221，只读）"
  },
  "summary": {
-  "cycles": 2097,
+  "cycles": 2098,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25175,6 +25175,18 @@
    "n": 2097,
    "run_id": "185250",
    "created_at": "2026-12-31T19:10:29+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2098,
+   "run_id": "192221",
+   "created_at": "2026-12-31T19:39:09+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
