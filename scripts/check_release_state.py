@@ -33535,6 +33535,7 @@ def main() -> int:
     bad_a_comparison_load_average = _a_comparison_files_the_load_average_of_three_windows_unbound(root)
     bad_a_comparison_accuracy_weights = _a_comparison_accuracy_read_the_weights_the_comparison_names_unbound(root)
     bad_a_comparison_ttft_samples_count_the_samples_they_file = _a_comparison_ttft_samples_count_the_samples_they_file_unbound(root)
+    bad_a_comparison_accuracy_mode_is_the_exact_match_it_files = _a_comparison_accuracy_mode_is_the_exact_match_it_files_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34068,6 +34069,9 @@ def main() -> int:
         (not bad_a_comparison_ttft_samples_count_the_samples_they_file,
          "a gate comparison's latency sample list is as long as the count it files: "
          + "; ".join(bad_a_comparison_ttft_samples_count_the_samples_they_file)),
+        (not bad_a_comparison_accuracy_mode_is_the_exact_match_it_files,
+         "a gate comparison's accuracy block checked the tokens in exact-token mode: "
+         + "; ".join(bad_a_comparison_accuracy_mode_is_the_exact_match_it_files)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -42982,6 +42986,51 @@ def _a_comparison_ttft_samples_count_the_samples_they_file_unbound(root) -> list
             else:
                 continue
             break
+    return bad
+
+
+def _a_comparison_accuracy_mode_is_the_exact_match_it_files_unbound(root) -> list[str]:
+    """A gate comparison's accuracy block checked the tokens in exact-token mode.
+
+    The accuracy block files ``mode`` -- the way its twelve prompts were compared -- and
+    the ledger row, the runbook and the release standard all report the verdict as
+    twelve exact matches.  A block that names another mode counted something looser than
+    byte-identical tokens: the counts still add up and the block still marks its cases,
+    but the verdict a reader takes from it is a match the sweep never checked.
+
+    Read one relation per comparison: where the accuracy block files a string ``mode``,
+    it is the exact-token mode.
+
+    Measured: 74 comparisons file 72 accuracy blocks; every block names the exact-token
+    mode -- 0 breaks.
+
+    Not judged: a comparison without an accuracy block, a block that files no mode or a
+    mode that is not a string, the counts (arm 666), the marks (arm 667), the verdict
+    (arm 668), the numbering (arm 670), the token agreement (arm 671), the weights (arm
+    674), the prompts themselves, perf_index, passed flag, failure reasons, shas and the
+    thresholds, which the earlier arms read.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        accuracy = comparison.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        mode = accuracy.get("mode")
+        if not isinstance(mode, str):
+            continue
+        if mode == "exact":
+            continue
+        bad.append(
+            f"{directory.name}: its accuracy block checked the tokens in {mode!r}, "
+            "not in the exact-token mode its verdict is read as"
+        )
     return bad
 
 
