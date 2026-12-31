@@ -65551,3 +65551,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.588
 
 第 687 条只读臂 `_a_comparison_command_runs_the_gate_script_unbound`：比较产物的 `provenance.argv` 是计时那次运行被启动时的命令行，`provenance.gate_script_sha256` 是跑它的那个提交上 `scripts/run_gate.py` 的摘要。同族的臂把命令行里的旗标逐一读遍了——`--model` 对计时的那个 checkpoint、`--rounds` 与 `--reps` 对配置、`--accuracy`、`--no-consistency`、`--sentinel-cases` 对配置记下的那些——可没有一条读这条命令**启动的是哪个程序**：一条命令跑的是别的脚本，它旁边仍挂着一份自己从没调用过的门禁的摘要，而命令里每个旗标都读着没问题。实测 65 份比较产物记下命令行，65 份的首个词都落在 `scripts/run_gate.py` 上，0 条破；9 份不记 argv 的记录不判。与读 `--model`/`--rounds`/`--reps`/`--accuracy` 的臂各读一处；不判命令行里的旗标、不判摘要与文件是否相符、不判首个词写成相对还是绝对路径。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 722 文件 11411 用例（上一轮 721/11394 加本轮 17 个用例）。04:46:01 取锁（T+6 盒 04:52:01），臂与索引按 AST 重生成到 687 行。
+
+## 8.589
+
+第 688 条只读臂 `_a_comparison_environment_snapshot_is_a_reading_unbound`：`provenance.env_start` 与 `provenance.env_end` 是门禁开跑与收尾时看见的那台机器——各三个负载窗口，与 `loadavg` 记的是同一种一/五/十五分钟均值。同族的 `provenance` 臂取五个字段（脚本摘要、两个版本、平台、核数），负载臂取 `loadavg`，两条都不碰这两个快照：一份快照塞两个窗口、一个负值或一个字符串，所有读者照旧绿，而记录仍在声称一次它不可能看见的机器状态。实测 74 份比较产物里 17 份带这两个快照，两端的三个窗口全是有限非负实数，0 条破。与 `_gate_provenance_is_a_reading_the_machine_can_have_unbound`（五个字段的形状）、`_gate_load_average_is_a_reading_the_machine_can_have_unbound`（运行途中那三个窗口）各读一处；不判负载的数值、不判快照缺失、不判两个快照之间的大小关系（十五分钟窗口在两端本就没有次序）。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 723 文件 11428 用例（上一轮 722/11411 加本轮 17 个用例）。05:10:54 取锁（T+6 盒 05:16:54），臂与索引按 AST 重生成到 688 行。
