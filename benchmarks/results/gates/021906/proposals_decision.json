@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "021906-p1",
+  "title": "第 685 条臂：门禁比较的 config.golden 必须点名那份冻结的答案集（021906，只读）"
+ },
+ "approved_proposal": "021906-p1",
+ "base_sha": "466ff764b8c10cad7292c2f45589a088c456a5c9",
+ "branch": "bench-dev-improved-021906-agent1",
+ "cycle": "021906",
+ "decided_at": "2027-01-01T02:39:21+08:00",
+ "filed": [
+  "021906-p1"
+ ],
+ "landed": {
+  "commit": "91bb3403b",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_golden_path.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

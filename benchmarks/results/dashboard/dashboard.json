@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T01:38:05+0800",
+ "generated_at": "2027-01-01T02:39:24+0800",
  "git": {
-  "branch": "bench-dev-improved-012135-agent1",
-  "head_sha": "5477b91f",
-  "head_subject": "wip(checker): arm 684 reads each latency reading as a non-negative duration"
+  "branch": "bench-dev-improved-021906-agent1",
+  "head_sha": "91bb3403",
+  "head_subject": "wip(checker): arm 685 holds a comparison's config.golden to the frozen archive path"
  },
  "summary": {
-  "cycles": 2110,
+  "cycles": 2111,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25331,6 +25331,18 @@
    "n": 2110,
    "run_id": "012135",
    "created_at": "2027-01-01T01:38:00+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2111,
+   "run_id": "021906",
+   "created_at": "2027-01-01T02:39:21+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
