@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "154949-p1",
+  "title": "第 667 条臂：门禁比较产物的精度记录标记必须对上它自己的那两个 token 列表（154949，只读）"
+ },
+ "approved_proposal": "154949-p1",
+ "base_sha": "e9edb737448d7e2317cf69ee504f83ea4ba3b0ff",
+ "branch": "bench-dev-improved-154949-agent1",
+ "cycle": "154949",
+ "decided_at": "2026-12-31T16:08:11+08:00",
+ "filed": [
+  "154949-p1"
+ ],
+ "landed": {
+  "commit": "ce26bd818",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_accuracy_marks.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
