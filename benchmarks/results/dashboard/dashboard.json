@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T10:59:16+0800",
+ "generated_at": "2026-12-31T11:53:24+0800",
  "git": {
-  "branch": "bench-dev-improved-102404-agent1",
-  "head_sha": "caea42ee",
-  "head_subject": "fix(runbook): 102404 段号改 8.556（100653 已占 8.555）"
+  "branch": "bench-dev-improved-113524-agent1",
+  "head_sha": "1ac4bbf2",
+  "head_subject": "perf(checker): 第 658 条臂读门禁比较的相邻轮次顺序轮换（113524，只读）"
  },
  "summary": {
-  "cycles": 2082,
+  "cycles": 2083,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24995,6 +24995,18 @@
    "n": 2082,
    "run_id": "102404",
    "created_at": "2026-12-31T10:59:12+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2083,
+   "run_id": "113524",
+   "created_at": "2026-12-31T11:53:21+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

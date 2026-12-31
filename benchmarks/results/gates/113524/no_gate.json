@@ -1,0 +1,58 @@
+{
+  "base_sha": "c7828904476b811b62444c2b4b3a6342ecfffaa2",
+  "branch": "bench-dev-improved-113524-agent1",
+  "changed_files": [
+    "benchmarks/ledger/113524.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/113524/no_gate.json",
+    "benchmarks/results/gates/113524/proposals.json",
+    "benchmarks/results/gates/113524/proposals_decision.json",
+    "benchmarks/results/gates/113524/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_comparison_round_order.py"
+  ],
+  "cycle": "113524",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 658 条臂：门禁比较产物相邻轮次的测试顺序必须轮换（113524，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that holds a comparison's neighbouring rounds to different orders -- two rounds filed in the same order is a break -- so no comparison hands the run's drift to one side twice in a row",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "113524-p1",
+    "filed": [
+      "113524-p1"
+    ],
+    "record": "benchmarks/results/gates/113524/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a comparison runs its cases in a rotation of two opposite passes -- ABBA then BAAB, or the reverse -- so that a drift across the run lands on both sides instead of on one, and it files that rotation per round. Two neighbouring rounds filed in the same order hand the drift of the run to whichever side went second twice in a row, and the comparison's per-round ratios then lean one way while each round reads fine alone. The round lands arm 658, _a_comparison_alternates_the_order_of_its_rounds_unbound, measured on the archive: 74 comparisons file 296 rounds with 222 neighbouring pairs and every pair alternates, 0 breaks, no grandfather set; the orders in the archive are ABBA and BAAB only. It stays in the comparison family arm 652 opened and moves to the rotation between rounds where 652-657 read one round at a time: 652 holds the declared round count, 653 the round labels, 654 each round's case coverage, 655 the metrics' case keys, 656 the two blocks' measure names, 657 one case's ratio against its two rates, and this one the order of neighbouring rounds against each other. Arms 610-657 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves, set count, rate series and window count against its run, the comparison's declared round count, its round labels, its rounds' case coverage, its metrics' case keys, its cases' two measure lists and its cases' ratios against their rates; this one reads two neighbouring rounds' orders against each other, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 658 条臂：门禁比较产物相邻轮次的测试顺序必须轮换（113524，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/113524/pytest.json",
+    "failed": 0,
+    "files": 693,
+    "passed": 10916
+  },
+  "timed_path_proof": "`git diff --stat` against base c78289044 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
