@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "223731-p1",
+  "title": "第 680 条臂：门禁比较精度块写下的摘要必须是树上那份 golden 的摘要（223731，只读）"
+ },
+ "approved_proposal": "223731-p1",
+ "base_sha": "f35f67e21b9f4be1dfd619e446c01fcb30e1e528",
+ "branch": "bench-dev-improved-223731-agent1",
+ "cycle": "223731",
+ "decided_at": "2026-12-31T22:53:14+08:00",
+ "filed": [
+  "223731-p1"
+ ],
+ "landed": {
+  "commit": "b2f252d8f",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_accuracy_golden.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

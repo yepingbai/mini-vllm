@@ -65511,3 +65511,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.578
 
 第 679 条只读臂 `_a_comparison_accuracy_started_after_the_comparison_it_certifies_unbound`：比较产物在计时的四轮跑完后盖 `created_at`，精度块在十二个 prompt 扫完后盖 `started_at`；先计时、后扫精度，块才能落在计时旁边。块比它作证的那份产物还早开始，说明它扫的不是这份计时记录的那次运行——两个时刻的先后颠倒了，而计数与判定单看都自洽。实测 74 份里 72 份带精度块，全部晚于产物落盘，间隔 192–247 秒，0 条破。与 677（提交）、678（分支）、674（权重）、676（模式）、666（计数）各读一处；不判扫描时长、间隔大小、时区偏移是否一致、串是否成形。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 714 文件 11273 用例（上一轮 713/11256 加本轮 17 个用例）。
+
+## 8.579
+
+第 680 条只读臂 `_a_comparison_accuracy_read_the_golden_prompts_it_files_unbound`：`config.golden` 指认那十二个 prompt 所在的文件，精度块把该文件的 sha256 记成 `golden_sha256`；归档把这套 prompt 冻着，所以树上那份文件的摘要就是块里必须写的那个。块里写了别的摘要，扫的就是另一套问题，那十二次「逐 token 相同」遂为错误的问题作证；而计数与判定单看都自洽。实测 74 份里 72 份带精度块，全部写着树上那份 golden 的摘要，0 条破。与 674（权重）、676（模式）、677（提交）、678（分支）、679（起点）各读一处；不判 prompt 内容、路径写法、冻结本身与阈值。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 715 文件 11290 用例（上一轮 714/11273 加本轮 17 个用例）。
