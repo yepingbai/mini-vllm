@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T18:00:54+0800",
+ "generated_at": "2026-12-31T18:39:50+0800",
  "git": {
-  "branch": "bench-dev-improved-174239-agent1",
-  "head_sha": "e02c0fb3",
-  "head_subject": "perf(checker): 第 670 条臂读门禁比较精度 case 的编号（174239，只读）"
+  "branch": "bench-dev-improved-182147-agent1",
+  "head_sha": "1b4b64e4",
+  "head_subject": "perf(checker): 第 671 条臂读门禁比较精度块 token_agreement 对上它的计数（182147，只读）"
  },
  "summary": {
-  "cycles": 2095,
+  "cycles": 2096,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25151,6 +25151,18 @@
    "n": 2095,
    "run_id": "174239",
    "created_at": "2026-12-31T18:00:50+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2096,
+   "run_id": "182147",
+   "created_at": "2026-12-31T18:39:47+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
