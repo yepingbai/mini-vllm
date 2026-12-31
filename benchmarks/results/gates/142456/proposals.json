@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-142456-agent1",
+ "cycle": "142456",
+ "filed_at": "2026-12-31T14:42:51+08:00",
+ "proposals": [
+  {
+   "binds": 148,
+   "breaks": 0,
+   "detail": "本轮继续挖门禁比较产物内部：机械扫描全部 `comparison.json`（只读 74 份），量 `prefill_512` 每一侧的 `decode_tok_s` 是否为 null、`primary_tok_s` 是否等于它自己的 `out_tok_s`（相对 1e-12）。148 个 prefill case 侧两条都成立、0 条破。这是臂 663（decode case 主速率对自己的 decode 速率）的 prefill 镜像。同族 `config.rounds` 对长度（臂 652）、`rounds[i].round` 对位置（臂 653）、各轮 case 覆盖（臂 654）、metrics 的 case 键（臂 655）、两侧测量项名（臂 656）、case 比值对它自己那两档速率（臂 657）、相邻轮次顺序轮换（臂 658）、每轮对每个 case 的正有限取值（臂 659）、每侧 samples 对自己那张速率列表（臂 660）、每侧 p50 对自己那批时延样本（臂 661）、每侧 samples 对 `config.min_samples`（臂 662）、decode case 主速率对 decode 速率（臂 663）已读着，其余数值关系留作后续。放置那一族 648-651 已把摘要的移动数、组数、速率序列、窗口数逐一对上它的 run；此前的放置侧关系与摘要关系已在臂 610-664 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2/2/23/32/2/2/2/2/5/2/1/20/20/1/74/74/74/74/74/148/222/888/444/444/390/148，全 0 破），四十五句话不同。加第 664 条臂 `_a_comparison_prefill_cases_file_no_decode_rate_unbound`：prefill 侧不得带 decode 速率、主速率必须等于自己的总速率；同时按 AST 重生成臂索引 663→664 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-31T14:42:51+08:00",
+   "filed_clock": "14:42:51",
+   "id": "142456-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "prefill case 每一侧 `decode_tok_s` 为 null 且 `primary_tok_s` == `out_tok_s`（相对 1e-12）",
+   "title": "第 664 条臂：门禁比较产物 prefill case 不带 decode 速率且主速率即它自己的总速率（142456，只读）",
+   "why": "prefill case 带 decode 速率，或主速率不等于自己的总速率，就是拿一个它没测出来的数去判这个 case。"
+  }
+ ],
+ "run_id": "142456"
+}
