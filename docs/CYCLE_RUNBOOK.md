@@ -65471,3 +65471,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.568
 
 第 669 条只读臂 `_a_comparison_config_cases_name_the_metrics_it_files_unbound`：比较产物把配置和结果装在一个文件里，配置声明这次要量哪些 case，`metrics` 才是真落了的那几张。声明了却没量，那个格子就悄悄没了；量了却没声明，就藏了配置不肯承认的活；同一个 case 声明两次，声明本身就说不清；名字对、顺序不对，则与后面每一轮的表都对不上，而配置与 `metrics` 单看都自洽。实测 74 份全带这两块，74 份的声明都与它的 `metrics` 键同集同序、无重复，0 条破。与 655（`metrics` 的 case 键）、666-668（精度块）各读一处；不判每个 cell 的取值、轮次、判定、perf_index 与阈值。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 703 文件 11086 用例（上一轮 702/11069 加本轮 17 个用例）。
+
+## 8.569
+
+第 670 条只读臂 `_a_comparison_accuracy_cases_number_themselves_in_order_unbound`：精度块按 golden 集的顺序落 case，每条带一个 id，失配就是靠这个 id 报出去的。从 0 起编号、重号、跳号、补零位数不同，都会把读者送到这块并不那样命名的条目上，而 prompt 与 token 单看都自洽。实测 74 份里 72 份带这样的 case 清单（2 份更早、没有），72 份都恰好按 `acc-01`、`acc-02` … 逐条同序编号，0 条破。与 666（条数对 total）、667（标记对 token 列表）、668（判定对计数）各读一处；不判 id 的措辞、golden 集本身、每个 cell 的取值、轮次、perf_index 与阈值。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 705 文件 11120 用例（上一轮 704/11103 加本轮 17 个用例）。
