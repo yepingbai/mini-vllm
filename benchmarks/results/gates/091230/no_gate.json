@@ -1,0 +1,58 @@
+{
+  "base_sha": "c9e3284b5e41a950752bf83206bc50da4e5f6d72",
+  "branch": "bench-dev-improved-091230-agent1",
+  "changed_files": [
+    "benchmarks/ledger/091230.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/091230/no_gate.json",
+    "benchmarks/results/gates/091230/proposals.json",
+    "benchmarks/results/gates/091230/proposals_decision.json",
+    "benchmarks/results/gates/091230/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_comparison_metrics_cases.py"
+  ],
+  "cycle": "091230",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 655 条臂：门禁比较产物 metrics 的 case 键集合必须就是它配置点名的那些（091230，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that holds a gate comparison's metric case keys to the cases its config names -- a metrics object that misses a configured case, or files one the config does not name, is a break -- so a gate's medians cannot cover another case set than the one it declares",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "091230-p1",
+    "filed": [
+      "091230-p1"
+    ],
+    "record": "benchmarks/results/gates/091230/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a comparison records the cases it ran under config.cases and files its medians under metrics, one entry per case. The metrics entries are the configured cases by construction, so a comparison whose metrics cover another set was not summarised under the config it declares: a reader who takes the metrics' keys as the cases the gate judged, or looks up a configured case's median and finds nothing, reads a verdict over cases the config does not name -- or misses one it does -- while the config and the metrics each read fine alone. The round lands arm 655, _a_comparison_metrics_cover_the_cases_it_configured_unbound, measured on the archive: 74 comparisons name 3 cases and their metrics carry exactly those 3, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened and closes the case list's coverage from the other side: 654 holds each round's entry to the configured cases, and this one holds the metrics object to them, so both files a gate verdict reads -- the per-round entries and the medians -- now answer to the same case list. Arms 610-654 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves, set count, rate series and window count against its run, the comparison's declared round count against the rounds it files, its round labels against their positions, and each round's case coverage against the config's list; this one reads the metrics' case keys against that list, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 655 条臂：门禁比较产物 metrics 的 case 键集合必须就是它配置点名的那些（091230，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/091230/pytest.json",
+    "failed": 0,
+    "files": 690,
+    "passed": 10864
+  },
+  "timed_path_proof": "`git diff --stat` against base c9e3284b5 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
