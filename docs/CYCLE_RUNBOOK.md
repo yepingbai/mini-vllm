@@ -65288,3 +65288,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 改动：`scripts/check_release_state.py` 追加该臂并接线、加报告元组、`docs/CHECKER_ARM_INDEX.md` 重新生成（651→652）、新增 `tests/test_check_release_state_comparison_round_count.py`（17 个用例）与本文件本节。
 
 计时路径与 `mini_vllm/` 一行未动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.551
+
+只读轮，无性能主张：清单臂 653 继续读门禁比较产物，看 `rounds` 列表里每一轮的 `round` 标签是否按列表顺序从 1 连续编号。标签按构造就是位置，否则列表顺序不再说明读者在看第几轮；把第 k 项当第 k 轮的人会读到文件没放在那里的一轮。
+
+数据现状：74 份比较都按 1..4 顺序编号，0 处断裂。
+
+边界：rounds 不是列表、某项不是对象、某项缺整数标签（跳过该份，缺标签就无顺序可判）、声明轮数（由臂 652 对长度管）、各轮顺序与 case 数值、metrics、perf_index、passed、accuracy、失败原因、sha、模型摘要、阈值都不在本臂判定范围。
+
+改动：`scripts/check_release_state.py` 追加该臂并接线、加报告元组、`docs/CHECKER_ARM_INDEX.md` 重新生成（652→653）、新增 `tests/test_check_release_state_comparison_round_numbering.py`（17 个用例）与本文件本节。
+
+计时路径与 `mini_vllm/` 一行未动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

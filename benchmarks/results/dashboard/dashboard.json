@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T08:09:40+0800",
+ "generated_at": "2026-12-31T08:35:54+0800",
  "git": {
-  "branch": "bench-dev-improved-075219-agent1",
-  "head_sha": "30926218",
-  "head_subject": "check: judge a gate comparison's declared round count against its rounds"
+  "branch": "bench-dev-improved-081837-agent1",
+  "head_sha": "84ba636b",
+  "head_subject": "check: judge a gate comparison's round numbering against its list order"
  },
  "summary": {
-  "cycles": 2076,
+  "cycles": 2077,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24923,6 +24923,18 @@
    "n": 2076,
    "run_id": "075219",
    "created_at": "2026-12-31T08:09:35+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2077,
+   "run_id": "081837",
+   "created_at": "2026-12-31T08:35:48+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

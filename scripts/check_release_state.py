@@ -33512,6 +33512,7 @@ def main() -> int:
     bad_a_placement_summary_repeats_the_rates_its_run_recorded = _a_placement_summary_repeats_the_rates_its_run_recorded_unbound(root)
     bad_a_placement_summary_counts_the_windows_its_run_probed = _a_placement_summary_counts_the_windows_its_run_probed_unbound(root)
     bad_a_comparison_counts_the_rounds_it_files = _a_comparison_counts_the_rounds_it_files_unbound(root)
+    bad_a_comparison_numbers_its_rounds_in_order = _a_comparison_numbers_its_rounds_in_order_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33976,6 +33977,9 @@ def main() -> int:
         (not bad_a_comparison_counts_the_rounds_it_files,
          "a gate comparison declares the number of rounds it files: "
          + "; ".join(bad_a_comparison_counts_the_rounds_it_files)),
+        (not bad_a_comparison_numbers_its_rounds_in_order,
+         "a gate comparison numbers its rounds from one without a gap: "
+         + "; ".join(bad_a_comparison_numbers_its_rounds_in_order)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41531,6 +41535,66 @@ def _a_comparison_counts_the_rounds_it_files_unbound(root) -> list[str]:
         bad.append(
             f"{directory.name}: declares {stated} rounds where it files {len(rounds)}"
         )
+    return bad
+
+
+def _a_comparison_numbers_its_rounds_in_order_unbound(root) -> list[str]:
+    """A gate comparison numbers its rounds from one, without a gap.
+
+    A comparison files its rounds as a list, each labelled with the ``round`` it was.
+    The labels are the position in the list by construction, so a comparison that
+    numbers them otherwise -- from zero, out of order, or with a gap -- has a list
+    whose order no longer says which round a reader is looking at: a reader who takes
+    the third entry as the third round, or pairs round k with the k-th entry, reads a
+    round the file does not put there, while the list and the labels each read fine
+    alone.
+
+    Read one relation per comparison: where a comparison files a list of rounds each
+    labelled with a whole-number ``round``, the labels are 1..n in list order.
+
+    Measured: 74 comparisons number 1..4 in order -- 0 breaks.
+
+    Not judged: a comparison whose rounds is not a list, an entry that is not an
+    object, an entry without a whole-number label (the arm skips that comparison, as
+    a missing label is no order to judge), the declared round count (arm 652 holds it
+    to the list's length), the rounds' order and case values, the metrics, perf_index,
+    passed flag, accuracy, failure reasons, shas, model digest and the thresholds,
+    which the earlier arms read or the gate clauses own.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        rounds = comparison.get("rounds")
+        if not isinstance(rounds, list):
+            continue
+
+        labels = []
+        for entry in rounds:
+            if not isinstance(entry, dict):
+                labels = []
+                break
+            label = entry.get("round")
+            if not isinstance(label, int) or isinstance(label, bool):
+                labels = []
+                break
+            labels.append(label)
+        if not labels:
+            continue
+
+        for index, label in enumerate(labels, start=1):
+            if label == index:
+                continue
+            bad.append(
+                f"{directory.name}: files round {label} at position {index}, so its "
+                f"rounds are not numbered in order"
+            )
+            break
     return bad
 
 
