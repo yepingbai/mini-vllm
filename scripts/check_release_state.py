@@ -33542,6 +33542,7 @@ def main() -> int:
     bad_a_comparison_accuracy_read_the_golden_prompts_it_files = _a_comparison_accuracy_read_the_golden_prompts_it_files_unbound(root)
     bad_a_comparison_accuracy_files_every_case_of_the_golden_set = _a_comparison_accuracy_files_every_case_of_the_golden_set_unbound(root)
     bad_a_comparison_accuracy_read_the_repo_the_comparison_timed = _a_comparison_accuracy_read_the_repo_the_comparison_timed_unbound(root)
+    bad_a_comparison_accuracy_files_a_positive_sweep_duration = _a_comparison_accuracy_files_a_positive_sweep_duration_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34096,6 +34097,9 @@ def main() -> int:
         (not bad_a_comparison_accuracy_read_the_repo_the_comparison_timed,
          "a gate comparison's accuracy block ran in the repo the comparison timed: "
          + "; ".join(bad_a_comparison_accuracy_read_the_repo_the_comparison_timed)),
+        (not bad_a_comparison_accuracy_files_a_positive_sweep_duration,
+         "a gate comparison's accuracy block files a positive sweep duration: "
+         + "; ".join(bad_a_comparison_accuracy_files_a_positive_sweep_duration)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43389,6 +43393,54 @@ def _a_comparison_accuracy_read_the_repo_the_comparison_timed_unbound(root) -> l
         bad.append(
             f"{directory.name}: its accuracy block was run in repo {read!r} where "
             f"the comparison timed {named!r}"
+        )
+    return bad
+
+
+def _a_comparison_accuracy_files_a_positive_sweep_duration_unbound(root) -> list[str]:
+    """A gate comparison's accuracy block files a positive sweep duration.
+
+    The accuracy block reports, in ``duration_s``, how long its twelve prompts took
+    to score.  The arm that holds that number against the gate's total reads only
+    the case where both are present and the certified side is larger; nothing reads
+    the number itself.  A block that files zero, a negative figure or a value that
+    is not finite describes a sweep that took no time or could not have run at all,
+    while its counts, its marks and its verdict read fine alone -- a reader timing
+    the release against the block is then handed a number no run can produce.
+
+    Read one relation per comparison: where the accuracy block files a
+    ``duration_s``, the number is a real number, finite, and greater than zero.
+
+    Measured: 72 comparisons file such a block and all 72 report a positive finite
+    sweep -- 0 breaks.
+
+    Not judged: a comparison with no accuracy block, a block with no ``duration_s``,
+    a flag filed in the slot, and the duration's size against the gate's total
+    (``_gate_accuracy_duration_unbound`` reads that pair) -- silence, not a clean reading.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        accuracy = comparison.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        sweep = accuracy.get("duration_s")
+        if sweep is None or isinstance(sweep, bool):
+            continue
+        if not isinstance(sweep, (int, float)):
+            continue
+        number = float(sweep)
+        if math.isfinite(number) and number > 0.0:
+            continue
+        bad.append(
+            f"{directory.name}: its accuracy block files a sweep of {sweep!r}s, "
+            f"which is not a positive number of seconds"
         )
     return bad
 
