@@ -65443,3 +65443,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.561
 
 第 662 条只读臂 `_a_comparison_sides_meet_the_minimum_sample_count_it_declares_unbound`：门禁比较产物声明了 `config.min_samples`，每个 case 两侧又各记了 `samples` 计数；某一侧记的样本数比它自己配置声明的下限还少，就是一次这次运行自己都说不信的测量被当成了测量。实测 74 份里有 65 份声明了整数下限（9 份产物更早、没有这个键），这 65 份共 195 个 case、390 个侧，每侧样本数都不少于它声明的下限，0 条破。与臂 660（`samples` 对自己那张速率列表）、661（`ttft_p50_ms` 对 `ttft_values` 中位数）各读一处。同族 652-661 已读着轮数、轮号、各轮 case 覆盖、metrics 的 case 键、两侧测量项名、case 比值、相邻轮次顺序、每轮每 case 的正有限取值、样本计数、p50。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 696 文件 10967 用例（上一轮 695/10950 加本轮 17 个用例）。
+
+## 8.562
+
+第 663 条只读臂 `_a_comparison_decode_cases_file_their_decode_rate_as_the_primary_rate_unbound`：门禁比较产物每个case 两侧都记了 `primary_tok_s`（比值和门禁下限读的那个数），也记了该 case 的测量速率（decode case 是 `decode_tok_s`）。在 decode case 上这两个是同一个测量：某一侧的主速率不是它的 decode 速率，就是把一个它自己的测量给不出的数塞进比值和下限里。实测 74 份、148 个 decode case 侧，每一侧都把 decode 速率当作主速率落，0 条破。与臂 657（case 比值对它自己那两档速率）、660（样本数）、661（p50）、662（样本下限）各读一处。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 697 文件 10984 用例（上一轮 696/10967 加本轮 17 个用例）。
