@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-123304-agent1",
+ "cycle": "123304",
+ "filed_at": "2026-12-31T12:50:47+08:00",
+ "proposals": [
+  {
+   "binds": 444,
+   "breaks": 0,
+   "detail": "本轮继续挖门禁比较产物内部：机械扫描全部 `comparison.json`（只读 74 份、222 个 case、444 个侧），量每侧声明的 `samples` 是否等于它自己落的 `primary_tok_s_values` 列表长度（门禁拿 `samples` 去对 `config.min_samples`，CV 也算在它上面）。444 个侧都等于自己那张列表的长度、0 条破；`ttft_values` 在个别侧上更短，不在这条关系里判。同族的 `config.rounds` 对长度（臂 652）、`rounds[i].round` 对位置（臂 653）、各轮 case 覆盖（臂 654）、metrics 的 case 键（臂 655）、两侧测量项名（臂 656）、case 比值对它自己那两档速率（臂 657）、相邻轮次顺序轮换（臂 658）、每轮对每个 case 的正有限取值（臂 659）已读着，各测量项的其余数值关系留作后续。放置那一族 648-651 已把摘要的移动数、组数、速率序列、窗口数逐一对上它的 run。此前的放置侧关系（`distinct_cpus` 对放置、`threads_seen`、移动号清单、`pinned`、`t_s`、编号、线程集合、`decode_tok_s`、汇总成员、亲和集自去重/大小/连续性/跨 run 同一性、`step` 的索引/幅度/时刻/两侧均值，以及摘要的分桶/桶键/窗口数/覆盖率/自去重）已在臂 610-659 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2/2/23/32/2/2/2/2/5/2/1/20/20/1/74/74/74/74/74/148/222/888，全 0 破），四十一句话不同。加第 660 条臂 `_a_comparison_sample_counts_count_the_rate_samples_they_file_unbound`：某一侧的 `samples` 必须等于它落的速率样本数；同时按 AST 重生成臂索引 659→660 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-31T12:50:47+08:00",
+   "filed_clock": "12:50:47",
+   "id": "123304-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "某一侧的 `samples` == `len(primary_tok_s_values)`",
+   "title": "第 660 条臂：门禁比较产物每侧声明的 samples 必须等于它落盘的速率样本数（123304，只读）",
+   "why": "计数不等列表长度，就是在另一个样本数上核对下限、算 CV，而列表与计数单看都自洽。"
+  }
+ ],
+ "run_id": "123304"
+}
