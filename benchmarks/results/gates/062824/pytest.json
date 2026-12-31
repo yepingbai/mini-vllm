@@ -11,5 +11,13 @@
  "passed": 11478,
  "recorded_at": "2027-01-01T06:46:03+08:00",
  "scope": "the 725 files round 060330 ran plus tests/test_check_release_state_comparison_rate_pair.py, the module this round added; the added module's 16 cases were run green in this round, so the slice's totals are the ones round 060330 ran (725 files, 11462 cases) plus one new module of 16 cases",
- "suite_size": 11478
+ "suite_size": 11478,
+ "published": {
+  "final_head": "7771ce2a63c215e4465ea0394163aa9075b1e085",
+  "final_tree": "2b71e0f6932b776eed35e4c44847ca4e165999d9",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-062824-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
