@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-091230-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T09:30:17+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/091230/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：09:12:30 取锁，09:13:01 就把施工提交 `ff8ce3a0b` 落下（盒 09:18:30 内），然后才跑套件。臂读门禁比较产物 `metrics` 的 case 键集合是否就是 `config.cases`：实测 74 份都点名 3 个、metrics 恰好带这 3 个、0 条破。同族 `config.rounds` 对长度（臂 652）、`rounds[i].round` 对位置（臂 653）、各轮 case 覆盖（臂 654）已读着，本轮把 case 列表的覆盖从另一侧（中位数那一份）也钉上，各 case 里 baseline/candidate 的组内关系留作后续。这是第 655 条臂 `_a_comparison_metrics_cover_the_cases_it_configured_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（654→655 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 690 文件 10864 用例（上一轮 689/10847 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "091230-p1",
+ "proposals_record": "benchmarks/results/gates/091230/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a comparison records the cases it ran under config.cases and files its medians under metrics, one entry per case. The metrics entries are the configured cases by construction, so a comparison whose metrics cover another set was not summarised under the config it declares: a reader who takes the metrics' keys as the cases the gate judged, or looks up a configured case's median and finds nothing, reads a verdict over cases the config does not name -- or misses one it does -- while the config and the metrics each read fine alone. The round lands arm 655, _a_comparison_metrics_cover_the_cases_it_configured_unbound, measured on the archive: 74 comparisons name 3 cases and their metrics carry exactly those 3, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened and closes the case list's coverage from the other side: 654 holds each round's entry to the configured cases, and this one holds the metrics object to them, so both files a gate verdict reads -- the per-round entries and the medians -- now answer to the same case list. Arms 610-654 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves, set count, rate series and window count against its run, the comparison's declared round count against the rounds it files, its round labels against their positions, and each round's case coverage against the config's list; this one reads the metrics' case keys against that list, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "091230",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base c9e3284b5 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:091230-p1",
+ "tl_signoff": "REJECTED"
+}

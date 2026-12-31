@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-31T09:03:15+0800",
+ "generated_at": "2026-12-31T09:30:22+0800",
  "git": {
-  "branch": "bench-dev-improved-084509-agent1",
-  "head_sha": "9b154400",
-  "head_subject": "check: judge a gate comparison's round cases against its configured cases"
+  "branch": "bench-dev-improved-091230-agent1",
+  "head_sha": "ff8ce3a0",
+  "head_subject": "check: judge a gate comparison's metric case keys against its configured cases"
  },
  "summary": {
-  "cycles": 2078,
+  "cycles": 2079,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -24947,6 +24947,18 @@
    "n": 2078,
    "run_id": "084509",
    "created_at": "2026-12-31T09:03:10+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2079,
+   "run_id": "091230",
+   "created_at": "2026-12-31T09:30:17+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
