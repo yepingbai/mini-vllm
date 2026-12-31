@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-174239-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T18:00:50+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/174239/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：17:42:39 取锁，17:43:15 就把施工提交 `e02c0fb3b` 落下（盒 17:48:39 内），然后才跑套件。臂读臂 666-668 数过、判过的那批精度记录的命名：精度块按 golden 集的顺序落 case，每条带一个 id，失配正是靠这个 id 报出去的。从 0 起编号、重号、跳号、补零位数不同、顺序倒了，都会把读者送到这块并不那样命名的条目上，而 prompt 与 token 单看都自洽。实测 72 块全部恰好按 `acc-01`、`acc-02` … 逐条同序编号，0 条破。同族 652-669 已读着轮数、轮号、各轮 case 覆盖、metrics 的 case 键、两侧测量项名、case 比值、相邻轮次顺序、每轮每 case 的正有限取值、样本计数、p50、样本下限、decode 主速率、prefill 速率形状、比较级判定对原因清单、精度计数对记录、记录标记对它自己的 token 列表、精度块判定对计数、配置声明的 case 对 metrics 的键。这是第 670 条臂 `_a_comparison_accuracy_cases_number_themselves_in_order_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（669→670 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 705 文件 11120 用例（上一轮 704/11103 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "174239-p1",
+ "proposals_record": "benchmarks/results/gates/174239/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: an accuracy block files its cases in the order the golden set runs them and gives each entry an id, and that id is how a mismatch is reported and how a reader looks up which prompt missed. A list numbered from zero, that repeats a number, that skips one, that pads a number to a different width or that files its entries in another order sends that reader to an entry the block does not file under that name, while the prompts and the tokens each read fine alone. The round lands arm 670, _a_comparison_accuracy_cases_number_themselves_in_order_unbound, measured on the archive: 72 comparisons file such a list, and every one numbers its cases acc-01, acc-02 ... in order with no repeat and no gap, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened and reads the naming arms 666-668 counted: 652 the declared round count, 653 the round labels, 654 each round's case coverage, 655 the metrics' case keys, 656 the two blocks' measure names, 657 one case's ratio against its two rates, 658 the rotation between rounds, 659 the value each round files per case, 660 the sample count against the rate list, 661 the p50 against the latency samples, 662 the sample count against the declared minimum, 663 the decode case's primary rate against its decode rate, 664 the prefill case's rate shape, 665 the verdict against the reason list, 666 the accuracy counts against the entries, 667 each entry's mark against its own tokens, 668 the accuracy block's verdict against its counts, 669 the configuration's declared case list against the metrics it opens, and this one the numbering of the accuracy entries. Arms 610-669 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets, bucket keys, windows, moves, set count, rate series and window count against its run, the comparison's round count, round labels, rounds' case coverage, metrics' case keys, cases' two measure lists, cases' ratios, rounds' rotation, values per round, sample counts, p50, sample floors, decode cases' primary rates, prefill cases' rate shape, the verdict flag, the accuracy counts, the accuracy marks, the accuracy verdict and the declared case list; this one reads how those accuracy entries name themselves, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "174239",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base cf06e7681 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:174239-p1",
+ "tl_signoff": "REJECTED"
+}
