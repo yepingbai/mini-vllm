@@ -65354,3 +65354,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 这一轮没有落地源码、测试或检查器改动，所以套件切片与计数沿用上一轮已测的 691 文件 10881 用例
   （本轮 `new_tests` 为 0）；`mini_vllm/` 与计时路径一行没动（`git diff --stat` 对基线只有本文件与
   自己的产物），未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `construction_timeout`。
+
+## 8.555 门禁比较产物的 case 比值要等于它自己报的两侧速率之比（102404，只读）
+
+- 102404 / agent1，`prerelease` 起点 `9c3f894cc6e2535b6012891203c9948a02a3bd1e`，
+  分支 `bench-dev-improved-102404-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_comparison_ratios_follow_the_rates_it_files_unbound`（第 657 个）：门禁比较产物每个 case
+  落两档速率（`baseline.primary_tok_s`、`candidate.primary_tok_s`）再加一个它读出来的 `ratio_tok_s`，
+  而裁决用的正是这个比值——它被拿去对 `min_perf_index`、也对每个 case 的 floor。比值不跟上同一个 case
+  自己报的那两档速率，裁决就是在一个从没测过的数上做的；两侧速率单看都自洽。只读一条关系：`ratio_tok_s`
+  为数字、两侧 `primary_tok_s` 为数字且基线速率非零时，比值等于 `candidate` 除以 `baseline`（相对
+  1e-9）。实测 74 份比较共 222 个 case，148 个（decode_b8、decode_b1）比值与两侧速率都是数字、148 个
+  都跟上自己那两档速率，0 条破；另外 74 个 `prefill_512` 的 `ratio_tok_s` 落盘是 null，没有比值可对，
+  跳过，无需 grandfather 集。第 652-656 条臂读的是比较产物的声明轮数、轮号、各轮 case 覆盖、metrics 的
+  case 键与两侧测量项名，这条读单个 case 的比值对它自己那两档速率，六句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（656 → 657 行），并加
+  `tests/test_check_release_state_comparison_case_ratio.py`（18 个用例，已单独跑绿：18 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

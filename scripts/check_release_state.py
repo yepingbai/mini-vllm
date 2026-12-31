@@ -33516,6 +33516,7 @@ def main() -> int:
     bad_a_comparison_rounds_carry_the_cases_it_configured = _a_comparison_rounds_carry_the_cases_it_configured_unbound(root)
     bad_a_comparison_metrics_cover_the_cases_it_configured = _a_comparison_metrics_cover_the_cases_it_configured_unbound(root)
     bad_a_comparison_reports_the_same_measures_on_both_sides = _a_comparison_reports_the_same_measures_on_both_sides_unbound(root)
+    bad_a_comparison_ratios_follow_the_rates = _a_comparison_ratios_follow_the_rates_it_files_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33992,6 +33993,9 @@ def main() -> int:
         (not bad_a_comparison_reports_the_same_measures_on_both_sides,
          "a gate comparison reports the same measures for both sides of a case: "
          + "; ".join(bad_a_comparison_reports_the_same_measures_on_both_sides)),
+        (not bad_a_comparison_ratios_follow_the_rates,
+         "a gate comparison files a case ratio that follows from the two rates on that case's sides: "
+         + "; ".join(bad_a_comparison_ratios_follow_the_rates)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41789,6 +41793,71 @@ def _a_comparison_reports_the_same_measures_on_both_sides_unbound(root) -> list[
                     f"{directory.name}: the candidate of {case} reports {extra[0]}, "
                     f"which its baseline does not"
                 )
+            break
+    return bad
+
+
+def _a_comparison_ratios_follow_the_rates_it_files_unbound(root) -> list[str]:
+    """A gate comparison's case ratio is the ratio of the rates it files.
+
+    A comparison files, per case, the measured rate of both sides and the ratio it
+    read between them.  The ratio is what a reviewer decides on: it is compared with
+    ``min_perf_index`` and with the per-case floors, so a ratio that does not follow
+    from the two rates the same case reports decides on a number the comparison never
+    took, while both rates read fine alone.
+
+    Read one relation per case: where a case files a numeric ``ratio_tok_s``, a numeric
+    ``baseline.primary_tok_s`` and a numeric ``candidate.primary_tok_s`` at a nonzero
+    baseline rate, the ratio equals candidate over baseline within a relative
+    tolerance of 1e-9.
+
+    Measured: 74 comparisons file 222 cases; 148 file a numeric ratio with both rates
+    (the 74 ``prefill_512`` cases file a null ratio) and all 148 follow from their
+    rates -- 0 breaks.
+
+    Not judged: a case whose ratio is null or whose rates are not numbers, a case at a
+    zero baseline rate (no ratio to check), the measures' names (arm 656), the
+    metrics' case keys (arm 655), the rounds, perf_index, passed flag, accuracy,
+    failure reasons, shas, model digest and the thresholds, which the earlier arms
+    read.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    tolerance = 1e-9
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        metrics = comparison.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+
+        for case in sorted(k for k in metrics if isinstance(k, str)):
+            entry = metrics[case]
+            if not isinstance(entry, dict):
+                continue
+            ratio = entry.get("ratio_tok_s")
+            baseline = entry.get("baseline")
+            candidate = entry.get("candidate")
+            if not isinstance(baseline, dict) or not isinstance(candidate, dict):
+                continue
+            base_rate = baseline.get("primary_tok_s")
+            cand_rate = candidate.get("primary_tok_s")
+            if not all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                       for v in (ratio, base_rate, cand_rate)):
+                continue
+            if base_rate == 0:
+                continue
+            computed = cand_rate / base_rate
+            if abs(computed - ratio) <= tolerance * max(1.0, abs(computed)):
+                continue
+            bad.append(
+                f"{directory.name}: files a ratio of {ratio!r} for {case} where its "
+                f"own rates give {computed!r}"
+            )
             break
     return bad
 
