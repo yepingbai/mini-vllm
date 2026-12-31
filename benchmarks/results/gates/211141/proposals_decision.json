@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "211141-p1",
+  "title": "第 677 条臂：门禁比较精度块必须跑在比较产物计时的那个提交上（211141，只读）"
+ },
+ "approved_proposal": "211141-p1",
+ "base_sha": "cce65104f3911ea4ae4b5e4a71030c3677db9a35",
+ "branch": "bench-dev-improved-211141-agent1",
+ "cycle": "211141",
+ "decided_at": "2026-12-31T21:27:18+08:00",
+ "filed": [
+  "211141-p1"
+ ],
+ "landed": {
+  "commit": "7e2aa646d",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_accuracy_commit.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

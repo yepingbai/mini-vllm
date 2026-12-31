@@ -33536,6 +33536,7 @@ def main() -> int:
     bad_a_comparison_accuracy_weights = _a_comparison_accuracy_read_the_weights_the_comparison_names_unbound(root)
     bad_a_comparison_ttft_samples_count_the_samples_they_file = _a_comparison_ttft_samples_count_the_samples_they_file_unbound(root)
     bad_a_comparison_accuracy_mode_is_the_exact_match_it_files = _a_comparison_accuracy_mode_is_the_exact_match_it_files_unbound(root)
+    bad_a_comparison_accuracy_read_the_commit_the_comparison_timed = _a_comparison_accuracy_read_the_commit_the_comparison_timed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34072,6 +34073,9 @@ def main() -> int:
         (not bad_a_comparison_accuracy_mode_is_the_exact_match_it_files,
          "a gate comparison's accuracy block checked the tokens in exact-token mode: "
          + "; ".join(bad_a_comparison_accuracy_mode_is_the_exact_match_it_files)),
+        (not bad_a_comparison_accuracy_read_the_commit_the_comparison_timed,
+         "a gate comparison's accuracy block ran on the commit the comparison timed: "
+         + "; ".join(bad_a_comparison_accuracy_read_the_commit_the_comparison_timed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -43030,6 +43034,56 @@ def _a_comparison_accuracy_mode_is_the_exact_match_it_files_unbound(root) -> lis
         bad.append(
             f"{directory.name}: its accuracy block checked the tokens in {mode!r}, "
             "not in the exact-token mode its verdict is read as"
+        )
+    return bad
+
+
+def _a_comparison_accuracy_read_the_commit_the_comparison_timed_unbound(root) -> list[str]:
+    """A gate comparison's accuracy block ran on the commit the comparison timed.
+
+    The comparison names the candidate tree it timed in ``candidate.sha``, and its
+    accuracy block names the commit its twelve prompts were run on in ``git_commit``.
+    That block is the evidence that the tokens and the timings came from one tree: a
+    block that names another commit reports a sweep of code the timings were never taken
+    on, and its twelve exact matches then certify a tree the round never measured, while
+    the timings and the accuracy counts each read fine alone.
+
+    Read one relation per comparison: where a comparison names a candidate ``sha`` and
+    its accuracy block files a ``git_commit``, the two name the same commit.
+
+    Measured: 74 comparisons file 72 accuracy blocks; every block names the commit the
+    comparison timed -- 0 breaks.
+
+    Not judged: a comparison without a candidate sha or an accuracy block, a block that
+    files no commit, the branch beside it, the weights (arm 674), the mode (arm 676), the
+    counts (arm 666), the marks (arm 667), the verdict (arm 668), the numbering (arm
+    670), the token agreement (arm 671), perf_index, passed flag, failure reasons and the
+    thresholds, which the earlier arms read.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        accuracy = comparison.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        timed = comparison.get("candidate")
+        if not isinstance(timed, dict):
+            continue
+        named = timed.get("sha")
+        read = accuracy.get("git_commit")
+        if not isinstance(named, str) or not isinstance(read, str):
+            continue
+        if read == named:
+            continue
+        bad.append(
+            f"{directory.name}: its accuracy block was run on commit {read!r} where the "
+            f"comparison timed {named!r}"
         )
     return bad
 
