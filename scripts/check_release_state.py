@@ -33531,6 +33531,7 @@ def main() -> int:
     bad_a_comparison_config_cases_names = _a_comparison_config_cases_name_the_metrics_it_files_unbound(root)
     bad_a_comparison_accuracy_case_ids = _a_comparison_accuracy_cases_number_themselves_in_order_unbound(root)
     bad_a_comparison_accuracy_agreement = _a_comparison_accuracy_token_agreement_measures_the_matches_it_files_unbound(root)
+    bad_a_comparison_round_indexes = _a_comparison_rounds_file_a_usable_perf_index_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34052,6 +34053,9 @@ def main() -> int:
         (not bad_a_comparison_accuracy_agreement,
          "a gate comparison's token agreement is the share of cases that matched: "
          + "; ".join(bad_a_comparison_accuracy_agreement)),
+        (not bad_a_comparison_round_indexes,
+         "a gate comparison files a finite positive index for every round: "
+         + "; ".join(bad_a_comparison_round_indexes)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -42756,6 +42760,57 @@ def _a_comparison_accuracy_token_agreement_measures_the_matches_it_files_unbound
             f"{directory.name}: its accuracy block files token_agreement={agreement!r} "
             f"beside {exact} exact of {total} cases"
         )
+    return bad
+
+
+def _a_comparison_rounds_file_a_usable_perf_index_unbound(root) -> list[str]:
+    """A gate comparison files a finite positive index for every round it ran.
+
+    Each round files one index, the ratio the round measured, and the comparison's own
+    verdict is read off those rounds.  A round that files zero or a negative number, an
+    infinity, a not-a-number or a value that is not a number at all leaves the ratio a
+    reader cannot multiply by, and a table of such cells reads fine until someone tries
+    to compare it.
+
+    Read one relation per comparison: where the comparison files a list of rounds and
+    each round carries a ``perf_index``, that cell is a finite number greater than zero.
+
+    Measured: 296 rounds across 74 comparisons; every round files a finite positive
+    float -- 0 breaks.
+
+    Not judged: how the comparison's own perf_index is derived from these rounds (it is
+    not one of their simple aggregates), the order of the rounds (arm 658), each round's
+    cases (arms 654, 659), the sample counts (660, 662), the accuracy block (666-671),
+    the verdict (665), the shas and the thresholds.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        rounds = comparison.get("rounds")
+        if not isinstance(rounds, list):
+            continue
+        for entry in rounds:
+            if not isinstance(entry, dict):
+                continue
+            index = entry.get("perf_index")
+            number = entry.get("round")
+            if not isinstance(index, (int, float)) or isinstance(index, bool):
+                bad.append(
+                    f"{directory.name}: round {number!r} files perf_index={index!r}, which is "
+                    f"not a number"
+                )
+                continue
+            if not math.isfinite(index) or index <= 0:
+                bad.append(
+                    f"{directory.name}: round {number!r} files perf_index={index!r}, which is "
+                    f"not a finite positive ratio"
+                )
     return bad
 
 

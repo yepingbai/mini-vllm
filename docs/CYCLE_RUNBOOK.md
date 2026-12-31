@@ -65479,3 +65479,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.570
 
 第 671 条只读臂 `_a_comparison_accuracy_token_agreement_measures_the_matches_it_files_unbound`：精度块除了落相符条数，还落一个 `token_agreement`，那是读者手里没打开逐条清单时会引用的汇总数。这个数高于它自己的两个计数给出的比例，就是把一次没扫干净的运行说大；低于是说小；两个计数与这个比例单看都自洽。实测 74 份里 72 份带这样的块（2 份更早、没有），72 份的比例都等于 `exact/total`，0 条破。与 666（条数对 total）、667（标记对 token 列表）、668（判定对计数）、670（编号）各读一处；不判 mode 的措辞、golden 集本身、每个 cell 的取值、轮次、perf_index 与阈值。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 706 文件 11137 用例（上一轮 705/11120 加本轮 17 个用例）。
+
+## 8.571
+
+第 672 条只读臂 `_a_comparison_rounds_file_a_usable_perf_index_unbound`：每轮落一个 index，比较级的判词就是从这些轮读出来的。落 0、落负数、落无穷、落 NaN，或落一个根本不是数的值，读者手里的比例就没法乘，而这张表在有人真去比之前看着都正常。实测 74 份、296 轮，每轮都是有限正数，0 条破。与 658（轮次顺序）、659（每轮每 case 取值）、660/662（样本计数）、665（判定）、666-671（精度块）各读一处；不判比较级 perf_index 怎么从这些轮推出（它不是这些轮的任何简单聚合）、不判 shas 与阈值。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 707 文件 11154 用例（上一轮 706/11137 加本轮 17 个用例）。
