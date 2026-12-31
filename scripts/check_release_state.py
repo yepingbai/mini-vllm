@@ -33521,6 +33521,7 @@ def main() -> int:
     bad_a_comparison_rounds_file_a_measurable_ratio = _a_comparison_rounds_file_a_measurable_ratio_for_each_case_unbound(root)
     bad_a_comparison_sample_counts_count_their_rates = _a_comparison_sample_counts_count_the_rate_samples_they_file_unbound(root)
     bad_a_comparison_ttft_p50_is_the_median = _a_comparison_ttft_p50_is_the_median_of_its_samples_unbound(root)
+    bad_a_comparison_sides_meet_the_minimum = _a_comparison_sides_meet_the_minimum_sample_count_it_declares_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34012,6 +34013,9 @@ def main() -> int:
         (not bad_a_comparison_ttft_p50_is_the_median,
          "a gate comparison files a ttft p50 that is the median of the samples beside it: "
          + "; ".join(bad_a_comparison_ttft_p50_is_the_median)),
+        (not bad_a_comparison_sides_meet_the_minimum,
+         "a gate comparison files at least the minimum samples its config declares: "
+         + "; ".join(bad_a_comparison_sides_meet_the_minimum)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -42108,6 +42112,70 @@ def _a_comparison_ttft_p50_is_the_median_of_its_samples_unbound(root) -> list[st
                 bad.append(
                     f"{directory.name}: the {side} of {case} files a p50 of {filed!r} ms "
                     f"where its own samples give {median!r} ms"
+                )
+                break
+            else:
+                continue
+            break
+    return bad
+
+
+def _a_comparison_sides_meet_the_minimum_sample_count_it_declares_unbound(root) -> list[str]:
+    """A gate comparison side files at least the minimum samples its config declares.
+
+    A comparison declares ``config.min_samples`` and files, per case and side, the
+    number of samples that side took.  The gate reads the two together: a side that
+    files fewer samples than the minimum its own config demands is a measurement the
+    run said it would not trust, filed as if it were one, while the count and the
+    minimum each read fine alone.
+
+    Read one relation per case and side: where a comparison declares an integer
+    ``config.min_samples`` and a side files an integer ``samples``, that count is at
+    least the declared minimum.
+
+    Measured: 65 of 74 comparisons declare a minimum sample count (9 predate the key);
+    across their 195 cases and 390 sides every side files at least that minimum --
+    0 breaks.
+
+    Not judged: a comparison that declares no integer minimum, the count against the
+    rate list it files (arm 660), the ttft samples (arm 661), the case cells (arms
+    655-659), the rounds (652-654, 658), perf_index, passed flag, accuracy, failure
+    reasons, shas, model digest and the thresholds, which the earlier arms read.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        config = comparison.get("config")
+        if not isinstance(config, dict):
+            continue
+        minimum = config.get("min_samples")
+        if not isinstance(minimum, int) or isinstance(minimum, bool):
+            continue
+        metrics = comparison.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        for case in sorted(k for k in metrics if isinstance(k, str)):
+            entry = metrics[case]
+            if not isinstance(entry, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                block = entry.get(side)
+                if not isinstance(block, dict):
+                    continue
+                filed = block.get("samples")
+                if not isinstance(filed, int) or isinstance(filed, bool):
+                    continue
+                if filed >= minimum:
+                    continue
+                bad.append(
+                    f"{directory.name}: the {side} of {case} files {filed} samples, fewer than "
+                    f"the minimum of {minimum} its own config declares"
                 )
                 break
             else:
