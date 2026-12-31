@@ -65300,3 +65300,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 改动：`scripts/check_release_state.py` 追加该臂并接线、加报告元组、`docs/CHECKER_ARM_INDEX.md` 重新生成（652→653）、新增 `tests/test_check_release_state_comparison_round_numbering.py`（17 个用例）与本文件本节。
 
 计时路径与 `mini_vllm/` 一行未动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.552
+
+只读轮，无性能主张：清单臂 654 继续读门禁比较产物，看每一轮是否带齐 `config.cases` 点名的各个 case。轮里的条目按构造就是这些 case，只带一部分就说明它不是在文件所报的配置下测的；把一轮的条目当成配置的各 case 相加的人会漏掉 run 确实配置过的一个 case。
+
+数据现状：74 份比较都点名 3 个 case、每一轮都带齐这 3 个，0 处断裂。
+
+边界：config 或 rounds 形状不对、没有 case 列表、某轮一个 case 都不带（空轮说明不了覆盖）、条目里配置没点名的键（可能是该轮自己的元数据）、各轮数值、metrics、perf_index、passed、accuracy、失败原因、sha、模型摘要、阈值都不在本臂判定范围。
+
+改动：`scripts/check_release_state.py` 追加该臂并接线、加报告元组、`docs/CHECKER_ARM_INDEX.md` 重新生成（653→654）、新增 `tests/test_check_release_state_comparison_round_cases.py`（18 个用例）与本文件本节。
+
+计时路径与 `mini_vllm/` 一行未动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
