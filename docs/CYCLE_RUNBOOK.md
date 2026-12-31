@@ -65422,3 +65422,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（659 → 660 行），并加
   `tests/test_check_release_state_comparison_sample_counts.py`（17 个用例，已单独跑绿：17 passed）；
   `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.560 门禁比较产物每侧的 ttft p50 必须等于它自己那批样本的中位数（130008，只读）
+
+- 130008 / agent1，`prerelease` 起点 `2d1a93c103801ddf1fadf4a5212b72771e1cf39b`，
+  分支 `bench-dev-improved-130008-agent1`，读-only 检查臂轮次：只动
+  `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 新臂 `_a_comparison_ttft_p50_is_the_median_of_its_samples_unbound`（第 661 个）：case 的每一侧把每个
+  样本的首 token 时延按列表落盘，另落一个 `ttft_p50_ms` 摘要。摘要正是读者引用的那一侧时延：p50 不等于
+  它旁边那批样本的中位数，就是在引用一个这次没测到的时延，而样本与摘要单看都自洽。只读一条关系：某一侧的
+  `ttft_p50_ms` 为数字、且落了非空且全为数字的 `ttft_values` 时，p50 等于这批样本的中位数（相对 1e-9，
+  偶数个取中间两个的均值）。实测 74 份比较共 222 个 case、444 个侧，每侧的 p50 都等于它自己那批样本的
+  中位数，0 条破，无需 grandfather 集。第 655-660 条臂读的是 metrics 的 case 键、两侧测量项名、case 比值
+  对它自己那两档速率、相邻轮次顺序、每轮对每个 case 的正有限取值、每侧 samples 对它自己那张速率列表，
+  这条读每侧的 p50 对它自己那批时延样本，十句话不同。
+- 同时按 AST 重生成 `docs/CHECKER_ARM_INDEX.md`（660 → 661 行），并加
+  `tests/test_check_release_state_comparison_ttft_p50.py`（17 个用例，已单独跑绿：17 passed）；
+  `mini_vllm/`、计时路径一行没动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。

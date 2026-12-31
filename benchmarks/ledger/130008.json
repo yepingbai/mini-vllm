@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-130008-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T13:17:51+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/130008/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：13:00:08 取锁，13:00:35 就把施工提交 `f0cef285c` 落下（盒 13:06:08 内），然后才跑套件。臂看门禁比较产物每一侧的 `ttft_p50_ms`：它是读者引用的那一侧时延，p50 不等于它旁边 `ttft_values` 这批样本的中位数，就是在引用一个这次没测到的时延。实测 74 份共 222 个 case、444 个侧，444 个侧的 p50 都等于自己那批样本的中位数（偶数个取中间两个均值），0 条破。同族 `config.rounds` 对长度（臂 652）、`rounds[i].round` 对位置（臂 653）、各轮 case 覆盖（臂 654）、metrics 的 case 键（臂 655）、两侧测量项名（臂 656）、case 比值对它自己那两档速率（臂 657）、相邻轮次顺序轮换（臂 658）、每轮对每个 case 的正有限取值（臂 659）、每侧 samples 对自己那张速率列表（臂 660）已读着，其余数值关系留作后续。这是第 661 条臂 `_a_comparison_ttft_p50_is_the_median_of_its_samples_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（660→661 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 696 文件 10967 用例（上一轮 695/10950 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "130008-p1",
+ "proposals_record": "benchmarks/results/gates/130008/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: each side of a case files the time-to-first-token of every sample it took plus a ttft_p50_ms summary, and that summary is what a reader quotes as the latency of that side. A p50 that is not the median of the samples beside it quotes a latency the run never measured, next to samples from which a median is computed elsewhere, while the samples and the summary each read fine alone. The round lands arm 661, _a_comparison_ttft_p50_is_the_median_of_its_samples_unbound, measured on the archive: 74 comparisons file 222 cases and 444 sides, and every side's p50 is the median of the ttft samples it files, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened and moves to the latency summary where 652-660 read the frame, the rotation, the case cells and the rate samples: 652 the declared round count, 653 the round labels, 654 each round's case coverage, 655 the metrics' case keys, 656 the two blocks' measure names, 657 one case's ratio against its two rates, 658 the rotation between rounds, 659 the value each round files per case, 660 the sample count against the rate list, and this one the p50 against the latency samples. Arms 610-660 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves, set count, rate series and window count against its run, the comparison's declared round count, its round labels, its rounds' case coverage, its metrics' case keys, its cases' two measure lists, its cases' ratios against their rates, its rounds' rotation, the values it files per round and its sample counts; this one reads a side's p50 against its latency samples, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "130008",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 2d1a93c10 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:130008-p1",
+ "tl_signoff": "REJECTED"
+}
