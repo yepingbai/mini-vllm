@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "185250-p1",
+  "title": "第 672 条臂：门禁比较每一轮落的 perf_index 必须是有限正数（185250，只读）"
+ },
+ "approved_proposal": "185250-p1",
+ "base_sha": "de926182f1c51036ef38aefe4da58c99e3d429ae",
+ "branch": "bench-dev-improved-185250-agent1",
+ "cycle": "185250",
+ "decided_at": "2026-12-31T19:10:29+08:00",
+ "filed": [
+  "185250-p1"
+ ],
+ "landed": {
+  "commit": "44469fa98",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_round_index.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

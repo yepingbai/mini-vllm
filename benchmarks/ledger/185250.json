@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-185250-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T19:10:29+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/185250/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：18:52:50 取锁，18:53:31 就把施工提交 `44469fa98` 落下（盒 18:58:50 内），然后才跑套件。臂读每轮各自落的那个比例：比较级的判词就是从这些轮读出来的。某轮落 0、落负数、落无穷、落 NaN，或落一个根本不是数的值，读者手里的比例就没法乘，而这张表在有人真去比之前看着都正常。实测 74 份、296 轮，每轮都是有限正数，0 条破。同族 652-671 已读着轮数、轮号、各轮 case 覆盖、metrics 的 case 键、两侧测量项名、case 比值、相邻轮次顺序、每轮每 case 的正有限取值、样本计数、p50、样本下限、decode 主速率、prefill 速率形状、比较级判定对原因清单、精度计数对记录、记录标记对它自己的 token 列表、精度块判定对计数、配置声明的 case 对 metrics 的键、精度记录的编号、`token_agreement` 对计数。这是第 672 条臂 `_a_comparison_rounds_file_a_usable_perf_index_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（671→672 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 707 文件 11154 用例（上一轮 706/11137 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "185250-p1",
+ "proposals_record": "benchmarks/results/gates/185250/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: each round of a comparison files one index, the ratio that round measured, and the comparison's verdict is read off those rounds. A round that files zero, a negative number, an infinity, a not-a-number or a value that is not a number at all leaves the ratio a reader cannot multiply by, and a table of such cells reads fine until someone tries to compare it. The round lands arm 672, _a_comparison_rounds_file_a_usable_perf_index_unbound, measured on the archive: 296 rounds across 74 comparisons, every round a finite positive float, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened and reads the per-round cell arms 658-660 filed: 652 the declared round count, 653 the round labels, 654 each round's case coverage, 655 the metrics' case keys, 656 the two blocks' measure names, 657 one case's ratio against its two rates, 658 the rotation between rounds, 659 the value each round files per case, 660 the sample count against the rate list, 661 the p50 against the latency samples, 662 the sample count against the declared minimum, 663 the decode case's primary rate against its decode rate, 664 the prefill case's rate shape, 665 the verdict against the reason list, 666 the accuracy counts against the entries, 667 each entry's mark against its own tokens, 668 the block's verdict against its counts, 669 the declared case list against the metrics it opens, 670 the entries' numbering, 671 the token agreement against the counts, and this one each round's own ratio. Arms 610-671 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets, bucket keys, windows, moves, set count, rate series and window count against its run, the comparison's round count, round labels, rounds' case coverage, metrics' case keys, cases' two measure lists, cases' ratios, rounds' rotation, values per round, sample counts, p50, sample floors, decode cases' primary rates, prefill cases' rate shape, the verdict flag, the accuracy counts, the accuracy marks, the accuracy verdict, the declared case list, the case numbering and the token agreement; this one reads whether a round's own ratio can be multiplied by at all, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "185250",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base de926182f lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:185250-p1",
+ "tl_signoff": "REJECTED"
+}
