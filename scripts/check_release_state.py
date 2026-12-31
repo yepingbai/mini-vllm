@@ -33526,6 +33526,7 @@ def main() -> int:
     bad_a_comparison_prefill_cases_file_no_decode_rate = _a_comparison_prefill_cases_file_no_decode_rate_unbound(root)
     bad_a_comparison_verdict_is_the_emptiness = _a_comparison_verdict_is_the_emptiness_of_the_reasons_it_files_unbound(root)
     bad_a_comparison_accuracy_counts_its_cases = _a_comparison_accuracy_counts_the_cases_it_files_unbound(root)
+    bad_a_comparison_accuracy_cases_mark_their_matches = _a_comparison_accuracy_cases_mark_the_matches_they_file_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34032,6 +34033,9 @@ def main() -> int:
         (not bad_a_comparison_accuracy_counts_its_cases,
          "a gate comparison counts the accuracy cases it files: "
          + "; ".join(bad_a_comparison_accuracy_counts_its_cases)),
+        (not bad_a_comparison_accuracy_cases_mark_their_matches,
+         "a gate comparison marks the token match its accuracy entries show: "
+         + "; ".join(bad_a_comparison_accuracy_cases_mark_their_matches)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -42449,6 +42453,81 @@ def _a_comparison_accuracy_counts_the_cases_it_files_unbound(root) -> list[str]:
                 f"{directory.name}: its accuracy block declares {exact} exact cases where "
                 f"{marked} of the entries it files are marked exact"
             )
+    return bad
+
+
+def _a_comparison_accuracy_cases_mark_the_matches_they_file_unbound(root) -> list[str]:
+    """A gate comparison's accuracy case marks the match its own tokens show.
+
+    Each accuracy entry files the token ids it expected, the ids it got, a boolean
+    ``exact`` flag and the index of the first mismatch.  The flag is the claim the
+    accuracy count and the verdict are built from: a flag that is true while the two
+    token lists differ calls a mismatch a match, and a flag that is false while they are
+    the same calls a match a mismatch -- and the mismatch index must be absent exactly
+    when the flag says the tokens matched.  The tokens and the flag each read fine
+    alone.
+
+    Read two relations per accuracy entry: where the entry files two token id lists and
+    a boolean ``exact``, the flag is true exactly when the lists are equal; and the
+    ``first_mismatch`` index is null exactly when the flag is true.
+
+    Measured: 72 comparisons file 864 accuracy entries; every entry's flag agrees with
+    its tokens and its mismatch index -- 0 breaks.
+
+    Not judged: whether the expected tokens are the golden ones, the counts built from
+    the flags (arm 666), the token agreement, the invalid token id count, the block's
+    passed flag, the per-case cells (arms 655-664), the verdict (arm 665), the rounds
+    (652-654, 658), perf_index, shas and the thresholds.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        accuracy = comparison.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        cases = accuracy.get("cases")
+        if not isinstance(cases, list):
+            continue
+        for entry in cases:
+            if not isinstance(entry, dict):
+                continue
+            flag = entry.get("exact")
+            if not isinstance(flag, bool):
+                continue
+            actual = entry.get("actual_token_ids")
+            expected = entry.get("expected_token_ids")
+            name = entry.get("id") if isinstance(entry.get("id"), str) else "?"
+            if isinstance(actual, list) and isinstance(expected, list):
+                if flag and actual != expected:
+                    bad.append(
+                        f"{directory.name}: accuracy entry {name} is marked exact where the tokens "
+                        f"it got differ from the ones it expected"
+                    )
+                    continue
+                if not flag and actual == expected:
+                    bad.append(
+                        f"{directory.name}: accuracy entry {name} is marked inexact where the tokens "
+                        f"it got are the ones it expected"
+                    )
+                    continue
+            mismatch = entry.get("first_mismatch")
+            if flag and mismatch is not None:
+                bad.append(
+                    f"{directory.name}: accuracy entry {name} is marked exact where it also files a "
+                    f"first mismatch at {mismatch!r}"
+                )
+                continue
+            if not flag and mismatch is None:
+                bad.append(
+                    f"{directory.name}: accuracy entry {name} is marked inexact where it files no "
+                    f"first mismatch"
+                )
     return bad
 
 
