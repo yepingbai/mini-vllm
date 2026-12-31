@@ -33514,6 +33514,7 @@ def main() -> int:
     bad_a_comparison_counts_the_rounds_it_files = _a_comparison_counts_the_rounds_it_files_unbound(root)
     bad_a_comparison_numbers_its_rounds_in_order = _a_comparison_numbers_its_rounds_in_order_unbound(root)
     bad_a_comparison_rounds_carry_the_cases_it_configured = _a_comparison_rounds_carry_the_cases_it_configured_unbound(root)
+    bad_a_comparison_metrics_cover_the_cases_it_configured = _a_comparison_metrics_cover_the_cases_it_configured_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -33984,6 +33985,9 @@ def main() -> int:
         (not bad_a_comparison_rounds_carry_the_cases_it_configured,
          "a gate comparison's rounds carry the cases its config names: "
          + "; ".join(bad_a_comparison_rounds_carry_the_cases_it_configured)),
+        (not bad_a_comparison_metrics_cover_the_cases_it_configured,
+         "a gate comparison's metrics cover the cases its config names: "
+         + "; ".join(bad_a_comparison_metrics_cover_the_cases_it_configured)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -41659,6 +41663,66 @@ def _a_comparison_rounds_carry_the_cases_it_configured_unbound(root) -> list[str
                 f"{missing[0]} its config names"
             )
             break
+    return bad
+
+
+def _a_comparison_metrics_cover_the_cases_it_configured_unbound(root) -> list[str]:
+    """A gate comparison's metrics cover the cases its config names.
+
+    A comparison records the cases it ran under ``config.cases`` and files its
+    medians under ``metrics``, one entry per case.  The metrics entries are the
+    configured cases by construction, so a comparison whose metrics cover another set
+    was not summarised under the config it declares: a reader who takes the metrics'
+    keys as the cases the gate judged, or looks up a configured case's median and
+    finds nothing, reads a verdict over cases the config does not name -- or misses
+    one it does -- while the config and the metrics each read fine alone.
+
+    Read one relation per comparison: where a comparison names a list of ``cases`` and
+    files a ``metrics`` object, the metrics' case keys are the configured cases.
+
+    Measured: 74 comparisons name 3 cases and their metrics carry exactly those 3 --
+    0 breaks.
+
+    Not judged: a comparison whose config or metrics is not the expected shape, one
+    without a case list, the metric values inside each case, the rounds' entries and
+    their coverage (arm 654), perf_index, passed flag, accuracy, failure reasons,
+    shas, model digest and the thresholds, which the earlier arms read or the gate
+    clauses own.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        comparison = load(directory / "comparison.json")
+        if not isinstance(comparison, dict):
+            continue
+        config = comparison.get("config")
+        metrics = comparison.get("metrics")
+        if not isinstance(config, dict) or not isinstance(metrics, dict):
+            continue
+        cases = config.get("cases")
+        if not isinstance(cases, list) or not cases:
+            continue
+        wanted = {c for c in cases if isinstance(c, str)}
+        if not wanted:
+            continue
+
+        filed = {k for k in metrics if isinstance(k, str)}
+        missing = sorted(wanted - filed)
+        if missing:
+            bad.append(
+                f"{directory.name}: files no metrics for the case {missing[0]} its "
+                f"config names"
+            )
+            continue
+        extra = sorted(filed - wanted)
+        if extra:
+            bad.append(
+                f"{directory.name}: files metrics for the case {extra[0]} its config "
+                f"does not name"
+            )
     return bad
 
 
