@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-01T00:59:26+0800",
+ "generated_at": "2027-01-01T01:13:45+0800",
  "git": {
   "branch": "bench-dev-improved-005823-agent1",
-  "head_sha": "7150f29f",
-  "head_subject": "merge round 235702: checker arm 683 and the date-aware ledger clock read"
+  "head_sha": "b7a5bd45",
+  "head_subject": "chore(cycle): record round 005823 as construction timeout (nothing landed, no perf claim)"
  },
  "summary": {
   "cycles": 2109,
