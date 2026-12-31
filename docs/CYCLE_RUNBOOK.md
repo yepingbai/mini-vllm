@@ -65336,3 +65336,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 改动：`scripts/check_release_state.py` 追加该臂并接线、加报告元组、`docs/CHECKER_ARM_INDEX.md` 重新生成（655→656）、新增 `tests/test_check_release_state_comparison_side_measures.py`（17 个用例）与本文件本节。
 
 计时路径与 `mini_vllm/` 一行未动，未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `no_perf_claim`。
+
+## 8.555 门禁比较产物的 case 比值要等于它自己报的两侧速率之比，按 timeout 记（100653，只读）
+
+- 分支 `bench-dev-improved-100653-agent1`，基线 `0518ba80f2e6a8c64b599fc74afd9c4878ae52f4`，
+  读-only 检查臂轮次：本想只动 `scripts/check_release_state.py`、本文件、臂索引与一个新测试模块。
+- 10:06:53 取锁，T+6 盒 10:12:53。盒内量到一条成立的关系、也把臂连同接线与报告行写完跑过检查器
+  （10:07:41 定稿），但臂索引重生成、17 个用例的测试模块与这一段还没写完，**施工提交始终没在盒内
+  落下**——时间盒按字面算，所以停止施工：这条臂连同它的用例、臂索引的 656→657 行一起撤掉，
+  `scripts/check_release_state.py` 与 `docs/CHECKER_ARM_INDEX.md` 回到基线，什么都没落地，按 timeout 记。
+- 盒内量到的东西记在这里，别浪费：门禁比较产物每个 case 落两档速率（`baseline.primary_tok_s`、
+  `candidate.primary_tok_s`）再加一个它读出来的 `ratio_tok_s`，而裁决用的正是这个比值——它被拿去对
+  `min_perf_index`、也对每个 case 的 floor。比值不跟上同一个 case 自己报的那两档速率，裁决就是在一个
+  从没测过的数上做的；两侧速率单看都自洽。实测 74 份比较共 222 个 case，148 个（decode_b8、decode_b1）
+  的比值与两侧速率都是数字、148 个都在相对 1e-9 内跟上 `candidate` 除以 `baseline`，0 条破；另外 74 个
+  `prefill_512` 的 `ratio_tok_s` 落盘是 null，没有比值可对，跳过，无需 grandfather 集。
+- 这一轮没有落地源码、测试或检查器改动，所以套件切片与计数沿用上一轮已测的 691 文件 10881 用例
+  （本轮 `new_tests` 为 0）；`mini_vllm/` 与计时路径一行没动（`git diff --stat` 对基线只有本文件与
+  自己的产物），未跑门禁，`perf_index` 记 null，`failure_reasons` 为 `construction_timeout`。
