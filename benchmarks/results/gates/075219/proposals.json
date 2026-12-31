@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-075219-agent1",
+ "cycle": "075219",
+ "filed_at": "2026-12-31T08:09:35+08:00",
+ "proposals": [
+  {
+   "binds": 74,
+   "breaks": 0,
+   "detail": "本轮把量法换到门禁比较产物上：机械扫描全部 `comparison.json`（只读 74 份），量 `config.rounds` 与 `rounds` 列表长度的关系，74 份都声明 4 轮、各列 4 轮、0 条破；同族里 `round` 编号连续、各 case 值与 `metrics` 的关系留作后续。放置那一族 648-651 已把摘要的移动数、组数、速率序列、窗口数逐一对上它的 run，这一对文件没有未读的共享字段了，所以本轮换族。此前的放置侧关系（`distinct_cpus` 对放置、`threads_seen`、移动号清单、`pinned`、`t_s`、编号、线程集合、`decode_tok_s`、汇总成员、亲和集自去重/大小/连续性/跨 run 同一性、`step` 的索引/幅度/时刻/两侧均值，以及摘要的分桶/桶键/窗口数/覆盖率/自去重）已在臂 610-651 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2/2/23/32/2/2/2/2/5/2/1/20/20/1，全 0 破），三十三句话不同。加第 652 条臂 `_a_comparison_counts_the_rounds_it_files_unbound`：`config.rounds` 必须等于 `len(rounds)`；同时按 AST 重生成臂索引 651→652 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-31T08:09:35+08:00",
+   "filed_clock": "08:09:35",
+   "id": "075219-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "`comparison.json` 的 `config.rounds` -> `len(rounds)`",
+   "title": "第 652 条臂：门禁比较产物声明的轮数必须等于它列出的轮数（075219，只读）",
+   "why": "比较产物声明的轮数不是它自己列的那些轮，就不是那次 run 写的；拿它当门禁样本量的依据会读到列表撑不起的样本数。"
+  }
+ ],
+ "run_id": "075219"
+}
