@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-105717-agent1",
+ "cycle": "105717",
+ "filed_at": "2027-01-01T10:57:17+08:00",
+ "proposals": [
+  {
+   "binds": 720,
+   "breaks": 0,
+   "detail": "本轮候选：跑过精度扫描的门禁目录把答案存了两份——扫描自己写的 `accuracy.json`，和比较产物里嵌的那块 `accuracy`。同族的臂读扫描自己的用例、判定与计数，也把比较产物的用例表当表读，但没有一条把这两份摆在一起读：嵌进去的那块可以说扫描通过了、而旁边那份说没通过，或者写着另一个 checkpoint，而每个方块单独读都还自洽。机械扫描 72 个归档门禁目录：两份都在的目录 720 组字段（`exact`/`total`/`token_agreement`/`invalid_token_ids`/`mode`/`passed`/`golden_sha256`/`model_sha256`/`repo`/`git_branch`）全部一致，0 条破。",
+   "filed_at": "2027-01-01T10:57:17+08:00",
+   "filed_clock": "10:57:17",
+   "id": "105717-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选",
+   "rel": "比较产物的 `accuracy` 块与同目录的 `accuracy.json` 逐字段一致",
+   "title": "比较产物里的精度块必须就是它旁边那份扫描",
+   "why": "一份记录把通过写在嵌进去的那块里、而旁边那份扫描说没通过，等于把门禁的清白记在两份互相打架的答案上。"
+  }
+ ],
+ "run_id": "105717"
+}
