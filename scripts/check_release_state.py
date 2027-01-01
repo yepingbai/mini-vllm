@@ -33582,6 +33582,7 @@ def main() -> int:
     bad_the_runbook_numbers_each_arm_at_the_row_the_index_gives_it = _the_runbook_numbers_each_arm_at_the_row_the_index_gives_it_unbound(root)
     bad_the_proposal_record_names_the_round_it_was_filed_in = _the_proposal_record_names_the_round_it_was_filed_in_unbound(root)
     bad_every_gate_record_names_the_directory_that_holds_it = _every_gate_record_names_the_directory_that_holds_it_unbound(root)
+    bad_a_receipt_s_gist_ends_with_the_round_it_describes = _a_receipt_s_gist_ends_with_the_round_it_describes_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34256,6 +34257,9 @@ def main() -> int:
         (not bad_every_gate_record_names_the_directory_that_holds_it,
          "every gate record names the directory that holds it: "
          + "; ".join(bad_every_gate_record_names_the_directory_that_holds_it)),
+        (not bad_a_receipt_s_gist_ends_with_the_round_it_describes,
+         "a receipt's gist ends by naming the round it describes: "
+         + "; ".join(bad_a_receipt_s_gist_ends_with_the_round_it_describes)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45876,6 +45880,57 @@ def _every_gate_record_names_the_directory_that_holds_it_unbound(root) -> list[s
             bad.append(
                 f"gates/{run}/{path.name}: cycle names {cycle!r}, not the round whose gate "
                 "directory holds the record"
+            )
+    return bad
+
+def _a_receipt_s_gist_ends_with_the_round_it_describes_unbound(root) -> list[str]:
+    """A receipt's gist ends by naming the round the receipt describes.
+
+    ``gist`` is the one line a round's receipt gives a reader who does not open
+    the whole record, and the archive's habit is to close it with the round in a
+    full-width parenthetical -- ``...（只读，030509）``.  The one arm that reads a
+    gist judges only that it says something after stripping; the arms that read
+    a receipt judge its ids, counts, verdict and files by their own fields, so a
+    receipt can carry another round's number in the line the dashboard and the
+    runbook quote and every structured field beside it stays green.
+
+    Read one relation per receipt: where the gist's last parenthetical cites a
+    six-digit run id, that id is the round whose gate directory holds the
+    receipt.  A round whose id carries a collision suffix (``042002-r2``) is
+    named by the id the suffix was appended to.
+
+    Measured: 152 receipts close with a parenthetical that cites a run id and
+    all 152 cite their own round -- 0 breaks.  The one receipt filed under a
+    ``-rN`` id cites the id it collided with, which is that round.
+
+    Not judged: a receipt with no ``gist``, a gist that does not end with a
+    parenthetical, one whose parenthetical cites no six-digit id, a receipt
+    under ``gate.json`` (those gists are not read here), and numbers written
+    beside an id rather than as one.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/no_gate.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        gist = doc.get("gist")
+        if not isinstance(gist, str):
+            continue
+        tail = re.search(r"[（(]([^（）()]*)[）)]\s*$", gist)
+        if tail is None:
+            continue
+        cited = re.findall(r"(?<![0-9A-Za-z-])(\d{6})(?:-r\d+)?(?![0-9A-Za-z])", tail.group(1))
+        if not cited:
+            continue
+        run = path.parent.name
+        base = re.sub(r"-r\d+$", "", run)
+        if base not in cited:
+            bad.append(
+                f"gates/{run}/no_gate.json: the gist closes citing {', '.join(sorted(set(cited)))}, "
+                "not the round whose gate directory holds the receipt"
             )
     return bad
 
