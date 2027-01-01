@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-161803-agent1",
+ "cycle": "161803",
+ "filed_at": "2027-01-01T16:18:32+08:00",
+ "proposals": [
+  {
+   "binds": 705,
+   "breaks": 0,
+   "detail": "本轮候选：`docs/CHECKER_ARM_INDEX.md` 每一条以行号开头的表行，按 `|` 切出来必须正好是表头声明的四列。归档里这一页 705 行全部是四格，0 破；同族臂不读一行实际有多少格。",
+   "filed_at": "2027-01-01T16:18:32+08:00",
+   "filed_clock": "16:18:32",
+   "id": "161803-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选",
+   "rel": "表行按竖线切出的格数等于表头声明的四列",
+   "title": "臂索引页每行是表头声明的四个单元格",
+   "why": "注里的一根竖线就把后面每一列挪位，读列的臂读错字段，而表格照样渲染。"
+  }
+ ],
+ "run_id": "161803"
+}
