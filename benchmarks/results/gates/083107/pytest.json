@@ -11,5 +11,13 @@
  "passed": 11529,
  "recorded_at": "2027-01-01T08:36:34+08:00",
  "scope": "the same 729 files round 075937 ran; this round landed no source, test or checker change, so the counts are the standing ones that round measured (729 files, 11529 cases) and no new case was added",
- "suite_size": 11529
+ "suite_size": 11529,
+ "published": {
+  "final_head": "277717e31abe3dd55912656bb57d8f274c96e647",
+  "final_tree": "b4f1a9a1da709bcfc555918d191b6f5663e49019",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-083107-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
