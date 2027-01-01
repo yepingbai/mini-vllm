@@ -3,21 +3,23 @@
   "files": 760,
   "passed": 12124
  },
- "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope060515.txt)",
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope065834.txt)",
  "cycle": "065834",
  "failed": 0,
  "files": 760,
  "new_tests": 0,
  "passed": 12124,
- "recorded_at": "2027-01-02T07:00:05+08:00",
- "scope": "the same 760 files and 12124 cases round 060515 ran, including tests/test_check_release_state_receipt_approves_a_filed_proposal.py, the module that round added; this round landed no source, test or checker change, so the counts are the standing ones that round measured (760 files, 12124 cases) and no new case was added",
- "suite_size": 12124,
  "published": {
-  "final_head": "decc5df9eb1e55c512eb8b5c559d1f9073d0343f",
-  "final_tree": "7aaf4a3743c6d26e4ec4743c3e18e8ed92458253",
+  "contract": "run-tree-sha/1",
+  "final_head": "912bcf38e639e3591d2bc9dc25961200dd16b4e1",
+  "final_tree": "f877b95452c228f387445be45bae851e75481de9",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-065834-agent1"
-  ],
-  "contract": "run-tree-sha/1"
- }
+   "refs/heads/bench-dev-improved-065834-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ]
+ },
+ "recorded_at": "2027-01-02T07:00:05+08:00",
+ "scope": "the same 760 files and 12124 cases round 060515 ran, including tests/test_check_release_state_receipt_approves_a_filed_proposal.py, the module that round added; this round landed no source, test or checker change, so it cut the same list with /tmp/scope065834.txt and the counts are the standing ones that round measured (760 files, 12124 cases) -- no new case was added",
+ "suite_size": 12124
 }
