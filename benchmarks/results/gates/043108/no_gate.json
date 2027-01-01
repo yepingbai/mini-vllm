@@ -1,59 +1,56 @@
 {
- "base_sha": "bc824961cf7012110ceefda812c010cef463e780",
- "branch": "bench-dev-improved-043108-agent1",
- "changed_files": [
-  "benchmarks/ledger/043108.json",
-  "benchmarks/results/GATE_REGISTRY.md",
-  "benchmarks/results/PERF_TREND.md",
-  "benchmarks/results/gate_registry.json",
-  "benchmarks/results/gates/043108/no_gate.json",
-  "benchmarks/results/gates/043108/proposals.json",
-  "benchmarks/results/gates/043108/proposals_decision.json",
-  "benchmarks/results/gates/043108/pytest.json",
-  "docs/CHECKER_ARM_INDEX.md",
-  "docs/CYCLE_RUNBOOK.md",
-  "scripts/check_release_state.py",
-  "tests/test_check_release_state_no_gate_names_one_outcome.py"
- ],
- "cycle": "043108",
- "decision": "rejected",
- "failure_reasons": [
-  "no_perf_claim"
- ],
- "gist": "一条只读臂把同一份 no_gate 回执里的 decision 与 verdict 对到一起：395 份、0 破（只读，043108）",
- "kind": "no_gate",
- "main_touched": false,
- "one_variable": "one variable: the checker gains one read-only arm binding the two outcome fields a no_gate receipt files against each other; no engine file, gate clause or threshold moved",
- "passed": false,
- "perf_index": null,
- "proposals": {
-  "approved": "043108-p1",
-  "filed": [
-   "043108-p1"
+  "base_sha": "bc824961cf7012110ceefda812c010cef463e780",
+  "branch": "bench-dev-improved-043108-agent1",
+  "changed_files": [
+    "benchmarks/ledger/043108.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/043108/no_gate.json",
+    "benchmarks/results/gates/043108/proposals.json",
+    "benchmarks/results/gates/043108/proposals_decision.json",
+    "benchmarks/results/gates/043108/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_no_gate_names_one_outcome.py"
   ],
-  "record": "benchmarks/results/gates/043108/proposals_decision.json"
- },
- "reason": "a read-only checker round that reads the outcome a no-gate receipt states twice: no_gate.json carries it as decision for the schema and as verdict for the readers of the artifact page, and every arm that reads either field reads only one of them, so a receipt could say decision=rejected beside verdict=accepted and each reader would be right about a different file. The round lands _a_no_gate_artifact_names_one_outcome_twice_unbound: where a receipt carries both fields as strings they must state the same word -- 395 receipts carry both and all 395 agree, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
- "regenerated_artifacts_by_publish": [
-  "benchmarks/results/GATE_REGISTRY.md",
-  "benchmarks/results/PERF_TREND.md",
-  "benchmarks/results/dashboard/dashboard.json",
-  "benchmarks/results/dashboard/index.html",
-  "benchmarks/results/dashboard/ledger-index.json",
-  "benchmarks/results/dashboard/live-cycles-data.js",
-  "benchmarks/results/dashboard/live.html",
-  "benchmarks/results/gate_registry.json"
- ],
- "rule7_note": "T0 04:31:08. construction committed at 04:35:30, inside the T+6 box (04:37:08): no perf claim and no gate burned.",
- "runbook_heading": "回执在 decision 与 verdict 里写同一个结论（724）",
- "schema_version": 1,
- "test_suite": {
-  "artifact": "benchmarks/results/gates/043108/pytest.json",
-  "failed": 0,
-  "files": 759,
-  "passed": 12105
- },
- "timed_path_proof": "`git diff --stat` against base bc824961cf7012110ceefda812c010cef463e780 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
- "timed_path_untouched": true,
- "verdict": "rejected"
+  "cycle": "043108",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂把同一份 no_gate 回执里的 decision 与 verdict 对到一起：395 份、0 破（只读，043108）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm binding the two outcome fields a no_gate receipt files against each other; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "043108-p1",
+    "filed": [
+      "043108-p1"
+    ],
+    "record": "benchmarks/results/gates/043108/proposals_decision.json"
+  },
+  "reason": "a read-only checker round that reads the outcome a no-gate receipt states twice: no_gate.json carries it as decision for the schema and as verdict for the readers of the artifact page, and every arm that reads either field reads only one of them, so a receipt could say decision=rejected beside verdict=accepted and each reader would be right about a different file. The round lands _a_no_gate_artifact_names_one_outcome_twice_unbound: where a receipt carries both fields as strings they must state the same word -- 395 receipts carry both and all 395 agree, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "rule7_note": "T0 04:31:08. construction committed at 04:35:30, inside the T+6 box (04:37:08): no perf claim and no gate burned.",
+  "runbook_heading": "回执在 decision 与 verdict 里写同一个结论（724）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/043108/pytest.json",
+    "failed": 0,
+    "files": 759,
+    "passed": 12105
+  },
+  "timed_path_proof": "`git diff --stat` against base bc824961cf7012110ceefda812c010cef463e780 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
 }

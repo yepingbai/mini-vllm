@@ -13,8 +13,8 @@
  "scope": "the 758 files and 12086 cases round 033233 ran plus tests/test_check_release_state_no_gate_names_one_outcome.py, whose 19 cases carry the arm this round landed: no file was removed and 19 cases were added, so the round measures 759 files and 12105 cases",
  "suite_size": 12105,
  "published": {
-  "final_head": "1836778788ea45a6f99035a55df7a73aa9a8df52",
-  "final_tree": "596960f72de5ce8a849d7d69d7426d7ea4497477",
+  "final_head": "81fcd78b4af95dbca93c82fa3944f445dc934980",
+  "final_tree": "bfe25aa346658407198bad59677ff72440cdaa72",
   "refs_containing": [
    "refs/heads/bench-dev-improved-043108-agent1"
   ],
