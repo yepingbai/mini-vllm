@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "043108-p1",
+  "title": "回执在 decision 与 verdict 里写同一个结论"
+ },
+ "approved_proposal": "043108-p1",
+ "base_sha": "bc824961cf7012110ceefda812c010cef463e780",
+ "branch": "bench-dev-improved-043108-agent1",
+ "cycle": "043108",
+ "decided_at": "2027-01-02T04:33:30+08:00",
+ "filed": [
+  "043108-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

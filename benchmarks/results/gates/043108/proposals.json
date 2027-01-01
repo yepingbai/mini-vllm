@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-043108-agent1",
+ "cycle": "043108",
+ "filed_at": "2027-01-02T04:33:30+08:00",
+ "proposals": [
+  {
+   "binds": 395,
+   "breaks": 0,
+   "detail": "本轮落地：`benchmarks/results/gates/<轮>/no_gate.json` 若同时以字符串写下 `decision` 与 `verdict`，两个字段必须是同一个词（schema 名词与回执页读者看的词不能各说一套）。机械扫描：395 份回执两个字段都是字符串，395 份一致，0 条破。",
+   "filed_at": "2027-01-02T04:33:30+08:00",
+   "filed_clock": "04:33:30",
+   "id": "043108-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，本轮落地",
+   "rel": "no_gate 回执的 decision 与 verdict 必须写同一个结论",
+   "title": "回执在 decision 与 verdict 里写同一个结论",
+   "why": "两个字段读者各看一个，词不一致时两边都以为自己对。"
+  }
+ ],
+ "run_id": "043108"
+}
