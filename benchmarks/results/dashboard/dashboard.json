@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T04:15:44+0800",
+ "generated_at": "2027-01-02T04:25:59+0800",
  "git": {
   "branch": "bench-dev-improved-040912-agent1",
-  "head_sha": "97b21495",
-  "head_subject": "cycle 040912: timeout round -- probed the remaining gate-record and receipt families, nothing committed"
+  "head_sha": "8c64740b",
+  "head_subject": "cycle 040912: the receipt's suite counts are the standing ones and its perf_index echoes the row"
  },
  "summary": {
   "cycles": 2155,
