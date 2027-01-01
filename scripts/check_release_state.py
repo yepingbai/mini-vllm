@@ -33581,6 +33581,7 @@ def main() -> int:
     bad_the_trend_summary_s_date_is_the_day_its_round_ran = _the_trend_summary_s_date_is_the_day_its_round_ran_unbound(root)
     bad_the_runbook_numbers_each_arm_at_the_row_the_index_gives_it = _the_runbook_numbers_each_arm_at_the_row_the_index_gives_it_unbound(root)
     bad_the_proposal_record_names_the_round_it_was_filed_in = _the_proposal_record_names_the_round_it_was_filed_in_unbound(root)
+    bad_every_gate_record_names_the_directory_that_holds_it = _every_gate_record_names_the_directory_that_holds_it_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34252,6 +34253,9 @@ def main() -> int:
         (not bad_the_proposal_record_names_the_round_it_was_filed_in,
          "a proposals record names the round whose gate directory holds it: "
          + "; ".join(bad_the_proposal_record_names_the_round_it_was_filed_in)),
+        (not bad_every_gate_record_names_the_directory_that_holds_it,
+         "every gate record names the directory that holds it: "
+         + "; ".join(bad_every_gate_record_names_the_directory_that_holds_it)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45829,6 +45833,48 @@ def _the_proposal_record_names_the_round_it_was_filed_in_unbound(root) -> list[s
         if cycle != run:
             bad.append(
                 f"{run}/proposals.json: cycle names {cycle!r}, not the round whose gate "
+                "directory holds the record"
+            )
+    return bad
+
+def _every_gate_record_names_the_directory_that_holds_it_unbound(root) -> list[str]:
+    """A record's ``cycle`` is the gate directory the record sits in.
+
+    A gate directory is named for the round that ran there, and every record
+    inside it that stamps a round repeats that name in ``cycle``.  One arm reads
+    that relation for ``proposals.json`` and another compares the two spellings
+    a single record may carry (``cycle`` against ``run_id``) in ``no_gate.json``,
+    ``gate.json`` and ``pytest.json``; none binds ``cycle`` to the directory for
+    the other names a gate directory holds -- ``timed_path_proof.json``,
+    ``comparison.json``, the ``lane_*.json`` receipts -- so one of those can be
+    copied next to another round's gate and keep the round it was written for
+    while every reader that opens it believes it describes this one.
+
+    Read one relation: for every ``gates/<run>/*.json`` object whose ``cycle``
+    is a string, that string is ``<run>``.
+
+    Measured: 4540 records across 31 artifact names state a ``cycle`` and all
+    4540 name the directory that holds them -- 0 breaks.
+
+    Not judged: a record that is missing, unreadable or not an object, one with
+    no ``cycle`` or with one written as a number, and the prose inside a record
+    that mentions some other round (only the ``cycle`` field is read).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        cycle = doc.get("cycle")
+        if not isinstance(cycle, str):
+            continue
+        run = path.parent.name
+        if cycle != run:
+            bad.append(
+                f"gates/{run}/{path.name}: cycle names {cycle!r}, not the round whose gate "
                 "directory holds the record"
             )
     return bad
