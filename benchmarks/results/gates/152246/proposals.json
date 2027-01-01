@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-152246-agent1",
+ "cycle": "152246",
+ "filed_at": "2027-01-01T15:23:34+08:00",
+ "proposals": [
+  {
+   "binds": 707,
+   "breaks": 0,
+   "detail": "本轮候选：`pytest.json` 的 `command` 里点名的 `/tmp/scope<stem>.txt`，其 stem 必须是这份回执自己的 run id（run id 带 `-rN` 重跑后缀时可以是基轮那份清单）。归档里 707 份回执的命令点了清单，全部对得上，0 破；把 `scope_file` 与命令绑起来的臂不读不带该键的近回执。",
+   "filed_at": "2027-01-01T15:23:34+08:00",
+   "filed_clock": "15:23:34",
+   "id": "152246-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选",
+   "rel": "命令点的切片清单 stem 带着本回执的 run id（或 `-rN` 的基轮）",
+   "title": "命令点的切片清单是本轮自己那份",
+   "why": "拿上一轮的清单切归档再把数记成自己的，计数看着一致，量的却是另一轮的模块集合。"
+  }
+ ],
+ "run_id": "152246"
+}

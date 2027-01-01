@@ -33563,6 +33563,7 @@ def main() -> int:
     bad_the_arm_index_numbers_its_rows_in_declaration_order = _the_arm_index_numbers_its_rows_in_declaration_order_unbound(root)
     bad_a_version_bundle_plots_one_point_per_round = _a_version_bundle_plots_one_point_per_round_unbound(root)
     bad_the_arm_index_names_the_round_that_grew_the_suite = _the_arm_index_names_the_round_that_grew_the_suite_unbound(root)
+    bad_the_scope_file_a_command_reads_belongs_to_its_round = _the_scope_file_a_command_reads_belongs_to_its_round_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34180,6 +34181,9 @@ def main() -> int:
         (not bad_the_arm_index_names_the_round_that_grew_the_suite,
          "the arm index names the round that grew the suite: "
          + "; ".join(bad_the_arm_index_names_the_round_that_grew_the_suite)),
+        (not bad_the_scope_file_a_command_reads_belongs_to_its_round,
+         "the scope list a command reads belongs to its own round: "
+         + "; ".join(bad_the_scope_file_a_command_reads_belongs_to_its_round)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44691,6 +44695,57 @@ def _the_arm_index_names_the_round_that_grew_the_suite_unbound(root) -> list[str
             )
     return bad
 
+
+def _the_scope_file_a_command_reads_belongs_to_its_round_unbound(root) -> list[str]:
+    """The scope list a command reads must be named for its own round.
+
+    ``pytest.json`` records the line that ran in ``command``, and the convention
+    is a scratch list outside the clone: ``/tmp/scope<run>.txt``.  The arm that
+    binds a stated ``scope_file`` to the command and to its run reads only the
+    receipts that carry that key, and the recent receipts carry none of it --
+    they state the path in the command alone.  Nothing there asks whose list the
+    command read, so a round can slice the archive with an earlier round's list
+    and file the counts as its own.
+
+    Read one relation per receipt: the scope list named in the command has a stem
+    that carries this receipt's run id -- exactly it, or the base round when the
+    run id carries the ``-rN`` rerun suffix the guard gives a colliding clock.
+
+    Measured: 707 archived receipts command a ``/tmp/scope<stem>.txt`` list, and
+    every stem carries its own run id (the seven ``-rN`` reruns read the base
+    round's list) -- 0 breaks.
+
+    Not judged: a receipt with no ``command`` (older shapes), a command that
+    names no scope list, a command that does not run pytest, a directory with no
+    receipt, and a receipt whose shape is not an object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        command = doc.get("command")
+        if not isinstance(command, str) or "pytest" not in command:
+            continue
+        match = re.search(r"/tmp/scope([A-Za-z0-9_\-]+)\.txt", command)
+        if match is None:
+            continue
+        run_id = doc.get("run_id")
+        if not isinstance(run_id, str) or not run_id.strip():
+            run_id = path.parent.name
+        run = run_id.strip()
+        stem = match.group(1)
+        base = re.sub(r"-r\d+$", "", run)
+        if stem in (run, base):
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/pytest.json commands {match.group(0)}, whose name "
+            f"carries no run id {run}: the receipt certifies a slice another round cut"
+        )
+    return bad
 
 if __name__ == "__main__":
     raise SystemExit(main())

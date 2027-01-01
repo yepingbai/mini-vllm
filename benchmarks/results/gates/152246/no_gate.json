@@ -1,0 +1,59 @@
+{
+  "base_sha": "c93f2c0a344aa64197174537d7d22f8c23100ed8",
+  "branch": "bench-dev-improved-152246-agent1",
+  "changed_files": [
+    "benchmarks/ledger/152246.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/152246/no_gate.json",
+    "benchmarks/results/gates/152246/proposals.json",
+    "benchmarks/results/gates/152246/proposals_decision.json",
+    "benchmarks/results/gates/152246/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_scope_file_belongs_to_its_round.py"
+  ],
+  "cycle": "152246",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂读 pytest 命令里点的切片清单是不是本轮自己那份：707 份回执 0 破（只读，152246）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one arm binding the scope list a pytest command names to its own receipt's run id; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "152246-p1",
+    "filed": [
+      "152246-p1"
+    ],
+    "record": "benchmarks/results/gates/152246/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: pytest.json records the line that ran in command and names its slice list only there, while the arms that bind a stated scope_file to the command and to its run read only receipts that carry that key -- the recent receipts carry none. Nothing asked whose list the command read, so a round could slice the archive with an earlier round's list and file the counts as its own. The round lands arm 704, _the_scope_file_a_command_reads_belongs_to_its_round_unbound: the /tmp/scope<stem>.txt list a command names carries this receipt's run id, or its base round when the id carries the guard's -rN rerun suffix -- 707 receipts, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 15:22:46. construction committed at 15:23:34, inside the T+6 box 15:28:46 -- the round carries no perf claim and burned no gate.",
+  "runbook_heading": "命令点的切片清单是本轮自己那份（只读，152246）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/152246/pytest.json",
+    "failed": 0,
+    "files": 739,
+    "passed": 11725
+  },
+  "timed_path_proof": "`git diff --stat` against base c93f2c0a3 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
