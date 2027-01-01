@@ -33569,6 +33569,7 @@ def main() -> int:
     bad_the_gate_registry_entries_stand_in_the_order_the_rounds_were_created = _the_gate_registry_entries_stand_in_the_order_the_rounds_were_created_unbound(root)
     bad_the_ledger_index_lists_the_rounds_in_the_order_they_were_created = _the_ledger_index_lists_the_rounds_in_the_order_they_were_created_unbound(root)
     bad_the_suite_artifact_is_recorded_after_the_round_filed_its_scope = _the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound(root)
+    bad_the_gate_registry_entry_evidence_is_a_file_in_its_own_round = _the_gate_registry_entry_evidence_is_a_file_in_its_own_round_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34204,6 +34205,9 @@ def main() -> int:
         (not bad_the_suite_artifact_is_recorded_after_the_round_filed_its_scope,
          "the suite artifact is recorded at or after the round filed its scope: "
          + "; ".join(bad_the_suite_artifact_is_recorded_after_the_round_filed_its_scope)),
+        (not bad_the_gate_registry_entry_evidence_is_a_file_in_its_own_round,
+         "the gate registry names evidence each round holds: "
+         + "; ".join(bad_the_gate_registry_entry_evidence_is_a_file_in_its_own_round)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45019,6 +45023,63 @@ def _the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound(root
                 f"{path.parent.as_posix()}/proposals.json filed the round's scope at "
                 f"{filed.strip()}: the artifact claims a suite that ran before the scope "
                 "it ran existed, so a copy-pasted or restamped record reads as this round's run"
+            )
+    return bad
+
+def _the_gate_registry_entry_evidence_is_a_file_in_its_own_round_unbound(root) -> list[str]:
+    """A registry entry's ``evidence`` must be a file the entry's own round holds.
+
+    ``benchmarks/results/gate_registry.json`` carries one entry per round, and each
+    entry names the receipt under ``evidence`` -- the file a reader opens to see why
+    the round was decided as it was.  The arms that read this registry reconcile the
+    decision and status crosses, check the ``created_at`` order, and count the
+    entries; none of them opens the file the entry names in the round's own gate
+    directory, so an entry that points at a receipt its round never wrote (or at the
+    right name in the wrong round) still reconciles every count while sending its
+    reader nowhere.
+
+    Read one relation per entry that names a plain file: the path
+    ``benchmarks/results/gates/<run_id>/<evidence>`` is a file in the tree.
+
+    Measured: 2100 entries name a plain receipt and every one is a file in its own
+    round's directory -- 0 breaks.
+
+    Not judged: a registry that is missing or unreadable, an ``entries`` value that
+    is not a list, an entry that is not an object, and an entry with no ``run_id`` or
+    no ``evidence``.  An ``evidence`` holding ``—`` or ``+`` is a placeholder or a
+    composite list from an older shape, not a filename, so it is skipped.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    path = Path(root) / "benchmarks" / "results" / "gate_registry.json"
+    if not path.is_file() or not gates.is_dir():
+        return bad
+    try:
+        doc = load(path)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    entries = doc.get("entries")
+    if not isinstance(entries, list):
+        return bad
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        run_id = entry.get("run_id")
+        evidence = entry.get("evidence")
+        if not isinstance(run_id, str) or not run_id.strip():
+            continue
+        if not isinstance(evidence, str):
+            continue
+        name = evidence.strip()
+        if not name or "\u2014" in name or "+" in name:
+            continue
+        if not (gates / run_id.strip() / name).is_file():
+            bad.append(
+                f"benchmarks/results/gate_registry.json names {name!r} as the evidence of "
+                f"{run_id.strip()} but benchmarks/results/gates/{run_id.strip()}/{name} is not a "
+                "file: the entry points a reader at a receipt that round does not hold"
             )
     return bad
 

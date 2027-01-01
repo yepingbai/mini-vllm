@@ -65651,3 +65651,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.613
 
 第 709 条只读臂 `_the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound`：每轮的 `benchmarks/results/gates/<run>/pytest.json` 记的是这轮跑过的套件，同目录的 `proposals.json` 记的是施工之前先交的施工范围。已有的臂读这两个产物的计数与提案的时刻，没有一条读它们俩的先后：把一份 pytest 产物从旧轮抄过来、或把它重打成一个早于自己施工范围的时间，计数照样对得上、提案时刻照样对得上，而它主张的是一次在自己要跑的范围存在之前就跑完的套件。这条臂逐轮把 `recorded_at` 与同目录 `filed_at` 比一次，套件不得早于本轮交提案。实测 314 轮两个时刻都在，0 条破。gates 目录缺失、产物不是对象、任一时刻缺失或不是字符串时不判（各自由读形状的臂管）。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 744 文件 11820 用例（上一轮 743/11801 加本轮 19 个用例）。18:01:28 取锁（T+6 盒 18:07:28），臂与索引按 AST 重生成到 709 行。
+
+## 8.614
+
+第 710 条只读臂 `_the_gate_registry_entry_evidence_is_a_file_in_its_own_round_unbound`：`benchmarks/results/gate_registry.json` 每轮一条 entry，entry 的 `evidence` 点的就是读者要打开、用来看这轮为何这么判的那份收据。已有的臂把 entry 的 decision/status 两道交叉表对过、查过 `created_at` 的先后、数过条数，没有一条去开 entry 在自己这轮门禁目录里点的那个文件：点一份这轮从没写过的收据、或把对的名字指到别的轮，计数与交叉表照样对得上，而读者照着走会走进空处。这条臂逐条查 `benchmarks/results/gates/<run_id>/<evidence>` 是不是树里的文件。实测 2100 条 entry 点的是普通文件名，全部在自己那轮目录里，0 条破。表缺失或读不出来、`entries` 不是列表、entry 不是对象、缺 `run_id` 或 `evidence` 时不判；`evidence` 里带 `—` 或 `+` 的是旧形状的占位符或复合清单，不是文件名，跳过。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 745 文件 11839 用例（上一轮 744/11820 加本轮 19 个用例）。18:45:55 取锁（T+6 盒 18:51:55），臂与索引按 AST 重生成到 710 行。

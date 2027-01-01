@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T18:19:42+0800",
+ "generated_at": "2027-01-01T19:14:01+0800",
  "git": {
-  "branch": "bench-dev-improved-180128-agent1",
-  "head_sha": "9b372cab",
-  "head_subject": "check: read the suite artifact's clock against the scope it ran"
+  "branch": "bench-dev-improved-184555-agent1",
+  "head_sha": "deb42b4b",
+  "head_subject": "check: open the receipt each gate registry entry names"
  },
  "summary": {
-  "cycles": 2139,
+  "cycles": 2140,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25679,6 +25679,18 @@
    "n": 2139,
    "run_id": "180128",
    "created_at": "2027-01-01T18:02:50+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2140,
+   "run_id": "184555",
+   "created_at": "2027-01-01T18:46:53+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
