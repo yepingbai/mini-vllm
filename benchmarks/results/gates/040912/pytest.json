@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 757,
+  "passed": 12067
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope040912.txt)",
+ "cycle": "040912",
+ "failed": 0,
+ "files": 758,
+ "new_tests": 0,
+ "passed": 12086,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "97b214959e974168247dc55a10f32560bf3f8fc2",
+  "final_tree": "7dbaf1ce4bb6afe7ed9e7815ece0ba9a84072b70",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-040912-agent1"
+  ]
+ },
+ "recorded_at": "2027-01-02T04:12:00+08:00",
+ "scope": "the same 758 files round 033233 ran, including tests/test_check_release_state_receipt_gist_names_its_round.py, the module that round added; this round landed no source, test or checker change, so the counts are the standing ones that round measured (758 files, 12086 cases) and no new case was added",
+ "suite_size": 12086
+}
