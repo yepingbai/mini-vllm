@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T06:27:05+0800",
+ "generated_at": "2027-01-02T06:46:15+0800",
  "git": {
-  "branch": "bench-dev-improved-060515-agent1",
-  "head_sha": "702dcdfb",
-  "head_subject": "cycle 060515: ledger, gate records and boards for the 725th arm"
+  "branch": "prerelease",
+  "head_sha": "6504291f",
+  "head_subject": "cycle 060515: the row is stamped at the clock its run id names"
  },
  "summary": {
   "cycles": 2158,
@@ -25906,7 +25906,7 @@
   {
    "n": 2158,
    "run_id": "060515",
-   "created_at": "2027-01-02T06:03:30+08:00",
+   "created_at": "2027-01-02T06:05:20+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
