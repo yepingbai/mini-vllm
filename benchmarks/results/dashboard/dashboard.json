@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T15:40:12+0800",
+ "generated_at": "2027-01-01T16:08:05+0800",
  "git": {
-  "branch": "bench-dev-improved-152246-agent1",
-  "head_sha": "d88dacfe",
-  "head_subject": "cycle 152246: arm 704 -- the scope list a command reads belongs to its round"
+  "branch": "bench-dev-improved-155007-agent1",
+  "head_sha": "22e9b61d",
+  "head_subject": "cycle 155007: arm 705 -- the arm index rows stand in declaration order"
  },
  "summary": {
-  "cycles": 2133,
+  "cycles": 2134,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25607,6 +25607,18 @@
    "n": 2133,
    "run_id": "152246",
    "created_at": "2027-01-01T15:23:34+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2134,
+   "run_id": "155007",
+   "created_at": "2027-01-01T15:51:17+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

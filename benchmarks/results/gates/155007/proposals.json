@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-155007-agent1",
+ "cycle": "155007",
+ "filed_at": "2027-01-01T15:51:17+08:00",
+ "proposals": [
+  {
+   "binds": 704,
+   "breaks": 0,
+   "detail": "本轮候选：`docs/CHECKER_ARM_INDEX.md` 自上而下的每一条表行，给的行号必须比上一行的大（行序就是脚本声明臂的顺序）。归档里这一页 704 行全部递增，0 破；同族臂不读行在纸上的实际顺序。",
+   "filed_at": "2027-01-01T15:51:17+08:00",
+   "filed_clock": "15:51:17",
+   "id": "155007-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选",
+   "rel": "表行自上而下给的行号严格递增",
+   "title": "臂索引页的行序是脚本声明臂的顺序",
+   "why": "行序被打乱或新臂插在最上面时，读者顺表读到的关系顺序与脚本声明的不是一回事。"
+  }
+ ],
+ "run_id": "155007"
+}
