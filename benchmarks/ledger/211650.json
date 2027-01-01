@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-211650-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-01T21:17:49+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/211650/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：21:16:50 取锁，施工提交 `0a7931cca` 落在 21:17:42，在 T+6 盒（21:22:50）之内；本轮无门禁、无性能主张。臂读的是：`docs/CHECKER_ARM_INDEX.md` 每行的 line 格与 `scripts/check_release_state.py` 里该臂 `def` 的实际行号对不对得上——想看清一条臂做什么的读者就是照这一格跳过去，而已有臂只读这张页的条数、名字、编号、note 列与 line 列的单调顺序，于是整页按另一版重生成时条数名字顺序都对而跳转全落在别的臂上。实测 712 行，每行点的臂都存在、行号都是它自己的，0 条破。这是第 713 条臂 `_the_arm_index_line_is_where_that_arm_is_declared_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（712→713 行），并加 19 个用例的测试模块（19 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim。套件记 748 文件 11896 用例（上一轮 747/11877 加本轮一个模块 19 个用例）",
+ "perf_index": null,
+ "proposal_id": "211650-p1",
+ "proposals_record": "benchmarks/results/gates/211650/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: docs/CHECKER_ARM_INDEX.md gives every arm a row whose second cell is the line the arm starts at in scripts/check_release_state.py, and a reader who wants to see what an arm does jumps to that line. The arms that read the page read the count, the names, the numbering, the note column and the order the line column stands in; none of them opens the checker at the line a row names, so a page regenerated against another revision -- every row shifted by a fresh arm above it, or one row's number copied from its neighbour -- still counts the right arms in the right order with plausible lines, while every jump lands on the wrong arm. The round lands arm 713, _the_arm_index_line_is_where_that_arm_is_declared_unbound: the named arm is a top-level function of the checker and it starts on the line the row states -- 712 rows, every row's line its arm's own, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "211650",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base d3397d01d050df7a31d9c0f579805fa8b8e95c0d lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:211650-p1",
+ "tl_signoff": "REJECTED"
+}
