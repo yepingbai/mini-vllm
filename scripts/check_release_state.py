@@ -33556,6 +33556,7 @@ def main() -> int:
     bad_a_comparison_failure_reasons_are_unique = _a_comparison_failure_reasons_are_unique_unbound(root)
     bad_a_comparison_a_pass_clears_the_bar_it_declares = _a_comparison_a_pass_clears_the_bar_it_declares_unbound(root)
     bad_a_comparison_samples_are_the_rotation_it_declares = _a_comparison_samples_are_the_rotation_it_declares_unbound(root)
+    bad_a_comparison_round_index_is_the_mean_of_its_cases = _a_comparison_round_index_is_the_mean_of_its_cases_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34152,6 +34153,9 @@ def main() -> int:
         (not bad_a_comparison_samples_are_the_rotation_it_declares,
          "a gate comparison files the samples its declared rotation performs: "
          + "; ".join(bad_a_comparison_samples_are_the_rotation_it_declares)),
+        (not bad_a_comparison_round_index_is_the_mean_of_its_cases,
+         "a gate comparison's round index is the mean of the case ratios it files: "
+         + "; ".join(bad_a_comparison_round_index_is_the_mean_of_its_cases)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44225,6 +44229,66 @@ def _a_comparison_samples_are_the_rotation_it_declares_unbound(root) -> list[str
                         f"{reps} reps over {rounds} rounds measures a side "
                         f"{2 * reps * rounds} times"
                     )
+    return bad
+
+
+def _a_comparison_round_index_is_the_mean_of_its_cases_unbound(root) -> list[str]:
+    """A round's index is the geometric mean of the case ratios it files.
+
+    ``rounds[i].perf_index`` is the number one round is judged by, and the three case
+    ratios beside it are what that round measured.  The arms beside this one read the
+    index for being a finite positive number and read each case ratio on its own, but
+    none reads the index against the ratios it summarises: a round can file three
+    ratios that average to 1.06 and an index of 0.96, or an index copied from another
+    round, and every number still reads fine on its own.
+
+    Read one relation per round: where the index and all three case ratios are positive
+    numbers, the index is the geometric mean of the ratios -- the cube root of their
+    product.
+
+    Measured: 296 archived rounds file all four numbers and every index is the mean of
+    its ratios to the last bit -- 0 breaks.
+
+    Not judged: a round missing the index or a ratio, a ratio that is not a positive
+    number, and which aggregate a gate ought to use (the archive says this one).
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    cases = ("decode_b8", "decode_b1", "prefill_512")
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        rounds = doc.get("rounds")
+        if not isinstance(rounds, list):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        for row in rounds:
+            if not isinstance(row, dict):
+                continue
+            index = row.get("perf_index")
+            if isinstance(index, bool) or not isinstance(index, (int, float)):
+                continue
+            ratios: list[float] = []
+            complete = True
+            for case in cases:
+                ratio = row.get(case)
+                if isinstance(ratio, bool) or not isinstance(ratio, (int, float)) or ratio <= 0:
+                    complete = False
+                    break
+                ratios.append(float(ratio))
+            if not complete or index <= 0:
+                continue
+            product = ratios[0] * ratios[1] * ratios[2]
+            mean = product ** (1.0 / 3.0)
+            if abs(mean - float(index)) > 1e-12 * max(1.0, abs(mean)):
+                bad.append(
+                    f"{name} files round {row.get('round')!r} at perf_index {index!r}, "
+                    f"but the three case ratios it files have the mean {mean!r}"
+                )
     return bad
 
 

@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T09:45:08+0800",
+ "generated_at": "2027-01-01T10:22:19+0800",
  "git": {
-  "branch": "bench-dev-improved-092722-agent1",
-  "head_sha": "5031912c",
-  "head_subject": "round 092722: read the samples a side files against its rotation"
+  "branch": "bench-dev-improved-100334-agent1",
+  "head_sha": "fdce36e1",
+  "head_subject": "round 100334: read each round's index against its own case ratios"
  },
  "summary": {
-  "cycles": 2124,
+  "cycles": 2125,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25499,6 +25499,18 @@
    "n": 2124,
    "run_id": "092722",
    "created_at": "2027-01-01T09:45:04+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2125,
+   "run_id": "100334",
+   "created_at": "2027-01-01T10:22:15+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
