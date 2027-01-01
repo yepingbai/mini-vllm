@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-083107-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-01T08:36:34+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 08:31:07 and construction was stopped at 08:36:34, inside the T+6 box (08:37:07), with nothing committed -- the box spent its minutes probing the comparison family's remaining relations and each candidate either broke on the archive or duplicated an existing arm: the accuracy block's git_dirty against candidate.dirty disagrees in 32 of 72 comparisons (an accuracy sweep can run on a tree the timing pass recorded clean), so it is not a relation the archive keeps; --candidate-repo disagrees with candidate.repo in 51 of 51 records that pass it (the gate is launched with '.'), argv's --golden value is filed by a single comparison, and --out differs from the run id in 39 of 65; --model against the checkpoint, --rounds/--reps/--accuracy/--sentinel-cases against the config, --baseline-ref against baseline.ref, the sweep's start against created_at and the case ratio against its two rates are all already read by arms 652-694. The one relation that survived probing -- a comparison whose passed flag is true must report a perf_index at or above the bar its config declares (65 bind, 4 passed rows, 0 breaks) -- was filed as this round's one proposal but could not be built and committed inside the box. No gate was burned and no perf claim is made: the branch keeps the empty construction and the suite records the standing counts"
+ ],
+ "gate_artifact": "benchmarks/results/gates/083107/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮按 timeout 记：08:31:07 取锁，施工在 08:36:34 停住，仍在 T+6 盒（08:37:07）内，什么都没提交。盒内的几分钟读完比较产物剩下的落点，逐个落空：精度块的 `git_dirty` 对 `candidate.dirty` 在 72 份里 32 份不一致（精度扫描可以在计时那次记成干净的树上跑），不是归档守着的守恒；`--candidate-repo` 在全部 51 份写了它的记录里都是 `.`，对不上 `candidate.repo`；命令里的 `--golden` 只有一份比较产物写；`--out` 有 39 份指向临时目录、与 run id 对不上；而 `--model` 对 checkpoint、`--rounds`/`--reps`/`--accuracy`/`--sentinel-cases` 对配置、`--baseline-ref` 对 `baseline.ref`、精度扫描起点对 `created_at`、case 比值对它那两个速率，都已被臂 652-694 读着。唯一在归档上站住的候选——判通过的比较产物必须过它自己声明的性能线（65 bind、4 份判通过、0 破）——已作为本轮提案归档，但臂、测试模块与索引重生成没来得及写。未跑门禁，perf_index 记 1.0，failure_reasons 为 construction_timeout。套件记 729 文件 11529 用例，与上一轮（075937）持平，本轮没有新增用例",
+ "perf_index": 1.0,
+ "proposal_id": "083107-p1",
+ "proposals_record": "benchmarks/results/gates/083107/proposals.json",
+ "provenance": null,
+ "reason": "construction was stopped inside the T+6 box with nothing committed and no perf claim: the round probed what is left of the comparison family and the candidates fell through one by one -- accuracy.git_dirty against candidate.dirty disagrees in 32 of 72 comparisons, --candidate-repo is '.' in all 51 records that pass it, argv's --golden is filed once, and --out names a temporary directory in 39 of 65 -- while the relations that survive probing are already read by arms 652-694. The one candidate that held on the archive, a passing comparison's perf_index against the bar its config declares, was filed as the round's proposal and had reached a probe (65 bind, 4 passed rows, 0 breaks) when the box expired, so the arm, its tests and the index regeneration were not written. No gate was burned: the branch keeps an empty construction and the suite records the standing counts",
+ "rounds": null,
+ "run_id": "083107",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 0f3725e7c lists no source, test or checker file at all: the round moved only its own ledger row, its own gate records and the runbook section",
+ "tl_approval": "APPROVED:083107-p1",
+ "tl_signoff": "REJECTED"
+}
