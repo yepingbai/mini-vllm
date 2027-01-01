@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-01T16:50:51+0800",
+ "generated_at": "2027-01-01T17:00:48+0800",
  "git": {
   "branch": "bench-dev-improved-164518-agent1",
-  "head_sha": "066b21ec",
-  "head_subject": "merge cycle 161803: arm 706 (arm index rows hold the header's four cells)"
+  "head_sha": "27526b32",
+  "head_subject": "cycle 164518: timeout round -- probed the remaining record families, nothing committed"
  },
  "summary": {
   "cycles": 2136,
