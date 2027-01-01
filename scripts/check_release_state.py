@@ -33577,6 +33577,7 @@ def main() -> int:
     bad_the_trend_row_s_time_cell_is_when_the_row_was_created = _the_trend_row_s_time_cell_is_when_the_row_was_created_unbound(root)
     bad_the_trend_row_s_accuracy_cell_is_the_pair_its_row_counted = _the_trend_row_s_accuracy_cell_is_the_pair_its_row_counted_unbound(root)
     bad_the_trend_table_walks_the_rounds_the_archive_created = _the_trend_table_walks_the_rounds_the_archive_created_unbound(root)
+    bad_the_trend_table_numbers_its_rows_from_one_without_gaps = _the_trend_table_numbers_its_rows_from_one_without_gaps_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34236,6 +34237,9 @@ def main() -> int:
         (not bad_the_trend_table_walks_the_rounds_the_archive_created,
          "the trend table walks the rounds the archive created, in order: "
          + "; ".join(bad_the_trend_table_walks_the_rounds_the_archive_created)),
+        (not bad_the_trend_table_numbers_its_rows_from_one_without_gaps,
+         "the trend table numbers its rows from one without gaps: "
+         + "; ".join(bad_the_trend_table_numbers_its_rows_from_one_without_gaps)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45610,6 +45614,61 @@ def _the_trend_table_walks_the_rounds_the_archive_created_unbound(root) -> list[
             bad.append(
                 f"benchmarks/results/PERF_TREND.md walks {len(foreign)} rounds the archive's "
                 f"creation order does not hold ({', '.join(foreign[:3])})"
+            )
+    return bad
+
+def _the_trend_table_numbers_its_rows_from_one_without_gaps_unbound(root) -> list[str]:
+    """The trend table's first cell must number its rows from one, without gaps.
+
+    ``benchmarks/results/PERF_TREND.md`` opens every row with a ``#``: it is how a
+    reader points at a round ("row 812") and how the page shows that the history is
+    one continuous list.  The arms that read this page read a row's run id, its
+    time, its prefill and accuracy readings and the order of the rows; none reads
+    the cell that numbers them, so a rebuild that renumbers a slice -- restarting at
+    1 halfway down the page, skipping a number, or printing one twice -- leaves
+    every row's content correct and a reader's address landing on a different round
+    than the one they meant.
+
+    Read one relation: a row's first cell is its own 1-based position on the page.
+    A line that is not a table row (fewer than nine cells, or no backticked run id
+    in the second cell) carries no number and is skipped; a row whose first cell is
+    not a number is reported, because a row a reader cannot address breaks the same
+    promise.
+
+    Measured: 2148 rows numbered 1..2148, no gap and no repeat -- 0 breaks.
+
+    Not judged: the cells after the number (other arms) and a page that prints no
+    rows at all.
+    """
+    bad: list[str] = []
+    trend = Path(root) / "benchmarks" / "results" / "PERF_TREND.md"
+    if not trend.is_file():
+        return bad
+    try:
+        text = trend.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    printed = 0
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 9 or not re.fullmatch(r"`([^`]+)`", cells[1]):
+            continue
+        printed += 1
+        stated = cells[0].strip("*_ ")
+        if not re.fullmatch(r"\d+", stated):
+            bad.append(
+                f"benchmarks/results/PERF_TREND.md prints no row number in row {printed} "
+                f"({stated!r}): the ``#`` cell is the address a reader points at, so a row "
+                "without one leaves the page one address short"
+            )
+            continue
+        if int(stated) != printed:
+            bad.append(
+                f"benchmarks/results/PERF_TREND.md numbers its {printed}-th row {int(stated)}: "
+                "the table is one continuous list, so a repeat or a skip makes every later "
+                "row a wrong address"
             )
     return bad
 

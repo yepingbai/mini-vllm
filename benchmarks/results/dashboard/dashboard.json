@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-02T00:55:01+0800",
+ "generated_at": "2027-01-02T01:23:23+0800",
  "git": {
-  "branch": "bench-dev-improved-003648-agent1",
-  "head_sha": "ee047e4d",
-  "head_subject": "wip(checker): arm 717 reads the trend table as the archive's creation order"
+  "branch": "bench-dev-improved-010446-agent1",
+  "head_sha": "dbc4bb6d",
+  "head_subject": "wip(checker): arm 718 numbers the trend table's rows"
  },
  "summary": {
-  "cycles": 2148,
+  "cycles": 2149,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25787,6 +25787,18 @@
    "n": 2148,
    "run_id": "003648",
    "created_at": "2027-01-02T00:37:10+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2149,
+   "run_id": "010446",
+   "created_at": "2027-01-02T01:05:20+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

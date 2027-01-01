@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-010446-agent1",
+ "cycle": "010446",
+ "filed_at": "2027-01-02T01:05:20+08:00",
+ "proposals": [
+  {
+   "binds": 2148,
+   "breaks": 0,
+   "detail": "趋势页每行第一格 `#` 必须等于它在页面上的 1-based 位置；重起、跳号、重号、非数字都要报。行内的时间/prefill/精度与整表行序已由 8.620–8.623 读着，号码这一格没被读。实测 2148 行 1..2148，0 条破。",
+   "filed_at": "2027-01-02T01:05:20+08:00",
+   "filed_clock": "01:05:20",
+   "id": "010446-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选（趋势页行号 vs 位置）",
+   "rel": "`PERF_TREND.md` 每行第一格 == 该行的 1-based 位置",
+   "title": "趋势页的行号就是它的位置",
+   "why": "重起、跳号或重号时每行内容仍自洽，而读者按号指认的是另一轮。"
+  }
+ ],
+ "run_id": "010446"
+}

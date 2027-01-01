@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-010446-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-02T01:05:20+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/010446/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：01:04:46 取锁（T+6 盒 01:10:46），施工提交 `dbc4bb6db` 落在 01:05:56，在盒内；无门禁、无性能主张。8.620–8.623 把趋势页的行内时间格、prefill 格、精度格和整张表的行序都补了读者，唯独第一格那个 `#` 号码从来没人读过：重生成时把下半页从 1 重起、跳号、重号，其余每行仍自洽，读者按号找的却是另一轮。这是第 718 条臂 `_the_trend_table_numbers_its_rows_from_one_without_gaps_unbound`：一行的第一格就是它在页面上的 1-based 位置。实测 2148 行编号 1..2148，无跳号无重号，0 条破。按 AST 重生成 docs/CHECKER_ARM_INDEX.md（718 行，头部点本轮）。新增 tests/test_check_release_state_trend_row_numbering.py（19 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim。套件 753 文件 11991 用例（上一轮 752/11972 加本轮 19）",
+ "perf_index": null,
+ "proposal_id": "010446-p1",
+ "proposals_record": "benchmarks/results/gates/010446/proposals.json",
+ "provenance": null,
+ "reason": "a read-only checker round that reads the address column of the history page: benchmarks/results/PERF_TREND.md opens every row with a ``#`` -- the ordinal a reader points at -- and the four arms that landed in the rounds before this one read the row's time, its prefill reading, its accuracy pair and the order of the rows. None reads the cell that numbers them, so a rebuild that renumbers a slice -- restarting at 1 halfway down, skipping a number, or printing one twice -- leaves every row's content correct while a reader's address lands on a different round than the one they meant. The round lands _the_trend_table_numbers_its_rows_from_one_without_gaps_unbound: a row's first cell is its own 1-based position on the page -- 2148 rows numbered 1..2148, no gap and no repeat, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "010446",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 02d0eaf1160da5b9f6ea182a11f7a48769241c7c lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:010446-p1",
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,59 @@
+{
+  "base_sha": "02d0eaf1160da5b9f6ea182a11f7a48769241c7c",
+  "branch": "bench-dev-improved-010446-agent1",
+  "changed_files": [
+    "benchmarks/ledger/010446.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/010446/no_gate.json",
+    "benchmarks/results/gates/010446/proposals.json",
+    "benchmarks/results/gates/010446/proposals_decision.json",
+    "benchmarks/results/gates/010446/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_trend_row_numbering.py"
+  ],
+  "cycle": "010446",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂把趋势页的行号读成位置：2148 行 1..2148，0 破（只读，010446）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm binding each trend row's ``#`` cell to its 1-based position on the page; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "010446-p1",
+    "filed": [
+      "010446-p1"
+    ],
+    "record": "benchmarks/results/gates/010446/proposals_decision.json"
+  },
+  "reason": "a read-only checker round that reads the address column of the history page: benchmarks/results/PERF_TREND.md opens every row with a ``#`` -- the ordinal a reader points at -- and the four arms that landed in the rounds before this one read the row's time, its prefill reading, its accuracy pair and the order of the rows. None reads the cell that numbers them, so a rebuild that renumbers a slice -- restarting at 1 halfway down, skipping a number, or printing one twice -- leaves every row's content correct while a reader's address lands on a different round than the one they meant. The round lands _the_trend_table_numbers_its_rows_from_one_without_gaps_unbound: a row's first cell is its own 1-based position on the page -- 2148 rows numbered 1..2148, no gap and no repeat, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 01:04:46. construction committed at 01:05:56, inside the T+6 box (01:10:46): no perf claim and no gate burned.",
+  "runbook_heading": "趋势页的行号就是它的位置（718）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/010446/pytest.json",
+    "failed": 0,
+    "files": 753,
+    "passed": 11991
+  },
+  "timed_path_proof": "`git diff --stat` against base 02d0eaf1160da5b9f6ea182a11f7a48769241c7c lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
