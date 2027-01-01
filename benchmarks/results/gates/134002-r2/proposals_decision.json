@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "134002-r2-p1",
+  "title": "臂索引的序号就是脚本声明这些臂的顺序"
+ },
+ "approved_proposal": "134002-r2-p1",
+ "base_sha": "12f7c9397a776394316bf73f8111f259012753c0",
+ "branch": "bench-dev-improved-134002-r2-agent1",
+ "cycle": "134002-r2",
+ "decided_at": "2027-01-01T13:41:54+08:00",
+ "filed": [
+  "134002-r2-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

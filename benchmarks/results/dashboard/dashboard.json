@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T13:30:51+0800",
+ "generated_at": "2027-01-01T14:10:22+0800",
  "git": {
-  "branch": "bench-dev-improved-132909-agent1",
-  "head_sha": "75cae4d6",
-  "head_subject": "round 120812: proposals record states the clock it stamped"
+  "branch": "bench-dev-improved-134002-r2-agent1",
+  "head_sha": "d7e6d511",
+  "head_subject": "cycle 134002: arm 701 -- the arm index numbers its rows in declaration order"
  },
  "summary": {
-  "cycles": 2129,
+  "cycles": 2130,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25561,6 +25561,18 @@
    "created_at": "2027-01-01T13:30:33+08:00",
    "decision": "timeout",
    "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2130,
+   "run_id": "134002-r2",
+   "created_at": "2027-01-01T13:41:54+08:00",
+   "decision": "rejected",
+   "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
    "b8": null,
