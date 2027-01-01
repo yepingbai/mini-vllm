@@ -33555,6 +33555,7 @@ def main() -> int:
     bad_a_comparison_floors_name_the_cases_it_measures = _a_comparison_floors_name_the_cases_it_measures_unbound(root)
     bad_a_comparison_failure_reasons_are_unique = _a_comparison_failure_reasons_are_unique_unbound(root)
     bad_a_comparison_a_pass_clears_the_bar_it_declares = _a_comparison_a_pass_clears_the_bar_it_declares_unbound(root)
+    bad_a_comparison_samples_are_the_rotation_it_declares = _a_comparison_samples_are_the_rotation_it_declares_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34148,6 +34149,9 @@ def main() -> int:
         (not bad_a_comparison_a_pass_clears_the_bar_it_declares,
          "a gate comparison that claims a pass clears the bar its config declares: "
          + "; ".join(bad_a_comparison_a_pass_clears_the_bar_it_declares)),
+        (not bad_a_comparison_samples_are_the_rotation_it_declares,
+         "a gate comparison files the samples its declared rotation performs: "
+         + "; ".join(bad_a_comparison_samples_are_the_rotation_it_declares)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44162,6 +44166,65 @@ def _a_comparison_a_pass_clears_the_bar_it_declares_unbound(root) -> list[str]:
                 f"gates/{path.parent.name}/comparison.json claims a pass at "
                 f"perf_index {index!r} under the {bar!r} bar its config declares"
             )
+    return bad
+
+
+def _a_comparison_samples_are_the_rotation_it_declares_unbound(root) -> list[str]:
+    """Each side files as many samples as the rotation it declares performs.
+
+    ``config.reps`` is how many times one round repeats a measurement and
+    ``config.rounds`` is how many rounds the comparison ran; every round runs the pair in
+    both orders, so one side is measured twice per round.  The arms beside this one read
+    the sample count against the value lists that carry it and against the declared
+    minimum, but none reads it against the rotation the record says it ran: a record can
+    declare four rounds of one rep and file six samples per side, or eight samples under
+    two rounds, and the sample count still agrees with its own lists and clears the floor,
+    so the record describes a run nobody made.
+
+    Read one relation per side: where ``reps`` and ``rounds`` are integers, and a side
+    files ``samples``, the count is twice their product.
+
+    Measured: 74 archived comparisons declare both counts and 444 sides file a sample
+    count, every one twice the declared product -- 0 breaks.
+
+    Not judged: a record whose counts or samples are missing or not integers, and a
+    rotation that is not the both-orders one this engine runs.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        metrics = doc.get("metrics")
+        if not isinstance(config, dict) or not isinstance(metrics, dict):
+            continue
+        reps = config.get("reps")
+        rounds = config.get("rounds")
+        if isinstance(reps, bool) or not isinstance(reps, int):
+            continue
+        if isinstance(rounds, bool) or not isinstance(rounds, int):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        for case, sides in sorted(metrics.items()):
+            if not isinstance(sides, dict):
+                continue
+            for side, block in sorted(sides.items()):
+                if not isinstance(block, dict):
+                    continue
+                samples = block.get("samples")
+                if isinstance(samples, bool) or not isinstance(samples, int):
+                    continue
+                if samples != 2 * reps * rounds:
+                    bad.append(
+                        f"{name} files {samples} samples for {side} on {case}, but "
+                        f"{reps} reps over {rounds} rounds measures a side "
+                        f"{2 * reps * rounds} times"
+                    )
     return bad
 
 
