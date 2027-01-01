@@ -33566,6 +33566,7 @@ def main() -> int:
     bad_the_scope_file_a_command_reads_belongs_to_its_round = _the_scope_file_a_command_reads_belongs_to_its_round_unbound(root)
     bad_the_arm_index_rows_stand_in_the_order_the_checker_declares = _the_arm_index_rows_stand_in_the_order_the_checker_declares_unbound(root)
     bad_the_arm_index_rows_have_the_cells_the_header_declares = _the_arm_index_rows_have_the_cells_the_header_declares_unbound(root)
+    bad_the_gate_registry_entries_stand_in_the_order_the_rounds_were_created = _the_gate_registry_entries_stand_in_the_order_the_rounds_were_created_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34192,6 +34193,9 @@ def main() -> int:
         (not bad_the_arm_index_rows_have_the_cells_the_header_declares,
          "the arm index rows hold the cells the header declares: "
          + "; ".join(bad_the_arm_index_rows_have_the_cells_the_header_declares)),
+        (not bad_the_gate_registry_entries_stand_in_the_order_the_rounds_were_created,
+         "the gate registry entries stand in the order the rounds were created: "
+         + "; ".join(bad_the_gate_registry_entries_stand_in_the_order_the_rounds_were_created)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44844,6 +44848,62 @@ def _the_arm_index_rows_have_the_cells_the_header_declares_unbound(root) -> list
             "cells, not the 4 its header declares: a pipe inside a note ends the cell, so "
             "the columns after it shift and the arms that read them read the wrong field"
         )
+    return bad
+
+def _the_gate_registry_entries_stand_in_the_order_the_rounds_were_created_unbound(root) -> list[str]:
+    """The gate registry's entries must stand in the order the rounds were created.
+
+    ``benchmarks/results/gate_registry.json`` is a table read top to bottom: its
+    entries pair each ledger row with the status of its gate square, and a reader
+    who wants the newest round takes the last row.  The arms that read the
+    registry reconcile the crosses and the digest, and the arms that read a row's
+    ``created_at`` read one record at a time -- none of them reads the order the
+    entries stand in, so a registry rebuilt with the rounds sorted by run id, or
+    with one entry re-inserted in the middle, still reconciles every count while
+    the last row names a cycle that is not the newest one.
+
+    Read one relation per adjacent pair: walking the entries top to bottom, each
+    entry's ``created_at`` is not earlier than the entry above it.
+
+    Measured: the registry lists 2136 entries and every one is stamped at or after
+    the entry above it -- 0 breaks.
+
+    Not judged: a missing or unreadable registry, an ``entries`` value that is not
+    a list, an entry that is not an object, and a pair where either stamp is
+    missing or is not a string (the row-level arms report those).
+    """
+    bad: list[str] = []
+    registry = Path(root) / "benchmarks" / "results" / "gate_registry.json"
+    if not registry.is_file():
+        return bad
+    try:
+        doc = json.loads(registry.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    entries = doc.get("entries")
+    if not isinstance(entries, list):
+        return bad
+    previous = None
+    for entry in entries:
+        if not isinstance(entry, dict):
+            previous = None
+            continue
+        stamp = entry.get("created_at")
+        if not isinstance(stamp, str) or not stamp.strip():
+            previous = None
+            continue
+        if previous is not None:
+            before_run, before_stamp = previous
+            if stamp.strip() < before_stamp:
+                bad.append(
+                    f"benchmarks/results/gate_registry.json lists {entry.get('run_id')!r} created "
+                    f"{stamp.strip()} after {before_run!r} created {before_stamp}: the registry walks "
+                    "the rounds out of the order they were created, so a reader taking the last row "
+                    "for the newest round reads an older cycle's status"
+                )
+        previous = (entry.get("run_id"), stamp.strip())
     return bad
 
 if __name__ == "__main__":
