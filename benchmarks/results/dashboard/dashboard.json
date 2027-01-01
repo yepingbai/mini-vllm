@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-01T20:47:19+0800",
+ "generated_at": "2027-01-01T20:56:49+0800",
  "git": {
-  "branch": "bench-dev-improved-202816-agent1",
-  "head_sha": "207870a2",
-  "head_subject": "wip(checker): arm 712 -- cycles page packet walks the rounds the index lists"
+  "branch": "prerelease",
+  "head_sha": "644aa2a7",
+  "head_subject": "merge: round 202816 read-only checker arm (cycles page packet walks its index)"
  },
  "summary": {
   "cycles": 2142,
