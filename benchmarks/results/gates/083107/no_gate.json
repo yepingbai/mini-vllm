@@ -1,0 +1,57 @@
+{
+ "base_sha": "0f3725e7c518c5ff123f46f8b40818e62d883552",
+ "branch": "bench-dev-improved-083107-agent1",
+ "changed_files": [
+  "benchmarks/ledger/083107.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/083107/no_gate.json",
+  "benchmarks/results/gates/083107/proposals.json",
+  "benchmarks/results/gates/083107/proposals_decision.json",
+  "benchmarks/results/gates/083107/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "083107",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 08:31:07 and construction was stopped at 08:36:34, inside the T+6 box (08:37:07), with nothing committed -- the box spent its minutes probing the comparison family's remaining relations and each candidate either broke on the archive or duplicated an existing arm: the accuracy block's git_dirty against candidate.dirty disagrees in 32 of 72 comparisons (an accuracy sweep can run on a tree the timing pass recorded clean), so it is not a relation the archive keeps; --candidate-repo disagrees with candidate.repo in 51 of 51 records that pass it (the gate is launched with '.'), argv's --golden value is filed by a single comparison, and --out differs from the run id in 39 of 65; --model against the checkpoint, --rounds/--reps/--accuracy/--sentinel-cases against the config, --baseline-ref against baseline.ref, the sweep's start against created_at and the case ratio against its two rates are all already read by arms 652-694. The one relation that survived probing -- a comparison whose passed flag is true must report a perf_index at or above the bar its config declares (65 bind, 4 passed rows, 0 breaks) -- was filed as this round's one proposal but could not be built and committed inside the box. No gate was burned and no perf claim is made: the branch keeps the empty construction and the suite records the standing counts"
+ ],
+ "gist": "一轮读完比较产物剩下的落点、没能在盒内落地：按 timeout 记（只读，083107）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "one variable: nothing landed -- the round probed the comparison family's remaining relations, filed the one candidate that held on the archive, and stopped at the box with no source, test or checker file moved",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "083107-p1",
+  "filed": [
+   "083107-p1"
+  ],
+  "record": "benchmarks/results/gates/083107/proposals_decision.json"
+ },
+ "reason": "construction was stopped inside the T+6 box with nothing committed and no perf claim: the round probed what is left of the comparison family and the candidates fell through one by one -- accuracy.git_dirty against candidate.dirty disagrees in 32 of 72 comparisons, --candidate-repo is '.' in all 51 records that pass it, argv's --golden is filed once, and --out names a temporary directory in 39 of 65 -- while the relations that survive probing are already read by arms 652-694. The one candidate that held on the archive, a passing comparison's perf_index against the bar its config declares, was filed as the round's proposal and had reached a probe (65 bind, 4 passed rows, 0 breaks) when the box expired, so the arm, its tests and the index regeneration were not written. No gate was burned: the branch keeps an empty construction and the suite records the standing counts",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "rule7_note": "T0 08:31:07. construction was stopped at 08:36:34, inside the T+6 box 08:37:07, with nothing committed -- the round carries no perf claim and burned no gate.",
+ "runbook_heading": "一轮读完比较产物剩下的落点、没能在盒内落地：按 timeout 记（只读，083107）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/083107/pytest.json",
+  "failed": 0,
+  "files": 729,
+  "passed": 11529
+ },
+ "timed_path_proof": "`git diff --stat` against base 0f3725e7c lists no source, test or checker file at all: the round moved only its own ledger row, its own gate records and the runbook section, so the timed path is untouched",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

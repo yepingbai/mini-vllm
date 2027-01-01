@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-083107-agent1",
+ "cycle": "083107",
+ "filed_at": "2027-01-01T08:36:34+08:00",
+ "proposals": [
+  {
+   "binds": 65,
+   "breaks": 0,
+   "detail": "本轮候选：一份 `passed` 为真的比较产物，它报的 `perf_index` 必须不低于 `config.min_perf_index` 声明的那条线。反方向不成立——归档里有 15 份 `perf_index` 过线却判失败的记录（精度或一致性把它们挡下）——但正方向是一条机械可判的关系：既然判定通过意味着门禁的清白，那么它连自己声明的性能线都没过就不可能是通过。机械扫描 74 份比较产物：65 份同时写了 `perf_index`、`config.min_perf_index` 和布尔 `passed`，其中 4 份判通过，没有一份的 `perf_index` 低于它自己的线，0 条破。这个候选在盒内只走到探针，臂、测试模块与索引重生成都没来得及写。",
+   "filed_at": "2027-01-01T08:36:34+08:00",
+   "filed_clock": "08:36:34",
+   "id": "083107-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选",
+   "rel": "`passed` 为真时 `perf_index` ≥ `config.min_perf_index`",
+   "title": "判通过的比较产物必须过它自己声明的性能线",
+   "why": "判通过却连声明的线都没过，等于把门禁的清白记在一份没达标的记录上。"
+  }
+ ],
+ "run_id": "083107"
+}

@@ -1,0 +1,15 @@
+{
+ "baseline": {
+  "files": 729,
+  "passed": 11529
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope083107.txt)",
+ "cycle": "083107",
+ "failed": 0,
+ "files": 729,
+ "new_tests": 0,
+ "passed": 11529,
+ "recorded_at": "2027-01-01T08:36:34+08:00",
+ "scope": "the same 729 files round 075937 ran; this round landed no source, test or checker change, so the counts are the standing ones that round measured (729 files, 11529 cases) and no new case was added",
+ "suite_size": 11529
+}
