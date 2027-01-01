@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "040912-p1",
+  "title": "台账行点着回执批准的那份提案"
+ },
+ "approved_proposal": "040912-p1",
+ "base_sha": "80eee6abf552b0a38db161dfa927e417b659370a",
+ "branch": "bench-dev-improved-040912-agent1",
+ "cycle": "040912",
+ "decided_at": "2027-01-02T04:12:00+08:00",
+ "filed": [
+  "040912-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

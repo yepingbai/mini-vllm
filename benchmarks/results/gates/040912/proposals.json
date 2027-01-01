@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-040912-agent1",
+ "cycle": "040912",
+ "filed_at": "2027-01-02T04:12:00+08:00",
+ "proposals": [
+  {
+   "binds": 1057,
+   "breaks": 12,
+   "detail": "本轮候选与量法：台账行的 `proposal_id` 必须是它自己那份回执 `proposals.approved` 点的 id。机械扫描 1057 行，12 行破，全是超时轮——回执批准的是空号或 `-none` 号（075002-r2、100001、115006-r3 等）。这条关系要一个 12 行的祖父集才下得来，而 `_row_names_the_proposal_its_decision_approved_unbound` 一类臂已经在读相邻关系，故未落地，按 timeout 记。",
+   "filed_at": "2027-01-02T04:12:00+08:00",
+   "filed_clock": "04:12:00",
+   "id": "040912-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，塌了",
+   "rel": "台账行的 proposal_id 是它那份回执批准的 id",
+   "title": "台账行点着回执批准的那份提案",
+   "why": "两份记录对「这轮批准了谁」各说各话时，读的人会把别份提案当成落地的那个。"
+  }
+ ],
+ "run_id": "040912"
+}
