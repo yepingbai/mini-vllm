@@ -1,0 +1,59 @@
+{
+ "base_sha": "8007817b8662a03e3c394a25890be18a8cfe2597",
+ "branch": "bench-dev-improved-033233-agent1",
+ "changed_files": [
+  "benchmarks/ledger/033233.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/033233/no_gate.json",
+  "benchmarks/results/gates/033233/proposals.json",
+  "benchmarks/results/gates/033233/proposals_decision.json",
+  "benchmarks/results/gates/033233/pytest.json",
+  "docs/CHECKER_ARM_INDEX.md",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_receipt_gist_names_its_round.py"
+ ],
+ "cycle": "033233",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "一条只读臂把回执 gist 收尾括号里的轮次号对到它所在的轮：152 份、0 破（只读，033233）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "one variable: the checker gains one read-only arm binding the run id a receipt's gist cites in its closing parenthetical to the gate directory that holds the receipt; no engine file, gate clause or threshold moved",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "033233-p1",
+  "filed": [
+   "033233-p1"
+  ],
+  "record": "benchmarks/results/gates/033233/proposals_decision.json"
+ },
+ "reason": "a read-only checker round that reads the round a receipt's one-line gist names against the gate directory that holds it: gist is the line a round gives a reader who does not open the whole record, and the archive closes it with the round in a full-width parenthetical. The one arm that reads a gist judges only that it says something after stripping, and the arms that read a receipt judge its ids, counts, verdict and files by their own fields, so a receipt can carry another round's number in the line the dashboard and the runbook quote while every structured field beside it stays green. The round lands _a_receipt_s_gist_ends_with_the_round_it_describes_unbound: where the gist's last parenthetical cites a six-digit run id, that id is the round whose gate directory holds the receipt, and a round filed under a collision suffix (042002-r2) is named by the id the suffix was appended to -- 152 receipts close citing a run id, all 152 cite their own round, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "rule7_note": "T0 03:32:33. construction committed at 03:33:20, inside the T+6 box (03:38:33): no perf claim and no gate burned.",
+ "runbook_heading": "回执的一行摘要收尾点名自己那一轮（723）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/033233/pytest.json",
+  "failed": 0,
+  "files": 758,
+  "passed": 12086
+ },
+ "timed_path_proof": "`git diff --stat` against base 8007817b8662a03e3c394a25890be18a8cfe2597 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
