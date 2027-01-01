@@ -1,0 +1,59 @@
+{
+  "base_sha": "ee749ad68b747250acb5ef04568079a3cd501965",
+  "branch": "bench-dev-improved-170523-agent1",
+  "changed_files": [
+    "benchmarks/ledger/170523.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/170523/no_gate.json",
+    "benchmarks/results/gates/170523/proposals.json",
+    "benchmarks/results/gates/170523/proposals_decision.json",
+    "benchmarks/results/gates/170523/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_registry_entry_order.py"
+  ],
+  "cycle": "170523",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂读门禁注册表 entry 的先后是不是台账创建的先后：2136 条 0 破（只读，170523）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one arm binding the gate registry's entry order to the created_at stamps of the rounds it lists; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "170523-p1",
+    "filed": [
+      "170523-p1"
+    ],
+    "record": "benchmarks/results/gates/170523/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: benchmarks/results/gate_registry.json is a table read top to bottom, its entries pair each ledger row with its gate square, and a reader who wants the newest round takes the last row. The arms that read the registry reconcile the crosses and the digest, and the arms that read a row's created_at read one record at a time -- none reads the order the entries stand in, so a registry rebuilt sorted by run id, or with one entry re-inserted in the middle, still reconciles every count while the last row names a cycle that is not the newest. The round lands arm 707, _the_gate_registry_entries_stand_in_the_order_the_rounds_were_created_unbound: walking the entries top to bottom, each created_at is not earlier than the entry above it -- 2136 entries, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 17:05:23. construction committed at 17:06:05, inside the T+6 box 17:11:23 -- the round carries no perf claim and burned no gate.",
+  "runbook_heading": "门禁注册表 entry 的先后是台账创建的先后（只读，170523）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/170523/pytest.json",
+    "failed": 0,
+    "files": 742,
+    "passed": 11782
+  },
+  "timed_path_proof": "`git diff --stat` against base ee749ad68 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
