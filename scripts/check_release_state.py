@@ -33570,6 +33570,7 @@ def main() -> int:
     bad_the_ledger_index_lists_the_rounds_in_the_order_they_were_created = _the_ledger_index_lists_the_rounds_in_the_order_they_were_created_unbound(root)
     bad_the_suite_artifact_is_recorded_after_the_round_filed_its_scope = _the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound(root)
     bad_the_gate_registry_entry_evidence_is_a_file_in_its_own_round = _the_gate_registry_entry_evidence_is_a_file_in_its_own_round_unbound(root)
+    bad_the_dashboard_cycles_walk_the_rounds_the_index_lists = _the_dashboard_cycles_walk_the_rounds_the_index_lists_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34208,6 +34209,9 @@ def main() -> int:
         (not bad_the_gate_registry_entry_evidence_is_a_file_in_its_own_round,
          "the gate registry names evidence each round holds: "
          + "; ".join(bad_the_gate_registry_entry_evidence_is_a_file_in_its_own_round)),
+        (not bad_the_dashboard_cycles_walk_the_rounds_the_index_lists,
+         "the dashboard's cycle table walks the rounds its index lists: "
+         + "; ".join(bad_the_dashboard_cycles_walk_the_rounds_the_index_lists)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45080,6 +45084,72 @@ def _the_gate_registry_entry_evidence_is_a_file_in_its_own_round_unbound(root) -
                 f"benchmarks/results/gate_registry.json names {name!r} as the evidence of "
                 f"{run_id.strip()} but benchmarks/results/gates/{run_id.strip()}/{name} is not a "
                 "file: the entry points a reader at a receipt that round does not hold"
+            )
+    return bad
+
+def _the_dashboard_cycles_walk_the_rounds_the_index_lists_unbound(root) -> list[str]:
+    """The dashboard's cycle table must walk the rounds its index lists, in order.
+
+    ``benchmarks/results/dashboard/dashboard.json`` carries the ``cycles`` table the
+    page renders, and ``ledger-index.json`` beside it carries the ``runs`` list the
+    same page draws its timeline from.  The arms that read these two files read the
+    dashboard's summary counts, the index's name set against the ledger, and the
+    index's own stamp order; none of them reads the two lists against each other, so
+    a table rebuilt from a different snapshot -- one round dropped from ``cycles``
+    while the timeline still lists it, or the same rounds permuted -- still counts
+    the right rounds on both sides while the two halves of the page describe
+    different arcs.
+
+    Read two relations per position: the ``run_id`` in ``cycles[i]`` is the name in
+    ``runs[i]``, and the row number ``cycles[i]["n"]`` is ``i + 1``.
+
+    Measured: the table and the index both carry 2140 rounds, every row names the
+    round at its own position, and every ``n`` is its 1-based rank -- 0 breaks.
+
+    Not judged: a missing or unreadable dashboard or index, a ``cycles`` or ``runs``
+    value that is not a list, ``cycles`` longer or shorter than ``runs`` (the
+    position the longer list has no partner for is not a disagreement about a
+    round), and a cycle that is not an object or carries no ``run_id``.
+    """
+    bad: list[str] = []
+    dashboard = Path(root) / "benchmarks" / "results" / "dashboard"
+    table_path = dashboard / "dashboard.json"
+    index_path = dashboard / "ledger-index.json"
+    if not table_path.is_file() or not index_path.is_file():
+        return bad
+    try:
+        table_doc = load(table_path)
+        index_doc = load(index_path)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(table_doc, dict) or not isinstance(index_doc, dict):
+        return bad
+    cycles = table_doc.get("cycles")
+    runs = index_doc.get("runs")
+    if not isinstance(cycles, list) or not isinstance(runs, list):
+        return bad
+    for position, cycle in enumerate(cycles):
+        if not isinstance(cycle, dict):
+            continue
+        name = cycle.get("run_id")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        ranked = cycle.get("n")
+        if isinstance(ranked, int) and not isinstance(ranked, bool) and ranked != position + 1:
+            bad.append(
+                f"benchmarks/results/dashboard/dashboard.json numbers {name.strip()!r} as "
+                f"{ranked} where it stands at position {position + 1}: the table's own row "
+                "numbers no longer rank the rounds the page draws"
+            )
+        if position >= len(runs):
+            continue
+        listed = runs[position]
+        if isinstance(listed, str) and listed.strip() != name.strip():
+            bad.append(
+                f"benchmarks/results/dashboard/dashboard.json puts {name.strip()!r} at position "
+                f"{position + 1} where benchmarks/results/dashboard/ledger-index.json lists "
+                f"{listed.strip()!r}: the page's table and its timeline describe different rounds "
+                "at the same place"
             )
     return bad
 
