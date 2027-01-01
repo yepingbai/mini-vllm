@@ -1,0 +1,59 @@
+{
+ "base_sha": "a2e0c9a02e024e99dcfccb714a33bed6a24e8989",
+ "branch": "bench-dev-improved-023429-agent1",
+ "changed_files": [
+  "benchmarks/ledger/023429.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/023429/no_gate.json",
+  "benchmarks/results/gates/023429/proposals.json",
+  "benchmarks/results/gates/023429/proposals_decision.json",
+  "benchmarks/results/gates/023429/pytest.json",
+  "docs/CHECKER_ARM_INDEX.md",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_proposal_cycle_names_its_round.py"
+ ],
+ "cycle": "023429",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "一条只读臂把提案记录的 cycle 对到包着它的门目录：727 份、0 破（只读，023429）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "one variable: the checker gains one read-only arm binding the cycle a proposals record states to the gates directory that holds it; no engine file, gate clause or threshold moved",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "023429-p1",
+  "filed": [
+   "023429-p1"
+  ],
+  "record": "benchmarks/results/gates/023429/proposals_decision.json"
+ },
+ "reason": "a read-only checker round that reads the round a proposals record names against the gate directory that holds it: benchmarks/results/gates/<run>/proposals.json opens with the cycle it belongs to, and the arms that read a proposals record judge the ids it files, the branch it names, the lane count and the clock it stamps; none compares the cycle in that record with the directory the file sits in, so a record copied into another round's gate directory keeps its old cycle and the page reads as this round's lanes while it still names the round that filed them. The round lands _the_proposal_record_names_the_round_it_was_filed_in_unbound: where cycle is a string, it is the name of the gates directory holding the record -- 727 records state a cycle and all 727 name their own directory, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "rule7_note": "T0 02:34:29. construction committed at 02:36:18, inside the T+6 box (02:40:29): no perf claim and no gate burned.",
+ "runbook_heading": "提案记录点着自己那一轮（721）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/023429/pytest.json",
+  "failed": 0,
+  "files": 756,
+  "passed": 12048
+ },
+ "timed_path_proof": "`git diff --stat` against base a2e0c9a02e024e99dcfccb714a33bed6a24e8989 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
