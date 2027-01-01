@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "120812-p1",
+  "title": "门禁对自己的说法必须给出它测量给出的那些理由"
+ },
+ "approved_proposal": "120812-p1",
+ "base_sha": "5e0d7b39ec3b29713e8191c17c720b5f68862ea7",
+ "branch": "bench-dev-improved-120812-agent1",
+ "cycle": "120812",
+ "decided_at": "2027-01-01T12:12:00+08:00",
+ "filed": [
+  "120812-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

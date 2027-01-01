@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-120812-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-01T12:12:00+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/120812/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：12:08:12 取锁，施工提交 `1914aef3b` 落在 12:09:05，在 T+6 盒（12:14:12）之内；本轮无门禁、无性能主张。臂读的是：`gates/<run>/gate.json` 是本轮对自己的说法，写下它结束时落在哪几条 `failure_reasons` 上；旁边的 `comparison.json` 是这些理由走出来的那次测量，自己也写一份清单。同族的臂把一份理由清单只读形状（各不相同、不是空的、与同一份文件里的判定一致），把判定对测量的那条臂只读 `perf_index` 与 `passed`，但没有一条把两份清单摆在一起读：本轮可以对台账说它因为一条理由失败，而旁边的测量因为另一条失败，两份文件各自的读者都还绿。实测 24 个归档轮次两份清单都写了，每一对都是同一份清单、同一顺序，0 条破。不判只写了一份清单的轮次、不判清单里放的不是字符串的、也不判一轮该不该失败。这是第 700 条臂 `_a_gate_verdict_reasons_are_the_measurements_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（699→700 行），并加 19 个用例的测试模块（19 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim。套件记 735 文件 11650 用例（上一轮 734/11631 加本轮一个模块 19 个用例）",
+ "perf_index": null,
+ "proposal_id": "120812-p1",
+ "proposals_record": "benchmarks/results/gates/120812/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: gates/<run>/gate.json files the failure reasons the round ended on, and comparison.json beside it files its own list -- the arms beside this one read one list for its shape (distinct, not empty, agreeing with the verdict in the same file) and the arm that puts the verdict against the measurement reads only perf_index and passed, so nothing read the two lists against each other: a round can tell the ledger it failed on one reason while the measurement beside it failed on another, and every reader of either file still passes. The round lands arm 700, _a_gate_verdict_reasons_are_the_measurements_unbound: 24 archived rounds file both lists and every pair is the same list in the same order, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "120812",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 5e0d7b39e lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:120812-p1",
+ "tl_signoff": "REJECTED"
+}

@@ -33559,6 +33559,7 @@ def main() -> int:
     bad_a_comparison_round_index_is_the_mean_of_its_cases = _a_comparison_round_index_is_the_mean_of_its_cases_unbound(root)
     bad_a_comparison_latency_ratio_follows_its_two_readings = _a_comparison_latency_ratio_follows_its_two_readings_unbound(root)
     bad_a_comparison_accuracy_block_is_the_sweep_beside_it = _a_comparison_accuracy_block_is_the_sweep_beside_it_unbound(root)
+    bad_a_gate_verdict_reasons_are_the_measurements = _a_gate_verdict_reasons_are_the_measurements_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34164,6 +34165,9 @@ def main() -> int:
         (not bad_a_comparison_accuracy_block_is_the_sweep_beside_it,
          "a gate comparison's accuracy block is the sweep the archive keeps beside it: "
          + "; ".join(bad_a_comparison_accuracy_block_is_the_sweep_beside_it)),
+        (not bad_a_gate_verdict_reasons_are_the_measurements,
+         "a gate verdict gives the failure reasons its measurement gives: "
+         + "; ".join(bad_a_gate_verdict_reasons_are_the_measurements)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44424,6 +44428,54 @@ def _a_comparison_accuracy_block_is_the_sweep_beside_it_unbound(root) -> list[st
             bad.append(
                 f"{name} embeds an accuracy block whose {field} reads {left!r}, but the "
                 f"sweep beside it reads {right!r}"
+            )
+    return bad
+
+
+def _a_gate_verdict_reasons_are_the_measurements_unbound(root) -> list[str]:
+    """A gate's word on itself must give the reasons its measurement gives.
+
+    ``gates/<run>/gate.json`` is the round's word on itself and files the
+    ``failure_reasons`` it ended on; ``comparison.json`` beside it is the
+    measurement those reasons came out of, and files its own list.  The arms
+    beside this one read a list of reasons for its shape -- distinct, not empty,
+    agreeing with the verdict in the same file -- and the arm that puts the
+    verdict against the measurement reads only ``perf_index`` and ``passed``.
+    Nothing reads the two lists against each other, so a round can tell the
+    ledger it failed on one reason while the measurement beside it failed on
+    another, and every reader of either file still passes.
+
+    Read one relation per round: where both files file a list of reasons, the
+    two lists are the same list, in the same order.
+
+    Measured: 24 archived rounds file both lists, and every pair is the same
+    list -- 0 breaks.
+
+    Not judged: a round that files only one of the two lists, a list holding
+    something other than strings, and whether a round ought to fail at all.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/gate.json")):
+        verdict = load(path)
+        if not isinstance(verdict, dict):
+            continue
+        stated = verdict.get("failure_reasons")
+        if not isinstance(stated, list):
+            continue
+        measured = load(path.parent / "comparison.json")
+        if not isinstance(measured, dict):
+            continue
+        filed = measured.get("failure_reasons")
+        if not isinstance(filed, list):
+            continue
+        if stated != filed:
+            bad.append(
+                f"gates/{path.parent.name}/gate.json files the failure reasons "
+                f"{stated!r}, but the comparison beside it files {filed!r}: the "
+                f"verdict does not give the reasons its measurement gave"
             )
     return bad
 
