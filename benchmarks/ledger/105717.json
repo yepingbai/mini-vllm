@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-105717-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-01T11:15:34+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/105717/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：10:57:17 取锁，施工提交 `8ebe3ebd7` 落在 10:59:18，在 T+6 盒（11:03:17）之内；运行手册小节提交为 `09f620dfd`；本轮无门禁、无性能主张。臂读的是：跑过精度扫描的门禁目录把答案存了两份——扫描自己写的 `accuracy.json`，和比较产物里嵌的那块 `accuracy`。同族的臂读扫描自己的用例、判定与计数，也把比较产物的用例表当表读，但没有一条把这两份摆在一起读：嵌进去的那块可以说扫描通过了、而旁边那份说没通过，或者写着另一个 checkpoint，而每个方块单独读都还自洽。实测 72 个归档门禁目录两份都在，720 组字段（`exact`/`total`/`token_agreement`/`invalid_token_ids`/`mode`/`passed`/`golden_sha256`/`model_sha256`/`repo`/`git_branch`）全部一致，0 条破；比较产物在计时那次钉下的两个时钟（`git_commit`、`duration_s`）不读——扫描可以在另一个 commit 上重跑，嵌进去那份记的是计时那次看到的时刻，不是扫描自己的时长。同族 652-698 已读着轮数、轮号、各轮 case 覆盖、metrics 的 case 键、两侧测量项名、case 比值、相邻轮次顺序、每轮每 case 的正有限取值、速率列表对样本计数、p50 取自同一张表、计数对样本下限、decode 主速率、prefill 速率形状、比较级判定对原因清单、精度计数对记录、记录标记对它自己的 token 列表、精度块判定对计数、配置声明的 case 对 metrics 的键、精度记录的编号、`token_agreement` 对计数、每轮 index 的有限正性、`loadavg` 的三个窗口、精度块的权重摘要、时延列表对样本数、比对模式词、精度块跑的提交、精度块跑的分支、精度扫描的起点、精度块写的 golden 摘要、精度块盖住的 case 集合、精度块跑的仓库、精度扫描自己的时长、每条首字时延读数是不是时长、`config.golden` 点的是不是那份冻结集、精度块在不在、命令启动的是哪个程序、两个环境快照是不是读数、热身是不是两个计数、命令里有没有重复旗标、一侧的一对速率是否保序、命令点名的基准、底线点的是不是量过的 case、失败原因是否各不相同且都说了话、判通过的记录是否过它自己声明的性能线、每侧记下的样本数是不是声明的轮转该跑的、每轮的 index 是不是它三个比值的几何平均、时延比值是不是它两条读数的商。这是第 699 条臂 `_a_comparison_accuracy_block_is_the_sweep_beside_it_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（698→699 行），并加 27 个用例的测试模块（27 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim。套件记 734 文件 11631 用例（上一轮 733/11604 加本轮一个模块 27 个用例）",
+ "perf_index": null,
+ "proposal_id": "105717-p1",
+ "proposals_record": "benchmarks/results/gates/105717/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a gate directory that ran an accuracy sweep keeps the answer twice -- the standalone accuracy.json the sweep wrote, and the accuracy block the comparison embeds -- and the arms beside this one read the sweep's own cases, its verdict and its counts, and read the comparison's case list as a list, but none reads the two copies against each other: the embedded block can say the sweep passed while the sweep beside it says it failed, or name another checkpoint, and every square is still internally consistent. The round lands arm 699, _a_comparison_accuracy_block_is_the_sweep_beside_it_unbound, measured on the archive: 72 gate directories keep both copies, 720 field pairs agree, 0 breaks; the two clocks the comparison stamps when the timing pass ran (git_commit, duration_s) are left alone, since a sweep can be re-run on another commit and the embedded copy records the moment the timing pass saw, not the sweep's own duration. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "105717",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base f173e5865 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:105717-p1",
+ "tl_signoff": "REJECTED"
+}

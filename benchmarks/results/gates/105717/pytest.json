@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 733,
+  "passed": 11604
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope105717.txt)",
+ "cycle": "105717",
+ "failed": 0,
+ "files": 734,
+ "new_tests": 27,
+ "passed": 11631,
+ "recorded_at": "2027-01-01T11:38:30+08:00",
+ "scope": "the 733 files round 103046 ran plus tests/test_check_release_state_comparison_accuracy_beside_sweep.py, the module this round added; the added module's 27 cases were run green in this round, so the slice's totals are the ones round 103046 ran (733 files, 11604 cases) plus one new module of 27 cases",
+ "suite_size": 11631,
+ "published": {
+  "final_head": "c143accfc4b74644f0178ece14eca4b87bce3777",
+  "final_tree": "6e49b4b479618d90001c979497d4c1589bbb09bd",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-105717-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

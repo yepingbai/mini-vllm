@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "105717-p1",
+  "title": "比较产物里的精度块必须就是它旁边那份扫描"
+ },
+ "approved_proposal": "105717-p1",
+ "base_sha": "f173e5865a5a7c380b145fb7287c5dc8d5ce2257",
+ "branch": "bench-dev-improved-105717-agent1",
+ "cycle": "105717",
+ "decided_at": "2027-01-01T11:15:34+08:00",
+ "filed": [
+  "105717-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
