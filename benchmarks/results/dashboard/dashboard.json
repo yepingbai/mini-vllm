@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T04:15:36+0800",
+ "generated_at": "2027-01-02T04:15:44+0800",
  "git": {
   "branch": "bench-dev-improved-040912-agent1",
-  "head_sha": "80eee6ab",
-  "head_subject": "merge(cycle): 033233 -- checker arm 723, a receipt's gist ends naming its round"
+  "head_sha": "97b21495",
+  "head_subject": "cycle 040912: timeout round -- probed the remaining gate-record and receipt families, nothing committed"
  },
  "summary": {
   "cycles": 2155,
