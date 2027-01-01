@@ -65737,3 +65737,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 （`_a_proposal_cannot_break_more_records_than_it_binds_unbound`、`_a_proposal_breaks_no_more_than_it_binds_unbound`
 等），继续找新关系时把时间耗在了探针上，盒子合上时工作区里还只有一行未提交的臂代码，按 rule 7 停止施工：
 `git checkout` 撤回该改动，本轮不落臂、不跑门禁、不起性能主张。套件维持 043108 的 759 文件 12105 例。
+
+## 8.633
+
+一轮只读检查臂（round 060515）。新臂 `_a_receipt_approves_a_proposal_its_round_filed_unbound`
+（`scripts/check_release_state.py`）：`gates/<run>/no_gate.json` 的 `proposals.approved` 是这一轮说 TL 放过的那个 id；
+读它的臂只把它与旁边的 decision、与 ledger 行对比，没人核对它是否真在本轮 `proposals.json` 交上来的 id 里——于是回执可以
+批准一件本轮没交过的工作，而那些臂照样全绿。判法：回执的 `proposals.approved` 是非空字符串、且本轮 `proposals.json`
+里的提案带字符串 id 时，批准的那个 id 必须是其中之一。实测：577 份回执在带 id 的提案文件旁写了批准，576 份点着文件里的 id；
+`143901` 写的是 lane 标签（`lane8`）而非提案 id，归档只追加，故列入 `RECEIPT_APPROVED_FILED_GRANDFATHERED` 而不改写。
+不判：没有 `proposals.approved`、空值或非字符串、本轮没交提案文件、提案文件是对象以外的形态、提案项没有字符串 id、
+`gate.json` 回执、以及表示「什么都没批」的 `-none`。
+
+配套：`tests/test_check_release_state_receipt_approves_a_filed_proposal.py`（19 例）；
+`docs/CHECKER_ARM_INDEX.md` 重生成（臂数 725）。切片 759 → 760 文件，12105 → 12124 例，无性能主张、无门禁。

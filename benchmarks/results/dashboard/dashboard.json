@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-02T05:49:17+0800",
+ "generated_at": "2027-01-02T06:27:05+0800",
  "git": {
-  "branch": "bench-dev-improved-054113-agent1",
-  "head_sha": "e6206e33",
-  "head_subject": "cycle 054113: the construction box closed before the probe became an arm (timeout round)"
+  "branch": "bench-dev-improved-060515-agent1",
+  "head_sha": "702dcdfb",
+  "head_subject": "cycle 060515: ledger, gate records and boards for the 725th arm"
  },
  "summary": {
-  "cycles": 2157,
+  "cycles": 2158,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25896,6 +25896,18 @@
    "run_id": "054113",
    "created_at": "2027-01-02T05:46:30+08:00",
    "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2158,
+   "run_id": "060515",
+   "created_at": "2027-01-02T06:03:30+08:00",
+   "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
