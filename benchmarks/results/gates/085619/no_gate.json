@@ -44,7 +44,7 @@
     "benchmarks/results/dashboard/live.html",
     "benchmarks/results/gate_registry.json"
   ],
-  "rule7_note": "T0 08:56:19. committed at 08:57:53 = T+0:01, inside the T+6 box 09:02:19 -- the round carries no perf claim and burned no gate.",
+  "rule7_note": "T0 08:56:19. committed at 08:57:53 = T+1:34, inside the T+6 box 09:02:19 -- the round carries no perf claim and burned no gate.",
   "runbook_heading": "第 695 条臂：判通过的比较产物必须过它自己声明的性能线（085619，只读）",
   "schema_version": 1,
   "test_suite": {
