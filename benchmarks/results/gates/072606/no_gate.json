@@ -1,0 +1,59 @@
+{
+  "base_sha": "742ce360f5e79a86b9d4d29916ef26182f8c9483",
+  "branch": "bench-dev-improved-072606-agent1",
+  "changed_files": [
+    "benchmarks/ledger/072606.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/072606/no_gate.json",
+    "benchmarks/results/gates/072606/proposals.json",
+    "benchmarks/results/gates/072606/proposals_decision.json",
+    "benchmarks/results/gates/072606/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_receipt_approves_a_listed_id.py"
+  ],
+  "cycle": "072606",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂把回执批准的 id 对到同一份回执自己列的 id 清单：1011 份、4 破（旧轮写 lane 标签），只读轮（072606）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm binding the id a no_gate receipt approves to the ids the same receipt's proposals.filed list carries; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "072606-p1",
+    "filed": [
+      "072606-p1"
+    ],
+    "record": "benchmarks/results/gates/072606/proposals_decision.json"
+  },
+  "reason": "a read-only checker round that reads the id a no-gate receipt approves against the ids the same receipt says it filed: one arm compares proposals.approved with the receipt's decision and with the row, another reads the proposal file beside it, and another asks whether proposals.filed repeats itself -- none of them reads the two fields of the same block against each other, so a receipt could approve 043108-p1 while listing only w1/w2/w3 as filed and every reader of either field alone stays green. The round lands _a_receipt_approves_an_id_its_own_filing_lists_unbound: where proposals.approved is a non-empty string other than -none and proposals.filed is a non-empty list of strings, the approved id must be one of them -- 1011 receipts state both, 1007 approve an id their own list carries, and four old runs (134302, 145004, 151003, 152040) file lane labels beside a proposal id, listed in RECEIPT_FILED_APPROVAL_GRANDFATHERED because the archive is append-only. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "rule7_note": "T0 07:26:06. construction committed at 07:26:49, inside the T+6 box (07:32:06): no perf claim and no gate burned.",
+  "runbook_heading": "回执批准的 id 是它自己清单里的一个（726）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/072606/pytest.json",
+    "failed": 0,
+    "files": 761,
+    "passed": 12143
+  },
+  "timed_path_proof": "`git diff --stat` against base 742ce360f5e79a86b9d4d29916ef26182f8c9483 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

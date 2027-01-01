@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-02T07:16:24+0800",
+ "generated_at": "2027-01-02T07:38:41+0800",
  "git": {
-  "branch": "bench-dev-improved-065834-agent1",
-  "head_sha": "912bcf38",
-  "head_subject": "cycle 065834: publish re-stamp of the round tree"
+  "branch": "bench-dev-improved-072606-agent1",
+  "head_sha": "b43a2efe",
+  "head_subject": "cycle 072606: arm 726 reads a receipt's approval against its own filing"
  },
  "summary": {
-  "cycles": 2159,
+  "cycles": 2160,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25920,6 +25920,18 @@
    "run_id": "065834",
    "created_at": "2027-01-02T07:00:05+08:00",
    "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2160,
+   "run_id": "072606",
+   "created_at": "2027-01-02T07:27:30+08:00",
+   "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
