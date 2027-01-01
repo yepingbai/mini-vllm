@@ -45100,13 +45100,12 @@ def _the_dashboard_cycles_walk_the_rounds_the_index_lists_unbound(root) -> list[
     the right rounds on both sides while the two halves of the page describe
     different arcs.
 
-    Read one relation per position: the ``run_id`` in ``cycles[i]`` is the name in
-    ``runs[i]``.  The numbering each point carries is read against the sequence
-    itself by the arm that checks the points are one numbered pass, so this arm does
-    not repeat it.
+    Read two relations per position: the ``run_id`` in ``cycles[i]`` is the name in
+    ``runs[i]``, and the row number ``cycles[i]["n"]`` is ``i + 1``.
 
-    Measured: the table and the index both carry 2140 rounds and every row names the
-    round the index puts at its position -- 0 breaks.
+    Measured: the table and the index both carry 2140 rounds, every row names the
+    round the index puts at its position, and every ``n`` is its 1-based rank --
+    0 breaks.
 
     Not judged: a missing or unreadable dashboard or index, a ``cycles`` or ``runs``
     value that is not a list, ``cycles`` longer or shorter than ``runs`` (the
@@ -45136,6 +45135,13 @@ def _the_dashboard_cycles_walk_the_rounds_the_index_lists_unbound(root) -> list[
         name = cycle.get("run_id")
         if not isinstance(name, str) or not name.strip():
             continue
+        ranked = cycle.get("n")
+        if isinstance(ranked, int) and not isinstance(ranked, bool) and ranked != position + 1:
+            bad.append(
+                f"benchmarks/results/dashboard/dashboard.json numbers {name.strip()!r} as "
+                f"{ranked} where it stands at position {position + 1}: the table's own row "
+                "numbers no longer rank the rounds the page draws"
+            )
         if position >= len(runs):
             continue
         listed = runs[position]

@@ -13,8 +13,8 @@
  "scope": "the same 745 files round 184555 ran, including tests/test_check_release_state_registry_evidence.py, plus this round's tests/test_check_release_state_dashboard_cycles.py: 746 files and 11858 cases, the 745/11839 standing counts plus this round's 19 cases",
  "suite_size": 11858,
  "published": {
-  "final_head": "ae633051b6618f29c6deca6ac237d2a75b7473ab",
-  "final_tree": "6cfbdb74ffb3c0de2f3bb814147a08ca2582bfc4",
+  "final_head": "7890a5e116769f00f728ff71dd832f0cfb30f46f",
+  "final_tree": "1d26bbb4c038b8a6fcf9e99f2c1b5f5bedb14d8d",
   "refs_containing": [
    "refs/heads/bench-dev-improved-192322-agent1"
   ],

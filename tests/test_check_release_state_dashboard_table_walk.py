@@ -88,12 +88,13 @@ def test_the_finding_carries_both_names(tmp_path):
     assert "'111111'" in got[0] and "'101010'" in got[0]
 
 
-def test_the_finding_says_the_two_halves_differ(tmp_path):
-    assert "describe different rounds" in ARM(_repo(tmp_path, [_cy("111111")], ["101010"]))[0]
+def test_a_wrong_rank_is_a_break(tmp_path):
+    got = ARM(_repo(tmp_path, [{"run_id": "101010", "n": 7}], ["101010"]))
+    assert len(got) == 1 and "position 1" in got[0]
 
 
-def test_the_finding_gives_the_position(tmp_path):
-    assert "position 1" in ARM(_repo(tmp_path, [_cy("111111")], ["101010"]))[0]
+def test_a_rank_that_is_not_a_number_is_silent(tmp_path):
+    assert ARM(_repo(tmp_path, [{"run_id": "101010", "n": "1"}], ["101010"])) == []
 
 
 def test_a_permuted_pair_reports_each_displaced_round(tmp_path):

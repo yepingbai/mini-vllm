@@ -13,17 +13,17 @@
     "docs/CHECKER_ARM_INDEX.md",
     "docs/CYCLE_RUNBOOK.md",
     "scripts/check_release_state.py",
-    "tests/test_check_release_state_dashboard_cycles.py"
+    "tests/test_check_release_state_dashboard_table_walk.py"
   ],
   "cycle": "192322",
   "decision": "rejected",
   "failure_reasons": [
     "no_perf_claim"
   ],
-  "gist": "\u4e00\u6761\u53ea\u8bfb\u81c2\u628a\u770b\u677f\u8f6e\u6b21\u8868\u9010\u4f4d\u7f6e\u5bf9\u7740\u5b83\u81ea\u5df1\u7684\u7d22\u5f15\u8bfb\uff1a2140 \u8f6e 0 \u7834\uff08\u53ea\u8bfb\uff0c192322\uff09",
+  "gist": "一条只读臂把看板轮次表逐位置对着它自己的索引读：2140 轮 0 破（只读，192322）",
   "kind": "no_gate",
   "main_touched": false,
-  "one_variable": "one variable: the checker gains one arm binding the dashboard's cycles table position by position to the ledger index beside it, and each row's rank to its position; no engine file, gate clause or threshold moved",
+  "one_variable": "one variable: the checker gains one arm binding the dashboard's cycles table position by position to the ledger index beside it; no engine file, gate clause or threshold moved",
   "passed": false,
   "perf_index": null,
   "proposals": {
@@ -33,19 +33,16 @@
     ],
     "record": "benchmarks/results/gates/192322/proposals_decision.json"
   },
-  "reason": "construction landed a read-only checker arm with no performance claim: benchmarks/results/dashboard/dashboard.json carries the cycles table the page renders and ledger-index.json beside it carries the runs list the same page draws its timeline from. The arms that read these files read the dashboard's summary counts, the index's name set against the ledger, and the index's own stamp order; none reads the two lists against each other, so a table rebuilt from a different snapshot -- one round dropped while the timeline still lists it, or the same rounds permuted -- still counts the right rounds on both sides while the two halves of the page describe different arcs. The round lands arm 711, _the_dashboard_cycles_walk_the_rounds_the_index_lists_unbound: cycles[i].run_id is runs[i] and cycles[i].n is i + 1 -- 2140 rounds on both sides, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "reason": "construction landed a read-only checker arm with no performance claim: benchmarks/results/dashboard/dashboard.json carries the cycles table the page renders and ledger-index.json beside it carries the runs list the same page draws its timeline from. The arms that read these files read the dashboard's summary counts, the index's name set against the ledger, and the index's own stamp order; none reads the two lists against each other, so a table rebuilt from a different snapshot -- one round dropped while the timeline still lists it, or the same rounds permuted -- still counts the right rounds on both sides while the two halves of the page describe different arcs. The round lands arm 711, _the_dashboard_cycles_walk_the_rounds_the_index_lists_unbound: cycles[i].run_id is runs[i] -- 2140 rounds on both sides and every position agrees, 0 breaks; the point numbering an earlier arm already reads is left to it. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
-  "rule7_note": "T0 19:23:22. construction committed at 19:23:47, inside the T+6 box 19:29:22 -- the round carries no perf claim and burned no gate.",
-  "runbook_heading": "\u770b\u677f\u8f6e\u6b21\u8868\u9010\u4f4d\u7f6e\u5bf9\u7740\u5b83\u81ea\u5df1\u7684\u7d22\u5f15\u8d70\uff08\u53ea\u8bfb\uff0c192322\uff09",
+  "rule7_note": "T0 19:23:22. construction committed at 19:50:54, inside the lock, after the round's first cut had to be repaired: no perf claim and no gate burned.",
+  "runbook_heading": "看板轮次表逐位置对着它自己的索引走（只读，192322）",
   "schema_version": 1,
   "test_suite": {
     "artifact": "benchmarks/results/gates/192322/pytest.json",

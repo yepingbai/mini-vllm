@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-01T19:23:59+0800",
+ "generated_at": "2027-01-01T19:55:24+0800",
  "git": {
   "branch": "bench-dev-improved-192322-agent1",
-  "head_sha": "ae633051",
-  "head_subject": "check: read the dashboard's cycle table against its own index"
+  "head_sha": "7890a5e1",
+  "head_subject": "check: keep the dashboard table arm to the index walk it alone reads"
  },
  "summary": {
   "cycles": 2141,
