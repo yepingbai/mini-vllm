@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-020623-agent1",
+ "cycle": "020623",
+ "filed_at": "2027-01-02T02:06:55+08:00",
+ "proposals": [
+  {
+   "binds": 84,
+   "breaks": 0,
+   "detail": "runbook 里 `第 N 条[只读]臂 `name`` 的 N 必须等于臂索引给该臂的行号（索引仍列着的臂）。实测 84 处引用、83 处可判、0 条破；1 处指向已退役的臂不判。",
+   "filed_at": "2027-01-02T02:06:55+08:00",
+   "filed_clock": "02:06:55",
+   "id": "020623-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选（runbook 臂序号 vs 索引行号）",
+   "rel": "`CYCLE_RUNBOOK.md` 的 `第 N 条[只读]臂 `name`` 的 N == `CHECKER_ARM_INDEX.md` 给该臂的行号",
+   "title": "runbook 说的第 N 条臂就是索引的第 N 行",
+   "why": "序号对不上时两页对「这一轮落了哪条臂」各说各话，而标题、时钟与计数仍全绿。"
+  }
+ ],
+ "run_id": "020623"
+}

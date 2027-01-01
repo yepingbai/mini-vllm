@@ -33579,6 +33579,7 @@ def main() -> int:
     bad_the_trend_table_walks_the_rounds_the_archive_created = _the_trend_table_walks_the_rounds_the_archive_created_unbound(root)
     bad_the_trend_table_numbers_its_rows_from_one_without_gaps = _the_trend_table_numbers_its_rows_from_one_without_gaps_unbound(root)
     bad_the_trend_summary_s_date_is_the_day_its_round_ran = _the_trend_summary_s_date_is_the_day_its_round_ran_unbound(root)
+    bad_the_runbook_numbers_each_arm_at_the_row_the_index_gives_it = _the_runbook_numbers_each_arm_at_the_row_the_index_gives_it_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34244,6 +34245,9 @@ def main() -> int:
         (not bad_the_trend_summary_s_date_is_the_day_its_round_ran,
          "the trend summary's date is the day its round ran: "
          + "; ".join(bad_the_trend_summary_s_date_is_the_day_its_round_ran)),
+        (not bad_the_runbook_numbers_each_arm_at_the_row_the_index_gives_it,
+         "a runbook section numbers each arm at the row the index gives it: "
+         + "; ".join(bad_the_runbook_numbers_each_arm_at_the_row_the_index_gives_it)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45728,6 +45732,60 @@ def _the_trend_summary_s_date_is_the_day_its_round_ran_unbound(root) -> list[str
             f"benchmarks/results/PERF_TREND.md dates its summary {day} over run {run_id}, whose ledger "
             f"row was created {created.strip()}: the day is when that round ran"
         )
+    return bad
+
+def _the_runbook_numbers_each_arm_at_the_row_the_index_gives_it_unbound(root) -> list[str]:
+    """A runbook section's arm number is the row the arm index gives that arm.
+
+    ``docs/CYCLE_RUNBOOK.md`` tells a round's story by naming the arm it landed --
+    "第 719 条只读臂 ``_the_trend_summary_s_date_is_the_day_its_round_ran_unbound``"
+    -- and that number is how a reader turns the prose into a row in
+    ``docs/CHECKER_ARM_INDEX.md``, which is the only place the arms are enumerated.
+    The arms that read the runbook judge its headings, its clocks, its suite counts
+    and the cycles its sections name; none compares the ordinal a section prints
+    with the row the index actually gives that arm, so a section can say the 719th
+    arm while the index files it 718th -- or reuse a number another arm already
+    holds -- and every heading, clock and count stays green while the two pages
+    disagree about which arm the round landed.
+
+    Read one relation: for each citation ``第 N 条[只读]臂 ``name``` in the runbook
+    whose arm the index still lists, the index's row number for that arm is N.  A
+    citation naming an arm the index no longer lists is left out: the runbook keeps
+    the history of an arm that was retired, and the index arms already judge whether
+    the page lists what the checker declares.
+
+    Measured: 84 citations, 83 over arms the index lists, 0 breaks -- one citation
+    names an arm the page no longer carries and is left out.
+
+    Not judged: the prose around the citation, the section number, and whether the
+    cited arm is the one that round actually landed (the ledger and the arms that
+    read it).
+    """
+    bad: list[str] = []
+    runbook = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    index = Path(root) / "docs" / "CHECKER_ARM_INDEX.md"
+    if not runbook.is_file() or not index.is_file():
+        return bad
+    try:
+        prose = runbook.read_text(encoding="utf-8")
+        page = index.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    placed: dict[str, int] = {}
+    for line in page.splitlines():
+        row = re.match(r"\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*`([^`]+)`\s*\|", line)
+        if row:
+            placed[row.group(3)] = int(row.group(1))
+    for cited, name in re.findall(r"第\s*(\d+)\s*条(?:只读)?臂\s*`([^`]+)`", prose):
+        row = placed.get(name)
+        if row is None:
+            continue
+        if row != int(cited):
+            bad.append(
+                f"docs/CYCLE_RUNBOOK.md calls {name} the {int(cited)}-th arm while "
+                f"docs/CHECKER_ARM_INDEX.md files it row {row}: the runbook's ordinal is how a "
+                "reader turns its prose into that row"
+            )
     return bad
 
 if __name__ == "__main__":

@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "020623-p1",
+  "title": "runbook 说的第 N 条臂就是索引的第 N 行"
+ },
+ "approved_proposal": "020623-p1",
+ "base_sha": "82bbe441c1b7f92cd49a07ded5461b739ff79013",
+ "branch": "bench-dev-improved-020623-agent1",
+ "cycle": "020623",
+ "decided_at": "2027-01-02T02:06:55+08:00",
+ "filed": [
+  "020623-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
