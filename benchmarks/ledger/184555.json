@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-184555-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-01T18:46:53+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/184555/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "\u672c\u8f6e\u4e3a\u53ea\u8bfb\u81c2\u8f6e\uff1a18:45:55 \u53d6\u9501\uff0c\u65bd\u5de5\u63d0\u4ea4 `deb42b4b9` \u843d\u5728 18:46:46\uff0c\u5728 T+6 \u76d2\uff0818:51:55\uff09\u4e4b\u5185\uff1b\u672c\u8f6e\u65e0\u95e8\u7981\u3001\u65e0\u6027\u80fd\u4e3b\u5f20\u3002\u81c2\u8bfb\u7684\u662f\uff1a`benchmarks/results/gate_registry.json` \u6bcf\u6761 entry \u7684 `evidence` \u70b9\u7684\u90a3\u4efd\u6536\u636e\u662f\u4e0d\u662f\u5b83\u81ea\u5df1\u90a3\u8f6e\u95e8\u7981\u76ee\u5f55\u91cc\u7684\u6587\u4ef6\u2014\u2014\u5df2\u6709\u81c2\u5bf9\u8fc7 decision/status \u4ea4\u53c9\u8868\u3001\u67e5\u8fc7 `created_at` \u5148\u540e\u3001\u6570\u8fc7\u6761\u6570\uff0c\u6ca1\u6709\u4e00\u6761\u53bb\u5f00 entry \u70b9\u7684\u6587\u4ef6\uff0c\u4e8e\u662f\u70b9\u4e00\u4efd\u8fd9\u8f6e\u4ece\u6ca1\u5199\u8fc7\u7684\u6536\u636e\u65f6\u8ba1\u6570\u7167\u6837\u5bf9\u5f97\u4e0a\u3002\u5b9e\u6d4b 2100 \u6761 entry \u70b9\u666e\u901a\u6587\u4ef6\u540d\uff0c0 \u6761\u7834\u3002\u8fd9\u662f\u7b2c 710 \u6761\u81c2 `_the_gate_registry_entry_evidence_is_a_file_in_its_own_round_unbound`\uff0c\u6309 AST \u91cd\u751f\u6210 docs/CHECKER_ARM_INDEX.md\uff08709\u2192710 \u884c\uff09\uff0c\u5e76\u52a0 19 \u4e2a\u7528\u4f8b\u7684\u6d4b\u8bd5\u6a21\u5757\uff0819 passed\uff09\u3002mini_vllm/ \u4e0e\u8ba1\u65f6\u8def\u5f84\u4e00\u884c\u6ca1\u52a8\uff0c\u672a\u8dd1\u95e8\u7981\uff0cperf_index \u8bb0 null\uff0cfailure_reasons \u4e3a no_perf_claim\u3002\u5957\u4ef6\u8bb0 745 \u6587\u4ef6 11839 \u7528\u4f8b\uff08\u4e0a\u4e00\u8f6e 744/11820 \u52a0\u672c\u8f6e\u4e00\u4e2a\u6a21\u5757 19 \u4e2a\u7528\u4f8b\uff09",
+ "perf_index": null,
+ "proposal_id": "184555-p1",
+ "proposals_record": "benchmarks/results/gates/184555/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: benchmarks/results/gate_registry.json carries one entry per round and each entry names the receipt under `evidence` -- the file a reader opens to see why the round was decided as it was. The arms that read this registry reconcile the decision and status crosses, check the created_at order and count the entries; none opens the file the entry names in the round's own gate directory, so an entry pointing at a receipt its round never wrote still reconciles every count while sending its reader nowhere. The round lands arm 710, _the_gate_registry_entry_evidence_is_a_file_in_its_own_round_unbound: for every entry that names a plain file, benchmarks/results/gates/<run_id>/<evidence> is a file in the tree -- 2100 entries, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "184555",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base f0a240f28 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:184555-p1",
+ "tl_signoff": "REJECTED"
+}
