@@ -13,8 +13,8 @@
  "scope": "the same 741 files round 161803 ran, including tests/test_check_release_state_arm_index_cells.py, the module that round added; this round landed no source, test or checker change, so the counts are the standing ones that round measured (741 files, 11763 cases) and no new case was added",
  "suite_size": 11763,
  "published": {
-  "final_head": "066b21ec5ae4de108aaa3785c6063e749cfc5643",
-  "final_tree": "31ed6f2a03ff91424449f1995540aa8ba7033d76",
+  "final_head": "27526b32f472d217c2563c2a2464fc9daab6f92a",
+  "final_tree": "16a779823b5696b708f3ee3c1fc3d8f86f0a4c1a",
   "refs_containing": [
    "refs/heads/bench-dev-improved-164518-agent1",
    "refs/heads/prerelease",
