@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "173256-p1",
+  "title": "\u53f0\u8d26\u7d22\u5f15\u91cc\u8f6e\u6b21\u7ad9\u7684\u662f\u53f0\u8d26\u521b\u5efa\u7684\u5148\u540e"
+ },
+ "approved_proposal": "173256-p1",
+ "base_sha": "dbacc0108fae2abc9b780b9317959d039878cb89",
+ "branch": "bench-dev-improved-173256-agent1",
+ "cycle": "173256",
+ "decided_at": "2027-01-01T17:34:05+08:00",
+ "filed": [
+  "173256-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

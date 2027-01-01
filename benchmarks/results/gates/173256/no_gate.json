@@ -1,0 +1,59 @@
+{
+  "base_sha": "dbacc0108fae2abc9b780b9317959d039878cb89",
+  "branch": "bench-dev-improved-173256-agent1",
+  "changed_files": [
+    "benchmarks/ledger/173256.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/173256/no_gate.json",
+    "benchmarks/results/gates/173256/proposals.json",
+    "benchmarks/results/gates/173256/proposals_decision.json",
+    "benchmarks/results/gates/173256/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_ledger_index_order.py"
+  ],
+  "cycle": "173256",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "\u4e00\u6761\u53ea\u8bfb\u81c2\u8bfb\u53f0\u8d26\u7d22\u5f15\u91cc\u8f6e\u6b21\u7ad9\u7684\u662f\u4e0d\u662f\u53f0\u8d26\u521b\u5efa\u7684\u5148\u540e\uff1a2137 \u6761\u540d\u5b57 0 \u7834\uff08\u53ea\u8bfb\uff0c173256\uff09",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one arm binding the order of the rounds in the ledger index to the created_at stamps of the ledger rows they name; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "173256-p1",
+    "filed": [
+      "173256-p1"
+    ],
+    "record": "benchmarks/results/gates/173256/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: benchmarks/results/dashboard/ledger-index.json carries the rounds in a `runs` list that the board draws top to bottom, and a reader who wants the newest rounds takes the tail. The arms that read this index compare its name set with the ledger both ways, and the arms that read a row's created_at read one record at a time -- none reads the order the names stand in, so a reordered list, or one round re-inserted in the middle, still matches every name while the tail names a round that is not the newest. The round lands arm 708, _the_ledger_index_lists_the_rounds_in_the_order_they_were_created_unbound: walking `runs` pair by pair and reading both neighbours' created_at out of the ledger, the later round is never earlier than the one above it -- 2137 names, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 17:32:56. construction committed at 17:33:48, inside the T+6 box 17:38:56 -- the round carries no perf claim and burned no gate.",
+  "runbook_heading": "\u53f0\u8d26\u7d22\u5f15\u91cc\u8f6e\u6b21\u7ad9\u7684\u662f\u53f0\u8d26\u521b\u5efa\u7684\u5148\u540e\uff08\u53ea\u8bfb\uff0c173256\uff09",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/173256/pytest.json",
+    "failed": 0,
+    "files": 743,
+    "passed": 11801
+  },
+  "timed_path_proof": "`git diff --stat` against base dbacc0108 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
