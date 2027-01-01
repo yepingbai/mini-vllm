@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 759,
+  "passed": 12105
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope054113.txt)",
+ "cycle": "054113",
+ "failed": 0,
+ "files": 759,
+ "new_tests": 0,
+ "passed": 12105,
+ "recorded_at": "2027-01-02T05:46:30+08:00",
+ "scope": "the same 759 files and 12105 cases round 043108 ran, including tests/test_check_release_state_no_gate_names_one_outcome.py, the module that round added; this round landed no source, test or checker change, so the counts are the standing ones that round measured (759 files, 12105 cases) and no new case was added",
+ "suite_size": 12105,
+ "published": {
+  "final_head": "e6206e33cb3659a7d30622b28c4adb8a63f497d4",
+  "final_tree": "95e17299e4fc8754981977200e73a3de928e1a52",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-054113-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

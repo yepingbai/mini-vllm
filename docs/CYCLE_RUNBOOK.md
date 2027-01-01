@@ -65730,3 +65730,10 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 配套：`tests/test_check_release_state_no_gate_names_one_outcome.py`（19 例）；
 `docs/CHECKER_ARM_INDEX.md` 重生成（臂数 724）。切片 758 → 759 文件，12086 → 12105 例，无性能主张、无门禁。
+
+## 8.632
+
+超时轮（round 054113）。T0 05:41:13，施工盒 05:47:13；本轮只读臂的候选关系都已在归档里被现有臂读过
+（`_a_proposal_cannot_break_more_records_than_it_binds_unbound`、`_a_proposal_breaks_no_more_than_it_binds_unbound`
+等），继续找新关系时把时间耗在了探针上，盒子合上时工作区里还只有一行未提交的臂代码，按 rule 7 停止施工：
+`git checkout` 撤回该改动，本轮不落臂、不跑门禁、不起性能主张。套件维持 043108 的 759 文件 12105 例。

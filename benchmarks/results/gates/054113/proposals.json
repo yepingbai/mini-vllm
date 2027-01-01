@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-054113-agent1",
+ "cycle": "054113",
+ "filed_at": "2027-01-02T05:46:30+08:00",
+ "proposals": [
+  {
+   "binds": 577,
+   "breaks": 1,
+   "detail": "本轮探针：回执 `proposals.approved` 必须落在本轮 `proposals.json` 的 id 里（577 判、1 破：`143901` 是旧轮写 lane 标签），但同类关系已由 `_a_receipt_approves_the_proposal_its_decision_approved_unbound` 与两条 binds/breaks 臂读过；盒子合上时没有施工提交，按 rule 7 记为超时。",
+   "filed_at": "2027-01-02T05:46:30+08:00",
+   "filed_clock": "05:46:30",
+   "id": "054113-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "时间盒内没有落地",
+   "rel": "（未落地）",
+   "title": "超时轮：探针未收敛成新关系",
+   "why": "宁可记超时也不落一条已被读过的关系。"
+  }
+ ],
+ "run_id": "054113"
+}

@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "054113-p1",
+  "title": "超时轮：探针未收敛成新关系"
+ },
+ "approved_proposal": "054113-p1",
+ "base_sha": "d2557c3d1180485f373aaaabb23c8ae4a02f2ace",
+ "branch": "bench-dev-improved-054113-agent1",
+ "cycle": "054113",
+ "decided_at": "2027-01-02T05:46:30+08:00",
+ "filed": [
+  "054113-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
