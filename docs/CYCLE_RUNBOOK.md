@@ -65607,3 +65607,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.602
 
 第 700 条只读臂 `_a_gate_verdict_reasons_are_the_measurements_unbound`：`gates/<run>/gate.json` 是本轮对自己的说法，写下它结束时落在哪几条 `failure_reasons` 上；旁边的 `comparison.json` 是这些理由走出来的那次测量，自己也写一份清单。同族的臂把一份理由清单只读形状（各不相同、不是空的、与同一份文件里的判定一致），把判定对测量的那条臂只读 `perf_index` 与 `passed`，但没有一条把两份清单摆在一起读：本轮可以对台账说它因为一条理由失败，而旁边的测量因为另一条失败，两份文件各自的读者都还绿。实测 24 个归档轮次两份清单都写了，每一对都是同一份清单、同一顺序，0 条破。不判只写了一份清单的轮次、不判清单里放的不是字符串的、也不判一轮该不该失败。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 735 文件 11650 用例（上一轮 734/11631 加本轮 19 个用例）。12:08:12 取锁（T+6 盒 12:14:12），臂与索引按 AST 重生成到 700 行。
+
+## 8.603
+
+第 701 条臂没写出来：本轮按 timeout 记。13:29:09 取锁（T+6 盒 13:35:09），盒内几分钟把门禁记录与自证计数剩下的落点逐个探过，全落空。`gate.json` 的 `b8_tok_s` 对旁边比较产物的 `decode_b8.candidate.out_tok_s` 32/32 不一致；解码速率对 `out_tokens/(wall_s - ttft/1000)` 2240/2240 不一致（相对差最大 0.0625）；`tpot_p50_ms` 对 `itl_p50_ms` 2240/2240 破——这一对是 harness 写死的，不是算出来的；回执里的 `G1_tests` 平方一条记录都不命中；`no_gate.timed_path_untouched` 对 `changed_files` 点名 `mini_vllm/` 或 `scripts/run_gate.py` 命中 1920 条却破 112 条（一轮可以为了只读臂改动 checker 路径而不动计时路径），不是归档守着的守恒。唯一站住的候选是 `pytest.json` 的 `new_tests` 等于 `passed` 减 `baseline.passed`（675 bind、0 破），读臂名才发现已被四条旧臂读着，建出来只是重复。该候选作为本轮唯一提案归档（`132909-p1`），未落地，施工在 13:30:33 停住。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 1.0，failure_reasons 为 construction_timeout；套件记 735 文件 11650 用例，与上一轮（120812）持平，本轮没有新增用例。

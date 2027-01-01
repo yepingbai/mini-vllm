@@ -1,0 +1,25 @@
+{
+ "baseline": {
+  "files": 735,
+  "passed": 11650
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope132909.txt)",
+ "cycle": "132909",
+ "failed": 0,
+ "files": 735,
+ "new_tests": 0,
+ "passed": 11650,
+ "recorded_at": "2027-01-01T13:30:33+08:00",
+ "scope": "the same 735 files round 120812 ran, including tests/test_check_release_state_gate_verdict_reasons_beside_measurement.py, the module that round added; this round landed no source, test or checker change, so the counts are the standing ones that round measured (735 files, 11650 cases) and no new case was added",
+ "suite_size": 11650,
+ "published": {
+  "final_head": "75cae4d6abbf50c99010c7b47e3d60dd75bfd791",
+  "final_tree": "5ca75f15d3a643d9e8e42c718ad3577ee078ad41",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-132909-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
