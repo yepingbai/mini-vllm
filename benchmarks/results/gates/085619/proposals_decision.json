@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "085619-p1",
+  "title": "第 695 条臂：判通过的比较产物必须过它自己声明的性能线（085619，只读）"
+ },
+ "approved_proposal": "085619-p1",
+ "base_sha": "849ccb0a6f8b27d6297636f65f9ceae3a063e13b",
+ "branch": "bench-dev-improved-085619-agent1",
+ "cycle": "085619",
+ "decided_at": "2027-01-01T09:14:23+08:00",
+ "filed": [
+  "085619-p1"
+ ],
+ "landed": {
+  "commit": "63e8f4ecb",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_pass_clears_bar.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

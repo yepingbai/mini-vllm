@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T08:36:40+0800",
+ "generated_at": "2027-01-01T09:14:27+0800",
  "git": {
-  "branch": "bench-dev-improved-083107-agent1",
-  "head_sha": "277717e3",
-  "head_subject": "round 083107: timeout record (nothing landed)"
+  "branch": "bench-dev-improved-085619-agent1",
+  "head_sha": "63e8f4ec",
+  "head_subject": "round 085619: read a pass against the perf bar it declares"
  },
  "summary": {
-  "cycles": 2122,
+  "cycles": 2123,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25477,6 +25477,18 @@
    "created_at": "2027-01-01T08:36:34+08:00",
    "decision": "timeout",
    "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2123,
+   "run_id": "085619",
+   "created_at": "2027-01-01T09:14:23+08:00",
+   "decision": "rejected",
+   "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
    "b8": null,
