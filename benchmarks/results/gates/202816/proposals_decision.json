@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "202816-p1",
+  "title": "轮次页数据包逐位置对着索引的名字串走"
+ },
+ "approved_proposal": "202816-p1",
+ "base_sha": "2f15835ec074f133f3edff7acd1096610f182007",
+ "branch": "bench-dev-improved-202816-agent1",
+ "cycle": "202816",
+ "decided_at": "2027-01-01T20:29:23+08:00",
+ "filed": [
+  "202816-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

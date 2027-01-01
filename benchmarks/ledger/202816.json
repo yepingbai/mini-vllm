@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-202816-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-01T20:29:27+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/202816/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：20:28:16 取锁，施工提交 `207870a2c` 落在 20:29:10，在 T+6 盒（20:34:16）之内；本轮无门禁、无性能主张。臂读的是：`benchmarks/results/dashboard/live-cycles-data.js` 的 `cycles` 串与同目录 `ledger-index.json` 的 `runs` 串逐位置对不对得上——这两份都是发布步骤从台账重建的同一页数据，已有臂读总表摘要计数、索引名字与台账的两向覆盖、索引自己的时刻先后，没有一条把数据包自己这串与索引对读，于是从不同快照重建的两半各自数出同样轮数却说不同的走向。实测两边各 2141 轮，0 条破。这是第 712 条臂 `_the_cycle_packet_walks_the_rounds_the_index_lists_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（711→712 行），并加 19 个用例的测试模块（19 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim。套件记 747 文件 11877 用例（上一轮 746/11858 加本轮一个模块 19 个用例）",
+ "perf_index": null,
+ "proposal_id": "202816-p1",
+ "proposals_record": "benchmarks/results/gates/202816/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: benchmarks/results/dashboard/live-cycles-data.js carries the cycles payload the cycles page draws its timeline from and ledger-index.json beside it carries the runs list the dashboard's table walks. Both are rebuilt from the ledger by the publish step, and the arms that read them read the table's summary counts, the index's name set against the ledger, and the index's own stamp order; none reads the packet's own list against the index, so two halves rebuilt from different snapshots still count the same rounds while a reader walking the timeline reads cycles the table beside it does not have, or the same cycles in another order. The round lands arm 712, _the_cycle_packet_walks_the_rounds_the_index_lists_unbound: cycles[i].run_id is runs[i] -- 2141 rounds on both sides and every position agrees, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "202816",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 2f15835ec074f133f3edff7acd1096610f182007 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:202816-p1",
+ "tl_signoff": "REJECTED"
+}
