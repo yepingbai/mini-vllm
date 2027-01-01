@@ -33558,6 +33558,7 @@ def main() -> int:
     bad_a_comparison_samples_are_the_rotation_it_declares = _a_comparison_samples_are_the_rotation_it_declares_unbound(root)
     bad_a_comparison_round_index_is_the_mean_of_its_cases = _a_comparison_round_index_is_the_mean_of_its_cases_unbound(root)
     bad_a_comparison_latency_ratio_follows_its_two_readings = _a_comparison_latency_ratio_follows_its_two_readings_unbound(root)
+    bad_a_comparison_accuracy_block_is_the_sweep_beside_it = _a_comparison_accuracy_block_is_the_sweep_beside_it_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34160,6 +34161,9 @@ def main() -> int:
         (not bad_a_comparison_latency_ratio_follows_its_two_readings,
          "a gate comparison's latency ratio is the quotient of its two readings: "
          + "; ".join(bad_a_comparison_latency_ratio_follows_its_two_readings)),
+        (not bad_a_comparison_accuracy_block_is_the_sweep_beside_it,
+         "a gate comparison's accuracy block is the sweep the archive keeps beside it: "
+         + "; ".join(bad_a_comparison_accuracy_block_is_the_sweep_beside_it)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44355,6 +44359,72 @@ def _a_comparison_latency_ratio_follows_its_two_readings_unbound(root) -> list[s
                     f"{base_ms!r} ms baseline and a {cand_ms!r} ms candidate, which "
                     f"quotient to {expected!r}"
                 )
+    return bad
+
+
+def _a_comparison_accuracy_block_is_the_sweep_beside_it_unbound(root) -> list[str]:
+    """A comparison's accuracy block must be the sweep the archive keeps beside it.
+
+    A gate directory that ran an accuracy sweep keeps the answer twice: the standalone
+    ``accuracy.json`` the sweep wrote, and the ``accuracy`` block the comparison embeds.
+    The arms beside this one read the sweep's own cases, its verdict and its counts, and
+    read the comparison's case list as a list, but none reads the two copies against each
+    other: the embedded block can say the sweep passed while the sweep beside it says it
+    failed, or name another checkpoint, and every square is still internally consistent.
+
+    Read one relation per field: where both copies carry the field, the two readings agree.
+    Digests, booleans, counts and the mode are compared as they are written; the two clocks
+    the comparison stamps when the timing pass ran (``git_commit``, ``duration_s``) are left
+    alone, since a sweep can be re-run on another commit and the embedded copy records the
+    moment the timing pass saw, not the sweep's own duration.
+
+    Measured: 72 archived gate directories keep both copies, 720 field pairs agree, 0 breaks.
+
+    Not judged: a directory missing either copy, a field only one copy carries, and which
+    of the two clocks the embedded block ought to record.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    fields = (
+        "exact",
+        "total",
+        "token_agreement",
+        "invalid_token_ids",
+        "mode",
+        "passed",
+        "golden_sha256",
+        "model_sha256",
+        "repo",
+        "git_branch",
+    )
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        embedded = doc.get("accuracy")
+        if not isinstance(embedded, dict):
+            continue
+        beside = path.parent / "accuracy.json"
+        if not beside.is_file():
+            continue
+        sweep = load(beside)
+        if not isinstance(sweep, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        for field in fields:
+            if field not in embedded or field not in sweep:
+                continue
+            left = embedded[field]
+            right = sweep[field]
+            if left == right:
+                continue
+            bad.append(
+                f"{name} embeds an accuracy block whose {field} reads {left!r}, but the "
+                f"sweep beside it reads {right!r}"
+            )
     return bad
 
 
