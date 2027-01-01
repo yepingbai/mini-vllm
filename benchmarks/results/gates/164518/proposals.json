@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-164518-agent1",
+ "cycle": "164518",
+ "filed_at": "2027-01-01T16:50:30+08:00",
+ "proposals": [
+  {
+   "binds": 709,
+   "breaks": 0,
+   "detail": "本轮候选：`proposals.json` 顶层的 `cycle` 必须是它所在门的那个轮次。机械扫描全部提案记录：709 份写了 cycle，每一份都点着所在目录的轮次，0 条破。但在盒内读臂名时发现同族已被 `_gate_run_id_matches_cycle_unbound` 一类臂读着（它读的是 gate.json 的 run id 与 cycle），而落一条新臂要臂、19 个用例、AST 重建索引与 runbook，盒底在提交前就关了，故未落地，按 timeout 记。",
+   "filed_at": "2027-01-01T16:50:30+08:00",
+   "filed_clock": "16:50:30",
+   "id": "164518-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选",
+   "rel": "`proposals.json` 的 cycle 点着它所在门的轮次",
+   "title": "提案记录点着自己那一轮",
+   "why": "记录被复制到别轮目录时，读它的人会把那一轮的提案当成这一轮的。"
+  }
+ ],
+ "run_id": "164518"
+}
