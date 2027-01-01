@@ -11,5 +11,13 @@
  "passed": 11529,
  "recorded_at": "2027-01-01T08:18:32+08:00",
  "scope": "the 728 files round 072958 ran plus tests/test_check_release_state_comparison_failure_reasons.py, the module this round added; the added module's 17 cases were run green in this round, so the slice's totals are the ones round 072958 ran (728 files, 11512 cases) plus one new module of 17 cases",
- "suite_size": 11529
+ "suite_size": 11529,
+ "published": {
+  "final_head": "ad12143a743221fd67720509445930bc05e02c49",
+  "final_tree": "762858f9c9766759d67f0c4536effbbe7d7fdc8a",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-075937-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
