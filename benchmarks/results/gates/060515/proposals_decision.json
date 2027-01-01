@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "060515-p1",
+  "title": "回执批准的提案是本轮自己交上来的那一个"
+ },
+ "approved_proposal": "060515-p1",
+ "base_sha": "99da176ad9983c7f636aaec0c636eaacac30a0fc",
+ "branch": "bench-dev-improved-060515-agent1",
+ "cycle": "060515",
+ "decided_at": "2027-01-02T06:03:30+08:00",
+ "filed": [
+  "060515-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

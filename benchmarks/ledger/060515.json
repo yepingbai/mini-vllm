@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-060515-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-02T06:03:30+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/060515/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：06:05:15 取锁（T+6 盒 06:11:15），施工提交 `59faebb19` 落在 06:06:15，在盒内；无门禁、无性能主张。`no_gate.json` 的 `proposals.approved` 是这一轮说 TL 放过的 id，读它的臂只跟旁边的 decision 和 ledger 行对，没人问本轮到底交没交过这个 id，于是回执可以批准一件本轮没交过的工作。这是第 725 条臂 `_a_receipt_approves_a_proposal_its_round_filed_unbound`：回执写了非空批准、本轮 `proposals.json` 的提案又带字符串 id 时，批准的那个必须是其中之一。实测 577 判、576 命中，唯一一处 `143901` 写的是 lane 标签，列入 RECEIPT_APPROVED_FILED_GRANDFATHERED（归档只追加、不改写）。按 AST 重生成 docs/CHECKER_ARM_INDEX.md（725 行，头部点本轮）。新增 tests/test_check_release_state_receipt_approves_a_filed_proposal.py（19 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim。套件 760 文件 12124 用例（上一轮 759/12105 加本轮 19）",
+ "perf_index": null,
+ "proposal_id": "060515-p1",
+ "proposals_record": "benchmarks/results/gates/060515/proposals.json",
+ "provenance": null,
+ "reason": "a read-only checker round that reads the proposal a no-gate receipt says the TL let through against the proposals its own round filed: every arm that reads proposals.approved compares it with the decision beside it or with the row, and none of them asks whether the round ever filed that id, so a receipt could credit its landing to work its own proposal file does not hold. The round lands _a_receipt_approves_a_proposal_its_round_filed_unbound: where the receipt states a non-empty approval and its proposals.json files proposals with string ids, the approved id must be one of them -- 577 receipts state an approval beside such a file, 576 name an id it holds, and one old run (143901) files a lane label instead, listed in the grandfather set because the archive is append-only. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "060515",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 99da176ad9983c7f636aaec0c636eaacac30a0fc lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:060515-p1",
+ "tl_signoff": "REJECTED"
+}
