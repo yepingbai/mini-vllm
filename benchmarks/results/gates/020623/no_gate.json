@@ -1,0 +1,59 @@
+{
+  "base_sha": "82bbe441c1b7f92cd49a07ded5461b739ff79013",
+  "branch": "bench-dev-improved-020623-agent1",
+  "changed_files": [
+    "benchmarks/ledger/020623.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/020623/no_gate.json",
+    "benchmarks/results/gates/020623/proposals.json",
+    "benchmarks/results/gates/020623/proposals_decision.json",
+    "benchmarks/results/gates/020623/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_runbook_arm_number.py"
+  ],
+  "cycle": "020623",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂把 runbook 的臂序号对到臂索引的行号：84 处引用、83 可判、0 破（只读，020623）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm binding the arm ordinal a runbook section prints to the row the arm index gives that arm; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "020623-p1",
+    "filed": [
+      "020623-p1"
+    ],
+    "record": "benchmarks/results/gates/020623/proposals_decision.json"
+  },
+  "reason": "a read-only checker round that reads the runbook's arm numbers against the page that enumerates the arms: a section tells a round's story by naming the arm it landed -- 第 N 条只读臂 ``name`` -- and that ordinal is how a reader turns the prose into a row of docs/CHECKER_ARM_INDEX.md. The arms that read the runbook judge its headings, its clocks, its suite counts and the cycles its sections name; none compares the ordinal a section prints with the row the index actually gives that arm, so a section can say the 719th arm while the index files it 718th and every heading, clock and count stays green. The round lands _the_runbook_numbers_each_arm_at_the_row_the_index_gives_it_unbound: for each citation whose arm the index still lists, the index's row number for that arm is the number the section printed -- 84 citations, 83 over arms the page lists, 0 breaks (one names an arm the page no longer carries and is left out). Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 02:06:23. construction committed at 02:07:13, inside the T+6 box (02:12:23): no perf claim and no gate burned.",
+  "runbook_heading": "runbook 说的第 N 条臂就是索引的第 N 行（720）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/020623/pytest.json",
+    "failed": 0,
+    "files": 755,
+    "passed": 12029
+  },
+  "timed_path_proof": "`git diff --stat` against base 82bbe441c1b7f92cd49a07ded5461b739ff79013 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
