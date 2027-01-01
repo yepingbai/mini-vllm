@@ -65647,3 +65647,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.612
 
 第 708 条只读臂 `_the_ledger_index_lists_the_rounds_in_the_order_they_were_created_unbound`：`benchmarks/results/dashboard/ledger-index.json` 的 `runs` 是一串按轮次排的 run id，看板按这串自上而下画时间线，想要“最近几轮”的读者从尾部取。已有的臂把这张索引的名字集合与台账两向对过、也读过台账每行自己的 `created_at`，但没有一条读这串名字站的实际顺序：把 `runs` 重排、或把某一轮插到中间，名字集合照样对得上，而尾部取的已经不是最新那一轮。这条臂顺着 `runs` 逐对查，每对都从台账目录读两行 `created_at`，后发现的那轮不得早于它上面那轮。实测 2137 条名字，逐对单调，0 条破。名字读不到行、行读不出时间戳或名字不是字符串时它不接续下一对（行级臂自管）。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 743 文件 11801 用例（上一轮 742/11782 加本轮 19 个用例）。17:32:56 取锁（T+6 盒 17:38:56），臂与索引按 AST 重生成到 708 行。
+
+## 8.613
+
+第 709 条只读臂 `_the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound`：每轮的 `benchmarks/results/gates/<run>/pytest.json` 记的是这轮跑过的套件，同目录的 `proposals.json` 记的是施工之前先交的施工范围。已有的臂读这两个产物的计数与提案的时刻，没有一条读它们俩的先后：把一份 pytest 产物从旧轮抄过来、或把它重打成一个早于自己施工范围的时间，计数照样对得上、提案时刻照样对得上，而它主张的是一次在自己要跑的范围存在之前就跑完的套件。这条臂逐轮把 `recorded_at` 与同目录 `filed_at` 比一次，套件不得早于本轮交提案。实测 314 轮两个时刻都在，0 条破。gates 目录缺失、产物不是对象、任一时刻缺失或不是字符串时不判（各自由读形状的臂管）。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 744 文件 11820 用例（上一轮 743/11801 加本轮 19 个用例）。18:01:28 取锁（T+6 盒 18:07:28），臂与索引按 AST 重生成到 709 行。
