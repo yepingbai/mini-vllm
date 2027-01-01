@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "223950-p1",
+  "title": "趋势页的 prefill 格就是它点的那次 p50"
+ },
+ "approved_proposal": "223950-p1",
+ "base_sha": "bccb1443aad630a49fdaf393896ef8ee76696696",
+ "branch": "bench-dev-improved-223950-agent1",
+ "cycle": "223950",
+ "decided_at": "2027-01-01T22:45:37+08:00",
+ "filed": [
+  "223950-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

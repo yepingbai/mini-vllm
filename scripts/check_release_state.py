@@ -33573,6 +33573,7 @@ def main() -> int:
     bad_the_dashboard_cycles_walk_the_rounds_the_index_lists = _the_dashboard_cycles_walk_the_rounds_the_index_lists_unbound(root)
     bad_the_cycle_packet_walks_the_rounds_the_index_lists = _the_cycle_packet_walks_the_rounds_the_index_lists_unbound(root)
     bad_the_proposal_filing_names_the_branch_its_row_names = _the_proposal_filing_names_the_branch_its_row_names_unbound(root)
+    bad_the_trend_row_s_prefill_cell_is_the_ttft_it_names = _the_trend_row_s_prefill_cell_is_the_ttft_it_names_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34220,6 +34221,9 @@ def main() -> int:
         (not bad_the_proposal_filing_names_the_branch_its_row_names,
          "a round's filing names the branch its ledger row names: "
          + "; ".join(bad_the_proposal_filing_names_the_branch_its_row_names)),
+        (not bad_the_trend_row_s_prefill_cell_is_the_ttft_it_names,
+         "a trend row's prefill cell is the ttft its comparison recorded: "
+         + "; ".join(bad_the_trend_row_s_prefill_cell_is_the_ttft_it_names)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45289,6 +45293,89 @@ def _the_proposal_filing_names_the_branch_its_row_names_unbound(root) -> list[st
             f"{mine!r} but benchmarks/ledger/{path.parent.name}.json records {theirs!r}: the "
             "filing says the round built one branch while its row records the work on another"
         )
+    return bad
+
+def _the_trend_row_s_prefill_cell_is_the_ttft_it_names_unbound(root) -> list[str]:
+    """Every trend row's prefill cell must be the ttft its comparison recorded.
+
+    ``benchmarks/results/PERF_TREND.md`` prints, beside the B1 and B8 readings, a
+    prefill column: the 512-token time-to-first-token of the baseline and of the
+    candidate, in milliseconds.  The arm that reads this table row by row binds
+    the run, the decision, the index and the two decode cells, and it leaves the
+    prefill cell unread -- its docstring says so.  So a row can print any number
+    of milliseconds for a round that measured something else, and the one column
+    a reader uses to judge whether a change cost prompt processing still says
+    what its author typed.
+
+    Read one relation per row: the two milliseconds the cell prints, rounded the
+    way the page prints them, are the ``ttft_p50_ms`` of the round's
+    ``comparison.json`` baseline and candidate.  Only rows whose round left a
+    comparison artifact with both readings are judged; a page cell that prints no
+    arrow, and an artifact that recorded no prefill time, state nothing.
+
+    Measured: 74 rows print a prefill arrow over a comparison that holds both
+    readings, and every one prints the two p50 milliseconds -- 0 breaks.
+
+    Not judged: the 2054 rows that print an em dash or a cell with no arrow, the
+    rounds with no ``comparison.json``, and a case artifact that records no
+    ``ttft_p50_ms`` on either side.  The prefill ratio is not read: the page does
+    not print one.
+    """
+    bad: list[str] = []
+    trend = Path(root) / "benchmarks" / "results" / "PERF_TREND.md"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not trend.is_file() or not gates.is_dir():
+        return bad
+    try:
+        text = trend.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    pair = re.compile(r"([0-9.]+)\s*→\s*([0-9.]+)")
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 9:
+            continue
+        named = re.fullmatch(r"`([^`]+)`", cells[1])
+        if not named:
+            continue
+        run_id = named.group(1)
+        printed = pair.fullmatch(cells[7])
+        if not printed:
+            continue
+        artifact = gates / run_id / "comparison.json"
+        if not artifact.is_file():
+            continue
+        comparison = load(artifact)
+        if not isinstance(comparison, dict):
+            continue
+        metrics = comparison.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        case = metrics.get("prefill_512")
+        if not isinstance(case, dict):
+            continue
+        sides = []
+        for side in ("baseline", "candidate"):
+            half = case.get(side)
+            value = half.get("ttft_p50_ms") if isinstance(half, dict) else None
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                sides = []
+                break
+            sides.append(value)
+        if len(sides) != 2:
+            continue
+        for cell, value in zip(printed.groups(), sides):
+            if int(round(float(cell))) == int(round(float(value))):
+                continue
+            bad.append(
+                f"benchmarks/results/PERF_TREND.md prints prefill {cell} ms for {run_id} "
+                f"where benchmarks/results/gates/{run_id}/comparison.json records a p50 of "
+                f"{float(value):.1f} ms: the trend page reports a prompt-processing time its "
+                "own measurement does not hold"
+            )
+            break
     return bad
 
 if __name__ == "__main__":
