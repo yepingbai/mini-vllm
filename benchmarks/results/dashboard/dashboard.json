@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-01T21:50:41+0800",
+ "generated_at": "2027-01-01T22:26:23+0800",
  "git": {
   "branch": "bench-dev-improved-214859-agent1",
-  "head_sha": "ccea8d67",
-  "head_subject": "wip(checker): replace the duplicated arm-index-line arm with the filing-branch relation"
+  "head_sha": "cd78d952",
+  "head_subject": "check: point the arm index header at the newest growing round (211650)"
  },
  "summary": {
   "cycles": 2144,

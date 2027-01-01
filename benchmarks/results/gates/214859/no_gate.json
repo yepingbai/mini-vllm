@@ -1,59 +1,56 @@
 {
- "base_sha": "789a4f25f27d6321a23f2986ad369568d1e06e56",
- "branch": "bench-dev-improved-214859-agent1",
- "changed_files": [
-  "benchmarks/ledger/214859.json",
-  "benchmarks/results/GATE_REGISTRY.md",
-  "benchmarks/results/PERF_TREND.md",
-  "benchmarks/results/gate_registry.json",
-  "benchmarks/results/gates/214859/no_gate.json",
-  "benchmarks/results/gates/214859/proposals.json",
-  "benchmarks/results/gates/214859/proposals_decision.json",
-  "benchmarks/results/gates/214859/pytest.json",
-  "docs/CHECKER_ARM_INDEX.md",
-  "docs/CYCLE_RUNBOOK.md",
-  "scripts/check_release_state.py",
-  "tests/test_check_release_state_arm_index_line.py"
- ],
- "cycle": "214859",
- "decision": "rejected",
- "failure_reasons": [
-  "no_perf_claim"
- ],
- "gist": "一条只读臂把提案记录点的分支对着自己那轮台账行读；同时换掉上一轮与旧臂重读的那条关系：622 份 0 破（只读，214859）",
- "kind": "no_gate",
- "main_touched": false,
- "one_variable": "one variable: the checker's duplicate arm-index-line arm is replaced by one binding each round's filing branch to the branch its ledger row names; no engine file, gate clause or threshold moved",
- "passed": false,
- "perf_index": null,
- "proposals": {
-  "approved": "214859-p1",
-  "filed": [
-   "214859-p1"
+  "base_sha": "789a4f25f27d6321a23f2986ad369568d1e06e56",
+  "branch": "bench-dev-improved-214859-agent1",
+  "changed_files": [
+    "benchmarks/ledger/214859.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/214859/no_gate.json",
+    "benchmarks/results/gates/214859/proposals.json",
+    "benchmarks/results/gates/214859/proposals_decision.json",
+    "benchmarks/results/gates/214859/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_arm_index_line.py"
   ],
-  "record": "benchmarks/results/gates/214859/proposals_decision.json"
- },
- "reason": "construction replaced a duplicated read-only checker arm with one that reads a relation nothing in the checker read: benchmarks/results/gates/<run>/proposals.json opens with the branch the round's construction was to land on, and benchmarks/ledger/<run>.json is the row the same round wrote. The arms that read these two read the filing's clock and ids, the receipt beside it, the row's own branch against the receipt, and the filing, decision and receipt against each other inside the gate directory; none reads the filing against the row outside it, so a recycled filing or a copied run id still names one branch everywhere inside its gate directory while the ledger records the work on another. The round retires _the_arm_index_line_is_where_that_arm_is_declared_unbound, which read the same relation as the older _a_arm_index_line_numbers_are_the_lines_unbound, and lands _the_proposal_filing_names_the_branch_its_row_names_unbound in its place: the branch the filing names is the branch the round's ledger row names -- 622 filings, every one agreeing, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
- "regenerated_artifacts_by_publish": [
-  "benchmarks/results/GATE_REGISTRY.md",
-  "benchmarks/results/PERF_TREND.md",
-  "benchmarks/results/dashboard/dashboard.json",
-  "benchmarks/results/dashboard/index.html",
-  "benchmarks/results/dashboard/ledger-index.json",
-  "benchmarks/results/dashboard/live-cycles-data.js",
-  "benchmarks/results/dashboard/live.html",
-  "benchmarks/results/gate_registry.json"
- ],
- "rule7_note": "T0 21:48:59. construction committed at 21:50:29, inside the T+6 box (21:54:59): no perf claim and no gate burned.",
- "runbook_heading": "提案记录点的分支就是台账行记的分支（替换重复臂，214859）",
- "schema_version": 1,
- "test_suite": {
-  "artifact": "benchmarks/results/gates/214859/pytest.json",
-  "failed": 0,
-  "files": 748,
-  "passed": 11896
- },
- "timed_path_proof": "`git diff --stat` against base 789a4f25f27d6321a23f2986ad369568d1e06e56 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
- "timed_path_untouched": true,
- "verdict": "rejected"
+  "cycle": "214859",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂把提案记录点的分支对着自己那轮台账行读；同时换掉上一轮与旧臂重读的那条关系：622 份 0 破（只读，214859）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker's duplicate arm-index-line arm is replaced by one binding each round's filing branch to the branch its ledger row names; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "214859-p1",
+    "filed": [
+      "214859-p1"
+    ],
+    "record": "benchmarks/results/gates/214859/proposals_decision.json"
+  },
+  "reason": "construction replaced a duplicated read-only checker arm with one that reads a relation nothing in the checker read: benchmarks/results/gates/<run>/proposals.json opens with the branch the round's construction was to land on, and benchmarks/ledger/<run>.json is the row the same round wrote. The arms that read these two read the filing's clock and ids, the receipt beside it, the row's own branch against the receipt, and the filing, decision and receipt against each other inside the gate directory; none reads the filing against the row outside it, so a recycled filing or a copied run id still names one branch everywhere inside its gate directory while the ledger records the work on another. The round retires _the_arm_index_line_is_where_that_arm_is_declared_unbound, which read the same relation as the older _a_arm_index_line_numbers_are_the_lines_unbound, and lands _the_proposal_filing_names_the_branch_its_row_names_unbound in its place: the branch the filing names is the branch the round's ledger row names -- 622 filings, every one agreeing, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "rule7_note": "T0 21:48:59. construction committed at 21:50:29, inside the T+6 box (21:54:59): no perf claim and no gate burned.",
+  "runbook_heading": "提案记录点的分支就是台账行记的分支（替换重复臂，214859）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/214859/pytest.json",
+    "failed": 0,
+    "files": 748,
+    "passed": 11896
+  },
+  "timed_path_proof": "`git diff --stat` against base 789a4f25f27d6321a23f2986ad369568d1e06e56 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
 }
