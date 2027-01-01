@@ -33561,6 +33561,7 @@ def main() -> int:
     bad_a_comparison_accuracy_block_is_the_sweep_beside_it = _a_comparison_accuracy_block_is_the_sweep_beside_it_unbound(root)
     bad_a_gate_verdict_reasons_are_the_measurements = _a_gate_verdict_reasons_are_the_measurements_unbound(root)
     bad_the_arm_index_numbers_its_rows_in_declaration_order = _the_arm_index_numbers_its_rows_in_declaration_order_unbound(root)
+    bad_a_version_bundle_plots_one_point_per_round = _a_version_bundle_plots_one_point_per_round_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34172,6 +34173,9 @@ def main() -> int:
         (not bad_the_arm_index_numbers_its_rows_in_declaration_order,
          "the arm index numbers its rows in the order the checker declares them: "
          + "; ".join(bad_the_arm_index_numbers_its_rows_in_declaration_order)),
+        (not bad_a_version_bundle_plots_one_point_per_round,
+         "a version bundle plots one point for every round behind it: "
+         + "; ".join(bad_a_version_bundle_plots_one_point_per_round)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44548,6 +44552,57 @@ def _the_arm_index_numbers_its_rows_in_declaration_order_unbound(root) -> list[s
                 f"scripts/check_release_state.py declares it {rank} of {len(ordered)}: "
                 "the page's numbering is not the order the checker declares its arms in"
             )
+    return bad
+
+
+def _a_version_bundle_plots_one_point_per_round_unbound(root) -> list[str]:
+    """A version bundle's trend must plot one point for every round behind it.
+
+    ``benchmarks/results/versions/vNNN/trend.json`` is the chain a release draws
+    under itself: each point is one round of the archive, and the bundle's
+    ``manifest.json`` files the cycle that round was.  The arms beside this one
+    read the points against the ledger they name, the order they are numbered in
+    and the cumulative product they carry, so a bundle can plot 300 of the 316
+    rounds behind it and still pass every one of them: the chain would then be
+    short by sixteen rounds while the page above it calls the product complete.
+
+    Read one relation per bundle: the number of points the trend plots is the
+    cycle the manifest files.
+
+    Measured: all 11 bundles plot the number of points their manifest's cycle
+    names -- 0 breaks.
+
+    Not judged: a bundle without a manifest or a trend, either file unreadable or
+    not an object, a manifest whose cycle is not an integer, and a trend whose
+    points are not a list.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    for directory in sorted(path for path in versions.iterdir() if path.is_dir()):
+        manifest_path = directory / "manifest.json"
+        trend_path = directory / "trend.json"
+        if not manifest_path.is_file() or not trend_path.is_file():
+            continue
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            trend = json.loads(trend_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict) or not isinstance(trend, dict):
+            continue
+        cycle = manifest.get("cycle")
+        points = trend.get("points")
+        if not isinstance(cycle, int) or isinstance(cycle, bool) or not isinstance(points, list):
+            continue
+        if len(points) == cycle:
+            continue
+        bad.append(
+            f"versions/{directory.name}/trend.json plots {len(points)} points, but its "
+            f"manifest files cycle {cycle}: the chain under the release is missing "
+            f"{cycle - len(points)} round(s) or plots one twice"
+        )
     return bad
 
 
