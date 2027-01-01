@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T23:02:44+0800",
+ "generated_at": "2027-01-01T23:52:49+0800",
  "git": {
-  "branch": "bench-dev-improved-223950-agent1",
-  "head_sha": "bc8238b3",
-  "head_subject": "wip(checker): arm 714 reads the trend page's prefill cell against its comparison"
+  "branch": "bench-dev-improved-233238-agent1",
+  "head_sha": "f56ab4cb",
+  "head_subject": "wip(checker): arm 715 reads each trend row's time cell against its ledger row"
  },
  "summary": {
-  "cycles": 2145,
+  "cycles": 2146,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25751,6 +25751,18 @@
    "n": 2145,
    "run_id": "223950",
    "created_at": "2027-01-01T22:45:37+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2146,
+   "run_id": "233238",
+   "created_at": "2027-01-01T23:33:20+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
