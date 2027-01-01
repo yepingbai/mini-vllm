@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 2158**
+- accepted / 总轮次：**11 / 2159**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2255,6 +2255,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 2156 | `043108` | 2027-01-02T04:33:30 | rejected | — | — → — | — → — | — → — | None/None | a read-only checker round that reads the outcome a no-gate receipt states twice: no_gate.json carries it as decision for the schema and as verdict for the readers of the artifact page, and every arm that reads either field reads only one of them, so a receipt could say decision=rejected beside verdict=accepted and each reader would be right about a different file. The round lands _a_no_gate_artifact_names_one_outcome_twice_unbound: where a receipt carries both fields as strings they must state the same word -- 395 receipts carry both and all 395 agree, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file |
 | 2157 | `054113` | 2027-01-02T05:46:30 | timeout | — | — → — | — → — | — → — | None/None | a round whose construction box closed with nothing committed: the read-only relation the round went looking for was already read by arms the checker carries (_a_proposal_cannot_break_more_records_than_it_binds_unbound and _a_proposal_breaks_no_more_than_it_binds_unbound among them), and the probe time ran past the T+6 box, so the working tree was restored and the round files no arm, no gate and no perf claim |
 | 2158 | `060515` | 2027-01-02T06:05:20 | rejected | — | — → — | — → — | — → — | None/None | a read-only checker round that reads the proposal a no-gate receipt says the TL let through against the proposals its own round filed: every arm that reads proposals.approved compares it with the decision beside it or with the row, and none of them asks whether the round ever filed that id, so a receipt could credit its landing to work its own proposal file does not hold. The round lands _a_receipt_approves_a_proposal_its_round_filed_unbound: where the receipt states a non-empty approval and its proposals.json files proposals with string ids, the approved id must be one of them -- 577 receipts state an approval beside such a file, 576 name an id it holds, and one old run (143901) files a lane label instead, listed in the grandfather set because the archive is append-only. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file |
+| 2159 | `065834` | 2027-01-02T07:00:05 | timeout | — | — → — | — → — | — → — | None/None | a round whose construction box closed with nothing to commit: the read-only relations the round went looking for were already read by arms the checker carries -- the gate square's seven names by _gate_flags_name_the_standard_checks_unbound, the receipt's approved id by _a_receipt_approves_a_proposal_its_round_filed_unbound -- so the round files no arm, no gate and no perf claim |
 
 ## 读图规则
 

@@ -65751,3 +65751,10 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 配套：`tests/test_check_release_state_receipt_approves_a_filed_proposal.py`（19 例）；
 `docs/CHECKER_ARM_INDEX.md` 重生成（臂数 725）。切片 759 → 760 文件，12105 → 12124 例，无性能主张、无门禁。
+
+## 8.634
+
+超时轮（round 065834）。T0 06:58:34，施工盒 07:04:34；本轮只读臂的候选关系都已在归档里被现有臂读过
+（`gates` 方块的七名由 `_gate_flags_name_the_standard_checks_unbound` 读，回执批准 id 由 `_a_receipt_approves_a_proposal_its_round_filed_unbound` 读），
+探针又核了 2122 行 ledger 的 `gates` 键集（全 G0..G6、0 破）和 13 份写成句子的 `decision`，都没给出未被读过、可复算的关系。
+盒子合上时没有施工提交，按 rule 7 停止施工：本轮不落臂、不跑门禁、不起性能主张。套件维持 060515 的 760 文件 12124 例。

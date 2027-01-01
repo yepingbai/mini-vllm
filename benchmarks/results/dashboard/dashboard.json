@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-02T06:50:44+0800",
+ "generated_at": "2027-01-02T07:06:26+0800",
  "git": {
-  "branch": "bench-dev-improved-060515-agent1",
-  "head_sha": "6089a6c6",
-  "head_subject": "cycle 060515: boards and registry follow the row to the clock its run id names"
+  "branch": "bench-dev-improved-065834-agent1",
+  "head_sha": "decc5df9",
+  "head_subject": "cycle 065834: timeout round, no arm landed (760 files / 12124 cases standing)"
  },
  "summary": {
-  "cycles": 2158,
+  "cycles": 2159,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25908,6 +25908,18 @@
    "run_id": "060515",
    "created_at": "2027-01-02T06:05:20+08:00",
    "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2159,
+   "run_id": "065834",
+   "created_at": "2027-01-02T07:00:05+08:00",
+   "decision": "timeout",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,

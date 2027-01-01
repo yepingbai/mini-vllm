@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-065834-agent1",
+ "cycle": "065834",
+ "filed_at": "2027-01-02T07:00:05+08:00",
+ "proposals": [
+  {
+   "binds": 2122,
+   "breaks": 0,
+   "detail": "本轮探针：2122 条 ledger 行的 `gates` 方块键集全是 G0..G6 七个名字（2122 判、0 破），但这条关系已由 `_gate_flags_name_the_standard_checks_unbound` 读过（它按字面七名清单比对多出/缺失/取值类型）；另有 13 份 `no_gate.json` 的 `decision` 写成长句（如 `rejected (gate-inert correctness landing, no gate burned)`），但句意无法做成可复算的关系。盒子合上时没有施工提交，按 rule 7 记为超时。",
+   "filed_at": "2027-01-02T07:00:05+08:00",
+   "filed_clock": "07:00:05",
+   "id": "065834-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "时间盒内没有落地",
+   "rel": "（未落地）",
+   "title": "超时轮：探针未收敛成新关系",
+   "why": "宁可记超时也不落一条已被读过的关系。"
+  }
+ ],
+ "run_id": "065834"
+}
