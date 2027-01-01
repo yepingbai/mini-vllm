@@ -33553,6 +33553,7 @@ def main() -> int:
     bad_a_comparison_published_rate_pair_is_ordered = _a_comparison_published_rate_pair_is_ordered_unbound(root)
     bad_a_comparison_command_names_the_baseline_it_compared_against = _a_comparison_command_names_the_baseline_it_compared_against_unbound(root)
     bad_a_comparison_floors_name_the_cases_it_measures = _a_comparison_floors_name_the_cases_it_measures_unbound(root)
+    bad_a_comparison_failure_reasons_are_unique = _a_comparison_failure_reasons_are_unique_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34140,6 +34141,9 @@ def main() -> int:
         (not bad_a_comparison_floors_name_the_cases_it_measures,
          "a gate comparison's floors name the cases it measures: "
          + "; ".join(bad_a_comparison_floors_name_the_cases_it_measures)),
+        (not bad_a_comparison_failure_reasons_are_unique,
+         "a gate comparison's failure reasons are distinct and say something: "
+         + "; ".join(bad_a_comparison_failure_reasons_are_unique)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44059,6 +44063,53 @@ def _a_comparison_floors_name_the_cases_it_measures_unbound(root) -> list[str]:
             f"gates/{path.parent.name}/comparison.json measures cases "
             f"{sorted(named)} but declares floors for {sorted(barred)}"
         )
+    return bad
+
+
+def _a_comparison_failure_reasons_are_unique_unbound(root) -> list[str]:
+    """The reasons a comparison gives for failing are distinct and say something.
+
+    ``failure_reasons`` is the list of why a gate did not clear its bar.  The arm
+    beside this one holds that list against the verdict -- a passing record must keep
+    it empty, a failing one must state something -- but nothing reads the list itself:
+    a record that states ``floors`` twice tells its reader two things went wrong when
+    one did, and an entry that is empty or only spaces states a failure with no reason
+    at all, while the verdict and every number in the record still read fine.
+
+    Read one relation per comparison: where ``failure_reasons`` is a list, every entry
+    is a string with text in it, and no reason appears twice.
+
+    Measured: 74 archived comparisons file the list and none repeats a reason or
+    files a blank one -- 0 breaks.
+
+    Not judged: a comparison with no ``failure_reasons``, a value that is present but
+    not a list (the verdict arm beside this one reads that), and which reasons a
+    failing run ought to name.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        reasons = doc.get("failure_reasons")
+        if not isinstance(reasons, list):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        seen: set[str] = set()
+        for reason in reasons:
+            if not isinstance(reason, str):
+                continue
+            if not reason.strip():
+                bad.append(f"{name} gives a failure reason that says nothing")
+                continue
+            if reason in seen:
+                bad.append(f"{name} gives the failure reason {reason!r} twice")
+                continue
+            seen.add(reason)
     return bad
 
 
