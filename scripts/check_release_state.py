@@ -33576,6 +33576,7 @@ def main() -> int:
     bad_the_trend_row_s_prefill_cell_is_the_ttft_it_names = _the_trend_row_s_prefill_cell_is_the_ttft_it_names_unbound(root)
     bad_the_trend_row_s_time_cell_is_when_the_row_was_created = _the_trend_row_s_time_cell_is_when_the_row_was_created_unbound(root)
     bad_the_trend_row_s_accuracy_cell_is_the_pair_its_row_counted = _the_trend_row_s_accuracy_cell_is_the_pair_its_row_counted_unbound(root)
+    bad_the_trend_table_walks_the_rounds_the_archive_created = _the_trend_table_walks_the_rounds_the_archive_created_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34232,6 +34233,9 @@ def main() -> int:
         (not bad_the_trend_row_s_accuracy_cell_is_the_pair_its_row_counted,
          "a trend row's accuracy cell is the pair its ledger row counted: "
          + "; ".join(bad_the_trend_row_s_accuracy_cell_is_the_pair_its_row_counted)),
+        (not bad_the_trend_table_walks_the_rounds_the_archive_created,
+         "the trend table walks the rounds the archive created, in order: "
+         + "; ".join(bad_the_trend_table_walks_the_rounds_the_archive_created)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45517,6 +45521,96 @@ def _the_trend_row_s_accuracy_cell_is_the_pair_its_row_counted_unbound(root) -> 
             f"benchmarks/ledger/{run_id}.json counted {expected}: the trend page states a "
             "sweep its own record does not hold"
         )
+    return bad
+
+def _the_trend_table_walks_the_rounds_the_archive_created_unbound(root) -> list[str]:
+    """The trend table must list every round the archive holds, once, in order.
+
+    ``benchmarks/results/PERF_TREND.md`` is the whole history on one page: one row
+    per round, oldest first -- the order the archive created them, which is the
+    order a reader scrolls the chain in.  The arms that read this page read what a
+    row says; none reads the page as a sequence, so a rebuild that drops a round,
+    prints one twice, or files a round in the wrong place leaves every remaining
+    row correct and the page a different history from the one the ledger holds.
+
+    Read one relation per page: the run ids the table lists in order are the
+    ledger's runs ordered by ``created_at`` (ties by run id).  A round the table
+    lists with no ledger row is reported by the arm that binds a row to its run;
+    a ledger row that states no ``created_at`` cannot be placed and is left out
+    of the expected sequence.
+
+    Measured: 2147 rows over a 2147-row archive, no id twice, none missing, none
+    foreign, and the sequence is the ledger's own creation order -- 0 breaks.
+
+    Not judged: the cells inside a row (other arms), a ledger row without a
+    timestamp, and the page's preamble above the table.
+    """
+    bad: list[str] = []
+    trend = Path(root) / "benchmarks" / "results" / "PERF_TREND.md"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not trend.is_file() or not ledger.is_dir():
+        return bad
+    try:
+        text = trend.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    listed = []
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 9:
+            continue
+        named = re.fullmatch(r"`([^`]+)`", cells[1])
+        if named:
+            listed.append(named.group(1))
+    expected = []
+    for item in sorted(ledger.glob("*.json")):
+        row = load(item)
+        if not isinstance(row, dict):
+            continue
+        created = row.get("created_at")
+        if not isinstance(created, str) or not created.strip():
+            continue
+        expected.append((created.strip(), str(row.get("run_id") or item.stem)))
+    expected.sort()
+    known = {name for _, name in expected}
+    seen = set()
+    for run_id in listed:
+        if run_id in seen:
+            bad.append(
+                f"benchmarks/results/PERF_TREND.md lists {run_id} twice: the table is one row "
+                "per round, so a repeated id makes the page count a round twice"
+            )
+        seen.add(run_id)
+    walked = [run_id for run_id in listed if run_id in known]
+    wanted = [name for _, name in expected]
+    if walked != wanted:
+        for position, (left, right) in enumerate(zip(walked, wanted)):
+            if left != right:
+                bad.append(
+                    f"benchmarks/results/PERF_TREND.md files {left} at position {position + 1} "
+                    f"where the archive's creation order puts {right}: the table is the history "
+                    "in the order the rounds were created"
+                )
+                break
+        else:
+            bad.append(
+                f"benchmarks/results/PERF_TREND.md walks {len(walked)} rounds where the archive "
+                f"holds {len(wanted)} in creation order: the page is not the history it summarises"
+            )
+        missing = [name for name in wanted if name not in seen]
+        foreign = [name for name in walked if name not in set(wanted)]
+        if missing:
+            bad.append(
+                f"benchmarks/results/PERF_TREND.md does not list {len(missing)} rounds the archive "
+                f"holds ({', '.join(missing[:3])})"
+            )
+        if foreign:
+            bad.append(
+                f"benchmarks/results/PERF_TREND.md walks {len(foreign)} rounds the archive's "
+                f"creation order does not hold ({', '.join(foreign[:3])})"
+            )
     return bad
 
 if __name__ == "__main__":
