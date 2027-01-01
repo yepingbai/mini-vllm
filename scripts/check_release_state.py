@@ -33583,6 +33583,7 @@ def main() -> int:
     bad_the_proposal_record_names_the_round_it_was_filed_in = _the_proposal_record_names_the_round_it_was_filed_in_unbound(root)
     bad_every_gate_record_names_the_directory_that_holds_it = _every_gate_record_names_the_directory_that_holds_it_unbound(root)
     bad_a_receipt_s_gist_ends_with_the_round_it_describes = _a_receipt_s_gist_ends_with_the_round_it_describes_unbound(root)
+    bad_a_no_gate_artifact_names_one_outcome_twice = _a_no_gate_artifact_names_one_outcome_twice_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34260,6 +34261,9 @@ def main() -> int:
         (not bad_a_receipt_s_gist_ends_with_the_round_it_describes,
          "a receipt's gist ends by naming the round it describes: "
          + "; ".join(bad_a_receipt_s_gist_ends_with_the_round_it_describes)),
+        (not bad_a_no_gate_artifact_names_one_outcome_twice,
+         "a no-gate receipt names one outcome in both of its verdict fields: "
+         + "; ".join(bad_a_no_gate_artifact_names_one_outcome_twice)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45931,6 +45935,44 @@ def _a_receipt_s_gist_ends_with_the_round_it_describes_unbound(root) -> list[str
             bad.append(
                 f"gates/{run}/no_gate.json: the gist closes citing {', '.join(sorted(set(cited)))}, "
                 "not the round whose gate directory holds the receipt"
+            )
+    return bad
+
+
+def _a_no_gate_artifact_names_one_outcome_twice_unbound(root) -> list[str]:
+    """A no-gate artifact states its outcome in two fields, and they must agree.
+
+    ``no_gate.json`` carries the round's outcome twice: ``decision`` is the word
+    the schema asks for and ``verdict`` is the word the readers of the artifact
+    page look at.  Every other arm that reads these fields reads only one of
+    them, so a receipt could have filed ``decision: rejected`` beside
+    ``verdict: accepted`` and each reader would have been right about a
+    different file.  Nothing compared the pair with each other.
+
+    Measured: 395 receipts carry both fields as strings and all 395 state the
+    same word in both -- 0 breaks.  They all say ``rejected``, which is what a
+    round that ran no gate should say.
+
+    Not judged: a receipt missing either field, a receipt whose field is not a
+    string, the vocabulary itself (``_no_gate_verdict_excludes_acceptance_unbound``
+    reads the row's decision against the artifact), and files that do not load.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/no_gate.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        decision = doc.get("decision")
+        verdict = doc.get("verdict")
+        if not isinstance(decision, str) or not isinstance(verdict, str):
+            continue
+        if decision != verdict:
+            bad.append(
+                f"gates/{path.parent.name}/no_gate.json: the receipt files decision={decision!r} "
+                f"but verdict={verdict!r}, two outcomes for one round"
             )
     return bad
 
