@@ -35,14 +35,11 @@
   },
   "reason": "a read-only checker round that reads the proposal a no-gate receipt says the TL let through against the proposals its own round filed: every arm that reads proposals.approved compares it with the decision beside it or with the row, and none of them asks whether the round ever filed that id, so a receipt could credit its landing to work its own proposal file does not hold. The round lands _a_receipt_approves_a_proposal_its_round_filed_unbound: where the receipt states a non-empty approval and its proposals.json files proposals with string ids, the approved id must be one of them -- 577 receipts state an approval beside such a file, 576 name an id it holds, and one old run (143901) files a lane label instead, listed in the grandfather set because the archive is append-only. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "rule7_note": "T0 06:05:15. construction committed at 06:06:15, inside the T+6 box (06:11:15): no perf claim and no gate burned.",
   "runbook_heading": "回执批准的提案是本轮自己交上来的那一个（725）",
