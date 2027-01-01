@@ -1,0 +1,57 @@
+{
+ "base_sha": "066b21ec5ae4de108aaa3785c6063e749cfc5643",
+ "branch": "bench-dev-improved-164518-agent1",
+ "changed_files": [
+  "benchmarks/ledger/164518.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/164518/no_gate.json",
+  "benchmarks/results/gates/164518/proposals.json",
+  "benchmarks/results/gates/164518/proposals_decision.json",
+  "benchmarks/results/gates/164518/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "164518",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "gist": "一轮读完台账、提案与臂索引剩下的记录族、没能在盒内落地：按 timeout 记（只读，164518）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "no variable: the round committed nothing, so no engine file, gate clause, threshold or checker arm moved",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "164518-p1",
+  "filed": [
+   "164518-p1"
+  ],
+  "record": "benchmarks/results/gates/164518/proposals_decision.json"
+ },
+ "reason": "construction was stopped inside the T+6 box with nothing committed and no perf claim: the round probed what is left of the ledger, proposals and arm-index record families and each candidate fell through -- gates keys uniform (2099 rows, 0 breaks) and schema_version 1 (2122 rows, 0 breaks) are already read by the arms that check the gate square and the schema; proposal ids unique per record breaks on 10 older rounds (052240, 084149, 094245, 103629, 112845, 122819 and four more past the six shown); no_gate's filed ids being a subset of its proposals.json breaks on the same ten; and a ledger row's agent being the branch suffix breaks on 136 rows (000053, 001001, 001003, 002002, 003409, 004244 and the rest). The one clean candidate left -- a proposals.json naming its own round in cycle, 709 records and 0 breaks -- needed an arm, 19 tests, an AST index rebuild and a runbook section, and the box closed before any of it could be committed, so the round records the timeout instead of a fifth rewrite of the same record",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "rule7_note": "T0 16:45:18. construction was stopped at 16:50:30, inside the T+6 box 16:51:18, with nothing committed -- the round carries no perf claim and burned no gate.",
+ "runbook_heading": "一轮读完台账、提案与臂索引剩下的记录族、没能在盒内落地：按 timeout 记（只读，164518）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/164518/pytest.json",
+  "failed": 0,
+  "files": 741,
+  "passed": 11763
+ },
+ "timed_path_proof": "`git diff --stat` against base 066b21ec5 lists no source, test or checker file at all: the round moved only its own ledger row, its own gate records and the runbook section, so the timed path is untouched",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
