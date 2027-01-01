@@ -33575,6 +33575,7 @@ def main() -> int:
     bad_the_proposal_filing_names_the_branch_its_row_names = _the_proposal_filing_names_the_branch_its_row_names_unbound(root)
     bad_the_trend_row_s_prefill_cell_is_the_ttft_it_names = _the_trend_row_s_prefill_cell_is_the_ttft_it_names_unbound(root)
     bad_the_trend_row_s_time_cell_is_when_the_row_was_created = _the_trend_row_s_time_cell_is_when_the_row_was_created_unbound(root)
+    bad_the_trend_row_s_accuracy_cell_is_the_pair_its_row_counted = _the_trend_row_s_accuracy_cell_is_the_pair_its_row_counted_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34228,6 +34229,9 @@ def main() -> int:
         (not bad_the_trend_row_s_time_cell_is_when_the_row_was_created,
          "a trend row's time cell is when its ledger row was created: "
          + "; ".join(bad_the_trend_row_s_time_cell_is_when_the_row_was_created)),
+        (not bad_the_trend_row_s_accuracy_cell_is_the_pair_its_row_counted,
+         "a trend row's accuracy cell is the pair its ledger row counted: "
+         + "; ".join(bad_the_trend_row_s_accuracy_cell_is_the_pair_its_row_counted)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45439,6 +45443,79 @@ def _the_trend_row_s_time_cell_is_when_the_row_was_created_unbound(root) -> list
             f"benchmarks/results/PERF_TREND.md dates {run_id} at {printed!r} where "
             f"benchmarks/ledger/{run_id}.json records created_at {created!r}: the trend page "
             "files the round under a time its own record does not state"
+        )
+    return bad
+
+def _the_trend_row_s_accuracy_cell_is_the_pair_its_row_counted_unbound(root) -> list[str]:
+    """Every trend row's accuracy cell must be the pair its ledger row counted.
+
+    ``benchmarks/results/PERF_TREND.md`` prints each round's exact-token sweep in
+    its 精度 cell: ``12/12`` for a clean sweep, and the page's own ``None/None``
+    where the round measured nothing.  The arm that binds this table row by row
+    fixes the run, the decision, the index and the two decode cells, and its
+    docstring names this column as prose it does not judge -- the time and
+    prefill columns got arms of their own, so the one cell a reader checks before
+    trusting a row can print a sweep the round never ran, or a clean 12/12 over a
+    row that counted fewer.
+
+    Read one relation per row: the cell spells the ``accuracy`` pair of
+    ``benchmarks/ledger/<run>.json`` -- ``exact`` over ``total``, with a missing
+    count spelled ``None`` the way the page writes it.
+
+    Measured: 2109 rows print a pair and their row counts one, and every cell
+    spells its row's own pair -- 0 breaks.
+
+    Not judged: the 37 rows whose run has no ledger row or no ``accuracy``
+    block, a count that is not a whole number (a bool, a string), and the reason
+    column beside it, which is prose the page re-wraps.
+    """
+    bad: list[str] = []
+    trend = Path(root) / "benchmarks" / "results" / "PERF_TREND.md"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not trend.is_file() or not ledger.is_dir():
+        return bad
+    try:
+        text = trend.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return bad
+
+    def spelling(value):
+        if value is None:
+            return "None"
+        if isinstance(value, bool) or not isinstance(value, int):
+            return None
+        return str(value)
+
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 9:
+            continue
+        named = re.fullmatch(r"`([^`]+)`", cells[1])
+        if not named:
+            continue
+        run_id = named.group(1)
+        printed = cells[8]
+        if not printed:
+            continue
+        row = load(ledger / f"{run_id}.json")
+        if not isinstance(row, dict):
+            continue
+        counted = row.get("accuracy")
+        if not isinstance(counted, dict):
+            continue
+        exact = spelling(counted.get("exact"))
+        total = spelling(counted.get("total"))
+        if exact is None or total is None:
+            continue
+        expected = f"{exact}/{total}"
+        if printed == expected:
+            continue
+        bad.append(
+            f"benchmarks/results/PERF_TREND.md prints accuracy {printed!r} for {run_id} where "
+            f"benchmarks/ledger/{run_id}.json counted {expected}: the trend page states a "
+            "sweep its own record does not hold"
         )
     return bad
 

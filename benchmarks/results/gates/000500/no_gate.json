@@ -1,0 +1,59 @@
+{
+  "base_sha": "d4ce2dae53cf93922ed816c44c8985d772ecf122",
+  "branch": "bench-dev-improved-000500-agent1",
+  "changed_files": [
+    "benchmarks/ledger/000500.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/000500/no_gate.json",
+    "benchmarks/results/gates/000500/proposals.json",
+    "benchmarks/results/gates/000500/proposals_decision.json",
+    "benchmarks/results/gates/000500/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_trend_accuracy_cell.py"
+  ],
+  "cycle": "000500",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂把趋势页每行的精度格对着该轮台账的 accuracy pair 读：2109 行 0 破（只读，000500）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm binding each trend row's accuracy cell to the accuracy pair its ledger row counted; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "000500-p1",
+    "filed": [
+      "000500-p1"
+    ],
+    "record": "benchmarks/results/gates/000500/proposals_decision.json"
+  },
+  "reason": "a read-only checker round that reads the cell a reader trusts a row by: benchmarks/results/PERF_TREND.md prints each round's exact-token sweep in its 精度 cell, and the arm that binds this table row by row names that column, with the reason column beside it, as prose it does not judge. Rounds before it got arms for the time and prefill cells, so the accuracy cell -- 12/12 for a clean sweep, the page's own None/None where nothing was measured -- could print a sweep the round never ran. The round lands _the_trend_row_s_accuracy_cell_is_the_pair_its_row_counted_unbound: the cell spells accuracy.exact over accuracy.total of benchmarks/ledger/<run>.json, a missing count spelled None the way the page writes it -- 2109 rows judged, every one agreeing, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 00:05:00. construction committed at 00:05:40, inside the T+6 box (00:11:00): no perf claim and no gate burned.",
+  "runbook_heading": "趋势页的精度格就是它那轮数到的 pair（716）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/000500/pytest.json",
+    "failed": 0,
+    "files": 751,
+    "passed": 11953
+  },
+  "timed_path_proof": "`git diff --stat` against base d4ce2dae53cf93922ed816c44c8985d772ecf122 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
