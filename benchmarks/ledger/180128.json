@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-180128-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-01T18:02:50+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/180128/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "\u672c\u8f6e\u4e3a\u53ea\u8bfb\u81c2\u8f6e\uff1a18:01:28 \u53d6\u9501\uff0c\u65bd\u5de5\u63d0\u4ea4 `9b372cab1` \u843d\u5728 18:02:33\uff0c\u5728 T+6 \u76d2\uff0818:07:28\uff09\u4e4b\u5185\uff1b\u672c\u8f6e\u65e0\u95e8\u7981\u3001\u65e0\u6027\u80fd\u4e3b\u5f20\u3002\u81c2\u8bfb\u7684\u662f\uff1a\u6bcf\u8f6e `benchmarks/results/gates/<run>/pytest.json` \u7684 `recorded_at` \u4e0e\u540c\u76ee\u5f55 `proposals.json` \u7684 `filed_at` \u7684\u5148\u540e\u2014\u2014\u5957\u4ef6\u8bb0\u7684\u65f6\u523b\u4e0d\u5f97\u65e9\u4e8e\u672c\u8f6e\u4ea4\u65bd\u5de5\u8303\u56f4\u7684\u65f6\u523b\uff1b\u5df2\u6709\u81c2\u8bfb\u8fd9\u4e24\u4e2a\u4ea7\u7269\u7684\u8ba1\u6570\u4e0e\u63d0\u6848\u65f6\u523b\uff0c\u6ca1\u6709\u4e00\u6761\u8bfb\u5b83\u4eec\u7684\u5148\u540e\uff0c\u4e8e\u662f\u6284\u81ea\u65e7\u8f6e\u7684 pytest \u4ea7\u7269\u6216\u91cd\u6253\u6210\u65e9\u4e8e\u81ea\u5df1\u8303\u56f4\u7684\u65f6\u95f4\uff0c\u8ba1\u6570\u4e0e\u63d0\u6848\u65f6\u523b\u7167\u6837\u5bf9\u5f97\u4e0a\u3002\u5b9e\u6d4b 314 \u8f6e\u4e24\u4e2a\u65f6\u523b\u90fd\u5728\uff0c0 \u6761\u7834\u3002\u8fd9\u662f\u7b2c 709 \u6761\u81c2 `_the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound`\uff0c\u6309 AST \u91cd\u751f\u6210 docs/CHECKER_ARM_INDEX.md\uff08708\u2192709 \u884c\uff09\uff0c\u5e76\u52a0 19 \u4e2a\u7528\u4f8b\u7684\u6d4b\u8bd5\u6a21\u5757\uff0819 passed\uff09\u3002mini_vllm/ \u4e0e\u8ba1\u65f6\u8def\u5f84\u4e00\u884c\u6ca1\u52a8\uff0c\u672a\u8dd1\u95e8\u7981\uff0cperf_index \u8bb0 null\uff0cfailure_reasons \u4e3a no_perf_claim\u3002\u5957\u4ef6\u8bb0 744 \u6587\u4ef6 11820 \u7528\u4f8b\uff08\u4e0a\u4e00\u8f6e 743/11801 \u52a0\u672c\u8f6e\u4e00\u4e2a\u6a21\u5757 19 \u4e2a\u7528\u4f8b\uff09",
+ "perf_index": null,
+ "proposal_id": "180128-p1",
+ "proposals_record": "benchmarks/results/gates/180128/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: each round's benchmarks/results/gates/<run>/pytest.json records the suite it ran, and the proposals.json beside it records the scope the round filed before construction began. The arms that read these two artifacts read the counts the run produced and the clock of the filing; none reads the pair's order, so an artifact copied from an older round -- or one restamped before the scope it claims to have run -- still files the right counts and the right proposal stamps while asserting a suite that ran before the scope it ran existed. The round lands arm 709, _the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound: per round the suite's recorded_at is not earlier than the filed_at of the proposals record beside it -- 314 rounds record both stamps, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "180128",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 8623abba7 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:180128-p1",
+ "tl_signoff": "REJECTED"
+}

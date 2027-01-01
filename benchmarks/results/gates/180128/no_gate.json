@@ -1,0 +1,59 @@
+{
+  "base_sha": "8623abba7c7d257fd755528fdc98a41ae3baa917",
+  "branch": "bench-dev-improved-180128-agent1",
+  "changed_files": [
+    "benchmarks/ledger/180128.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/180128/no_gate.json",
+    "benchmarks/results/gates/180128/proposals.json",
+    "benchmarks/results/gates/180128/proposals_decision.json",
+    "benchmarks/results/gates/180128/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_after_filing.py"
+  ],
+  "cycle": "180128",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "\u4e00\u6761\u53ea\u8bfb\u81c2\u8bfb\u5957\u4ef6\u4ea7\u7269\u7684\u65f6\u523b\u662f\u4e0d\u662f\u4e0d\u65e9\u4e8e\u672c\u8f6e\u4ea4\u65bd\u5de5\u8303\u56f4\u7684\u65f6\u523b\uff1a314 \u8f6e 0 \u7834\uff08\u53ea\u8bfb\uff0c180128\uff09",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one arm binding each round's suite-artifact clock to the filing clock of the proposals record beside it; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "180128-p1",
+    "filed": [
+      "180128-p1"
+    ],
+    "record": "benchmarks/results/gates/180128/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: each round's benchmarks/results/gates/<run>/pytest.json records the suite it ran, and the proposals.json beside it records the scope the round filed before construction began. The arms that read these two artifacts read the counts the run produced and the clock of the filing; none reads the pair's order, so an artifact copied from an older round -- or one restamped before the scope it claims to have run -- still files the right counts and the right proposal stamps while asserting a suite that ran before the scope it ran existed. The round lands arm 709, _the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound: per round the suite's recorded_at is not earlier than the filed_at of the proposals record beside it -- 314 rounds record both stamps, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 18:01:28. construction committed at 18:02:33, inside the T+6 box 18:07:28 -- the round carries no perf claim and burned no gate.",
+  "runbook_heading": "\u5957\u4ef6\u4ea7\u7269\u7684\u65f6\u523b\u4e0d\u65e9\u4e8e\u672c\u8f6e\u4ea4\u65bd\u5de5\u8303\u56f4\u7684\u65f6\u523b\uff08\u53ea\u8bfb\uff0c180128\uff09",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/180128/pytest.json",
+    "failed": 0,
+    "files": 744,
+    "passed": 11820
+  },
+  "timed_path_proof": "`git diff --stat` against base 8623abba7 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
