@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "013309-p1",
+  "title": "摘要上的日期就是那一轮跑的日期"
+ },
+ "approved_proposal": "013309-p1",
+ "base_sha": "e8fc0a8a08e2cb7b779b99ca402a9372b609ad59",
+ "branch": "bench-dev-improved-013309-agent1",
+ "cycle": "013309",
+ "decided_at": "2027-01-02T01:34:10+08:00",
+ "filed": [
+  "013309-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
