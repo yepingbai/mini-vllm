@@ -65659,3 +65659,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.615
 
 第 711 条只读臂 `_the_dashboard_cycles_walk_the_rounds_the_index_lists_unbound`：`benchmarks/results/dashboard/dashboard.json` 里的 `cycles` 是页面画的那张轮次表，同目录的 `ledger-index.json` 的 `runs` 是同一页画时间线的那串名字。已有的臂读看板的摘要计数、把索引的名字集合与台账两向对过、也读过索引自己的时刻先后，没有一条把这两串互相读一遍：把表从另一份快照重建——时间线上有某一轮而表里没有，或同样几轮换了位置——两边数出来的轮次照样对得上，而一页的两半在描述不同的走向。这条臂逐位置查两条：`cycles[i]` 的 `run_id` 是 `runs[i]` 那个名字，实测表与索引各 2140 轮，每一行都点着索引在它这个位置上的那轮，每个 `n` 就是它的名次，0 条破。看板或索引缺失、读不出来、`cycles` 或 `runs` 不是列表时不判；表比索引长时超出部分没有对手，不算对某一轮的分歧；cycle 不是对象或缺 `run_id` 时不判。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 746 文件 11858 用例（上一轮 745/11839 加本轮 19 个用例；用例单列成模块，旧模块原样保留）。19:23:22 取锁（T+6 盒 19:29:22），臂与索引按 AST 重生成到 711 行。
+
+## 8.616
+
+第 712 条只读臂 `_the_cycle_packet_walks_the_rounds_the_index_lists_unbound`：`benchmarks/results/dashboard/live-cycles-data.js` 里的 `cycles` 是轮次页画时间线用的那份数据包，同目录的 `ledger-index.json` 的 `runs` 是看板那张总表走的名字串。发布步骤用同一份台账重建这两个文件，而已有的臂读的是总表的摘要计数、索引自己的时刻先后、以及索引名字与台账的两向覆盖，没有一条把数据包自己这串与索引对读：把两半从不同快照重建——时间线上有某一轮而索引里没有，或同样几轮换了位置——两边数出来的轮次照样一致，而读者顺着时间线读到的轮次与旁边的表描述的不是同一批。这条臂逐位置查一条：`cycles[i]` 的 `run_id` 是 `runs[i]` 那个名字。实测数据包与索引各 2141 轮，每个位置都对得上，0 条破。数据包或索引缺失、读不出来、数据包不是 JSON、`cycles` 或 `runs` 不是列表、cycle 不是对象或缺 `run_id` 时不判；索引比数据包短时超出位置没有对手，不算对某一轮的分歧。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 747 文件 11877 用例（上一轮 746/11858 加本轮 19 个用例）。20:28:16 取锁（T+6 盒 20:34:16），臂与索引按 AST 重生成到 712 行。

@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-202816-agent1",
+ "cycle": "202816",
+ "filed_at": "2027-01-01T20:29:23+08:00",
+ "proposals": [
+  {
+   "binds": 2141,
+   "breaks": 0,
+   "detail": "本轮候选：`live-cycles-data.js` 的 `cycles[i].run_id` 与 `ledger-index.json` 的 `runs[i]` 逐位置相同。归档里两边各 2141 轮全部对齐，0 破；读这两个文件的臂读总表摘要、索引名字与台账两向覆盖、索引自己的时刻先后，不把数据包这串与索引对读。",
+   "filed_at": "2027-01-01T20:29:23+08:00",
+   "filed_clock": "20:29:23",
+   "id": "202816-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选",
+   "rel": "`cycles[i].run_id` == `runs[i]`（数据包 vs 索引，逐位置）",
+   "title": "轮次页数据包逐位置对着索引的名字串走",
+   "why": "从不同快照重建的两半各自数出同样轮数，而一页的时间线与旁边的表在说不同的走向。"
+  }
+ ],
+ "run_id": "202816"
+}

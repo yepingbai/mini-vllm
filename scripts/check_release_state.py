@@ -33571,6 +33571,7 @@ def main() -> int:
     bad_the_suite_artifact_is_recorded_after_the_round_filed_its_scope = _the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound(root)
     bad_the_gate_registry_entry_evidence_is_a_file_in_its_own_round = _the_gate_registry_entry_evidence_is_a_file_in_its_own_round_unbound(root)
     bad_the_dashboard_cycles_walk_the_rounds_the_index_lists = _the_dashboard_cycles_walk_the_rounds_the_index_lists_unbound(root)
+    bad_the_cycle_packet_walks_the_rounds_the_index_lists = _the_cycle_packet_walks_the_rounds_the_index_lists_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34212,6 +34213,9 @@ def main() -> int:
         (not bad_the_dashboard_cycles_walk_the_rounds_the_index_lists,
          "the dashboard's cycle table walks the rounds its index lists: "
          + "; ".join(bad_the_dashboard_cycles_walk_the_rounds_the_index_lists)),
+        (not bad_the_cycle_packet_walks_the_rounds_the_index_lists,
+         "the cycles page packet walks the rounds its index lists: "
+         + "; ".join(bad_the_cycle_packet_walks_the_rounds_the_index_lists)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45151,6 +45155,81 @@ def _the_dashboard_cycles_walk_the_rounds_the_index_lists_unbound(root) -> list[
                 f"{position + 1} where benchmarks/results/dashboard/ledger-index.json lists "
                 f"{listed.strip()!r}: the page's table and its timeline describe different rounds "
                 "at the same place"
+            )
+    return bad
+
+def _the_cycle_packet_walks_the_rounds_the_index_lists_unbound(root) -> list[str]:
+    """The cycles page packet must list the rounds the index lists, in order.
+
+    ``benchmarks/results/dashboard/live-cycles-data.js`` carries the ``cycles``
+    payload the cycles page draws and ``ledger-index.json`` beside it is the list
+    the dashboard's "every cycle" table walks.  Both are rebuilt from the ledger
+    by the publish step, and the arms that read them read the table's summary
+    counts, the index's own stamp order, and the index names against the ledger
+    both ways.  None of them reads the packet's own list against the index, so a
+    page whose two data files were rebuilt from different snapshots still counts
+    the same rounds on each half while a reader walking the timeline reads cycles
+    the table beside it does not have, or the same cycles in another order.
+
+    Read one relation per position: walking ``cycles`` top to bottom, the
+    ``run_id`` of the cycle at that position is the name ``runs`` puts at the
+    same position.
+
+    Measured: the packet and the index each list 2141 rounds and every cycle
+    names the round the index puts at its position -- 0 breaks.
+
+    Not judged: a missing or unreadable packet or index, a packet whose payload
+    is not JSON, a ``cycles`` or ``runs`` value that is not a list, a cycle that
+    is not an object or whose ``run_id`` is not a non-blank string, and an index
+    shorter than the packet -- the position past the end has no name to compare
+    with, so it is not a disagreement about a round.
+    """
+    bad: list[str] = []
+    dashboard = Path(root) / "benchmarks" / "results" / "dashboard"
+    packet = dashboard / "live-cycles-data.js"
+    index = dashboard / "ledger-index.json"
+    if not packet.is_file() or not index.is_file():
+        return bad
+    try:
+        text = packet.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return bad
+    start = text.find("{")
+    if start < 0:
+        return bad
+    try:
+        payload = json.loads(text[start:].strip().rstrip(";"))
+    except ValueError:
+        return bad
+    if not isinstance(payload, dict):
+        return bad
+    cycles = payload.get("cycles")
+    try:
+        doc = load(index)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    runs = doc.get("runs")
+    if not isinstance(cycles, list) or not isinstance(runs, list):
+        return bad
+    for position, cycle in enumerate(cycles):
+        if not isinstance(cycle, dict):
+            continue
+        name = cycle.get("run_id")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        if position >= len(runs):
+            continue
+        listed = runs[position]
+        if not isinstance(listed, str) or not listed.strip():
+            continue
+        if name.strip() != listed.strip():
+            bad.append(
+                f"benchmarks/results/dashboard/live-cycles-data.js puts {name.strip()!r} at "
+                f"position {position + 1} while benchmarks/results/dashboard/ledger-index.json "
+                f"puts {listed.strip()!r} there: the page walks cycles its index does not list at "
+                "that position, so the timeline and the table beside it describe different runs"
             )
     return bad
 
