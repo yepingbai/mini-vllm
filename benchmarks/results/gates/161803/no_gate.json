@@ -1,0 +1,59 @@
+{
+  "base_sha": "11d528629a3907cb7389e71de9cd1d54ff49e501",
+  "branch": "bench-dev-improved-161803-agent1",
+  "changed_files": [
+    "benchmarks/ledger/161803.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/161803/no_gate.json",
+    "benchmarks/results/gates/161803/proposals.json",
+    "benchmarks/results/gates/161803/proposals_decision.json",
+    "benchmarks/results/gates/161803/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_arm_index_cells.py"
+  ],
+  "cycle": "161803",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂读臂索引页每行是不是表头声明的四个单元格：705 行 0 破（只读，161803）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one arm binding each arm-index row's cell count to the four cells its header declares; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "161803-p1",
+    "filed": [
+      "161803-p1"
+    ],
+    "record": "benchmarks/results/gates/161803/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: docs/CHECKER_ARM_INDEX.md declares four columns and its note cell is a docstring's first line, which can carry a pipe (a union type, a shell pipeline, a small table of its own); a pipe ends the cell, so the row arrives with more cells than the header declares and every column after it shifts while the table still renders. Nothing read how many cells a row really holds. The round lands arm 706, _the_arm_index_rows_have_the_cells_the_header_declares_unbound: a row that opens with its # number splits on | into exactly the four cells the header declares -- 705 rows, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 16:18:03. construction committed at 16:18:32, inside the T+6 box 16:24:03 -- the round carries no perf claim and burned no gate.",
+  "runbook_heading": "臂索引页每行是表头声明的四个单元格（只读，161803）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/161803/pytest.json",
+    "failed": 0,
+    "files": 741,
+    "passed": 11763
+  },
+  "timed_path_proof": "`git diff --stat` against base 11d528629 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

@@ -33565,6 +33565,7 @@ def main() -> int:
     bad_the_arm_index_names_the_round_that_grew_the_suite = _the_arm_index_names_the_round_that_grew_the_suite_unbound(root)
     bad_the_scope_file_a_command_reads_belongs_to_its_round = _the_scope_file_a_command_reads_belongs_to_its_round_unbound(root)
     bad_the_arm_index_rows_stand_in_the_order_the_checker_declares = _the_arm_index_rows_stand_in_the_order_the_checker_declares_unbound(root)
+    bad_the_arm_index_rows_have_the_cells_the_header_declares = _the_arm_index_rows_have_the_cells_the_header_declares_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34188,6 +34189,9 @@ def main() -> int:
         (not bad_the_arm_index_rows_stand_in_the_order_the_checker_declares,
          "the arm index rows stand in the order the checker declares them: "
          + "; ".join(bad_the_arm_index_rows_stand_in_the_order_the_checker_declares)),
+        (not bad_the_arm_index_rows_have_the_cells_the_header_declares,
+         "the arm index rows hold the cells the header declares: "
+         + "; ".join(bad_the_arm_index_rows_have_the_cells_the_header_declares)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44798,6 +44802,48 @@ def _the_arm_index_rows_stand_in_the_order_the_checker_declares_unbound(root) ->
         if lineno > last:
             last = lineno
         last_number = int(number)
+    return bad
+
+def _the_arm_index_rows_have_the_cells_the_header_declares_unbound(root) -> list[str]:
+    """Every arm-index row must hold the four cells its header declares.
+
+    ``docs/CHECKER_ARM_INDEX.md`` declares four columns, and its rows are prose:
+    the note is the first line of an arm's docstring, and a docstring can carry a
+    pipe -- a union type, a shell pipeline, a table of its own.  A pipe inside a
+    cell ends that cell, so the row arrives with more cells than the header
+    declares and every column after it shifts: the arms that read the line column
+    read the note, and a reader takes one field for another while the table still
+    renders.  Nothing reads how many cells a row really holds.
+
+    Read one relation per row: a row that starts with its ``#`` number splits on
+    ``|`` into exactly the four cells the header declares.
+
+    Measured: the page's 705 rows each hold four cells -- 0 breaks.
+
+    Not judged: a page that is missing or unreadable (the docs round that writes
+    it owns that), the header row, the separator row, the prose above the table,
+    and a line that does not open with a row number.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "CHECKER_ARM_INDEX.md"
+    if not page.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return bad
+    for line in text.splitlines():
+        found = re.match(r"^\|\s*(\d+)\s*\|", line)
+        if found is None:
+            continue
+        cells = line.count("|") - 1
+        if cells == 4:
+            continue
+        bad.append(
+            f"docs/CHECKER_ARM_INDEX.md row for arm #{int(found.group(1))} splits into {cells} "
+            "cells, not the 4 its header declares: a pipe inside a note ends the cell, so "
+            "the columns after it shift and the arms that read them read the wrong field"
+        )
     return bad
 
 if __name__ == "__main__":
