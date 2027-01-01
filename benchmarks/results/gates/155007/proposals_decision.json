@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "155007-p1",
+  "title": "臂索引页的行序是脚本声明臂的顺序"
+ },
+ "approved_proposal": "155007-p1",
+ "base_sha": "4d6c0266716a14585c0f3064369c83ed9bf320e5",
+ "branch": "bench-dev-improved-155007-agent1",
+ "cycle": "155007",
+ "decided_at": "2027-01-01T15:51:17+08:00",
+ "filed": [
+  "155007-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

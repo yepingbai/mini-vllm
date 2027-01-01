@@ -1,0 +1,59 @@
+{
+  "base_sha": "4d6c0266716a14585c0f3064369c83ed9bf320e5",
+  "branch": "bench-dev-improved-155007-agent1",
+  "changed_files": [
+    "benchmarks/ledger/155007.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/155007/no_gate.json",
+    "benchmarks/results/gates/155007/proposals.json",
+    "benchmarks/results/gates/155007/proposals_decision.json",
+    "benchmarks/results/gates/155007/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_arm_index_row_order.py"
+  ],
+  "cycle": "155007",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂读臂索引页的行序是不是脚本声明臂的顺序：704 行 0 破（只读，155007）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one arm binding the arm index's physical row order to the ascending line numbers of the arms it names; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "155007-p1",
+    "filed": [
+      "155007-p1"
+    ],
+    "record": "benchmarks/results/gates/155007/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: docs/CHECKER_ARM_INDEX.md is a table read top to bottom, and the arms that read it bind its count, names, line column, note column, '#' numbering and the round named at the top -- none reads the order the rows physically stand in, so a shuffled page or a rebuild that inserted the new arm at the top still passes every one of them. The round lands arm 705, _the_arm_index_rows_stand_in_the_order_the_checker_declares_unbound: walking the rows top to bottom, the line each row gives is greater than the line above it -- 704 rows, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 15:50:07. construction committed at 15:51:17, inside the T+6 box 15:56:07 -- the round carries no perf claim and burned no gate.",
+  "runbook_heading": "臂索引页的行序是脚本声明臂的顺序（只读，155007）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/155007/pytest.json",
+    "failed": 0,
+    "files": 740,
+    "passed": 11744
+  },
+  "timed_path_proof": "`git diff --stat` against base 4d6c02667 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
