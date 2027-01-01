@@ -65758,3 +65758,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 （`gates` 方块的七名由 `_gate_flags_name_the_standard_checks_unbound` 读，回执批准 id 由 `_a_receipt_approves_a_proposal_its_round_filed_unbound` 读），
 探针又核了 2122 行 ledger 的 `gates` 键集（全 G0..G6、0 破）和 13 份写成句子的 `decision`，都没给出未被读过、可复算的关系。
 盒子合上时没有施工提交，按 rule 7 停止施工：本轮不落臂、不跑门禁、不起性能主张。套件维持 060515 的 760 文件 12124 例。
+
+## 8.635
+
+一轮只读检查臂（round 072606）。新臂 `_a_receipt_approves_an_id_its_own_filing_lists_unbound`
+（`scripts/check_release_state.py`）：`gates/<run>/no_gate.json` 的 `proposals` 块里既有 `approved`（这一轮说 TL 放过的 id），
+也有 `filed`（这一轮说交上来的 id）；已有臂只把 `approved` 与旁边的 `proposals.json` 比、只查 `filed` 是否重复，没人把同一块
+里这两个字段互相对，于是回执可以批准一件它自己说没人交过的活，而那些臂照样全绿。判法：`approved` 是非空字符串、且不是
+`-none`，`filed` 是非空的全字符串列表时，`approved` 必须是 `filed` 里的一个。实测：1011 份回执同时写了这两项，1007 份批的
+就是自己清单里的 id；`134302`、`145004`、`151003`、`152040` 写的是 lane 标签（`w1` 等）而非提案 id，归档只追加，故列入
+`RECEIPT_FILED_APPROVAL_GRANDFATHERED` 而不改写。不判：没有 `proposals` 块、块不是对象、`approved` 为空/全空白/非字符串、
+`filed` 不是非空字符串列表、以及表示「什么都没批」的 `-none`。
+
+配套：`tests/test_check_release_state_receipt_approves_a_listed_id.py`（19 例）；
+`docs/CHECKER_ARM_INDEX.md` 重生成（臂数 726）。切片 760 → 761 文件，12124 → 12143 例，无性能主张、无门禁。
