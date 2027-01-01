@@ -35,14 +35,11 @@
   },
   "reason": "construction landed a read-only checker arm with no performance claim: benchmarks/results/dashboard/live-cycles-data.js carries the cycles payload the cycles page draws its timeline from and ledger-index.json beside it carries the runs list the dashboard's table walks. Both are rebuilt from the ledger by the publish step, and the arms that read them read the table's summary counts, the index's name set against the ledger, and the index's own stamp order; none reads the packet's own list against the index, so two halves rebuilt from different snapshots still count the same rounds while a reader walking the timeline reads cycles the table beside it does not have, or the same cycles in another order. The round lands arm 712, _the_cycle_packet_walks_the_rounds_the_index_lists_unbound: cycles[i].run_id is runs[i] -- 2141 rounds on both sides and every position agrees, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "rule7_note": "T0 20:28:16. construction committed at 20:29:10, inside the T+6 box (20:34:16): no perf claim and no gate burned.",
   "runbook_heading": "轮次页数据包逐位置对着索引的名字串走（只读，202816）",

@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-01T20:47:19+0800",
+ "generated_at": "2027-01-01T21:02:55+0800",
  "git": {
   "branch": "bench-dev-improved-202816-agent1",
-  "head_sha": "207870a2",
-  "head_subject": "wip(checker): arm 712 -- cycles page packet walks the rounds the index lists"
+  "head_sha": "ae5fd80e",
+  "head_subject": "bench(202816): ledger row, gate artifacts and boards for the read-only arm round"
  },
  "summary": {
   "cycles": 2142,
