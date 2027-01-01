@@ -33557,6 +33557,7 @@ def main() -> int:
     bad_a_comparison_a_pass_clears_the_bar_it_declares = _a_comparison_a_pass_clears_the_bar_it_declares_unbound(root)
     bad_a_comparison_samples_are_the_rotation_it_declares = _a_comparison_samples_are_the_rotation_it_declares_unbound(root)
     bad_a_comparison_round_index_is_the_mean_of_its_cases = _a_comparison_round_index_is_the_mean_of_its_cases_unbound(root)
+    bad_a_comparison_latency_ratio_follows_its_two_readings = _a_comparison_latency_ratio_follows_its_two_readings_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34156,6 +34157,9 @@ def main() -> int:
         (not bad_a_comparison_round_index_is_the_mean_of_its_cases,
          "a gate comparison's round index is the mean of the case ratios it files: "
          + "; ".join(bad_a_comparison_round_index_is_the_mean_of_its_cases)),
+        (not bad_a_comparison_latency_ratio_follows_its_two_readings,
+         "a gate comparison's latency ratio is the quotient of its two readings: "
+         + "; ".join(bad_a_comparison_latency_ratio_follows_its_two_readings)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44288,6 +44292,68 @@ def _a_comparison_round_index_is_the_mean_of_its_cases_unbound(root) -> list[str
                 bad.append(
                     f"{name} files round {row.get('round')!r} at perf_index {index!r}, "
                     f"but the three case ratios it files have the mean {mean!r}"
+                )
+    return bad
+
+
+def _a_comparison_latency_ratio_follows_its_two_readings_unbound(root) -> list[str]:
+    """The published latency ratio is the quotient of the two latencies beside it.
+
+    A case side that prints first-token latency prints three numbers: the baseline's
+    p50, the candidate's p50, and ``ratio_ttft_base_over_candidate``, which is how many
+    times slower the baseline was.  The arms beside this one read the p50 against the
+    samples it comes from and against the sample count, and read the throughput ratio
+    against its two rates, but none reads this ratio against the two latencies it is
+    supposed to summarise: a side can print 118 ms and 152 ms beside a ratio of 1.01,
+    and each reading still sits inside its own samples.
+
+    Read one relation per side: where both p50 readings are numbers and the candidate's
+    is not zero, and the ratio is a number, the ratio is the baseline's p50 over the
+    candidate's.
+
+    Measured: 74 archived sides print all three numbers, and every ratio is that
+    quotient -- 0 breaks.
+
+    Not judged: a side missing one of the three numbers, a candidate p50 of zero, and
+    which latency a gate ought to publish.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        for case, sides in sorted(metrics.items()):
+            if not isinstance(sides, dict):
+                continue
+            ratio = sides.get("ratio_ttft_base_over_candidate")
+            baseline = sides.get("baseline")
+            candidate = sides.get("candidate")
+            if not isinstance(baseline, dict) or not isinstance(candidate, dict):
+                continue
+            base_ms = baseline.get("ttft_p50_ms")
+            cand_ms = candidate.get("ttft_p50_ms")
+            if isinstance(ratio, bool) or not isinstance(ratio, (int, float)):
+                continue
+            if isinstance(base_ms, bool) or not isinstance(base_ms, (int, float)):
+                continue
+            if isinstance(cand_ms, bool) or not isinstance(cand_ms, (int, float)):
+                continue
+            if cand_ms == 0:
+                continue
+            expected = float(base_ms) / float(cand_ms)
+            if abs(expected - float(ratio)) > 1e-9 * max(1.0, abs(expected)):
+                bad.append(
+                    f"{name} prints the latency ratio {ratio!r} on {case} beside a "
+                    f"{base_ms!r} ms baseline and a {cand_ms!r} ms candidate, which "
+                    f"quotient to {expected!r}"
                 )
     return bad
 
