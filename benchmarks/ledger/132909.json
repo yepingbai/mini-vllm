@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-132909-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-01T13:30:33+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout: construction was stopped inside the T+6 box with nothing committed and no perf claim: the round probed what is left of the gate-record and verified-count families and each candidate fell through -- a gate's b8_tok_s against the comparison's decode_b8.candidate.out_tok_s disagrees in 32 of 32 records, a decode rate against out_tokens/(wall_s - ttft/1000) disagrees in 2240 of 2240 round rows with a relative gap up to 0.0625, tpot equalling itl disagrees in 2240 of 2240 (the pair is filed by the harness, not by the arithmetic), a receipt's G1_tests square binds no record at all, and no_gate's timed_path_untouched against a changed_files list naming mini_vllm/ or scripts/run_gate.py binds 1920 but breaks 112 (a round may legitimately restamp the checker path on an arm it did not time), so it is not a relation the archive keeps. The one relation that did survive probing -- a pytest record's new_tests against passed minus its own baseline.passed, 675 binds, 0 breaks -- turned out on inspection to be read already by four standing arms (_a_new_tests_count_is_the_difference_the_suite_measured_unbound and its three siblings), so building it would have duplicated a relation the archive already guards. It is filed as this round's one proposal but was not built. No gate was burned and no perf claim is made: the branch keeps the empty construction and the suite records the standing counts"
+ ],
+ "gate_artifact": "benchmarks/results/gates/132909/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮按 timeout 记：13:29:09 取锁，施工在 13:30:33 停住，仍在 T+6 盒（13:35:09）内，什么都没提交。盒内的几分钟把门禁记录与自证计数剩下的落点逐个探过，全部落空：`gate.json` 的 `b8_tok_s` 对比较产物 `decode_b8.candidate.out_tok_s` 在 32 份里 32 份不一致；解码速率对 `out_tokens/(wall_s - ttft/1000)` 在 2240 行里 2240 行不一致（相对差最大 0.0625）；`tpot_p50_ms` 等于 `itl_p50_ms` 在 2240 行里 2240 行破（这一对由 harness 写死，不是算出来的）；回执里的 `G1_tests` 平方一条记录都不命中；`no_gate.timed_path_untouched` 对 `changed_files` 里点名 `mini_vllm/` 或 `scripts/run_gate.py` 命中 1920 条却破 112 条（一轮可以为了只读臂改动 checker 路径而不动计时路径），不是归档守着的守恒。唯一在归档上站住的候选——`pytest.json` 的 `new_tests` 等于 `passed` 减它自己的 `baseline.passed`（675 bind、0 破）——读下来发现已被四条旧臂读着（`_a_new_tests_count_is_the_difference_the_suite_measured_unbound` 及其三个同族），建出来只是重复归档已有的关系。该候选作为本轮唯一提案归档，未落地。未跑门禁，perf_index 记 1.0，failure_reasons 为 construction_timeout；套件记 735 文件 11650 用例，与上一轮（120812）持平，本轮没有新增用例",
+ "perf_index": 1.0,
+ "proposal_id": "132909-p1",
+ "proposals_record": "benchmarks/results/gates/132909/proposals.json",
+ "provenance": null,
+ "reason": "construction was stopped inside the T+6 box with nothing committed and no perf claim: the round probed what is left of the gate-record and verified-count families and each candidate fell through -- a gate's b8_tok_s against the comparison's decode_b8.candidate.out_tok_s disagrees in 32 of 32 records, a decode rate against out_tokens/(wall_s - ttft/1000) disagrees in 2240 of 2240 round rows with a relative gap up to 0.0625, tpot equalling itl disagrees in 2240 of 2240 (the pair is filed by the harness, not by the arithmetic), a receipt's G1_tests square binds no record at all, and no_gate's timed_path_untouched against a changed_files list naming mini_vllm/ or scripts/run_gate.py binds 1920 but breaks 112 (a round may legitimately restamp the checker path on an arm it did not time), so it is not a relation the archive keeps. The one relation that did survive probing -- a pytest record's new_tests against passed minus its own baseline.passed, 675 binds, 0 breaks -- turned out on inspection to be read already by four standing arms (_a_new_tests_count_is_the_difference_the_suite_measured_unbound and its three siblings), so building it would have duplicated a relation the archive already guards. It is filed as this round's one proposal but was not built. No gate was burned and no perf claim is made: the branch keeps the empty construction and the suite records the standing counts",
+ "rounds": null,
+ "run_id": "132909",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 75cae4d6a lists no source, test or checker file at all: the round moved only its own ledger row, its own gate records and the runbook section, so the timed path is untouched",
+ "tl_approval": "APPROVED:132909-p1",
+ "tl_signoff": "REJECTED"
+}

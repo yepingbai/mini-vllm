@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-132909-agent1",
+ "cycle": "132909",
+ "filed_at": "2027-01-01T13:30:33+08:00",
+ "proposals": [
+  {
+   "binds": 675,
+   "breaks": 0,
+   "detail": "本轮候选：`pytest.json` 的 `new_tests` 必须等于 `passed` 减它自己的 `baseline.passed`。机械扫描全部套件记录：675 份同时写了这三个数，每一份都是差值，0 条破。但在盒内读臂名时发现这条关系已被四条旧臂读着（`_a_new_tests_count_is_the_difference_the_suite_measured_unbound`、`_new_tests_counts_the_growth_over_its_own_baseline_unbound`、`_pytest_new_tests_are_the_growth_it_reports_unbound`、`_a_new_tests_count_is_the_growth_the_suite_shows_unbound`），建出来只是重复，故未落地。",
+   "filed_at": "2027-01-01T13:30:33+08:00",
+   "filed_clock": "13:30:33",
+   "id": "132909-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选",
+   "rel": "`new_tests` == `passed` - `baseline.passed`",
+   "title": "新用例数就是它自己基线之上的增长",
+   "why": "记了新用例数却与套件的增长对不上，等于把本轮新增的覆盖记在一个没发生的数上。"
+  }
+ ],
+ "run_id": "132909"
+}
