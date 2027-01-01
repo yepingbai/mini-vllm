@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "003648-p1",
+  "title": "趋势页走的就是台账创建的那些轮次"
+ },
+ "approved_proposal": "003648-p1",
+ "base_sha": "5d1b3ad05600f55a47e682f2a937d898e6eab872",
+ "branch": "bench-dev-improved-003648-agent1",
+ "cycle": "003648",
+ "decided_at": "2027-01-02T00:37:10+08:00",
+ "filed": [
+  "003648-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

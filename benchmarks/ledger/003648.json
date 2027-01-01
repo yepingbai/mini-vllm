@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-003648-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-02T00:37:10+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/003648/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：00:36:48 取锁（T+6 盒 00:42:48），施工提交 `ee047e4d0` 落在 00:37:34，在盒内；无门禁、无性能主张。新关系是把趋势页当成序列读：8.620/8.621/8.622 补的是行内的时间格、prefill 格、精度格，而这张“整段历史一页摊开”的表从没被当成列表读过，漏一轮/重一轮/错位时其余每行仍自洽。这是第 717 条臂 `_the_trend_table_walks_the_rounds_the_archive_created_unbound`：页面按顺序列出的 run id 序列必须等于台账各行按 `created_at` 排序（同一时刻按 run id）的序列。实测 2147 行对 2147 行台账，无重复、无遗漏、无外来轮次、序列一致，0 条破。按 AST 重生成 docs/CHECKER_ARM_INDEX.md（717 行，头部点本轮）。新增 tests/test_check_release_state_trend_table_walk.py（19 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim。套件 752 文件 11972 用例（上一轮 751/11953 加本轮 19）",
+ "perf_index": null,
+ "proposal_id": "003648-p1",
+ "proposals_record": "benchmarks/results/gates/003648/proposals.json",
+ "provenance": null,
+ "reason": "a read-only checker round that reads the history page as a sequence: benchmarks/results/PERF_TREND.md is the whole archive on one page, one row per round, oldest first, and the arms that landed in the three rounds before this one read the cells inside a row -- its time, its prefill reading and its accuracy pair. None reads the page as a list, so a rebuild that drops a round, prints one twice, or files one in the wrong place leaves every remaining row correct while the page is a different history from the ledger's. The round lands _the_trend_table_walks_the_rounds_the_archive_created_unbound: the run ids the table lists in order are the ledger's runs ordered by created_at, ties by run id -- 2147 rows over a 2147-row archive, none missing, none twice, none foreign, sequence identical, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "003648",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 5d1b3ad05600f55a47e682f2a937d898e6eab872 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:003648-p1",
+ "tl_signoff": "REJECTED"
+}

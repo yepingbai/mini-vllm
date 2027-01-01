@@ -1,0 +1,59 @@
+{
+  "base_sha": "5d1b3ad05600f55a47e682f2a937d898e6eab872",
+  "branch": "bench-dev-improved-003648-agent1",
+  "changed_files": [
+    "benchmarks/ledger/003648.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/003648/no_gate.json",
+    "benchmarks/results/gates/003648/proposals.json",
+    "benchmarks/results/gates/003648/proposals_decision.json",
+    "benchmarks/results/gates/003648/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_trend_table_walk.py"
+  ],
+  "cycle": "003648",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂把趋势页当序列读，对着台账的创建顺序：2147 行 0 破（只读，003648）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm binding the trend table's run-id sequence to the ledger's creation order; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "003648-p1",
+    "filed": [
+      "003648-p1"
+    ],
+    "record": "benchmarks/results/gates/003648/proposals_decision.json"
+  },
+  "reason": "a read-only checker round that reads the history page as a sequence: benchmarks/results/PERF_TREND.md is the whole archive on one page, one row per round, oldest first, and the arms that landed in the three rounds before this one read the cells inside a row -- its time, its prefill reading and its accuracy pair. None reads the page as a list, so a rebuild that drops a round, prints one twice, or files one in the wrong place leaves every remaining row correct while the page is a different history from the ledger's. The round lands _the_trend_table_walks_the_rounds_the_archive_created_unbound: the run ids the table lists in order are the ledger's runs ordered by created_at, ties by run id -- 2147 rows over a 2147-row archive, none missing, none twice, none foreign, sequence identical, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 00:36:48. construction committed at 00:37:34, inside the T+6 box (00:42:48): no perf claim and no gate burned.",
+  "runbook_heading": "趋势页走的就是台账创建的那些轮次（717）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/003648/pytest.json",
+    "failed": 0,
+    "files": 752,
+    "passed": 11972
+  },
+  "timed_path_proof": "`git diff --stat` against base 5d1b3ad05600f55a47e682f2a937d898e6eab872 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
