@@ -1,5 +1,6 @@
-"""An arm-index row's line must be where that arm is declared in the checker."""
+"""A round's proposals filing must name the branch its own ledger row names."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -8,125 +9,114 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import check_release_state  # noqa: E402
 
-ARM = check_release_state._the_arm_index_line_is_where_that_arm_is_declared_unbound
-
-CHECKER = '''import os
+ARM = check_release_state._the_proposal_filing_names_the_branch_its_row_names_unbound
 
 
-def _helper(root):
-    return []
-
-
-def _the_first_arm_unbound(root):
-    return []
-
-
-def _the_second_arm_unbound(root):
-    return []
-'''
-
-HEADER = "| # | line | arm | what it reads |\n| --- | --- | --- | --- |\n"
-
-
-def _repo(tmp_path, table, source=CHECKER):
-    docs = tmp_path / "docs"
-    docs.mkdir(parents=True, exist_ok=True)
-    scripts = tmp_path / "scripts"
-    scripts.mkdir(parents=True, exist_ok=True)
-    (docs / "CHECKER_ARM_INDEX.md").write_text(table, encoding="utf-8")
-    (scripts / "check_release_state.py").write_text(source, encoding="utf-8")
+def _repo(tmp_path, filed="bench-dev-improved-101010-agent1", recorded="bench-dev-improved-101010-agent1",
+          raw_filing=None, raw_row=None, run="101010"):
+    gates = tmp_path / "benchmarks" / "results" / "gates" / run
+    gates.mkdir(parents=True, exist_ok=True)
+    (gates / "proposals.json").write_text(
+        raw_filing if raw_filing is not None else json.dumps({"branch": filed, "cycle": run}),
+        encoding="utf-8",
+    )
+    ledger = tmp_path / "benchmarks" / "ledger"
+    ledger.mkdir(parents=True, exist_ok=True)
+    (ledger / f"{run}.json").write_text(
+        raw_row if raw_row is not None else json.dumps({"branch": recorded, "run_id": run}),
+        encoding="utf-8",
+    )
     return tmp_path
 
 
-def _row(number, line, name):
-    return f"| {number} | {line} | `{name}` | reads one thing |\n"
-
-
-def test_a_tree_with_no_page_is_silent(tmp_path):
-    d = tmp_path / "scripts"
-    d.mkdir(parents=True)
-    (d / "check_release_state.py").write_text(CHECKER, encoding="utf-8")
+def test_a_tree_with_no_gates_is_silent(tmp_path):
+    ledger = tmp_path / "benchmarks" / "ledger"
+    ledger.mkdir(parents=True)
     assert ARM(tmp_path) == []
 
 
-def test_a_tree_with_no_checker_is_silent(tmp_path):
-    d = tmp_path / "docs"
-    d.mkdir(parents=True)
-    (d / "CHECKER_ARM_INDEX.md").write_text(HEADER + _row(1, 8, "_the_first_arm_unbound"), encoding="utf-8")
+def test_a_tree_with_no_ledger_is_silent(tmp_path):
+    gates = tmp_path / "benchmarks" / "results" / "gates" / "101010"
+    gates.mkdir(parents=True)
+    (gates / "proposals.json").write_text(json.dumps({"branch": "b"}), encoding="utf-8")
     assert ARM(tmp_path) == []
 
 
-def test_a_checker_that_does_not_parse_is_silent(tmp_path):
-    assert ARM(_repo(tmp_path, HEADER + _row(1, 8, "_the_first_arm_unbound"), source="def (")) == []
+def test_an_unreadable_filing_is_silent(tmp_path):
+    assert ARM(_repo(tmp_path, raw_filing="{nope")) == []
 
 
-def test_a_page_with_only_its_header_is_silent(tmp_path):
-    assert ARM(_repo(tmp_path, HEADER)) == []
+def test_an_unreadable_row_is_silent(tmp_path):
+    assert ARM(_repo(tmp_path, raw_row="{nope")) == []
 
 
-def test_an_empty_page_is_silent(tmp_path):
-    assert ARM(_repo(tmp_path, "")) == []
+def test_a_filing_that_is_not_an_object_is_silent(tmp_path):
+    assert ARM(_repo(tmp_path, raw_filing="[1]")) == []
 
 
-def test_one_row_at_the_right_line_is_silent(tmp_path):
-    assert ARM(_repo(tmp_path, HEADER + _row(1, 8, "_the_first_arm_unbound"))) == []
+def test_a_row_that_is_not_an_object_is_silent(tmp_path):
+    assert ARM(_repo(tmp_path, raw_row="[1]")) == []
 
 
-def test_two_rows_at_the_right_lines_are_silent(tmp_path):
-    table = HEADER + _row(1, 8, "_the_first_arm_unbound") + _row(2, 12, "_the_second_arm_unbound")
-    assert ARM(_repo(tmp_path, table)) == []
+def test_a_filing_with_no_branch_is_silent(tmp_path):
+    assert ARM(_repo(tmp_path, raw_filing=json.dumps({"cycle": "101010"}))) == []
 
 
-def test_a_row_one_line_off_is_a_break(tmp_path):
-    assert len(ARM(_repo(tmp_path, HEADER + _row(1, 9, "_the_first_arm_unbound")))) == 1
+def test_a_row_with_no_branch_is_silent(tmp_path):
+    assert ARM(_repo(tmp_path, raw_row=json.dumps({"run_id": "101010"}))) == []
 
 
-def test_two_rows_off_are_two_breaks(tmp_path):
-    table = HEADER + _row(1, 7, "_the_first_arm_unbound") + _row(2, 13, "_the_second_arm_unbound")
-    assert len(ARM(_repo(tmp_path, table))) == 2
+def test_a_blank_branch_is_silent(tmp_path):
+    assert ARM(_repo(tmp_path, filed="  ")) == []
 
 
-def test_the_finding_names_the_page(tmp_path):
-    finding = ARM(_repo(tmp_path, HEADER + _row(1, 9, "_the_first_arm_unbound")))[0]
-    assert "docs/CHECKER_ARM_INDEX.md" in finding
+def test_a_branch_that_is_not_a_string_is_silent(tmp_path):
+    assert ARM(_repo(tmp_path, filed=7)) == []
 
 
-def test_the_finding_names_the_checker(tmp_path):
-    finding = ARM(_repo(tmp_path, HEADER + _row(1, 9, "_the_first_arm_unbound")))[0]
-    assert "scripts/check_release_state.py" in finding
+def test_one_matching_round_is_silent(tmp_path):
+    assert ARM(_repo(tmp_path)) == []
 
 
-def test_the_finding_names_the_arm_and_its_row_number(tmp_path):
-    finding = ARM(_repo(tmp_path, HEADER + _row(3, 9, "_the_first_arm_unbound")))[0]
-    assert "_the_first_arm_unbound" in finding and "#3" in finding
+def test_a_round_with_no_ledger_row_is_silent(tmp_path):
+    repo = _repo(tmp_path)
+    (repo / "benchmarks" / "ledger" / "101010.json").unlink()
+    assert ARM(repo) == []
 
 
-def test_the_finding_states_both_lines(tmp_path):
-    finding = ARM(_repo(tmp_path, HEADER + _row(1, 9, "_the_first_arm_unbound")))[0]
-    assert "line 9" in finding and "line 8" in finding
+def test_two_branches_apart_are_one_break(tmp_path):
+    assert len(ARM(_repo(tmp_path, recorded="bench-dev-improved-101010-agent2"))) == 1
 
 
-def test_a_row_whose_arm_the_checker_does_not_declare_is_silent(tmp_path):
-    assert ARM(_repo(tmp_path, HEADER + _row(1, 99, "_a_missing_arm_unbound"))) == []
+def test_two_rounds_each_off_are_two_breaks(tmp_path):
+    repo = _repo(tmp_path, filed="c", recorded="d")
+    gates = repo / "benchmarks" / "results" / "gates" / "111111"
+    gates.mkdir(parents=True)
+    (gates / "proposals.json").write_text(json.dumps({"branch": "a"}), encoding="utf-8")
+    (repo / "benchmarks" / "ledger" / "111111.json").write_text(json.dumps({"branch": "b"}), encoding="utf-8")
+    assert len(ARM(repo)) == 2
 
 
-def test_a_row_with_three_cells_is_silent(tmp_path):
-    assert ARM(_repo(tmp_path, HEADER + "| 1 | 9 | `_the_first_arm_unbound` |\n")) == []
+def test_the_finding_names_the_filing(tmp_path):
+    finding = ARM(_repo(tmp_path, recorded="other"))[0]
+    assert "benchmarks/results/gates/101010/proposals.json" in finding
 
 
-def test_a_row_whose_line_cell_is_prose_is_silent(tmp_path):
-    assert ARM(_repo(tmp_path, HEADER + _row(1, "eight", "_the_first_arm_unbound"))) == []
+def test_the_finding_names_the_row(tmp_path):
+    finding = ARM(_repo(tmp_path, recorded="other"))[0]
+    assert "benchmarks/ledger/101010.json" in finding
 
 
-def test_prose_outside_the_table_is_silent(tmp_path):
-    table = "# Checker arm index\n\nGenerated by round 1. Arms indexed: 1.\n\n" + HEADER + _row(1, 8, "_the_first_arm_unbound")
-    assert ARM(_repo(tmp_path, table)) == []
+def test_the_finding_names_both_branches(tmp_path):
+    finding = ARM(_repo(tmp_path, filed="one", recorded="two"))[0]
+    assert "'one'" in finding and "'two'" in finding
 
 
-def test_a_helper_that_is_not_an_arm_is_silent(tmp_path):
-    assert ARM(_repo(tmp_path, HEADER + _row(1, 4, "_helper"))) == []
+def test_surrounding_space_is_not_a_disagreement(tmp_path):
+    assert ARM(_repo(tmp_path, filed=" same ", recorded="same")) == []
 
 
-def test_two_rows_naming_one_arm_are_judged_apart(tmp_path):
-    table = HEADER + _row(1, 8, "_the_first_arm_unbound") + _row(2, 9, "_the_first_arm_unbound")
-    assert len(ARM(_repo(tmp_path, table))) == 1
+def test_a_round_with_no_filing_is_silent(tmp_path):
+    repo = _repo(tmp_path)
+    (repo / "benchmarks" / "results" / "gates" / "101010" / "proposals.json").unlink()
+    assert ARM(repo) == []
