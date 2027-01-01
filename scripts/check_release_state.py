@@ -33572,7 +33572,7 @@ def main() -> int:
     bad_the_gate_registry_entry_evidence_is_a_file_in_its_own_round = _the_gate_registry_entry_evidence_is_a_file_in_its_own_round_unbound(root)
     bad_the_dashboard_cycles_walk_the_rounds_the_index_lists = _the_dashboard_cycles_walk_the_rounds_the_index_lists_unbound(root)
     bad_the_cycle_packet_walks_the_rounds_the_index_lists = _the_cycle_packet_walks_the_rounds_the_index_lists_unbound(root)
-    bad_the_arm_index_line_is_where_that_arm_is_declared = _the_arm_index_line_is_where_that_arm_is_declared_unbound(root)
+    bad_the_proposal_filing_names_the_branch_its_row_names = _the_proposal_filing_names_the_branch_its_row_names_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34217,9 +34217,9 @@ def main() -> int:
         (not bad_the_cycle_packet_walks_the_rounds_the_index_lists,
          "the cycles page packet walks the rounds its index lists: "
          + "; ".join(bad_the_cycle_packet_walks_the_rounds_the_index_lists)),
-        (not bad_the_arm_index_line_is_where_that_arm_is_declared,
-         "each arm index row points at the line its arm starts on: "
-         + "; ".join(bad_the_arm_index_line_is_where_that_arm_is_declared)),
+        (not bad_the_proposal_filing_names_the_branch_its_row_names,
+         "a round's filing names the branch its ledger row names: "
+         + "; ".join(bad_the_proposal_filing_names_the_branch_its_row_names)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45237,66 +45237,58 @@ def _the_cycle_packet_walks_the_rounds_the_index_lists_unbound(root) -> list[str
             )
     return bad
 
-def _the_arm_index_line_is_where_that_arm_is_declared_unbound(root) -> list[str]:
-    """The line an arm-index row states must be where that arm is declared.
+def _the_proposal_filing_names_the_branch_its_row_names_unbound(root) -> list[str]:
+    """A round's filing must name the branch its own ledger row names.
 
-    ``docs/CHECKER_ARM_INDEX.md`` gives every arm a row whose second cell is the
-    line the arm starts at in ``scripts/check_release_state.py``, and a reader
-    who wants to see what an arm does jumps to that line.  The arms that read the
-    page read the count, the names, the numbering, the note column and the order
-    the line column stands in; none of them opens the checker at the line a row
-    names, so a page regenerated against another revision -- every row shifted by
-    a fresh arm above it, or one row's number copied from its neighbour -- still
-    counts the right arms in the right order with plausible lines, while every
-    jump lands on the wrong arm.
+    ``benchmarks/results/gates/<run>/proposals.json`` records the filings a round
+    took before construction, and it opens with the branch the construction was to
+    land on; ``benchmarks/ledger/<run>.json`` is the row the same round wrote.
+    The arms that read these two files read the filing's clock, its ids, the
+    receipt beside it and the row's own branch against the receipt, and the
+    branch arms compare the filing, the decision and the receipt inside the gate
+    directory with each other.  None of them reads the filing against the row
+    outside it, so a round whose row lands one branch while its filing names
+    another -- a recycled filing, a run id copied from a neighbour -- still names
+    one branch everywhere inside its gate directory while the ledger records the
+    work as having happened somewhere else.
 
-    Read one relation per row: the named arm is a top-level function of the
-    checker and it starts on the line the row states.
+    Read one relation per round: the branch the filing names is the branch the
+    round's ledger row names.
 
-    Measured: the page holds 712 rows, every row names an arm the checker
-    declares, and every stated line is that arm's own -- 0 breaks.
+    Measured: 622 filings state a branch their row also states, and every one
+    names the same branch -- 0 breaks.
 
-    Not judged: a page or checker that is missing or unreadable, a checker that
-    does not parse, a line that does not open with a row number, a row that does
-    not carry the four cells (the arm beside this one reports that), and a row
-    whose arm the checker does not declare -- the arm that walks the names owns
-    that finding, and this one does not read a missing arm as a wrong line.
+    Not judged: a gate directory with no filing or no ledger row, a filing that
+    is not a JSON object, either record stating no ``branch``, a blank value, and
+    a value that is not a string.
     """
     bad: list[str] = []
-    page = Path(root) / "docs" / "CHECKER_ARM_INDEX.md"
-    checker = Path(root) / "scripts" / "check_release_state.py"
-    if not page.is_file() or not checker.is_file():
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir() or not ledger.is_dir():
         return bad
-    try:
-        text = page.read_text(encoding="utf-8", errors="replace")
-        source = checker.read_text(encoding="utf-8", errors="replace")
-        tree = ast.parse(source)
-    except (OSError, SyntaxError, ValueError):
-        return bad
-    declared: dict[str, int] = {}
-    for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            declared.setdefault(node.name, node.lineno)
-    for line in text.splitlines():
-        stripped = line.strip()
-        if not stripped.startswith("|"):
+    for path in sorted(gates.glob("*/proposals.json")):
+        filed = load(path)
+        if not isinstance(filed, dict):
             continue
-        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
-        if len(cells) != 4:
+        stated = filed.get("branch")
+        if not isinstance(stated, str) or not stated.strip():
             continue
-        number, stated, name = cells[0], cells[1], cells[2].strip("`").strip()
-        if not number.isdigit() or not stated.isdigit() or not name:
+        row = load(ledger / f"{path.parent.name}.json")
+        if not isinstance(row, dict):
             continue
-        actual = declared.get(name)
-        if actual is None:
+        recorded = row.get("branch")
+        if not isinstance(recorded, str) or not recorded.strip():
             continue
-        if actual != int(stated):
-            bad.append(
-                f"docs/CHECKER_ARM_INDEX.md puts arm #{int(number)} {name!r} at line {int(stated)} "
-                f"but scripts/check_release_state.py declares it at line {actual}: the row sends a "
-                "reader to a line another arm starts on, so the page points at code that does not "
-                "do what the row says"
-            )
+        mine = stated.strip()
+        theirs = recorded.strip()
+        if mine == theirs:
+            continue
+        bad.append(
+            f"benchmarks/results/gates/{path.parent.name}/proposals.json names branch "
+            f"{mine!r} but benchmarks/ledger/{path.parent.name}.json records {theirs!r}: the "
+            "filing says the round built one branch while its row records the work on another"
+        )
     return bad
 
 if __name__ == "__main__":

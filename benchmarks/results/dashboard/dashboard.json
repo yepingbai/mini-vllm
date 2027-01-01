@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T21:36:07+0800",
+ "generated_at": "2027-01-01T22:26:23+0800",
  "git": {
-  "branch": "bench-dev-improved-211650-agent1",
-  "head_sha": "0a7931cc",
-  "head_subject": "wip(checker): arm 713 -- arm index row line is where its arm is declared"
+  "branch": "bench-dev-improved-214859-agent1",
+  "head_sha": "cd78d952",
+  "head_subject": "check: point the arm index header at the newest growing round (211650)"
  },
  "summary": {
-  "cycles": 2143,
+  "cycles": 2144,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25727,6 +25727,18 @@
    "n": 2143,
    "run_id": "211650",
    "created_at": "2027-01-01T21:17:49+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2144,
+   "run_id": "214859",
+   "created_at": "2027-01-01T21:50:37+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
