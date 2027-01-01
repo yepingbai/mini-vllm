@@ -33564,6 +33564,7 @@ def main() -> int:
     bad_a_version_bundle_plots_one_point_per_round = _a_version_bundle_plots_one_point_per_round_unbound(root)
     bad_the_arm_index_names_the_round_that_grew_the_suite = _the_arm_index_names_the_round_that_grew_the_suite_unbound(root)
     bad_the_scope_file_a_command_reads_belongs_to_its_round = _the_scope_file_a_command_reads_belongs_to_its_round_unbound(root)
+    bad_the_arm_index_rows_stand_in_the_order_the_checker_declares = _the_arm_index_rows_stand_in_the_order_the_checker_declares_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34184,6 +34185,9 @@ def main() -> int:
         (not bad_the_scope_file_a_command_reads_belongs_to_its_round,
          "the scope list a command reads belongs to its own round: "
          + "; ".join(bad_the_scope_file_a_command_reads_belongs_to_its_round)),
+        (not bad_the_arm_index_rows_stand_in_the_order_the_checker_declares,
+         "the arm index rows stand in the order the checker declares them: "
+         + "; ".join(bad_the_arm_index_rows_stand_in_the_order_the_checker_declares)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44745,6 +44749,55 @@ def _the_scope_file_a_command_reads_belongs_to_its_round_unbound(root) -> list[s
             f"gates/{path.parent.name}/pytest.json commands {match.group(0)}, whose name "
             f"carries no run id {run}: the receipt certifies a slice another round cut"
         )
+    return bad
+
+def _the_arm_index_rows_stand_in_the_order_the_checker_declares_unbound(root) -> list[str]:
+    """The arm index's rows must stand in the order the checker declares the arms.
+
+    ``docs/CHECKER_ARM_INDEX.md`` is read as a table, top to bottom: the page's
+    ``#`` column says where an arm sits in ``scripts/check_release_state.py``, and
+    the row above says which arm comes before it.  The arms beside this one bind
+    the count, the names, the line column, the note column, the numbering of the
+    ``#`` column and the round named at the top; none of them reads the order the
+    rows physically stand in, so a page whose rows were shuffled -- or a rebuild
+    that appended a new arm at the top -- still passes every one of them while a
+    reader walking the table reads the arms out of the order the script declares
+    them.
+
+    Read one relation per page: walking the rows top to bottom, the line each row
+    gives is greater than the line of the row above it.
+
+    Measured: the page lists 704 arms and every line number is greater than the
+    one above it -- 0 breaks.
+
+    Not judged: a page that is missing or unreadable (the docs round that writes
+    it owns that), a row that is not a table row, and the prose above the table.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "CHECKER_ARM_INDEX.md"
+    if not page.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return bad
+    rows = re.findall(r"^\|\s*(\d+)\s*\|\s*(\d+)\s*\|", text, re.M)
+    if not rows:
+        return bad
+    last = 0
+    last_number = 0
+    for number, line in rows:
+        lineno = int(line)
+        if lineno <= last:
+            bad.append(
+                f"docs/CHECKER_ARM_INDEX.md lists arm #{int(number)} at line {lineno} after a row "
+                f"at line {last}: the page walks the arms out of the order scripts/"
+                "check_release_state.py declares them, so a reader reading down the table "
+                "reads the relations out of order"
+            )
+        if lineno > last:
+            last = lineno
+        last_number = int(number)
     return bad
 
 if __name__ == "__main__":

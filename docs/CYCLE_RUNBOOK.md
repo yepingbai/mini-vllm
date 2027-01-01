@@ -65627,3 +65627,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.607
 
 第 704 条只读臂 `_the_scope_file_a_command_reads_belongs_to_its_round_unbound`：`pytest.json` 用 `command` 记下真正跑过的那一行，切片清单按约定放在仓外（`/tmp/scope<run>.txt`）。把 `scope_file` 与命令、与轮次绑起来的那几条臂只读带这个键的回执，而近期的回执都不带它——路径只写在命令里，于是没有一条问过「这条命令读的是谁的清单」：一轮可以拿上一轮的清单切归档，再把数记成自己的。实测 707 份回执的命令点了 `/tmp/scope<stem>.txt`，每个 stem 都带着自己的轮次（七条 `-rN` 重跑读的是基轮那份清单），0 条破。不判没有 `command` 的回执、不判命令里没有清单的、不判不跑 pytest 的、不判目录里没有回执的、不判回执不是对象的。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 739 文件 11725 用例（上一轮 738/11706 加本轮 19 个用例）。15:22:46 取锁（T+6 盒 15:28:46），臂与索引按 AST 重生成到 704 行。
+
+## 8.608
+
+第 705 条只读臂 `_the_arm_index_rows_stand_in_the_order_the_checker_declares_unbound`：`docs/CHECKER_ARM_INDEX.md` 是自上而下读的一张表，`#` 列表一条臂在 `scripts/check_release_state.py` 里的位置，上一行说哪条臂在它前面。同族的臂绑了条数、臂名、行号列、注列、`#` 列的编号，以及页头点名的轮次，没有一条读这些行在纸上站的实际顺序，于是一页行序被打乱——或重建时把新臂插在最上面——照样过每一条，读者顺着表读下来读到的关系顺序却不是脚本声明它们的顺序。实测页列 704 条臂，每个行号都比上一行大，0 条破。不判页缺失或读不出来（写它的文档轮自管）、不判不是表行的那几行、不判表头上面的散文。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 740 文件 11744 用例（上一轮 739/11725 加本轮 19 个用例）。15:50:07 取锁（T+6 盒 15:56:07），臂与索引按 AST 重生成到 705 行。
