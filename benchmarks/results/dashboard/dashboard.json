@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T07:38:41+0800",
+ "generated_at": "2027-01-02T07:56:12+0800",
  "git": {
   "branch": "bench-dev-improved-072606-agent1",
-  "head_sha": "b43a2efe",
-  "head_subject": "cycle 072606: arm 726 reads a receipt's approval against its own filing"
+  "head_sha": "820cd65b",
+  "head_subject": "cycle 072606: ledger, artifacts, boards"
  },
  "summary": {
   "cycles": 2160,

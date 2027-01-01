@@ -13,8 +13,8 @@
  "scope": "the 760 files and 12124 cases round 060515 ran plus tests/test_check_release_state_receipt_approves_a_listed_id.py, whose 19 cases carry the arm this round landed: no file was removed and 19 cases were added, so the round measures 761 files and 12143 cases",
  "suite_size": 12143,
  "published": {
-  "final_head": "b43a2efe10000b18b9144ee3ec448e20b2d11f83",
-  "final_tree": "79009c10e1dd2ab600d5770308b0ea6126f09fa4",
+  "final_head": "820cd65bde9f96e4a6ba87fb3435733b1a1dd70c",
+  "final_tree": "29cf702ce1667dbcafa6e7140cf27fafeb6cc4f3",
   "refs_containing": [
    "refs/heads/bench-dev-improved-072606-agent1"
   ],
