@@ -23145,6 +23145,11 @@ FAILURE_REASONS_ECHO_GRANDFATHERED = frozenset({
 })
 
 
+RECEIPT_APPROVED_FILED_GRANDFATHERED = frozenset({
+    "143901",
+})
+
+
 def _receipt_failure_reasons_are_the_rows_unbound(root) -> list[str]:
     """A no_gate receipt must file the same failure reasons as the row beside it.
 
@@ -33584,6 +33589,7 @@ def main() -> int:
     bad_every_gate_record_names_the_directory_that_holds_it = _every_gate_record_names_the_directory_that_holds_it_unbound(root)
     bad_a_receipt_s_gist_ends_with_the_round_it_describes = _a_receipt_s_gist_ends_with_the_round_it_describes_unbound(root)
     bad_a_no_gate_artifact_names_one_outcome_twice = _a_no_gate_artifact_names_one_outcome_twice_unbound(root)
+    bad_a_receipt_approves_a_proposal_its_round_filed = _a_receipt_approves_a_proposal_its_round_filed_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34264,6 +34270,9 @@ def main() -> int:
         (not bad_a_no_gate_artifact_names_one_outcome_twice,
          "a no-gate receipt names one outcome in both of its verdict fields: "
          + "; ".join(bad_a_no_gate_artifact_names_one_outcome_twice)),
+        (not bad_a_receipt_approves_a_proposal_its_round_filed,
+         "a receipt approves a proposal its own round filed: "
+         + "; ".join(bad_a_receipt_approves_a_proposal_its_round_filed)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45974,6 +45983,66 @@ def _a_no_gate_artifact_names_one_outcome_twice_unbound(root) -> list[str]:
                 f"gates/{path.parent.name}/no_gate.json: the receipt files decision={decision!r} "
                 f"but verdict={verdict!r}, two outcomes for one round"
             )
+    return bad
+
+
+def _a_receipt_approves_a_proposal_its_round_filed_unbound(root) -> list[str]:
+    """A receipt's approved proposal must be one its round actually filed.
+
+    ``gates/<run>/no_gate.json`` carries ``proposals.approved``: the id the round
+    says the TL let through.  The arms that read it compare it with the decision
+    beside it and with the row, so a receipt could name an id that no proposal
+    record in its own directory holds and every one of those arms stays green --
+    the approval would point at work the round never filed.
+
+    Read one relation per round: where the receipt's ``proposals.approved`` is a
+    non-empty string and its ``proposals.json`` files proposals that carry
+    string ids, the approved id must be one of them.
+
+    Measured: 577 receipts state an approval beside a proposal file that names
+    ids, and 576 name an id that file holds.  One row files a lane label
+    (``143901`` files ``lane8``) rather than a proposal id; the archive is
+    append-only, so that run is listed rather than rewritten.
+
+    Not judged: a receipt without ``proposals.approved``, an empty or non-string
+    value, a round with no ``proposals.json``, a proposal file whose items carry
+    no string id, a ``gate.json`` receipt (this arm reads the no-gate receipts),
+    and ``-none``, which states that nothing was approved.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/no_gate.json")):
+        run = path.parent.name
+        if run in RECEIPT_APPROVED_FILED_GRANDFATHERED:
+            continue
+        receipt = load(path)
+        block = receipt.get("proposals") if isinstance(receipt, dict) else None
+        approved = block.get("approved") if isinstance(block, dict) else None
+        if not isinstance(approved, str) or not approved or approved == "-none":
+            continue
+        filing_path = path.parent / "proposals.json"
+        if not filing_path.is_file():
+            continue
+        filing = load(filing_path)
+        if isinstance(filing, dict):
+            items = filing.get("proposals")
+        elif isinstance(filing, list):
+            items = filing
+        else:
+            items = None
+        if not isinstance(items, list):
+            continue
+        ids = {item.get("id") for item in items if isinstance(item, dict) and isinstance(item.get("id"), str)}
+        if not ids:
+            continue
+        if approved in ids:
+            continue
+        bad.append(
+            f"gates/{run}/no_gate.json: the receipt approves {approved!r}, which "
+            "no proposal its own proposals.json files"
+        )
     return bad
 
 if __name__ == "__main__":
