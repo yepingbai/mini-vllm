@@ -25,7 +25,7 @@
  "main_touched": false,
  "one_variable": "one variable: the checker gains one arm comparing a comparison's embedded accuracy block with the sweep archived beside it, field by field; no engine file, gate clause or threshold moved",
  "passed": false,
- "perf_index": 1.0,
+ "perf_index": null,
  "proposals": {
   "approved": "105717-p1",
   "filed": [
@@ -42,7 +42,6 @@
   "benchmarks/results/dashboard/ledger-index.json",
   "benchmarks/results/dashboard/live-cycles-data.js",
   "benchmarks/results/dashboard/live.html",
-  "benchmarks/results/figs/perf_trend.svg",
   "benchmarks/results/gate_registry.json"
  ],
  "rule7_note": "T0 10:57:17. construction was committed at 10:59:18, inside the T+6 box 11:03:17 -- T+2:01 -- and the round carries no perf claim and burned no gate.",

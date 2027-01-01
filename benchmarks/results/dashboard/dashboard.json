@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T10:48:52+0800",
+ "generated_at": "2027-01-01T11:54:50+0800",
  "git": {
-  "branch": "bench-dev-improved-103046-agent1",
-  "head_sha": "b995d47f",
-  "head_subject": "round 103046: read the latency ratio against its two readings"
+  "branch": "bench-dev-improved-105717-agent1",
+  "head_sha": "c143accf",
+  "head_subject": "round 105717: ledger, gate records and proposals for the accuracy-beside-sweep arm"
  },
  "summary": {
-  "cycles": 2126,
+  "cycles": 2127,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25523,6 +25523,18 @@
    "n": 2126,
    "run_id": "103046",
    "created_at": "2027-01-01T10:48:49+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2127,
+   "run_id": "105717",
+   "created_at": "2027-01-01T11:15:34+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
