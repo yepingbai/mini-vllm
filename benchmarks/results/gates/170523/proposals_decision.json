@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "170523-p1",
+  "title": "门禁注册表 entry 的先后是台账创建的先后"
+ },
+ "approved_proposal": "170523-p1",
+ "base_sha": "ee749ad68b747250acb5ef04568079a3cd501965",
+ "branch": "bench-dev-improved-170523-agent1",
+ "cycle": "170523",
+ "decided_at": "2027-01-01T17:06:05+08:00",
+ "filed": [
+  "170523-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

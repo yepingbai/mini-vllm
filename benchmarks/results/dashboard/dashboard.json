@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T17:00:48+0800",
+ "generated_at": "2027-01-01T17:22:53+0800",
  "git": {
-  "branch": "bench-dev-improved-164518-agent1",
-  "head_sha": "27526b32",
-  "head_subject": "cycle 164518: timeout round -- probed the remaining record families, nothing committed"
+  "branch": "bench-dev-improved-170523-agent1",
+  "head_sha": "07d4a215",
+  "head_subject": "cycle 170523: arm 707 -- the gate registry entries stand in creation order"
  },
  "summary": {
-  "cycles": 2136,
+  "cycles": 2137,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25645,6 +25645,18 @@
    "created_at": "2027-01-01T16:50:30+08:00",
    "decision": "timeout",
    "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2137,
+   "run_id": "170523",
+   "created_at": "2027-01-01T17:06:05+08:00",
+   "decision": "rejected",
+   "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
    "b8": null,

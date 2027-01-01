@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-170523-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-01T17:06:05+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/170523/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：17:05:23 取锁，施工提交 `07d4a215b` 落在 17:06:05，在 T+6 盒（17:11:23）之内；本轮无门禁、无性能主张。臂读的是：`benchmarks/results/gate_registry.json` 自上而下的 entry 顺序——每条 entry 把一行台账和它门禁方格的状态配起来，想要最新一轮的读者取最后一行；读这张表的臂把两道交叉表和摘要对了一遍，读 `created_at` 的臂一次只读一条记录，没有一条读这些 entry 站的实际顺序，于是按 run id 排过再重建、或把某条 entry 重插到中间，计数照样对得上而最后一行已不是最新那轮。实测 2136 条 entry 每一条都不早于它上面那条，0 条破。不判表缺失或读不出来、不判 `entries` 不是列表、不判 entry 不是对象、不判缺时间戳或不是字符串。这是第 707 条臂 `_the_gate_registry_entries_stand_in_the_order_the_rounds_were_created_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（706→707 行），并加 19 个用例的测试模块（19 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim。套件记 742 文件 11782 用例（上一轮 741/11763 加本轮一个模块 19 个用例）",
+ "perf_index": null,
+ "proposal_id": "170523-p1",
+ "proposals_record": "benchmarks/results/gates/170523/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: benchmarks/results/gate_registry.json is a table read top to bottom, its entries pair each ledger row with its gate square, and a reader who wants the newest round takes the last row. The arms that read the registry reconcile the crosses and the digest, and the arms that read a row's created_at read one record at a time -- none reads the order the entries stand in, so a registry rebuilt sorted by run id, or with one entry re-inserted in the middle, still reconciles every count while the last row names a cycle that is not the newest. The round lands arm 707, _the_gate_registry_entries_stand_in_the_order_the_rounds_were_created_unbound: walking the entries top to bottom, each created_at is not earlier than the entry above it -- 2136 entries, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "170523",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base ee749ad68 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:170523-p1",
+ "tl_signoff": "REJECTED"
+}
