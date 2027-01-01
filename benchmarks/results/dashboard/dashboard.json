@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T05:49:11+0800",
+ "generated_at": "2027-01-02T05:49:17+0800",
  "git": {
   "branch": "bench-dev-improved-054113-agent1",
-  "head_sha": "d2557c3d",
-  "head_subject": "merge cycle 043108: the 724th read-only arm reads a receipt's two outcome fields against each other"
+  "head_sha": "e6206e33",
+  "head_subject": "cycle 054113: the construction box closed before the probe became an arm (timeout round)"
  },
  "summary": {
   "cycles": 2157,
