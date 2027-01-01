@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "144648-p1",
+  "title": "臂索引页点名的轮次就是最新把套件撑大的那一轮"
+ },
+ "approved_proposal": "144648-p1",
+ "base_sha": "17189e0347b4e7a4871f2e9f70a19afb465a26b2",
+ "branch": "bench-dev-improved-144648-agent1",
+ "cycle": "144648",
+ "decided_at": "2027-01-01T14:48:02+08:00",
+ "filed": [
+  "144648-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
