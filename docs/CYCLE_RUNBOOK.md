@@ -65611,3 +65611,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.603
 
 第 701 条臂没写出来：本轮按 timeout 记。13:29:09 取锁（T+6 盒 13:35:09），盒内几分钟把门禁记录与自证计数剩下的落点逐个探过，全落空。`gate.json` 的 `b8_tok_s` 对旁边比较产物的 `decode_b8.candidate.out_tok_s` 32/32 不一致；解码速率对 `out_tokens/(wall_s - ttft/1000)` 2240/2240 不一致（相对差最大 0.0625）；`tpot_p50_ms` 对 `itl_p50_ms` 2240/2240 破——这一对是 harness 写死的，不是算出来的；回执里的 `G1_tests` 平方一条记录都不命中；`no_gate.timed_path_untouched` 对 `changed_files` 点名 `mini_vllm/` 或 `scripts/run_gate.py` 命中 1920 条却破 112 条（一轮可以为了只读臂改动 checker 路径而不动计时路径），不是归档守着的守恒。唯一站住的候选是 `pytest.json` 的 `new_tests` 等于 `passed` 减 `baseline.passed`（675 bind、0 破），读臂名才发现已被四条旧臂读着，建出来只是重复。该候选作为本轮唯一提案归档（`132909-p1`），未落地，施工在 13:30:33 停住。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 1.0，failure_reasons 为 construction_timeout；套件记 735 文件 11650 用例，与上一轮（120812）持平，本轮没有新增用例。
+
+## 8.604
+
+第 701 条只读臂 `_the_arm_index_numbers_its_rows_in_declaration_order_unbound`：`docs/CHECKER_ARM_INDEX.md` 的 `#` 列是这一页唯一能在臂改名或搬家后还留着的把手——读者被告知「601 号臂管这条」，就在页上找 601 那一行。同族三条臂分别读这一页列了哪些臂、每个臂在第几行、每行的注是不是臂自述的第一行，但没有一条读那个序号；而这一页每一轮都由遍历 `scripts/check_release_state.py` 的脚本重生成，一旦重生成把行排乱、从 0 起数或跳号，页上的臂名、行号、注全都还对，序号却把人指到另一条臂。实测页上 700 行从 1 编到 700，正好是脚本声明这些臂的顺序，0 条破。不判页或脚本缺失、不可读的，不判不是表格行的行，不判命名了脚本里没有的臂的行（同族臂报那个）。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 736 文件 11669 用例（上一轮 735/11650 加本轮 19 个用例）。13:40:02 取锁（T+6 盒 13:46:02），臂与索引按 AST 重生成到 701 行。

@@ -33560,6 +33560,7 @@ def main() -> int:
     bad_a_comparison_latency_ratio_follows_its_two_readings = _a_comparison_latency_ratio_follows_its_two_readings_unbound(root)
     bad_a_comparison_accuracy_block_is_the_sweep_beside_it = _a_comparison_accuracy_block_is_the_sweep_beside_it_unbound(root)
     bad_a_gate_verdict_reasons_are_the_measurements = _a_gate_verdict_reasons_are_the_measurements_unbound(root)
+    bad_the_arm_index_numbers_its_rows_in_declaration_order = _the_arm_index_numbers_its_rows_in_declaration_order_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34168,6 +34169,9 @@ def main() -> int:
         (not bad_a_gate_verdict_reasons_are_the_measurements,
          "a gate verdict gives the failure reasons its measurement gives: "
          + "; ".join(bad_a_gate_verdict_reasons_are_the_measurements)),
+        (not bad_the_arm_index_numbers_its_rows_in_declaration_order,
+         "the arm index numbers its rows in the order the checker declares them: "
+         + "; ".join(bad_the_arm_index_numbers_its_rows_in_declaration_order)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44476,6 +44480,73 @@ def _a_gate_verdict_reasons_are_the_measurements_unbound(root) -> list[str]:
                 f"gates/{path.parent.name}/gate.json files the failure reasons "
                 f"{stated!r}, but the comparison beside it files {filed!r}: the "
                 f"verdict does not give the reasons its measurement gave"
+            )
+    return bad
+
+
+def _the_arm_index_numbers_its_rows_in_declaration_order_unbound(root) -> list[str]:
+    """The number a row carries must be the arm's place in the declaration order.
+
+    ``docs/CHECKER_ARM_INDEX.md`` prints a ``#`` column: a reader who is told
+    "arm 601 catches that" opens the page and looks for the row numbered 601, and
+    the number is the only handle on the page that survives the arm being renamed
+    or moved.  The arms beside this one read which arms the page lists, which line
+    each one starts on and what its docstring says first; none of them reads the
+    number, and the page is regenerated every round by a walk over this file, so a
+    regeneration that emits the rows out of order -- or starts numbering at zero,
+    or skips a number -- leaves a page whose names, lines and notes are all right
+    and whose numbers send the reader to another arm.
+
+    Read two relations about one column: the rows are numbered from 1 with no gap
+    and no repeat in the order the page lists them, and the row's number is the
+    position of the arm it names in the order this file declares its arms.
+
+    Measured: the page numbers 700 rows 1 through 700 in the order
+    ``scripts/check_release_state.py`` declares them -- 0 breaks.
+
+    Not judged: a missing or unreadable page or script, a row that is not a table
+    row, a row naming a function the script does not declare (an arm beside this
+    one reports that), and the prose above the table.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "CHECKER_ARM_INDEX.md"
+    script = Path(root) / "scripts" / "check_release_state.py"
+    if not page.is_file() or not script.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8")
+        source = script.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return bad
+    declared: dict[str, int] = {}
+    for match in re.finditer(r"^def (_[A-Za-z0-9_]+_unbound)\(", source, re.M):
+        declared[match.group(1)] = source.count("\n", 0, match.start()) + 1
+    if not declared:
+        return bad
+    ordered = [name for name, _ in sorted(declared.items(), key=lambda item: item[1])]
+    rows = [
+        (int(match.group(1)), match.group(2))
+        for match in re.finditer(
+            r"^\|\s*(\d+)\s*\|\s*\d+\s*\|\s*`(_[A-Za-z0-9_]+_unbound)`\s*\|", text, re.M
+        )
+    ]
+    if not rows:
+        return bad
+    for position, (number, name) in enumerate(rows, start=1):
+        if number != position:
+            bad.append(
+                f"docs/CHECKER_ARM_INDEX.md prints {number} on its {position}th row: "
+                "the page's numbering has a gap or a repeat, so a reader sent to a "
+                "number cannot tell which row the arm they want is"
+            )
+        if name not in declared:
+            continue
+        rank = ordered.index(name) + 1
+        if number != rank:
+            bad.append(
+                f"docs/CHECKER_ARM_INDEX.md numbers {name} {number}, but "
+                f"scripts/check_release_state.py declares it {rank} of {len(ordered)}: "
+                "the page's numbering is not the order the checker declares its arms in"
             )
     return bad
 
