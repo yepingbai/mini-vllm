@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T07:00:06+0800",
+ "generated_at": "2027-01-02T07:06:26+0800",
  "git": {
   "branch": "bench-dev-improved-065834-agent1",
-  "head_sha": "ea660f9a",
-  "head_subject": "merge cycle 060515: boards stamped on the round branch"
+  "head_sha": "decc5df9",
+  "head_subject": "cycle 065834: timeout round, no arm landed (760 files / 12124 cases standing)"
  },
  "summary": {
   "cycles": 2159,

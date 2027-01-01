@@ -13,12 +13,10 @@
  "scope": "the same 760 files and 12124 cases round 060515 ran, including tests/test_check_release_state_receipt_approves_a_filed_proposal.py, the module that round added; this round landed no source, test or checker change, so the counts are the standing ones that round measured (760 files, 12124 cases) and no new case was added",
  "suite_size": 12124,
  "published": {
-  "final_head": "ea660f9abf6c2470b7db83ca2347ce894af7175b",
-  "final_tree": "33fc753a2a81ffc7a4d97d23579ed2a787207522",
+  "final_head": "decc5df9eb1e55c512eb8b5c559d1f9073d0343f",
+  "final_tree": "7aaf4a3743c6d26e4ec4743c3e18e8ed92458253",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-065834-agent1",
-   "refs/heads/prerelease",
-   "refs/remotes/origin/prerelease"
+   "refs/heads/bench-dev-improved-065834-agent1"
   ],
   "contract": "run-tree-sha/1"
  }
