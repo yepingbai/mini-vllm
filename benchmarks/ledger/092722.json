@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-092722-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-01T09:45:04+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/092722/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：09:27:22 取锁，施工提交 `5031912cd` 落在 09:27:59，在 T+6 盒（09:33:22）之内；本轮无门禁、无性能主张。臂读的是比较产物每侧记下的样本数对它自己声明的轮转：`config.reps` 是一轮里同一次测量重复几遍，`config.rounds` 是比较跑了几轮，而每一轮都把两侧按两种次序各跑一遍，所以一侧每轮会被量两次。同族的臂把样本计数对装着它的那些取值列表、对声明的最小样本数，却没有一条把它对记录说自己跑过的那个轮转：一份记录可以声明四轮、每轮一遍、却在每侧记下六个样本，或者两轮记下八个，而样本数照样跟自己的列表对得上、也过得去下限，于是记录描述了一次谁也没跑过的运行。实测 74 份比较产物都声明了这两个计数，444 个侧块记下样本数，每一个都等于声明乘积的两倍，0 条破。同族 652-695 已读着轮数、轮号、各轮 case 覆盖、metrics 的 case 键、两侧测量项名、case 比值、相邻轮次顺序、每轮每 case 的正有限取值、速率列表对样本计数、p50 取自同一张表、计数对样本下限、decode 主速率、prefill 速率形状、比较级判定对原因清单、精度计数对记录、记录标记对它自己的 token 列表、精度块判定对计数、配置声明的 case 对 metrics 的键、精度记录的编号、`token_agreement` 对计数、每轮 index 的有限正性、`loadavg` 的三个窗口、精度块的权重摘要、时延列表对样本数、比对模式词、精度块跑的提交、精度块跑的分支、精度扫描的起点、精度块写的 golden 摘要、精度块盖住的 case 集合、精度块跑的仓库、精度扫描自己的时长、每条首字时延读数是不是时长、`config.golden` 点的是不是那份冻结集、精度块在不在、命令启动的是哪个程序、两个环境快照是不是读数、热身是不是两个计数、命令里有没有重复旗标、一侧的一对速率是否保序、命令点名的基准、底线点的是不是量过的 case、失败原因是否各不相同且都说了话、判通过的记录是否过它自己声明的性能线。这是第 696 条臂 `_a_comparison_samples_are_the_rotation_it_declares_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（695→696 行），并加 19 个用例的测试模块（19 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim。套件记 731 文件 11567 用例（上一轮 730/11548 加本轮一个模块 19 个用例）",
+ "perf_index": null,
+ "proposal_id": "092722-p1",
+ "proposals_record": "benchmarks/results/gates/092722/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: config.reps is how many times one round repeats a measurement and config.rounds is how many rounds the comparison ran, and every round runs the pair in both orders, so one side is measured twice per round; the arms beside this one read the sample count against the value lists that carry it and against the declared minimum, but none reads it against the rotation the record says it ran, so a record can declare four rounds of one rep and file six samples per side, or eight samples under two rounds, and the sample count still agrees with its own lists and clears the floor while the record describes a run nobody made. The round lands arm 696, _a_comparison_samples_are_the_rotation_it_declares_unbound, measured on the archive: 74 comparisons declare both counts and 444 sides file a sample count, every one twice the declared product, 0 breaks. It stays in the comparison family arm 652 opened: 652 the declared round count, 653 the round labels, 654 each round's case coverage, 655 the metrics' case keys, 656 the two blocks' measure names, 657 one case's ratio against its two rates, 658 the rotation between rounds, 659 the value each round files per case, 660 the sample count against the rate list, 661 the p50 against the latency samples, 662 the sample count against the declared minimum, 663 the decode case's primary rate against its decode rate, 664 the prefill case's rate shape, 665 the verdict against the reason list, 666 the accuracy counts against the entries, 667 each entry's mark against its own tokens, 668 the block's verdict against its counts, 669 the declared case list against the metrics it opens, 670 the entries' numbering, 671 the token agreement against the counts, 672 each round's own ratio, 673 the load the machine carried, 674 the weights the accuracy sweep ran on, 675 the latency list against the sample count, 676 the mode the tokens were compared in, 677 the commit the sweep read, 678 the branch beside it, 679 when the sweep began, 680 the digest of the prompts it swept, 681 which prompts of the frozen set it covered, 682 where it ran, 683 how long its accuracy sweep took, 684 what each latency reading is, 685 which scoring file the config names, 686 whether the block is there when the config asked for it, 687 which program the command starts, 688 whether the two environment snapshots are readings, 689 whether the warm-up it declares is two counts, 690 whether a flag is named twice in the command, 691 whether the two rates one side prints keep their order, 692 which baseline the command names, 693 whether the floors name the cases beside them, 694 whether the reasons it gives are distinct and say something, 695 whether a pass clears the bar the record declares, and this one whether the samples a side files are the ones its rotation performs. Arms 610-695 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets, bucket keys, windows, moves, set count, rate series and window count against its run, the comparison's round count, round labels, rounds' case coverage, metrics' case keys, cases' two measure lists, cases' ratios, rounds' rotation, values per round, sample counts, p50, sample floors, decode cases' primary rates, prefill cases' rate shape, the verdict flag, the accuracy counts, the accuracy marks, the accuracy verdict, the declared case list, the case numbering, the token agreement, the rounds' indexes, the load average, the accuracy block's weights, the latency list's length, the mode word, the commit, the branch, the start, the prompts' digest, the set of prompts covered, the repo it ran in, the sweep's own duration, the readings the sweep filed, the path it scored against, whether it filed the block it was asked for, the script its command runs, the two environment snapshots it files, the two warm-up counts it declares, whether its command repeats a flag, whether the two rates it publishes for one side are ordered, which baseline its command names, whether its floors name the cases it measures, whether its failure reasons are distinct and say something, whether a pass clears the bar it declares, and now whether the samples a side files are the ones its rotation performs; each is a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "092722",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 57db6b6bc lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:092722-p1",
+ "tl_signoff": "REJECTED"
+}
