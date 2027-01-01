@@ -33572,6 +33572,7 @@ def main() -> int:
     bad_the_gate_registry_entry_evidence_is_a_file_in_its_own_round = _the_gate_registry_entry_evidence_is_a_file_in_its_own_round_unbound(root)
     bad_the_dashboard_cycles_walk_the_rounds_the_index_lists = _the_dashboard_cycles_walk_the_rounds_the_index_lists_unbound(root)
     bad_the_cycle_packet_walks_the_rounds_the_index_lists = _the_cycle_packet_walks_the_rounds_the_index_lists_unbound(root)
+    bad_the_arm_index_line_is_where_that_arm_is_declared = _the_arm_index_line_is_where_that_arm_is_declared_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34216,6 +34217,9 @@ def main() -> int:
         (not bad_the_cycle_packet_walks_the_rounds_the_index_lists,
          "the cycles page packet walks the rounds its index lists: "
          + "; ".join(bad_the_cycle_packet_walks_the_rounds_the_index_lists)),
+        (not bad_the_arm_index_line_is_where_that_arm_is_declared,
+         "each arm index row points at the line its arm starts on: "
+         + "; ".join(bad_the_arm_index_line_is_where_that_arm_is_declared)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45230,6 +45234,68 @@ def _the_cycle_packet_walks_the_rounds_the_index_lists_unbound(root) -> list[str
                 f"position {position + 1} while benchmarks/results/dashboard/ledger-index.json "
                 f"puts {listed.strip()!r} there: the page walks cycles its index does not list at "
                 "that position, so the timeline and the table beside it describe different runs"
+            )
+    return bad
+
+def _the_arm_index_line_is_where_that_arm_is_declared_unbound(root) -> list[str]:
+    """The line an arm-index row states must be where that arm is declared.
+
+    ``docs/CHECKER_ARM_INDEX.md`` gives every arm a row whose second cell is the
+    line the arm starts at in ``scripts/check_release_state.py``, and a reader
+    who wants to see what an arm does jumps to that line.  The arms that read the
+    page read the count, the names, the numbering, the note column and the order
+    the line column stands in; none of them opens the checker at the line a row
+    names, so a page regenerated against another revision -- every row shifted by
+    a fresh arm above it, or one row's number copied from its neighbour -- still
+    counts the right arms in the right order with plausible lines, while every
+    jump lands on the wrong arm.
+
+    Read one relation per row: the named arm is a top-level function of the
+    checker and it starts on the line the row states.
+
+    Measured: the page holds 712 rows, every row names an arm the checker
+    declares, and every stated line is that arm's own -- 0 breaks.
+
+    Not judged: a page or checker that is missing or unreadable, a checker that
+    does not parse, a line that does not open with a row number, a row that does
+    not carry the four cells (the arm beside this one reports that), and a row
+    whose arm the checker does not declare -- the arm that walks the names owns
+    that finding, and this one does not read a missing arm as a wrong line.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "CHECKER_ARM_INDEX.md"
+    checker = Path(root) / "scripts" / "check_release_state.py"
+    if not page.is_file() or not checker.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+        source = checker.read_text(encoding="utf-8", errors="replace")
+        tree = ast.parse(source)
+    except (OSError, SyntaxError, ValueError):
+        return bad
+    declared: dict[str, int] = {}
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            declared.setdefault(node.name, node.lineno)
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if len(cells) != 4:
+            continue
+        number, stated, name = cells[0], cells[1], cells[2].strip("`").strip()
+        if not number.isdigit() or not stated.isdigit() or not name:
+            continue
+        actual = declared.get(name)
+        if actual is None:
+            continue
+        if actual != int(stated):
+            bad.append(
+                f"docs/CHECKER_ARM_INDEX.md puts arm #{int(number)} {name!r} at line {int(stated)} "
+                f"but scripts/check_release_state.py declares it at line {actual}: the row sends a "
+                "reader to a line another arm starts on, so the page points at code that does not "
+                "do what the row says"
             )
     return bad
 

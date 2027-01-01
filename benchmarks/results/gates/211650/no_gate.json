@@ -1,0 +1,59 @@
+{
+ "base_sha": "d3397d01d050df7a31d9c0f579805fa8b8e95c0d",
+ "branch": "bench-dev-improved-211650-agent1",
+ "changed_files": [
+  "benchmarks/ledger/211650.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/211650/no_gate.json",
+  "benchmarks/results/gates/211650/proposals.json",
+  "benchmarks/results/gates/211650/proposals_decision.json",
+  "benchmarks/results/gates/211650/pytest.json",
+  "docs/CHECKER_ARM_INDEX.md",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_arm_index_line.py"
+ ],
+ "cycle": "211650",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "一条只读臂照臂索引给的行号去核查器里核对那条臂的起点：712 行 0 破（只读，211650）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "one variable: the checker gains one arm binding each arm-index row's line cell to the line its arm is declared at; no engine file, gate clause or threshold moved",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "211650-p1",
+  "filed": [
+   "211650-p1"
+  ],
+  "record": "benchmarks/results/gates/211650/proposals_decision.json"
+ },
+ "reason": "construction landed a read-only checker arm with no performance claim: docs/CHECKER_ARM_INDEX.md gives every arm a row whose second cell is the line the arm starts at in scripts/check_release_state.py, and a reader who wants to see what an arm does jumps to that line. The arms that read the page read the count, the names, the numbering, the note column and the order the line column stands in; none of them opens the checker at the line a row names, so a page regenerated against another revision -- every row shifted by a fresh arm above it, or one row's number copied from its neighbour -- still counts the right arms in the right order with plausible lines, while every jump lands on the wrong arm. The round lands arm 713, _the_arm_index_line_is_where_that_arm_is_declared_unbound: the named arm is a top-level function of the checker and it starts on the line the row states -- 712 rows, every row's line its arm's own, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "rule7_note": "T0 21:16:50. construction committed at 21:17:42, inside the T+6 box (21:22:50): no perf claim and no gate burned.",
+ "runbook_heading": "臂索引的行号就是那条臂开始的那一行（只读，211650）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/211650/pytest.json",
+  "failed": 0,
+  "files": 748,
+  "passed": 11896
+ },
+ "timed_path_proof": "`git diff --stat` against base d3397d01d050df7a31d9c0f579805fa8b8e95c0d lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
