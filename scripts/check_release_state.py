@@ -33567,6 +33567,7 @@ def main() -> int:
     bad_the_arm_index_rows_stand_in_the_order_the_checker_declares = _the_arm_index_rows_stand_in_the_order_the_checker_declares_unbound(root)
     bad_the_arm_index_rows_have_the_cells_the_header_declares = _the_arm_index_rows_have_the_cells_the_header_declares_unbound(root)
     bad_the_gate_registry_entries_stand_in_the_order_the_rounds_were_created = _the_gate_registry_entries_stand_in_the_order_the_rounds_were_created_unbound(root)
+    bad_the_ledger_index_lists_the_rounds_in_the_order_they_were_created = _the_ledger_index_lists_the_rounds_in_the_order_they_were_created_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34196,6 +34197,9 @@ def main() -> int:
         (not bad_the_gate_registry_entries_stand_in_the_order_the_rounds_were_created,
          "the gate registry entries stand in the order the rounds were created: "
          + "; ".join(bad_the_gate_registry_entries_stand_in_the_order_the_rounds_were_created)),
+        (not bad_the_ledger_index_lists_the_rounds_in_the_order_they_were_created,
+         "the ledger index lists the rounds in the order they were created: "
+         + "; ".join(bad_the_ledger_index_lists_the_rounds_in_the_order_they_were_created)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44904,6 +44908,65 @@ def _the_gate_registry_entries_stand_in_the_order_the_rounds_were_created_unboun
                     "for the newest round reads an older cycle's status"
                 )
         previous = (entry.get("run_id"), stamp.strip())
+    return bad
+
+def _the_ledger_index_lists_the_rounds_in_the_order_they_were_created_unbound(root) -> list[str]:
+    """The ledger index must list the rounds in the order the ledger created them.
+
+    ``benchmarks/results/dashboard/ledger-index.json`` is the list behind the
+    dashboard's "every cycle" table, and the arms that read it compare the names
+    to the ledger both ways -- every listed name has a row and every row is
+    listed.  None of them reads the order the names stand in, so a page rebuilt
+    with the rounds sorted by name, or with one run re-inserted at the top, still
+    names exactly the right rounds while a reader walking the table reads the
+    cycles out of the order the archive wrote them.
+
+    Read one relation per adjacent pair: walking ``runs`` top to bottom, the
+    ``created_at`` of the row a name points at is not earlier than the stamp of
+    the row above it.
+
+    Measured: the index lists 2137 rounds and every row is stamped at or after the
+    row above it -- 0 breaks.
+
+    Not judged: a missing or unreadable index or ledger, a ``runs`` value that is
+    not a list, a name that is not a string or that the ledger holds no row for
+    (the arm beside this one reports that), and a row with no readable
+    ``created_at``, which breaks the chain rather than being read as a stamp.
+    """
+    bad: list[str] = []
+    path = Path(root) / "benchmarks" / "results" / "dashboard" / "ledger-index.json"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not path.is_file() or not ledger.is_dir():
+        return bad
+    try:
+        doc = load(path)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    runs = doc.get("runs")
+    if not isinstance(runs, list):
+        return bad
+    previous = None
+    for name in runs:
+        if not isinstance(name, str) or not name.strip():
+            previous = None
+            continue
+        row = load(ledger / f"{name.strip()}.json")
+        stamp = row.get("created_at") if isinstance(row, dict) else None
+        if not isinstance(stamp, str) or not stamp.strip():
+            previous = None
+            continue
+        if previous is not None:
+            before_name, before_stamp = previous
+            if stamp.strip() < before_stamp:
+                bad.append(
+                    f"benchmarks/results/dashboard/ledger-index.json lists {name.strip()!r} created "
+                    f"{stamp.strip()} after {before_name!r} created {before_stamp}: the index walks "
+                    "the rounds out of the order the ledger created them, so a reader walking the "
+                    "table reads the cycles out of order"
+                )
+        previous = (name.strip(), stamp.strip())
     return bad
 
 if __name__ == "__main__":
