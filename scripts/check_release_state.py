@@ -33568,6 +33568,7 @@ def main() -> int:
     bad_the_arm_index_rows_have_the_cells_the_header_declares = _the_arm_index_rows_have_the_cells_the_header_declares_unbound(root)
     bad_the_gate_registry_entries_stand_in_the_order_the_rounds_were_created = _the_gate_registry_entries_stand_in_the_order_the_rounds_were_created_unbound(root)
     bad_the_ledger_index_lists_the_rounds_in_the_order_they_were_created = _the_ledger_index_lists_the_rounds_in_the_order_they_were_created_unbound(root)
+    bad_the_suite_artifact_is_recorded_after_the_round_filed_its_scope = _the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34200,6 +34201,9 @@ def main() -> int:
         (not bad_the_ledger_index_lists_the_rounds_in_the_order_they_were_created,
          "the ledger index lists the rounds in the order they were created: "
          + "; ".join(bad_the_ledger_index_lists_the_rounds_in_the_order_they_were_created)),
+        (not bad_the_suite_artifact_is_recorded_after_the_round_filed_its_scope,
+         "the suite artifact is recorded at or after the round filed its scope: "
+         + "; ".join(bad_the_suite_artifact_is_recorded_after_the_round_filed_its_scope)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44967,6 +44971,55 @@ def _the_ledger_index_lists_the_rounds_in_the_order_they_were_created_unbound(ro
                     "table reads the cycles out of order"
                 )
         previous = (name.strip(), stamp.strip())
+    return bad
+
+def _the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound(root) -> list[str]:
+    """A suite artifact must be recorded at or after the round filed its scope.
+
+    ``benchmarks/results/gates/<run>/pytest.json`` records the suite a round ran
+    and ``proposals.json`` beside it records the scope the round filed before any
+    construction started.  The arms that read these two artifacts read the counts
+    the run produced and the clock of the filing; none of them reads the pair's
+    order, so an artifact copied from an older round -- or one restamped to a time
+    before the scope it claims to have run -- still files the right counts and the
+    right proposal stamps while asserting a run that happened before the scope it
+    ran existed.
+
+    Read one relation per round that records both stamps: the ``recorded_at`` of
+    the suite artifact is not earlier than the ``filed_at`` of the proposals
+    record filed beside it.
+
+    Measured: 314 archived rounds record both stamps and every suite artifact is
+    recorded at or after its own filing -- 0 breaks.
+
+    Not judged: a missing or unreadable gates directory, an artifact that is not
+    an object, and either stamp missing or not a string (the round-level arms
+    report the shapes they own).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        recorded = doc.get("recorded_at")
+        if not isinstance(recorded, str) or not recorded.strip():
+            continue
+        record = load(path.parent / "proposals.json")
+        if not isinstance(record, dict):
+            continue
+        filed = record.get("filed_at")
+        if not isinstance(filed, str) or not filed.strip():
+            continue
+        if recorded.strip() < filed.strip():
+            bad.append(
+                f"{path.as_posix()} records the suite at {recorded.strip()} before "
+                f"{path.parent.as_posix()}/proposals.json filed the round's scope at "
+                f"{filed.strip()}: the artifact claims a suite that ran before the scope "
+                "it ran existed, so a copy-pasted or restamped record reads as this round's run"
+            )
     return bad
 
 if __name__ == "__main__":

@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T17:50:50+0800",
+ "generated_at": "2027-01-01T18:19:42+0800",
  "git": {
-  "branch": "bench-dev-improved-173256-agent1",
-  "head_sha": "80141ed7",
-  "head_subject": "check: read the ledger index in the order the ledger created the rounds"
+  "branch": "bench-dev-improved-180128-agent1",
+  "head_sha": "9b372cab",
+  "head_subject": "check: read the suite artifact's clock against the scope it ran"
  },
  "summary": {
-  "cycles": 2138,
+  "cycles": 2139,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25667,6 +25667,18 @@
    "n": 2138,
    "run_id": "173256",
    "created_at": "2027-01-01T17:34:05+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2139,
+   "run_id": "180128",
+   "created_at": "2027-01-01T18:02:50+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
