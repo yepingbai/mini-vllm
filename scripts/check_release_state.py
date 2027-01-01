@@ -33554,6 +33554,7 @@ def main() -> int:
     bad_a_comparison_command_names_the_baseline_it_compared_against = _a_comparison_command_names_the_baseline_it_compared_against_unbound(root)
     bad_a_comparison_floors_name_the_cases_it_measures = _a_comparison_floors_name_the_cases_it_measures_unbound(root)
     bad_a_comparison_failure_reasons_are_unique = _a_comparison_failure_reasons_are_unique_unbound(root)
+    bad_a_comparison_a_pass_clears_the_bar_it_declares = _a_comparison_a_pass_clears_the_bar_it_declares_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34144,6 +34145,9 @@ def main() -> int:
         (not bad_a_comparison_failure_reasons_are_unique,
          "a gate comparison's failure reasons are distinct and say something: "
          + "; ".join(bad_a_comparison_failure_reasons_are_unique)),
+        (not bad_a_comparison_a_pass_clears_the_bar_it_declares,
+         "a gate comparison that claims a pass clears the bar its config declares: "
+         + "; ".join(bad_a_comparison_a_pass_clears_the_bar_it_declares)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -44110,6 +44114,54 @@ def _a_comparison_failure_reasons_are_unique_unbound(root) -> list[str]:
                 bad.append(f"{name} gives the failure reason {reason!r} twice")
                 continue
             seen.add(reason)
+    return bad
+
+
+def _a_comparison_a_pass_clears_the_bar_it_declares_unbound(root) -> list[str]:
+    """A comparison that claims a pass reports a perf index over its own bar.
+
+    ``perf_index`` is the number a gate measured and ``config.min_perf_index`` is the
+    bar it said it would judge against.  The verdict should be the comparison between
+    them, yet no arm reads the two together: a record can claim ``passed`` at a
+    perf_index under its own bar, and every number in it still reads fine, because
+    each is only ever held against a case floor or against another run.
+
+    Read one relation per comparison: where ``passed`` is true, and both the index and
+    the declared bar are numbers, the index reaches the bar.
+
+    Measured: 65 archived comparisons declare a bar, 4 claim a pass, and each pass
+    clears its bar -- 0 breaks.  The other direction is not read: a record can fail
+    for reasons other than this index (an accuracy miss, a floor), so a failing record
+    may sit above the bar without contradicting itself.
+
+    Not judged: a comparison that does not claim a pass, a record whose bar or index
+    is missing or not a number, and which bars a gate ought to declare.
+    """
+    bad: list[str] = []
+    root = Path(root)
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        if doc.get("passed") is not True:
+            continue
+        config = doc.get("config")
+        if not isinstance(config, dict):
+            continue
+        bar = config.get("min_perf_index")
+        index = doc.get("perf_index")
+        if isinstance(bar, bool) or not isinstance(bar, (int, float)):
+            continue
+        if isinstance(index, bool) or not isinstance(index, (int, float)):
+            continue
+        if index < bar:
+            bad.append(
+                f"gates/{path.parent.name}/comparison.json claims a pass at "
+                f"perf_index {index!r} under the {bar!r} bar its config declares"
+            )
     return bad
 
 
