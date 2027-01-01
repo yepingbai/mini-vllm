@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-013309-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-02T01:34:10+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/013309/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：01:33:09 取锁（T+6 盒 01:39:09），施工提交 `df78dfe26` 落在 01:34:29，在盒内；无门禁、无性能主张。趋势页 `## 摘要` 最后一条印着「最新 B1/B8/prefill…（最后一条 accepted：`033005` · 2026-12-03）」；读这四条 bullet 的臂把 run id、指数和三个读数都绑到台账，唯独日期这一格没人读，重生成时留旧、印成重建日、或抄邻居的日期都能过。这是第 719 条臂 `_the_trend_summary_s_date_is_the_day_its_round_ran_unbound`：印出的日期 == 该轮台账行 `created_at` 的日期半边。实测摘要印 2026-12-03 对 033005 的 2026-12-03T03:37:06+0800，一次印、0 条破。按 AST 重生成 docs/CHECKER_ARM_INDEX.md（719 行，头部点本轮）。新增 tests/test_check_release_state_trend_summary_date.py（19 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim。套件 754 文件 12010 用例（上一轮 753/11991 加本轮 19）",
+ "perf_index": null,
+ "proposal_id": "013309-p1",
+ "proposals_record": "benchmarks/results/gates/013309/proposals.json",
+ "provenance": null,
+ "reason": "a read-only checker round that reads the date on the history page's headline: the last bullet under PERF_TREND.md's summary names the latest accepted round and the day it ran, and the arm that binds these bullets stops at the run id -- the index and the three readings are bound, the day beside them is not. A rebuild that leaves the date stale, prints the day the chain was rebuilt, or copies a neighbour's day keeps the run id, the index and every row below correct while the page says the release shipped on a day it did not. The round lands _the_trend_summary_s_date_is_the_day_its_round_ran_unbound: the printed day is the date half of that round's created_at, the same prefix the table's own time cell prints -- one print, no break. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "013309",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base e8fc0a8a08e2cb7b779b99ca402a9372b609ad59 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:013309-p1",
+ "tl_signoff": "REJECTED"
+}

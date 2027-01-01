@@ -33578,6 +33578,7 @@ def main() -> int:
     bad_the_trend_row_s_accuracy_cell_is_the_pair_its_row_counted = _the_trend_row_s_accuracy_cell_is_the_pair_its_row_counted_unbound(root)
     bad_the_trend_table_walks_the_rounds_the_archive_created = _the_trend_table_walks_the_rounds_the_archive_created_unbound(root)
     bad_the_trend_table_numbers_its_rows_from_one_without_gaps = _the_trend_table_numbers_its_rows_from_one_without_gaps_unbound(root)
+    bad_the_trend_summary_s_date_is_the_day_its_round_ran = _the_trend_summary_s_date_is_the_day_its_round_ran_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34240,6 +34241,9 @@ def main() -> int:
         (not bad_the_trend_table_numbers_its_rows_from_one_without_gaps,
          "the trend table numbers its rows from one without gaps: "
          + "; ".join(bad_the_trend_table_numbers_its_rows_from_one_without_gaps)),
+        (not bad_the_trend_summary_s_date_is_the_day_its_round_ran,
+         "the trend summary's date is the day its round ran: "
+         + "; ".join(bad_the_trend_summary_s_date_is_the_day_its_round_ran)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45670,6 +45674,60 @@ def _the_trend_table_numbers_its_rows_from_one_without_gaps_unbound(root) -> lis
                 "the table is one continuous list, so a repeat or a skip makes every later "
                 "row a wrong address"
             )
+    return bad
+
+def _the_trend_summary_s_date_is_the_day_its_round_ran_unbound(root) -> list[str]:
+    """The day the trend summary prints is the day its round was created.
+
+    The last bullet under ``## 摘要`` ends by naming the last accepted round and the
+    day it ran -- ``（最后一条 accepted：``033005`` · 2026-12-03）``.  The arm that
+    reads these bullets binds the run id, the index and the three readings to the
+    archive; it stops at the run id, so the day printed beside it is the one figure
+    on the page's headline a reader has no way to check.  A rebuild that carries a
+    stale date, prints the day the chain was rebuilt, or copies a neighbour's day
+    leaves the run id, the index and every row below correct while the page says the
+    release shipped on a day it did not.
+
+    Read one relation: the printed day is the date half of that round's
+    ``created_at`` -- the same prefix the table's own time cell prints.
+
+    Measured: the bullet prints 2026-12-03 over run 033005, whose row was created
+    ``2026-12-03T03:37:06+0800`` -- one print, no break.
+
+    Not judged: the run id, the index and the readings beside it (the summary arm
+    binds those), and a page whose bullet prints no day at all.
+    """
+    bad: list[str] = []
+    trend = Path(root) / "benchmarks" / "results" / "PERF_TREND.md"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not trend.is_file() or not ledger.is_dir():
+        return bad
+    try:
+        text = trend.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    bullet = re.search(r"最后一条 accepted：`([^`]+)`\s*·\s*([0-9]{4}-[0-9]{2}-[0-9]{2})", text)
+    if not bullet:
+        return bad
+    run_id, day = bullet.group(1), bullet.group(2)
+    path = ledger / f"{run_id}.json"
+    if not path.is_file():
+        bad.append(
+            f"benchmarks/results/PERF_TREND.md dates its summary over run {run_id}, which has no "
+            "ledger row: the day printed beside a round must be that round's own"
+        )
+        return bad
+    row = load(path)
+    if not isinstance(row, dict):
+        return bad
+    created = row.get("created_at")
+    if not isinstance(created, str) or len(created.strip()) < 10:
+        return bad
+    if created.strip()[:10] != day:
+        bad.append(
+            f"benchmarks/results/PERF_TREND.md dates its summary {day} over run {run_id}, whose ledger "
+            f"row was created {created.strip()}: the day is when that round ran"
+        )
     return bad
 
 if __name__ == "__main__":
