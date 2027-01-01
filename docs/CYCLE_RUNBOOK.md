@@ -65718,3 +65718,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.630
 
 本轮没有落地任何臂：04:09:12 取锁（T+6 盒 04:15:12），盒底停手，按 timeout 记。探的是门记录与回执剩下的关系，每个候选都塌了：门记录的 `run_id` 就是它所在的目录在 50 份记录上破（`comparison.json` 那儿记的是时间戳，004224、011837、010202 等）；提案的 `lane` 就是它的 `read_only` 标志在 1165 条车道上破（000137 的 tooling、000258 的 probe 等）；`no_gate.changed_files` 点着自己的回执与台账行在 330 份回执上破（000002、001245、001002 等）；一轮的 `decided_at` 就是旁边的 `filed_at` 在 38 轮上破（080902、084630、091238 等，裁决晚五秒落）；每个门目录都带一份回执在 42 个目录上破（041002、001005、122003 等）；台账行的 `proposal_id` 就是它自己那份回执批准的 id 在 12 行上破，全是回执批准了空号或 `-none` 号的超时轮（075002-r2、100001、115006-r3 等）。`gate_artifact` 存在性那条已在它的祖父集（124848、130141）下读着，提案 `cycle` 那条上一轮刚落。盒内没剩下干净到能落臂的关系，所以这轮按 timeout 记，不把同一族的关系再写第五遍。`mini_vllm/` 与计时路径一行没动，未跑门禁，perf_index 记 1.0（无主张），failure_reasons 记 construction_timeout；套件维持上一轮实测的 758 文件 12086 用例。
+
+## 8.631
+
+一轮只读检查臂（round 043108）。新臂 `_a_no_gate_artifact_names_one_outcome_twice_unbound`
+（`scripts/check_release_state.py`）：`gates/<run>/no_gate.json` 把一轮的结论写了两遍——schema 要的
+`decision` 和回执页读者看的 `verdict`。此前读这两个字段的臂都只读其中一个，于是「`decision` 写 rejected、
+`verdict` 写 accepted」也能同时骗过两边。测量结果：归档里 395 份回执两个字段都是字符串，395 份都写了同一个词
+（全部 `rejected`），0 处断裂。不判：缺字段、字段不是字符串、文件读不出、词表本身（
+`_no_gate_verdict_excludes_acceptance_unbound` 读行与回执的关系）。
+
+配套：`tests/test_check_release_state_no_gate_names_one_outcome.py`（19 例）；
+`docs/CHECKER_ARM_INDEX.md` 重生成（臂数 724）。切片 758 → 759 文件，12086 → 12105 例，无性能主张、无门禁。
