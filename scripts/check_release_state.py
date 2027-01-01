@@ -33574,6 +33574,7 @@ def main() -> int:
     bad_the_cycle_packet_walks_the_rounds_the_index_lists = _the_cycle_packet_walks_the_rounds_the_index_lists_unbound(root)
     bad_the_proposal_filing_names_the_branch_its_row_names = _the_proposal_filing_names_the_branch_its_row_names_unbound(root)
     bad_the_trend_row_s_prefill_cell_is_the_ttft_it_names = _the_trend_row_s_prefill_cell_is_the_ttft_it_names_unbound(root)
+    bad_the_trend_row_s_time_cell_is_when_the_row_was_created = _the_trend_row_s_time_cell_is_when_the_row_was_created_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34224,6 +34225,9 @@ def main() -> int:
         (not bad_the_trend_row_s_prefill_cell_is_the_ttft_it_names,
          "a trend row's prefill cell is the ttft its comparison recorded: "
          + "; ".join(bad_the_trend_row_s_prefill_cell_is_the_ttft_it_names)),
+        (not bad_the_trend_row_s_time_cell_is_when_the_row_was_created,
+         "a trend row's time cell is when its ledger row was created: "
+         + "; ".join(bad_the_trend_row_s_time_cell_is_when_the_row_was_created)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45376,6 +45380,66 @@ def _the_trend_row_s_prefill_cell_is_the_ttft_it_names_unbound(root) -> list[str
                 "own measurement does not hold"
             )
             break
+    return bad
+
+def _the_trend_row_s_time_cell_is_when_the_row_was_created_unbound(root) -> list[str]:
+    """Every trend row's time cell must be the created_at its ledger row states.
+
+    ``benchmarks/results/PERF_TREND.md`` opens each row with the minute the round
+    ran, and the arm that binds this table row by row reads the run it names, its
+    decision, its index and the two decode cells -- it never reads the time.  So
+    the column a reader sorts the history by can date a round on another day, or
+    print a neighbour's stamp, while the decision, the index and the readings
+    beside it still belong to the run in the first cell.
+
+    Read one relation per row: the timestamp the cell prints is the ``created_at``
+    of ``benchmarks/ledger/<run>.json``, which the page prints by cutting the
+    offset the ledger carries.  A row whose run has no ledger row is reported by
+    the arm that binds the table, not here; a cell that prints nothing, and a row
+    that states no timestamp, are not judged.
+
+    Measured: 2145 rows, every one printing the timestamp of the ledger row it
+    names -- 0 breaks.
+
+    Not judged: the prefill cell and the prose columns (other arms), the offset
+    (the page drops it), and a row whose stamp is not a prefix of the row's
+    ``created_at`` because the ledger spells the date differently.
+    """
+    bad: list[str] = []
+    trend = Path(root) / "benchmarks" / "results" / "PERF_TREND.md"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not trend.is_file() or not ledger.is_dir():
+        return bad
+    try:
+        text = trend.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 9:
+            continue
+        named = re.fullmatch(r"`([^`]+)`", cells[1])
+        if not named:
+            continue
+        run_id = named.group(1)
+        printed = cells[2]
+        if not printed or printed in ("—", "-"):
+            continue
+        row = load(ledger / f"{run_id}.json")
+        if not isinstance(row, dict):
+            continue
+        created = row.get("created_at")
+        if not isinstance(created, str) or not created.strip():
+            continue
+        if created.strip().startswith(printed):
+            continue
+        bad.append(
+            f"benchmarks/results/PERF_TREND.md dates {run_id} at {printed!r} where "
+            f"benchmarks/ledger/{run_id}.json records created_at {created!r}: the trend page "
+            "files the round under a time its own record does not state"
+        )
     return bad
 
 if __name__ == "__main__":

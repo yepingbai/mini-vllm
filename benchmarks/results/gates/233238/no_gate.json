@@ -1,0 +1,59 @@
+{
+  "base_sha": "09eb8c6fe63e69f3d8e1483259463ee055b54e64",
+  "branch": "bench-dev-improved-233238-agent1",
+  "changed_files": [
+    "benchmarks/ledger/233238.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/233238/no_gate.json",
+    "benchmarks/results/gates/233238/proposals.json",
+    "benchmarks/results/gates/233238/proposals_decision.json",
+    "benchmarks/results/gates/233238/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_trend_time_cell.py"
+  ],
+  "cycle": "233238",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂把趋势页每行的时间格对着该轮台账行的 created_at 读：2145 行 0 破（只读，233238）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm binding each trend row's time cell to its ledger row's created_at; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "233238-p1",
+    "filed": [
+      "233238-p1"
+    ],
+    "record": "benchmarks/results/gates/233238/proposals_decision.json"
+  },
+  "reason": "a read-only checker round that reads the column a reader sorts the history by: benchmarks/results/PERF_TREND.md prints each round's time in its third cell, and the arm that binds this table row by row reads the run it names, the decision, the perf_index and the two decode cells -- never the time. So the page can date a round on another day, or print a neighbour's stamp, while the decision and the readings beside it still belong to the run in the first cell. The round lands _the_trend_row_s_time_cell_is_when_the_row_was_created_unbound: the timestamp a row prints is the created_at of benchmarks/ledger/<run>.json, cut at the offset the ledger carries -- 2145 rows against a 2145-row archive, every one agreeing, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 23:32:38. construction committed at 23:33:25, inside the T+6 box (23:38:38): no perf claim and no gate burned.",
+  "runbook_heading": "趋势页的时间格就是它点的那轮台账行的时刻（715）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/233238/pytest.json",
+    "failed": 0,
+    "files": 750,
+    "passed": 11934
+  },
+  "timed_path_proof": "`git diff --stat` against base 09eb8c6fe63e69f3d8e1483259463ee055b54e64 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

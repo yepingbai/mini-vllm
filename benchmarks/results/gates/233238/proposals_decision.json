@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "233238-p1",
+  "title": "趋势页的时间格就是它点的那轮台账行的时刻"
+ },
+ "approved_proposal": "233238-p1",
+ "base_sha": "09eb8c6fe63e69f3d8e1483259463ee055b54e64",
+ "branch": "bench-dev-improved-233238-agent1",
+ "cycle": "233238",
+ "decided_at": "2027-01-01T23:33:20+08:00",
+ "filed": [
+  "233238-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
