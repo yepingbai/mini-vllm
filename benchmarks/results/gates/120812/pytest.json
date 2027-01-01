@@ -11,5 +11,13 @@
  "passed": 11650,
  "recorded_at": "2027-01-01T12:13:00+08:00",
  "scope": "the 734 files round 105717 ran plus tests/test_check_release_state_gate_verdict_reasons_beside_measurement.py, the module this round added; the added module's 19 cases were run green in this round, so the slice's totals are the ones round 105717 ran (734 files, 11631 cases) plus one new module of 19 cases",
- "suite_size": 11650
+ "suite_size": 11650,
+ "published": {
+  "final_head": "2fb579f971890cb6427b436041c2e67aec0e8c89",
+  "final_tree": "209fe4835fd303bcdbda03bf78d4a802c2e684c9",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-120812-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }

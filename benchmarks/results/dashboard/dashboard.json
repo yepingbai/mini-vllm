@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-01T12:09:33+0800",
+ "generated_at": "2027-01-01T12:42:22+0800",
  "git": {
   "branch": "bench-dev-improved-120812-agent1",
-  "head_sha": "272bba21",
-  "head_subject": "round 120812: ledger, gate records and proposals for the reasons-beside-measurement arm"
+  "head_sha": "2fb579f9",
+  "head_subject": "round 120812: suite record placeholder for the slice"
  },
  "summary": {
   "cycles": 2128,

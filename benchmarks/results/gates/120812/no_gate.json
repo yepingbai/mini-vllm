@@ -35,14 +35,11 @@
   },
   "reason": "construction landed a read-only checker arm with no performance claim: gates/<run>/gate.json files the failure reasons the round ended on, and comparison.json beside it files its own list -- the arms beside this one read one list for its shape and the arm that puts the verdict against the measurement reads only perf_index and passed, so nothing read the two lists against each other. The round lands arm 700, _a_gate_verdict_reasons_are_the_measurements_unbound: 24 archived rounds file both lists and every pair is the same list in the same order, 0 breaks. No gate was burned: the branch keeps its construction and the suite records the standing counts plus this round's module",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "rule7_note": "T0 12:08:12. construction was committed at 12:09:05, inside the T+6 box 12:14:12 -- T+0:53 -- and the round carries no perf claim and burned no gate.",
   "runbook_heading": "门禁对自己的说法必须给出它测量给出的那些理由（只读，120812）",
