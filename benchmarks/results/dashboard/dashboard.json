@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T14:10:22+0800",
+ "generated_at": "2027-01-01T14:37:19+0800",
  "git": {
-  "branch": "bench-dev-improved-134002-r2-agent1",
-  "head_sha": "d7e6d511",
-  "head_subject": "cycle 134002: arm 701 -- the arm index numbers its rows in declaration order"
+  "branch": "bench-dev-improved-141935-agent1",
+  "head_sha": "6129ae9c",
+  "head_subject": "cycle 141935: arm 702 -- a version bundle plots one point per round"
  },
  "summary": {
-  "cycles": 2130,
+  "cycles": 2131,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25571,6 +25571,18 @@
    "n": 2130,
    "run_id": "134002-r2",
    "created_at": "2027-01-01T13:41:54+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2131,
+   "run_id": "141935",
+   "created_at": "2027-01-01T14:20:26+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

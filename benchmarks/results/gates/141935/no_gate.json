@@ -1,0 +1,59 @@
+{
+  "base_sha": "7bc8b9de870021346fd7a393c1a63bd39e6e618e",
+  "branch": "bench-dev-improved-141935-agent1",
+  "changed_files": [
+    "benchmarks/ledger/141935.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/141935/no_gate.json",
+    "benchmarks/results/gates/141935/proposals.json",
+    "benchmarks/results/gates/141935/proposals_decision.json",
+    "benchmarks/results/gates/141935/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_trend_plots_every_round.py"
+  ],
+  "cycle": "141935",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂读版本趋势图画的点数是不是它 manifest 里的轮次：11 个版本全对（只读，141935）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one arm comparing a version's plotted point count with the cycle its manifest files; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "141935-p1",
+    "filed": [
+      "141935-p1"
+    ],
+    "record": "benchmarks/results/gates/141935/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: benchmarks/results/versions/vNNN/trend.json plots the chain a release draws under itself and manifest.json files the cycle it reached; the arms beside this one read the points against the ledger they name, their numbering and their cumulative product, but none read how many points there are, so a bundle can plot 300 of the 316 rounds behind it and still pass all of them. The round lands arm 702, _a_version_bundle_plots_one_point_per_round_unbound: all 11 bundles plot the number of points their manifest's cycle names, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 14:19:35. construction committed at 14:20:26, inside the T+6 box 14:25:35 -- the round carries no perf claim and burned no gate.",
+  "runbook_heading": "版本趋势图给身后每一轮都画一个点（只读，141935）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/141935/pytest.json",
+    "failed": 0,
+    "files": 737,
+    "passed": 11688
+  },
+  "timed_path_proof": "`git diff --stat` against base 7bc8b9de8 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

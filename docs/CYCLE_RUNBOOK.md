@@ -65615,3 +65615,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.604
 
 第 701 条只读臂 `_the_arm_index_numbers_its_rows_in_declaration_order_unbound`：`docs/CHECKER_ARM_INDEX.md` 的 `#` 列是这一页唯一能在臂改名或搬家后还留着的把手——读者被告知「601 号臂管这条」，就在页上找 601 那一行。同族三条臂分别读这一页列了哪些臂、每个臂在第几行、每行的注是不是臂自述的第一行，但没有一条读那个序号；而这一页每一轮都由遍历 `scripts/check_release_state.py` 的脚本重生成，一旦重生成把行排乱、从 0 起数或跳号，页上的臂名、行号、注全都还对，序号却把人指到另一条臂。实测页上 700 行从 1 编到 700，正好是脚本声明这些臂的顺序，0 条破。不判页或脚本缺失、不可读的，不判不是表格行的行，不判命名了脚本里没有的臂的行（同族臂报那个）。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 736 文件 11669 用例（上一轮 735/11650 加本轮 19 个用例）。13:40:02 取锁（T+6 盒 13:46:02），臂与索引按 AST 重生成到 701 行。
+
+## 8.605
+
+第 702 条只读臂 `_a_version_bundle_plots_one_point_per_round_unbound`：`benchmarks/results/versions/vNNN/trend.json` 是一个版本在自己身下画的那条链，每个点是一轮归档，版本自己的 `manifest.json` 记着它走到第几轮（`cycle`）。同族的臂把点对它们点名的台账读、读点的编号顺序、读点带出来的累计乘积，但没有一条读点数：一个版本可以只画下 316 轮里的 300 个点，而上面那页仍把乘积称作完整。实测 11 个版本画出的点数都等于 manifest 里 `cycle` 的那个数，0 条破。不判缺 manifest 或 trend 的版本、不判两份文件读不出来或不是对象的、不判 `cycle` 不是整数的、不判 `points` 不是列表的。本轮只读：mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 737 文件 11688 用例（上一轮 736/11669 加本轮 19 个用例）。14:19:35 取锁（T+6 盒 14:25:35），臂与索引按 AST 重生成到 702 行。
