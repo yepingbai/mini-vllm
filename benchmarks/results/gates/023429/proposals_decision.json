@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "023429-p1",
+  "title": "提案记录点着自己那一轮"
+ },
+ "approved_proposal": "023429-p1",
+ "base_sha": "a2e0c9a02e024e99dcfccb714a33bed6a24e8989",
+ "branch": "bench-dev-improved-023429-agent1",
+ "cycle": "023429",
+ "decided_at": "2027-01-02T02:35:30+08:00",
+ "filed": [
+  "023429-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

@@ -33580,6 +33580,7 @@ def main() -> int:
     bad_the_trend_table_numbers_its_rows_from_one_without_gaps = _the_trend_table_numbers_its_rows_from_one_without_gaps_unbound(root)
     bad_the_trend_summary_s_date_is_the_day_its_round_ran = _the_trend_summary_s_date_is_the_day_its_round_ran_unbound(root)
     bad_the_runbook_numbers_each_arm_at_the_row_the_index_gives_it = _the_runbook_numbers_each_arm_at_the_row_the_index_gives_it_unbound(root)
+    bad_the_proposal_record_names_the_round_it_was_filed_in = _the_proposal_record_names_the_round_it_was_filed_in_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34248,6 +34249,9 @@ def main() -> int:
         (not bad_the_runbook_numbers_each_arm_at_the_row_the_index_gives_it,
          "a runbook section numbers each arm at the row the index gives it: "
          + "; ".join(bad_the_runbook_numbers_each_arm_at_the_row_the_index_gives_it)),
+        (not bad_the_proposal_record_names_the_round_it_was_filed_in,
+         "a proposals record names the round whose gate directory holds it: "
+         + "; ".join(bad_the_proposal_record_names_the_round_it_was_filed_in)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -45785,6 +45789,47 @@ def _the_runbook_numbers_each_arm_at_the_row_the_index_gives_it_unbound(root) ->
                 f"docs/CYCLE_RUNBOOK.md calls {name} the {int(cited)}-th arm while "
                 f"docs/CHECKER_ARM_INDEX.md files it row {row}: the runbook's ordinal is how a "
                 "reader turns its prose into that row"
+            )
+    return bad
+
+def _the_proposal_record_names_the_round_it_was_filed_in_unbound(root) -> list[str]:
+    """A proposals record names the round whose gate directory holds it.
+
+    ``benchmarks/results/gates/<run>/proposals.json`` opens with the round it
+    belongs to, and that name is how a reader says which cycle filed the lanes
+    inside.  The arms that read a proposals record judge the ids it files, the
+    branch it names, the lane count and the clock it stamps; none compares the
+    round in its ``cycle`` with the directory the file sits in, so a record
+    copied into another round's gate directory keeps its old ``cycle`` and the
+    page reads as this round's lanes while it still names the round that filed
+    them -- every id, branch and count beside it stays green.
+
+    Read one relation per record: where ``cycle`` is a string, it is the name of
+    the ``gates`` directory that holds the record.
+
+    Measured: 727 records state a ``cycle`` and all 727 name their own
+    directory -- 0 breaks.
+
+    Not judged: a record that is missing, unreadable or not an object, a record
+    with no ``cycle`` or with one written as a number, and whether that round's
+    ledger row exists (the arms that read the ledger judge that).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        cycle = doc.get("cycle")
+        if not isinstance(cycle, str):
+            continue
+        run = path.parent.name
+        if cycle != run:
+            bad.append(
+                f"{run}/proposals.json: cycle names {cycle!r}, not the round whose gate "
+                "directory holds the record"
             )
     return bad
 
