@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-214859-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-01T21:50:37+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/214859/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮（同时修上一轮的重复臂）：21:48:59 取锁，施工提交 `ccea8d676` 落在 21:50:29，在 T+6 盒（21:54:59）之内；本轮无门禁、无性能主张。先查出一处真缺陷：上一轮的第 713 条臂 `_the_arm_index_line_is_where_that_arm_is_declared_unbound` 与更早的 `_a_arm_index_line_numbers_are_the_lines_unbound`（37542 行）读的是同一条关系，两臂逐行比对同一格。本轮把它换成没被读过的关系：`gates/<run>/proposals.json` 的 `branch` 与 `ledger/<run>.json` 的 `branch` 必须是同一个分支——门禁目录内 filing/decision/receipt 三者的分支已被读，filing 与自己那轮台账行没被读，于是回收的 filing 会让目录内自洽而台账记的施工在别的分支。实测 622 份 filing 全部与本轮台账行一致，0 条破。这是第 713 条臂 `_the_proposal_filing_names_the_branch_its_row_names_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（仍 713 行），19 个用例跟着这条臂改写（19 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim。套件维持 748 文件 11896 用例（本轮不增长用例）",
+ "perf_index": null,
+ "proposal_id": "214859-p1",
+ "proposals_record": "benchmarks/results/gates/214859/proposals.json",
+ "provenance": null,
+ "reason": "construction replaced a duplicated read-only checker arm with one that reads a relation nothing in the checker read: benchmarks/results/gates/<run>/proposals.json opens with the branch the round's construction was to land on, and benchmarks/ledger/<run>.json is the row the same round wrote. The arms that read these two read the filing's clock and ids, the receipt beside it, the row's own branch against the receipt, and the filing, decision and receipt against each other inside the gate directory; none reads the filing against the row outside it, so a recycled filing or a copied run id still names one branch everywhere inside its gate directory while the ledger records the work on another. The round retires _the_arm_index_line_is_where_that_arm_is_declared_unbound, which read the same relation as the older _a_arm_index_line_numbers_are_the_lines_unbound, and lands _the_proposal_filing_names_the_branch_its_row_names_unbound in its place: the branch the filing names is the branch the round's ledger row names -- 622 filings, every one agreeing, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "214859",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 789a4f25f27d6321a23f2986ad369568d1e06e56 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:214859-p1",
+ "tl_signoff": "REJECTED"
+}
