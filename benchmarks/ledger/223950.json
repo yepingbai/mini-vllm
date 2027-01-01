@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-223950-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-01T22:45:37+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/223950/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：22:39:50 取锁（T+6 盒 22:45:50），施工提交 `bc8238b34` 落在 22:45:06，在盒内；本轮无门禁、无性能主张。新关系是趋势页的 prefill 列：`benchmarks/results/PERF_TREND.md` 每行在 B1/B8 之后还印一列 `baseline → candidate` 的 512-token 首字时间（毫秒），而逐行读这张表的臂 `_perf_trend_row_unbound` 在 docstring 里明说 prefill 格不判。于是行里可以印任意毫秒数，而“这次改动是否让 prompt 处理变贵”这一列仍写作者手打的数字。这是第 714 条臂 `_the_trend_row_s_prefill_cell_is_the_ttft_it_names_unbound`：行里印的两个毫秒（按页面印法取整）必须是该轮 `comparison.json` 的 `metrics.prefill_512.{baseline,candidate}.ttft_p50_ms`。实测 74 行有箭头且对照件两侧都记了 p50，全部一致，0 条破。按 AST 重生成 docs/CHECKER_ARM_INDEX.md（714 行，头部点本轮，因为本轮增长用例 19 个）。新增 tests/test_check_release_state_trend_prefill_cell.py（19 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim。套件 749 文件 11915 用例（上一轮 748/11896 加本轮 19）",
+ "perf_index": null,
+ "proposal_id": "223950-p1",
+ "proposals_record": "benchmarks/results/gates/223950/proposals.json",
+ "provenance": null,
+ "reason": "a read-only checker round that reads a relation its own table left unread: benchmarks/results/PERF_TREND.md prints a prefill column beside the decode cells -- the 512-token time-to-first-token of the baseline and of the candidate, in milliseconds -- and the arm that binds this table row by row explicitly leaves that cell unjudged, naming it in its own docstring. So a row can print any milliseconds it likes for a round that measured something else, and the one column a reader uses to judge whether a change cost prompt processing still says what its author typed. The round lands _the_trend_row_s_prefill_cell_is_the_ttft_it_names_unbound: the two milliseconds a row prints, rounded the way the page prints them, are the ttft_p50_ms its comparison.json recorded for the baseline and for the candidate -- 74 rows print a prefill arrow over a comparison holding both readings, every one agreeing, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "223950",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base bccb1443aad630a49fdaf393896ef8ee76696696 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:223950-p1",
+ "tl_signoff": "REJECTED"
+}

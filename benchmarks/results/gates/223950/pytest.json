@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 748,
+  "passed": 11896
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope223950.txt)",
+ "cycle": "223950",
+ "failed": 0,
+ "files": 749,
+ "new_tests": 19,
+ "passed": 11915,
+ "recorded_at": "2027-01-01T22:45:37+08:00",
+ "scope": "the 748 files and 11896 cases round 214859 measured plus tests/test_check_release_state_trend_prefill_cell.py, whose 19 cases carry the arm this round landed: no file was removed and 19 cases were added, so the round measures 749 files and 11915 cases",
+ "suite_size": 11915,
+ "published": {
+  "final_head": "bc8238b3473d2aa840750d3bc382507f102be190",
+  "final_tree": "bd84b6116616ab46b4c797acc0b787a80dad09b1",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-223950-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-223950-agent1",
+ "cycle": "223950",
+ "filed_at": "2027-01-01T22:45:37+08:00",
+ "proposals": [
+  {
+   "binds": 74,
+   "breaks": 0,
+   "detail": "趋势页每行的 prefill 列（`baseline → candidate` 毫秒，按页面印法取整）必须是该轮 `comparison.json` 的 `metrics.prefill_512.{baseline,candidate}.ttft_p50_ms`。逐行读这张表的臂自己声明不判这一格。实测 74 行有箭头且两侧都记了 p50，全部一致，0 条破。",
+   "filed_at": "2027-01-01T22:45:37+08:00",
+   "filed_clock": "22:45:37",
+   "id": "223950-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选（趋势页 prefill 列 vs 对照件 p50）",
+   "rel": "`PERF_TREND.md` 行 prefill 格 == `gates/<run>/comparison.json` 的 `metrics.prefill_512.*.ttft_p50_ms`",
+   "title": "趋势页的 prefill 格就是它点的那次 p50",
+   "why": "逐行读这张表的臂不判 prefill 格：页可以印任意毫秒数，而这一列正是读者判断 prompt 处理是否变贵的唯一一格。"
+  }
+ ],
+ "run_id": "223950"
+}
