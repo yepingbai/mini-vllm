@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "030509-p1",
+  "title": "每份门记录点着自己所在的目录"
+ },
+ "approved_proposal": "030509-p1",
+ "base_sha": "09fe14c6fd7f906955fc6bb8eb841a58dbd6feb7",
+ "branch": "bench-dev-improved-030509-agent1",
+ "cycle": "030509",
+ "decided_at": "2027-01-02T03:05:30+08:00",
+ "filed": [
+  "030509-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

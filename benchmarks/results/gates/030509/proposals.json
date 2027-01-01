@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-030509-agent1",
+ "cycle": "030509",
+ "filed_at": "2027-01-02T03:05:30+08:00",
+ "proposals": [
+  {
+   "binds": 4540,
+   "breaks": 0,
+   "detail": "本轮落地：`benchmarks/results/gates/<轮>/*.json` 里凡是 `cycle` 为字符串的对象，`cycle` 必须是包着它的那个门目录名。机械扫描全部门目录下的 JSON：31 种名字共 4540 份写了字符串 `cycle`，每一份都点着自己所在的目录，0 条破。",
+   "filed_at": "2027-01-02T03:05:30+08:00",
+   "filed_clock": "03:05:30",
+   "id": "030509-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，本轮落地",
+   "rel": "门目录里任一份 JSON 的 cycle 都是包着它的那一轮",
+   "title": "每份门记录点着自己所在的目录",
+   "why": "记录被抄到别轮门目录旁时，打开它的读者会以为它在讲这一轮。"
+  }
+ ],
+ "run_id": "030509"
+}

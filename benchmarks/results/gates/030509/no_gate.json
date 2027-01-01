@@ -1,0 +1,59 @@
+{
+ "base_sha": "09fe14c6fd7f906955fc6bb8eb841a58dbd6feb7",
+ "branch": "bench-dev-improved-030509-agent1",
+ "changed_files": [
+  "benchmarks/ledger/030509.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/030509/no_gate.json",
+  "benchmarks/results/gates/030509/proposals.json",
+  "benchmarks/results/gates/030509/proposals_decision.json",
+  "benchmarks/results/gates/030509/pytest.json",
+  "docs/CHECKER_ARM_INDEX.md",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_record_cycle_names_its_dir.py"
+ ],
+ "cycle": "030509",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "一条只读臂把门目录里每份记录的 cycle 对到目录名：31 种名字 4540 份、0 破（只读，030509）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "one variable: the checker gains one read-only arm binding the cycle of every JSON under a gate directory to that directory's round; no engine file, gate clause or threshold moved",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "030509-p1",
+  "filed": [
+   "030509-p1"
+  ],
+  "record": "benchmarks/results/gates/030509/proposals_decision.json"
+ },
+ "reason": "a read-only checker round that reads the round a gate record names against the directory that holds it: a gate directory is named for the round that ran there and every record inside it repeats that name in cycle. One arm reads that for proposals.json and another compares the two spellings a single record may carry (cycle against run_id) in no_gate.json, gate.json and pytest.json; none binds cycle to the directory for the other names a gate directory holds -- timed_path_proof.json, comparison.json, the lane_*.json receipts -- so one of those can be copied next to another round's gate and keep the round it was written for. The round lands _every_gate_record_names_the_directory_that_holds_it_unbound: for every gates/<run>/*.json object whose cycle is a string, that string is <run> -- 4540 records across 31 artifact names, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "rule7_note": "T0 03:05:09. construction committed at 03:05:40, inside the T+6 box (03:11:09): no perf claim and no gate burned.",
+ "runbook_heading": "每份门记录点着自己所在的目录（722）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/030509/pytest.json",
+  "failed": 0,
+  "files": 757,
+  "passed": 12067
+ },
+ "timed_path_proof": "`git diff --stat` against base 09fe14c6fd7f906955fc6bb8eb841a58dbd6feb7 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}
