@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-01T20:56:49+0800",
+ "generated_at": "2027-01-01T21:02:55+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "644aa2a7",
-  "head_subject": "merge: round 202816 read-only checker arm (cycles page packet walks its index)"
+  "branch": "bench-dev-improved-202816-agent1",
+  "head_sha": "ae5fd80e",
+  "head_subject": "bench(202816): ledger row, gate artifacts and boards for the read-only arm round"
  },
  "summary": {
   "cycles": 2142,

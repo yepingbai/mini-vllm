@@ -13,10 +13,12 @@
  "scope": "the same 746 files round 192322 ran, including tests/test_check_release_state_dashboard_table_walk.py, plus this round's tests/test_check_release_state_cycle_packet_walk.py: 747 files and 11877 cases, the 746/11858 standing counts plus this round's 19 cases",
  "suite_size": 11877,
  "published": {
-  "final_head": "644aa2a7a99dccaa43bdba12fbd4e66032ae39c8",
+  "final_head": "ae5fd80ee5a4ee0b5ed0dac08ac1112581f68c3f",
   "final_tree": "64943457bfbf5b832a1a17c9bd47b68d8abf73d1",
   "refs_containing": [
-   "refs/heads/prerelease"
+   "refs/heads/bench-dev-improved-202816-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
   ],
   "contract": "run-tree-sha/1"
  }
