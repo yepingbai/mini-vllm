@@ -1,0 +1,61 @@
+{
+  "agent": "agent1",
+  "base_sha": "3c56840f7ae70347b7f06a9abc8df9985638f74f",
+  "branch": "bench-dev-improved-022356-agent1",
+  "changed_files": [
+    "benchmarks/ledger/022356.json",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gates/022356/no_gate.json",
+    "benchmarks/results/gates/022356/proposals.json",
+    "benchmarks/results/gates/022356/proposals_decision.json",
+    "benchmarks/results/gates/022356/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_notes_new_tests.py"
+  ],
+  "cycle": "022356",
+  "decision": "rejected",
+  "failure_reasons": [
+    "perf_route_exhausted: the read-only arm lands a checker relation, not a perf change"
+  ],
+  "gist": "一轮只读检查臂：行 notes 写的 new_tests 必须是它自己 pytest.json 记下的新增例数（749）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: one checker arm and its nineteen-case module landed; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "022356-p1",
+    "filed": [
+      "022356-p1"
+    ],
+    "record": "benchmarks/results/gates/022356/proposals_decision.json"
+  },
+  "reason": "a read-only arm round: nothing on the timed path moved, and what landed is one checker relation -- the new_tests count a row writes in its own notes must be the new_tests its pytest.json records: 25 rows state it and all 25 match, 0 breaks -- because the arms that read a landed count read it off the decision record and the arms that read new_tests read the suite arithmetic, so the row's own sentence was bound to nothing",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "只读检查臂：行 notes 写的 new_tests 必须是它自己 pytest.json 记下的新增例数（749）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/022356/pytest.json",
+    "failed": 0,
+    "files": 784,
+    "passed": 12580
+  },
+  "timed_path_proof": "`git diff --stat` against base 3c56840f7ae70347b7f06a9abc8df9985638f74f lists only benchmarks/ artifacts, docs/ and one tests/ module: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

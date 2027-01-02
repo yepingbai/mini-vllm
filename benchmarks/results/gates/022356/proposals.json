@@ -1,0 +1,24 @@
+{
+ "agent": "agent1",
+ "branch": "bench-dev-improved-022356-agent1",
+ "cycle": "022356",
+ "filed_at": "2027-01-03T02:24:33+08:00",
+ "proposals": [
+  {
+   "binds": 25,
+   "breaks": 0,
+   "detail": "探针：`benchmarks/ledger/<run>.json` 的 `notes` 常以「（new_tests 19）」收尾，同一个数就写在提交单旁 `pytest.json` 的 `new_tests` 里。读落地例数的臂读的是立案决定里的 `tests_added`，读 `new_tests` 的臂读的是套件算术，行对自己写的这个数从未被对上。25 行写了这个数、25 行全部相符、0 破。",
+   "filed_at": "2027-01-03T02:24:33+08:00",
+   "filed_clock": "02:24:33",
+   "id": "022356-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "落地",
+   "rel": "a row's notes count the new tests its own pytest.json records",
+   "title": "行 notes 里写的「new_tests N」必须是它自己 pytest.json 记下的新增例数",
+   "why": "行对自己的描述是最容易被引用的一句话；写着十九例而记录只有五例的行仍然全绿，读者按它判断这一轮补了多少回归覆盖。"
+  }
+ ],
+ "run_id": "022356"
+}

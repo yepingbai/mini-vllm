@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "022356-p1",
+  "title": "行 notes 里写的「new_tests N」必须是它自己 pytest.json 记下的新增例数"
+ },
+ "approved_proposal": "022356-p1",
+ "base_sha": "3c56840f7ae70347b7f06a9abc8df9985638f74f",
+ "branch": "bench-dev-improved-022356-agent1",
+ "cycle": "022356",
+ "decided_at": "2027-01-03T02:24:33+08:00",
+ "filed": [
+  "022356-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "APPROVED"
+}
