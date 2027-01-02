@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T16:29:19+0800",
+ "generated_at": "2027-01-02T17:06:26+0800",
  "git": {
   "branch": "bench-dev-improved-162456-agent1",
-  "head_sha": "dc28d731",
-  "head_subject": "merge cycle 153414: timeout round, standing suite 773 files / 12371 cases"
+  "head_sha": "e24588a2",
+  "head_subject": "cycle 162456: timeout round (probed relation already read at arm 46398; standing suite)"
  },
  "summary": {
   "cycles": 2175,
