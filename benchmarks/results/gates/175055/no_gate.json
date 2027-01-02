@@ -1,0 +1,59 @@
+{
+  "agent": "agent1",
+  "base_sha": "7d31a87c53d03648fa3a000cdf171ea2e39c8f65",
+  "branch": "bench-dev-improved-175055-agent1",
+  "changed_files": [
+    "benchmarks/ledger/175055.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/175055/no_gate.json",
+    "benchmarks/results/gates/175055/proposals.json",
+    "benchmarks/results/gates/175055/proposals_decision.json",
+    "benchmarks/results/gates/175055/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_filing_cycle_names_suite_cycle.py"
+  ],
+  "cycle": "175055",
+  "decision": "rejected",
+  "failure_reasons": [
+    "perf_route_exhausted: the read-only arm lands a checker relation, not a perf change"
+  ],
+  "gist": "一轮只读检查臂：提案的 cycle 必须就是它评分记录的 cycle（175055）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: one checker arm and its nineteen-case module landed; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "175055-p1",
+    "filed": [
+      "175055-p1"
+    ],
+    "record": "benchmarks/results/gates/175055/proposals_decision.json"
+  },
+  "reason": "a read-only arm round: nothing on the timed path moved, and what landed is one checker relation -- a filing's ``cycle`` must be the cycle its suite record names, 436 rounds judged, 0 breaks -- because every arm that reads a cycle read it through the receipt",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "只读检查臂：提案的 cycle 必须就是它评分记录的 cycle（740）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/175055/pytest.json",
+    "failed": 0,
+    "files": 775,
+    "passed": 12409
+  },
+  "timed_path_proof": "`git diff --stat` against base 7d31a87c53d03648fa3a000cdf171ea2e39c8f65 lists only benchmarks/ artifacts, docs/ and one tests/ module: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
