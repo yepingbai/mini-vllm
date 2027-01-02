@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "015148-p1",
+  "title": "行 notes 里写的「N 文件 M 例」必须是这条记录的 pytest.json 真的记下的两个数"
+ },
+ "approved_proposal": "015148-p1",
+ "base_sha": "f407a0047b8b7b95d522a1d1f5adeaf32fda7ea9",
+ "branch": "bench-dev-improved-015148-agent1",
+ "cycle": "015148",
+ "decided_at": "2027-01-03T01:52:25+08:00",
+ "filed": [
+  "015148-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "APPROVED"
+}
