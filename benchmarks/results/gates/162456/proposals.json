@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-162456-agent1",
+ "cycle": "162456",
+ "filed_at": "2027-01-02T16:29:04+08:00",
+ "proposals": [
+  {
+   "binds": 1233,
+   "breaks": 0,
+   "detail": "本轮探的关系：`proposals_decision.json` 的 `base_sha` 与同目录 `no_gate.json` 的 `base_sha` 必须是同一提交——1233 轮判、0 破。但写臂前 grep 既有臂，46398 处已有 `_a_receipt_names_the_base_its_decision_names_unbound` 读同一对字段，关系已被读过；臂写出、接线并重生成索引后把它回退，本轮不落臂。",
+   "filed_at": "2027-01-02T16:29:04+08:00",
+   "filed_clock": "16:29:04",
+   "id": "162456-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "时间盒内没有落地",
+   "rel": "（未落地，关系已被既有臂读过）",
+   "title": "超时轮：候选关系已被 46398 的臂先占",
+   "why": "宁可记超时也不把已有关系改个名字再落一遍。"
+  }
+ ],
+ "run_id": "162456"
+}

@@ -1,0 +1,25 @@
+{
+ "baseline": {
+  "files": 773,
+  "passed": 12371
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope162456.txt)",
+ "cycle": "162456",
+ "failed": 0,
+ "files": 773,
+ "new_tests": 0,
+ "passed": 12371,
+ "recorded_at": "2027-01-02T16:29:04+08:00",
+ "scope": "the same 773 files and 12371 cases round 150054 ran, including tests/test_check_release_state_round_states_one_schema_version.py, the module that round added; this round landed no source, test or checker change -- the arm it wrote read a relation 46398 already reads and was reverted -- so it cut the same list with /tmp/scope162456.txt and the counts are the standing ones that round measured (773 files, 12371 cases) -- no new case was added",
+ "suite_size": 12371,
+ "published": {
+  "final_head": "dc28d731326a3c592d5f984b07364b7527cdb5cf",
+  "final_tree": "5619f4354b05c85187b7862a3a268394f649820e",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-162456-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
