@@ -1,0 +1,59 @@
+{
+  "base_sha": "a7ce80177996e0786a0ec473b329e23788ce319b",
+  "branch": "bench-dev-improved-092119-agent1",
+  "changed_files": [
+    "benchmarks/ledger/092119.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/092119/no_gate.json",
+    "benchmarks/results/gates/092119/proposals.json",
+    "benchmarks/results/gates/092119/proposals_decision.json",
+    "benchmarks/results/gates/092119/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_rejects_only_filed.py"
+  ],
+  "cycle": "092119",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂要求决策只否本轮真交过的提案：1576 条、0 破，只读轮（092119）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm requiring a decision's rejected id to be one the proposals.json beside it files; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "092119-p1",
+    "filed": [
+      "092119-p1"
+    ],
+    "record": "benchmarks/results/gates/092119/proposals_decision.json"
+  },
+  "reason": "a read-only checker round that binds a decision's rejected list to its own filing: the arms read the filed list for completeness, the rejection list for order and the approval for membership, but no arm asked whether a rejected id is one the round's own proposals.json filed, so a rejection copied from a neighbour round reads as a decision that turned something down while the filing beside it never offered it. The round lands _a_decision_rejects_only_what_its_filing_lists_unbound: where a rejected entry has an id with a word in it, the proposals.json in the same gate directory must list that id -- 1576 archived rejected entries, all 1576 reject an id their own filing lists, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 09:21:19. construction committed at 09:22:58, inside the T+6 box (09:27:19): no perf claim and no gate burned.",
+  "runbook_heading": "决策只能否掉本轮真交过的提案（729）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/092119/pytest.json",
+    "failed": 0,
+    "files": 764,
+    "passed": 12200
+  },
+  "timed_path_proof": "`git diff --stat` against base a7ce80177996e0786a0ec473b329e23788ce319b lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
