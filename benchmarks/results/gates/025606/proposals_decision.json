@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "025606-p1",
+  "title": "行 notes 箭头前的「A 文件 B 例」必须是它自己 pytest.json 记下的 baseline"
+ },
+ "approved_proposal": "025606-p1",
+ "base_sha": "5949346ef8de5d603e6c03d5f4d318df7395ce90",
+ "branch": "bench-dev-improved-025606-agent1",
+ "cycle": "025606",
+ "decided_at": "2027-01-03T02:56:43+08:00",
+ "filed": [
+  "025606-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "APPROVED"
+}
