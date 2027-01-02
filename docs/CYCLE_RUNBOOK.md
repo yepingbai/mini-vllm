@@ -65809,3 +65809,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 配套：`tests/test_check_release_state_decision_rejects_only_filed.py`（19 例）；
 `docs/CHECKER_ARM_INDEX.md` 重生成（臂数 729）。切片 763 → 764 文件，12181 → 12200 例，无性能主张、无门禁。
+
+## 8.639
+
+一轮只读检查臂（round 095505）。新臂 `_a_receipt_files_the_proposals_the_decision_files_unbound`
+（`scripts/check_release_state.py`）：`gates/<run>/no_gate.json` 在自己的 `proposals.filed` 里复述这一轮收了哪些提案，旁边的
+`proposals_decision.json` 也写一份同样的清单；已有臂读回执批准的那一条是否在自己清单里、读决策的先后顺序是否跟着提案文件走，
+没人把两份清单对上，于是回执可以列一份、决策列另一份，两边单看都合规。判法：`proposals.filed` 是全字符串列表、且同目录决策的
+`filed` 也是全字符串列表时，两份清单的 id 集合必须相同（顺序归决策管，不比较）。实测：849 份归档回执同时写了两份清单，全部
+与自己决策的那份同集合，0 破；`151003`、`152040`、`153003`、`154001` 只是顺序不同，属静默。不判：没有 `proposals` 块、
+`filed` 不是字符串列表、目录里没有决策、决策的 `filed` 不是字符串列表。
+
+配套：`tests/test_check_release_state_receipt_files_the_decision_filing.py`（19 例）；
+`docs/CHECKER_ARM_INDEX.md` 重生成（臂数 730）。切片 764 → 765 文件，12200 → 12219 例，无性能主张、无门禁。

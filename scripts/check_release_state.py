@@ -33599,6 +33599,7 @@ def main() -> int:
     bad_a_filed_proposal_binds_at_least_one_record = _a_filed_proposal_binds_at_least_one_record_unbound(root)
     bad_a_read_only_lane_states_its_proposal_read_only = _a_read_only_lane_states_its_proposal_read_only_unbound(root)
     bad_a_decision_rejects_only_what_its_filing_lists = _a_decision_rejects_only_what_its_filing_lists_unbound(root)
+    bad_a_receipt_files_the_proposals_the_decision_files = _a_receipt_files_the_proposals_the_decision_files_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34294,6 +34295,9 @@ def main() -> int:
         (not bad_a_decision_rejects_only_what_its_filing_lists,
          "a decision rejects a proposal its own filing does not list: "
          + "; ".join(bad_a_decision_rejects_only_what_its_filing_lists)),
+        (not bad_a_receipt_files_the_proposals_the_decision_files,
+         "a receipt files a different set of proposals than the decision beside it: "
+         + "; ".join(bad_a_receipt_files_the_proposals_the_decision_files)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -46288,6 +46292,74 @@ def _a_decision_rejects_only_what_its_filing_lists_unbound(root) -> list[str]:
                     f"{path.parent.name} rejects {rejected_id!r} but its own "
                     f"proposals.json does not file it"
                 )
+    return bad
+
+
+def _a_receipt_files_the_proposals_the_decision_files_unbound(root) -> list[str]:
+    """A receipt files the proposals the decision beside it files.
+
+    A ``no_gate.json`` receipt restates the round's filing in its own
+    ``proposals.filed`` list, and 849 archived receipts state it beside a
+    ``proposals_decision.json`` that states its own.  The arms read the receipt's
+    approved id against its own list and read the decision's order against the
+    filing, but no arm asked whether the two lists carry the same ids, so a
+    receipt can file one proposal while the decision beside it files another and
+    each still reads as a well-formed round.  Order is the decision's business,
+    not the echo's, so only the sets are compared.
+
+    Read one relation per receipt: where ``proposals.filed`` is a list of
+    strings and the decision beside it states a ``filed`` list of strings, the
+    two must carry the same ids.
+
+    Measured: 849 archived receipts state both lists and every one files the ids
+    its decision files -- 0 breaks.  Four rounds (``151003``, ``152040``,
+    ``153003``, ``154001``) list the same ids in another order and are silent.
+
+    Not judged: a receipt without a ``proposals`` block, a ``filed`` that is not
+    a list of strings, a gate directory without a decision, and a decision whose
+    ``filed`` is not a list of strings.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/no_gate.json")):
+        try:
+            receipt = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(receipt, dict):
+            continue
+        block = receipt.get("proposals")
+        if not isinstance(block, dict):
+            continue
+        filed = block.get("filed")
+        if not isinstance(filed, list) or not all(isinstance(i, str) for i in filed):
+            continue
+        decision_path = path.parent / "proposals_decision.json"
+        if not decision_path.is_file():
+            continue
+        try:
+            decision = json.loads(decision_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(decision, dict):
+            continue
+        decided = decision.get("filed")
+        if not isinstance(decided, list) or not all(isinstance(i, str) for i in decided):
+            continue
+        missing = sorted(set(filed) - set(decided))
+        extra = sorted(set(decided) - set(filed))
+        if missing or extra:
+            parts = []
+            if missing:
+                parts.append("files " + ", ".join(repr(i) for i in missing))
+            if extra:
+                parts.append("omits " + ", ".join(repr(i) for i in extra))
+            bad.append(
+                f"{path.parent.name}: the receipt " + " and ".join(parts)
+                + " the decision beside it files"
+            )
     return bad
 
 if __name__ == "__main__":
