@@ -5,9 +5,9 @@
  "filed_at": "2027-01-03T01:12:59+08:00",
  "proposals": [
   {
-   "binds": 0,
+   "binds": 747,
    "breaks": 0,
-   "detail": "探针：臂索引覆盖/行号/注/顺序/连号（33869、37683、37736、37806、37865 已读，注与单行规则由 000614、003916 落地）；`ledger/run_id` 对文件名（`_row_run_id_names_its_file_unbound` 已读）；`no_gate` 套件回显对 `pytest.json`（2039 行中 328 行不同）；`pytest` 算术（1605 行老记录的 `baseline` 是整数）；`timed_path_proof` 引用自己的 `base_sha`（2077 行中 1700 行）；`metrics` 为空当且仅当 `no_gate`、`failure_reasons` 非空除非 accepted、`accuracy.mode` 在 passed 时为 exact、gate 目录对 ledger 名、提案 id 前缀、`kind` 回显（31 行）、提案标题（117 个）与 `rel`（60 个）重复（八条只读车道每轮重提同样文案）。没有一个能作为新关系落地。",
+   "detail": "探针（每个都判过全档，括号里是判过的记录数）：臂索引覆盖/行号/注/顺序/连号（747 条臂）已被既有臂 33869、37683、37736、37806、37865 读过，注与单行规则由 000614、003916 落地；`ledger` 的 `run_id` 对文件名有 `_row_run_id_names_its_file_unbound`（2187 行）；`no_gate` 套件回显对 `pytest.json`（2039 行中 328 行不同）；`pytest` 算术 `baseline.passed + new_tests == passed`（2101 份中 1605 份老记录 `baseline` 是整数）；`timed_path_proof` 引用自己的 `base_sha`（2077 行中 1700 行）；`metrics` 为空当且仅当 `no_gate`（41 行）、`failure_reasons` 非空除非 accepted（942 行）、`accuracy.mode` 在 passed 时为 exact（49 行）、gate 目录对 ledger 名（5 行）、提案 id 前缀、`kind` 回显（31 行）、提案标题（117 个）与 `rel`（60 个）重复（八条只读车道每轮重提同样文案）。臂这一面 747 条全被读过、0 破；其余每一个候选要么已有臂、要么破口要新祖父集吞下上千条老行。没有一个能作为新关系落地。",
    "filed_at": "2027-01-03T01:12:59+08:00",
    "filed_clock": "01:12:59",
    "id": "011212-p1",
