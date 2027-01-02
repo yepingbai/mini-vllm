@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "190631-p1",
+  "title": "suite 记录的 recorded_at 必须与它所属行的 created_at 同一天"
+ },
+ "approved_proposal": "190631-p1",
+ "base_sha": "1224aeffd311d278ae8633265e4a1a07b5e018c7",
+ "branch": "bench-dev-improved-190631-agent1",
+ "cycle": "190631",
+ "decided_at": "2027-01-02T19:11:12+08:00",
+ "filed": [
+  "190631-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "APPROVED"
+}
