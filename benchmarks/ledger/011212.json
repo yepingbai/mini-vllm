@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-011212-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-03T01:12:59+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout: nothing was committed by the T+6 box (01:18:12)"
+ ],
+ "gate_artifact": "benchmarks/results/gates/011212/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "超时轮。写臂前先 grep 既有臂与既有祖父集，逐个排掉九个候选：臂索引覆盖（33869）、行号（37683）、注（37736）、顺序（37806）、连号（37865）全被既有臂读过，注与单行规则由 000614、003916 落地；`ledger` 的 `run_id` 对文件名有 `_row_run_id_names_its_file_unbound`；`no_gate` 套件回显对 `pytest.json` 2039 行里 328 行不同；`pytest` 算术 1605 行老记录 `baseline` 是整数；`timed_path_proof` 引用自己 `base_sha` 2077 行里 1700 行不满足；`metrics` 空当且仅当 `no_gate`、`failure_reasons` 非空、`accuracy.mode`、gate 目录对 ledger 名、提案 id 前缀、`kind` 回显 31 行、提案标题 117 个与 `rel` 60 个重复。T+6 盒（01:18:12）内没有可落的新关系，按 rule 7 记 timeout：不落臂、不跑门禁、无性能主张，perf_index 记 null。套件维持 003916 的 782 文件 12542 例。",
+ "perf_index": null,
+ "proposal_id": "011212-p1",
+ "proposals_record": "benchmarks/results/gates/011212/proposals.json",
+ "provenance": null,
+ "reason": "a round that landed nothing: the construction box closed with no relation to build, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "011212",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 470df6527b3b5ae4de41ab66c1b4d9c3bca40c2b lists only benchmarks/ artifacts and docs/CYCLE_RUNBOOK.md: no file under mini_vllm/ changed",
+ "tl_approval": "REJECTED:011212-p1",
+ "tl_signoff": "REJECTED"
+}
