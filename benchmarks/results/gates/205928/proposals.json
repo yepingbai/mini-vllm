@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-205928-agent1",
+ "cycle": "205928",
+ "filed_at": "2027-01-02T21:00:06+08:00",
+ "proposals": [
+  {
+   "binds": 2181,
+   "breaks": 0,
+   "detail": "本轮逐个探过的候选：行↔立案时区（480 判、0 破，传导覆盖）、提案 id 唯一（846/0，1039 已读）、runbook 编号连续（12327 已读）、行 proposal_id 落在决定 filed（942 判、27 破需祖父集）、regenerated_artifacts_by_publish 每条路径可解析（941/0，其 docstring 明说已有臂解析）、立案 filed_at 不早于 run id 起跑钟（543 判、13 破）、gate_registry 条目对应 ledger 行（2181/0，被 4320 的摘要钉住）、pytest.files 不低于 baseline.files（562 判、1 破，与 13399/14197 同族）。盒内没有定下可落的新关系，不落臂。",
+   "filed_at": "2027-01-02T21:00:06+08:00",
+   "filed_clock": "21:00:06",
+   "id": "205928-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "时间盒内没有落地",
+   "rel": "（未落地，九个候选关系都已被既有臂读过或过噪）",
+   "title": "超时轮：九个候选关系都已被既有臂读过或过噪",
+   "why": "宁可记超时也不把已有关系改个名字再落一遍，也不为几十条老行新立祖父集。"
+  }
+ ],
+ "run_id": "205928"
+}

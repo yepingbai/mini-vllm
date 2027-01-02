@@ -66003,3 +66003,16 @@ T+6 盒内没有可落的新关系，按 rule 7 停止施工：本轮不落臂�
 - Coverage: 356 rows state both offsets; 0 breaks. A stamp with no offset is skipped, as is a round with no
   suite record.
 - Suite: 777 → 778 files, 12447 → 12466 cases.
+
+## 8.657
+
+超时轮（round 205928）。T0 20:59:28，施工盒 21:05:28。本轮逐个探了九个候选关系，写臂前先 grep 既有臂，九个全被占或过噪：
+行与立案的时区对（480 判、0 破）被刚落地的行的时区臂与套件↔立案时区臂传导覆盖；`proposals.json` 提案 id 全归档唯一
+（846 判、0 破）已有 1039 的 `_proposal_ids_unique_unbound`；runbook 编号连续性已由 12327 的
+`_runbook_numbering_is_append_only_unbound` 覆盖；行 `proposal_id` 落在决定 `filed` 里（942 判、27 破，`none`/空串老行）
+需另立祖父集，噪声过大不落；`regenerated_artifacts_by_publish` 每条路径都可解析（941 判、0 破）其 docstring 明说已有臂逐一解析；
+立案 `filed_at` 不早于 run id 的起跑钟（543 判、13 破，都是锁后取钟前的几秒）同样过噪；`gate_registry` 条目对应 ledger 行
+（2181 判、0 破）被 4320 的 `_registry_pins_the_ledger_it_was_built_from` 的摘要钉住；`pytest.files` 不低于
+`baseline.files`（562 判、1 破）与 13399/14197 的 passed 单调臂同族且需要祖父集；行 `proposal_id` 对决定 `filed` 已无从落地。
+盒内没有定下可落的新关系，21:05:28 前没有施工提交，按 rule 7 停止施工：本轮不落臂、不跑门禁、不起性能主张。
+套件维持 202002-r3 的 778 文件 12466 例。
