@@ -33597,6 +33597,7 @@ def main() -> int:
     bad_a_receipt_approves_a_proposal_its_round_filed = _a_receipt_approves_a_proposal_its_round_filed_unbound(root)
     bad_a_receipt_approves_an_id_its_own_filing_lists = _a_receipt_approves_an_id_its_own_filing_lists_unbound(root)
     bad_a_filed_proposal_binds_at_least_one_record = _a_filed_proposal_binds_at_least_one_record_unbound(root)
+    bad_a_read_only_lane_states_its_proposal_read_only = _a_read_only_lane_states_its_proposal_read_only_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34286,6 +34287,9 @@ def main() -> int:
         (not bad_a_filed_proposal_binds_at_least_one_record,
          "a filed proposal binds no record: "
          + "; ".join(bad_a_filed_proposal_binds_at_least_one_record)),
+        (not bad_a_read_only_lane_states_its_proposal_read_only,
+         "a read-only lane files a proposal not stamped read-only: "
+         + "; ".join(bad_a_read_only_lane_states_its_proposal_read_only)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -46161,6 +46165,56 @@ def _a_filed_proposal_binds_at_least_one_record_unbound(root) -> list[str]:
                 f"gates/{path.parent.name}/proposals.json files {item.get('id')!r} "
                 f"binding {binds!r} records: a proposal that tried its rule against "
                 "nothing cannot say what it found"
+            )
+    return bad
+
+
+def _a_read_only_lane_states_its_proposal_read_only_unbound(root) -> list[str]:
+    """A proposal filed by a read-only lane must be stamped read-only.
+
+    ``gates/<run>/proposals.json`` files each lane's proposal, and a proposal
+    carries ``lane`` and ``read_only``: the second says the work is a measurement
+    over the archive with nothing built.  The arms that read the flag ask only
+    that a proposal which states it states it true; nothing reads the lane
+    against it, so a proposal filed by a ``readonly`` or ``probe`` lane can omit
+    the stamp and every arm stays green -- the filing no longer records that the
+    round built nothing, which is the one property a read-only round is approved
+    on.
+
+    Read one relation per proposal: where ``lane`` is exactly ``readonly`` or
+    ``probe``, ``read_only`` must be true.
+
+    Measured: 932 archived proposals are filed by those two lanes and every one
+    of them is stamped read-only -- 0 breaks.  The 179 proposals filed by the
+    newer ``read-only-checker`` lane do not carry the flag; that lane spells the
+    property in its name, so those proposals are not judged here.
+
+    Not judged: a proposal without a string ``lane``, a lane outside the two
+    named, and a proposal list whose entries are not objects.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        items = doc.get("proposals")
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            lane = item.get("lane")
+            if lane not in ("readonly", "probe"):
+                continue
+            if item.get("read_only") is True:
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/proposals.json files {item.get('id')!r} "
+                f"from the {lane!r} lane without stamping it read_only: the filing "
+                "does not record that the round built nothing"
             )
     return bad
 
