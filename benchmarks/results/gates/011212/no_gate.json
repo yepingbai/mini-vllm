@@ -1,62 +1,59 @@
 {
- "agent": "agent1",
- "base_sha": "470df6527b3b5ae4de41ab66c1b4d9c3bca40c2b",
- "branch": "bench-dev-improved-011212-agent1",
- "changed_files": [
-  "benchmarks/ledger/011212.json",
-  "benchmarks/results/GATE_REGISTRY.md",
-  "benchmarks/results/PERF_TREND.md",
-  "benchmarks/results/dashboard/dashboard.json",
-  "benchmarks/results/dashboard/index.html",
-  "benchmarks/results/dashboard/ledger-index.json",
-  "benchmarks/results/dashboard/live-cycles-data.js",
-  "benchmarks/results/dashboard/live.html",
-  "benchmarks/results/gate_registry.json",
-  "benchmarks/results/gates/011212/no_gate.json",
-  "benchmarks/results/gates/011212/proposals.json",
-  "benchmarks/results/gates/011212/proposals_decision.json",
-  "benchmarks/results/gates/011212/pytest.json",
-  "docs/CYCLE_RUNBOOK.md"
- ],
- "cycle": "011212",
- "decision": "rejected",
- "failure_reasons": [
-  "construction_timeout: nothing was committed by the T+6 box (01:18:12)"
- ],
- "gist": "一轮把施工盒用在辨认九个候选关系是否已被读过，未提交施工（超时，011212）",
- "kind": "no_gate",
- "main_touched": false,
- "one_variable": "one variable: none landed -- no engine file, gate clause, threshold or checker arm moved; the round stopped at the construction box",
- "passed": false,
- "perf_index": null,
- "proposals": {
-  "approved": "011212-p1",
-  "filed": [
-   "011212-p1"
+  "agent": "agent1",
+  "base_sha": "470df6527b3b5ae4de41ab66c1b4d9c3bca40c2b",
+  "branch": "bench-dev-improved-011212-agent1",
+  "changed_files": [
+    "benchmarks/ledger/011212.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/011212/no_gate.json",
+    "benchmarks/results/gates/011212/proposals.json",
+    "benchmarks/results/gates/011212/proposals_decision.json",
+    "benchmarks/results/gates/011212/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
   ],
-  "record": "benchmarks/results/gates/011212/proposals_decision.json"
- },
- "reason": "a round whose construction box closed without a commit: nine candidate relations were probed and every one was already read by an existing arm (the whole arm-index face: coverage at 33869, line numbers at 37683, notes at 37736, order at 37806, numbering at 37865, plus the ledger run_id arm) or carried legacy breaks needing a grandfather set far larger than the relation (328 suite echoes, 1605 integer baselines, 1700 proofs, 31 kind echoes, 117 repeated titles, 60 repeated rels), so the box closed before one could be built",
- "regenerated_artifacts_by_publish": [
-  "benchmarks/results/GATE_REGISTRY.md",
-  "benchmarks/results/PERF_TREND.md",
-  "benchmarks/results/dashboard/dashboard.json",
-  "benchmarks/results/dashboard/index.html",
-  "benchmarks/results/dashboard/ledger-index.json",
-  "benchmarks/results/dashboard/live-cycles-data.js",
-  "benchmarks/results/dashboard/live.html",
-  "benchmarks/results/gate_registry.json"
- ],
- "rule7_note": "T0 01:12:12. the T+6 box (01:18:12) closed with no construction commit: the round stops and burns no gate.",
- "runbook_heading": "超时轮：九个候选关系都已被既有臂读过，或带需要新祖父集的老行破口（747）",
- "schema_version": 1,
- "test_suite": {
-  "artifact": "benchmarks/results/gates/011212/pytest.json",
-  "failed": 0,
-  "files": 782,
-  "passed": 12542
- },
- "timed_path_proof": "`git diff --stat` against base 470df6527b3b5ae4de41ab66c1b4d9c3bca40c2b lists only benchmarks/ artifacts and docs/CYCLE_RUNBOOK.md: no file under mini_vllm/ changed",
- "timed_path_untouched": true,
- "verdict": "rejected"
+  "cycle": "011212",
+  "decision": "rejected",
+  "failure_reasons": [
+    "construction_timeout: nothing was committed by the T+6 box (01:18:12)"
+  ],
+  "gist": "一轮把施工盒用在辨认九个候选关系是否已被读过，未提交施工（超时，011212）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: none landed -- no engine file, gate clause, threshold or checker arm moved; the round stopped at the construction box",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "011212-p1",
+    "filed": [
+      "011212-p1"
+    ],
+    "record": "benchmarks/results/gates/011212/proposals_decision.json"
+  },
+  "reason": "a round whose construction box closed without a commit: nine candidate relations were probed and every one was already read by an existing arm (the whole arm-index face: coverage at 33869, line numbers at 37683, notes at 37736, order at 37806, numbering at 37865, plus the ledger run_id arm) or carried legacy breaks needing a grandfather set far larger than the relation (328 suite echoes, 1605 integer baselines, 1700 proofs, 31 kind echoes, 117 repeated titles, 60 repeated rels), so the box closed before one could be built",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "rule7_note": "T0 01:12:12. the T+6 box (01:18:12) closed with no construction commit: the round stops and burns no gate.",
+  "runbook_heading": "超时轮：九个候选关系都已被既有臂读过，或带需要新祖父集的老行破口（747）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/011212/pytest.json",
+    "failed": 0,
+    "files": 782,
+    "passed": 12542
+  },
+  "timed_path_proof": "`git diff --stat` against base 470df6527b3b5ae4de41ab66c1b4d9c3bca40c2b lists only benchmarks/ artifacts and docs/CYCLE_RUNBOOK.md: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
 }

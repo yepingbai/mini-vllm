@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-03T01:13:03+0800",
+ "generated_at": "2027-01-03T01:33:30+0800",
  "git": {
   "branch": "bench-dev-improved-011212-agent1",
-  "head_sha": "470df652",
-  "head_subject": "merge round 003916: arm 747 -- two arms may not share one note"
+  "head_sha": "f2f396d9",
+  "head_subject": "round 011212: timeout record -- nine candidates all read"
  },
  "summary": {
   "cycles": 2189,

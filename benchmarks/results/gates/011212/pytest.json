@@ -13,12 +13,10 @@
  "scope": "the same 782 files and 12542 cases round 003916 ran, including tests/test_check_release_state_arm_notes_distinct.py; this round landed no source, test or checker change -- every probed relation was already read or carried legacy breaks needing a new grandfather set -- so it cut the same list with /tmp/scope011212.txt and the counts are the standing ones that round measured, with no new case added",
  "suite_size": 12542,
  "published": {
-  "final_head": "470df6527b3b5ae4de41ab66c1b4d9c3bca40c2b",
-  "final_tree": "66a82b2118e319a9b9aa56621314f6f345e266ea",
+  "final_head": "f2f396d99d296f8829f13397171b111a2f01f4cf",
+  "final_tree": "b39712bdef9c36f51bcaf39dbfca9ef631144956",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-011212-agent1",
-   "refs/heads/prerelease",
-   "refs/remotes/origin/prerelease"
+   "refs/heads/bench-dev-improved-011212-agent1"
   ],
   "contract": "run-tree-sha/1"
  }
