@@ -65968,3 +65968,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 所在的那一天——只比日历日，不比日内时刻（立案在轮首、记账在轮尾）。既有臂把决定对立案、把行对裁定，没有人把行对立案，
 于是一条几天后重写（重立案、抄改）的行会把这一轮记到另一天，而所有排序臂都只看较晚的那几份文件、照样全绿。
 探针 552 行判、0 破。新增 `tests/test_check_release_state_row_day_names_filing_day.py`（19 例）。臂数 775 → 776，套件 12409 → 12428。
+
+## 8.654 Round 190631 — arm 742: a suite record is stamped on the day its row is created
+
+- Lane: read-only checker arm (no gate, no perf claim).
+- Variable: `_a_suite_is_recorded_on_the_day_its_row_is_created_unbound` compares
+  `benchmarks/results/gates/<run>/pytest.json` `recorded_at[:10]` against
+  `benchmarks/ledger/<run>.json` `created_at[:10]`, both validated by `_is_a_calendar_day`.
+- Relation not previously read: the day arms compare a decision to its filing (8.343) and a row to
+  its filing (8.653); nothing read the score file the round actually ran against the row that records it.
+- Coverage: 358 rows state a day their suite record states too; 0 breaks. Skipped: no `pytest.json`,
+  either side stating no stamp, a stamp that is not a whole calendar day, either side not text.
+- Suite: 776 → 777 files, 12428 → 12447 cases.
