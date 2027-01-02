@@ -33603,6 +33603,7 @@ def main() -> int:
     bad_a_receipt_names_the_base_its_decision_names = _a_receipt_names_the_base_its_decision_names_unbound(root)
     bad_a_receipt_approves_the_id_the_decision_approved = _a_receipt_approves_the_id_the_decision_approved_unbound(root)
     bad_a_receipt_names_the_cycle_its_filing_names = _a_receipt_names_the_cycle_its_filing_names_unbound(root)
+    bad_a_receipt_names_the_cycle_its_score_file_names = _a_receipt_names_the_cycle_its_score_file_names_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34310,6 +34311,9 @@ def main() -> int:
         (not bad_a_receipt_names_the_cycle_its_filing_names,
          "a receipt names a different cycle than the proposals beside it: "
          + "; ".join(bad_a_receipt_names_the_cycle_its_filing_names)),
+        (not bad_a_receipt_names_the_cycle_its_score_file_names,
+         "a receipt names a different cycle than the pytest report beside it: "
+         + "; ".join(bad_a_receipt_names_the_cycle_its_score_file_names)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -46557,6 +46561,61 @@ def _a_receipt_names_the_cycle_its_filing_names_unbound(root) -> list[str]:
             bad.append(
                 f"{path.parent.name}: the receipt names cycle {stated.strip()!r} "
                 f"but the proposals beside it name {filed.strip()!r}"
+            )
+    return bad
+
+
+def _a_receipt_names_the_cycle_its_score_file_names_unbound(root) -> list[str]:
+    """A receipt names the cycle the pytest report beside it names.
+
+    ``no_gate.json`` cites the round's suite through ``test_suite`` and stamps
+    the round in ``cycle``; the ``pytest.json`` it cites stamps the same round in
+    its own ``cycle``.  The arms read each file's cycle against the directory
+    that holds it and read a receipt's cycle against the proposals beside it,
+    but no arm compared the receipt to the score file it points at, so a receipt
+    lifted from a neighbour round can cite this round's suite while naming the
+    other round, and both files still read as well formed.
+
+    Read one relation per receipt: where the receipt states a ``cycle`` with a
+    word in it and the pytest report beside it states one too, the two name the
+    same cycle.
+
+    Measured: 489 archived receipts state a cycle beside a pytest report that
+    states one, and every pair names the same cycle -- 0 breaks.
+
+    Not judged: a gate directory without a ``pytest.json``, a receipt or report
+    with no ``cycle``, a blank value, and a value that is not text.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/no_gate.json")):
+        try:
+            receipt = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(receipt, dict):
+            continue
+        stated = receipt.get("cycle")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        report_path = path.parent / "pytest.json"
+        if not report_path.is_file():
+            continue
+        try:
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(report, dict):
+            continue
+        recorded = report.get("cycle")
+        if not isinstance(recorded, str) or not recorded.strip():
+            continue
+        if stated.strip() != recorded.strip():
+            bad.append(
+                f"{path.parent.name}: the receipt names cycle {stated.strip()!r} "
+                f"but the pytest report beside it names {recorded.strip()!r}"
             )
     return bad
 
