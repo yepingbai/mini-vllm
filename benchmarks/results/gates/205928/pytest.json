@@ -1,0 +1,25 @@
+{
+ "baseline": {
+  "files": 778,
+  "passed": 12466
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope205928.txt)",
+ "cycle": "205928",
+ "failed": 0,
+ "files": 778,
+ "new_tests": 0,
+ "passed": 12466,
+ "recorded_at": "2027-01-02T21:00:06+08:00",
+ "scope": "the same 778 files and 12466 cases round 202002-r3 ran, including tests/test_check_release_state_row_zone_names_suite_zone.py; this round landed no source, test or checker change -- every probed relation was already read or noisy -- so it cut the same list with /tmp/scope205928.txt and the counts are the standing ones that round measured (778 files, 12466 cases) -- no new case was added",
+ "suite_size": 12466,
+ "published": {
+  "final_head": "292d02c7b387a5bcf4fdec0099609c30dbfdbeaf",
+  "final_tree": "071c102d5c699f8dccb0091d58832ccb2d9da1e3",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-205928-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

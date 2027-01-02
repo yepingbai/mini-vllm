@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-205928-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-02T21:00:06+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout: nothing was committed by the T+6 box (21:05:28)"
+ ],
+ "gate_artifact": "benchmarks/results/gates/205928/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "超时轮。逐个探了九个候选关系，写臂前先 grep 既有臂，九个全被占或过噪：行↔立案时区（480/0，传导覆盖）、提案 id 唯一（846/0，1039 已读）、runbook 编号连续（12327 已读）、行 proposal_id 落在决定 filed（942 判 27 破，需新祖父集）、regenerated_artifacts_by_publish 路径可解析（941/0，30627 的 docstring 明说已有臂解析）、立案 filed_at 不早于 run id 起跑钟（543 判 13 破）、gate_registry 条目对应 ledger 行（2181/0，被 4320 的摘要钉住）、pytest.files 不低于 baseline.files（562 判 1 破，与 13399/14197 同族）。T+6 盒（21:05:28）内没有可落的新关系，按 rule 7 记 timeout：不落臂、不跑门禁、无性能主张，perf_index 记 null。套件维持 202002-r3 的 778 文件 12466 例。",
+ "perf_index": null,
+ "proposal_id": "205928-p1",
+ "proposals_record": "benchmarks/results/gates/205928/proposals.json",
+ "provenance": null,
+ "reason": "a timeout round: every probed relation was already read by an existing arm or too noisy to land, so nothing landed and there is no perf_index to file",
+ "rounds": null,
+ "run_id": "205928",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 292d02c7b387a5bcf4fdec0099609c30dbfdbeaf lists only benchmarks/ artifacts and docs/CYCLE_RUNBOOK.md: no file under mini_vllm/ changed",
+ "tl_approval": "REJECTED:205928-p1",
+ "tl_signoff": "REJECTED"
+}
