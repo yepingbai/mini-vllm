@@ -65904,3 +65904,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 配套：`tests/test_check_release_state_suite_zone_names_the_filing_zone.py`（19 例）；
 `docs/CHECKER_ARM_INDEX.md` 重生成（臂数 736）。切片 770 → 771 文件，12314 → 12333 例，无性能主张、无门禁。
+
+## 8.647
+
+一轮只读检查臂（round 143118）。新臂 `_a_decision_is_stamped_in_the_zone_its_suite_record_is_stamped_unbound`
+（`scripts/check_release_state.py`）：`proposals_decision.json` 写 `decided_at`，`pytest.json` 写 `recorded_at`，同一轮、同一台机器。
+前两轮分别把决定、评分记录放到提案的表上，但决定与评分记录之间还没人对过，于是在另一个时区写下的决定只要排在评分之后
+就能读成一致，而这一对减不出时长。判法：两侧都写了带偏移的时刻时，偏移必须是同一个。实测：346 份归档轮次两侧都写了偏移，
+每一对都同区，0 破。不判：目录里缺任一侧文件、任一侧没有该字段、值不是文本、没带偏移、文件不是对象。
+
+配套：`tests/test_check_release_state_decision_zone_names_suite_zone.py`（19 例）；
+`docs/CHECKER_ARM_INDEX.md` 重生成（臂数 737）。切片 771 → 772 文件，12333 → 12352 例，无性能主张、无门禁。
