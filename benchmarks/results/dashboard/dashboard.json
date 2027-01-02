@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T15:35:37+0800",
+ "generated_at": "2027-01-02T15:53:58+0800",
  "git": {
   "branch": "bench-dev-improved-153414-agent1",
-  "head_sha": "d5559dca",
-  "head_subject": "merge bench-dev-improved-150054-agent1: checker arm 738"
+  "head_sha": "1b033a2d",
+  "head_subject": "cycle 153414: timeout round (no new relation survived its probe; standing suite)"
  },
  "summary": {
   "cycles": 2174,

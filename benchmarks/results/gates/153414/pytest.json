@@ -13,12 +13,10 @@
  "scope": "the same 773 files and 12371 cases round 150054 ran, including tests/test_check_release_state_round_states_one_schema_version.py, the module that round added; this round landed no source, test or checker change -- no new relation survived its probe -- so it cut the same list with /tmp/scope153414.txt and the counts are the standing ones that round measured (773 files, 12371 cases) -- no new case was added",
  "suite_size": 12371,
  "published": {
-  "final_head": "d5559dca9f576d0d129647894c462dd28e4d03f5",
-  "final_tree": "d2aa4ee6fcd965c5a223b544f98b41903e1c17eb",
+  "final_head": "1b033a2dd4ff30d58425f3518ca249a1a38fe142",
+  "final_tree": "17080cab9be09839e8de360cb899358c3b245f75",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-153414-agent1",
-   "refs/heads/prerelease",
-   "refs/remotes/origin/prerelease"
+   "refs/heads/bench-dev-improved-153414-agent1"
   ],
   "contract": "run-tree-sha/1"
  }

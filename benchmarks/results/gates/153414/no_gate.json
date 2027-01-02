@@ -32,14 +32,11 @@
   },
   "reason": "a round whose construction box closed without a commit: the relation this round set out to read -- the cover's ``filed_at`` against every lane's ``filed_at`` inside ``proposals.json`` -- turned out to be read already by arm 35996 (``_a_cover_stamp_is_the_stamp_its_lanes_filed_under_unbound``, 1019 lane stamps, 0 breaks), and the two relations probed as replacements were either already read (a gate document's cycle against the directory that holds it) or too noisy to arm (28 proposal ids repeat across rounds, which would mean grandfathering 28 ids); the box closed before a new relation could be vetted and written, so the round stops there and files no arm, no gate and no perf claim",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "rule7_note": "T0 15:34:14. the T+6 box (15:40:14) closed with no construction commit: the round stops and burns no gate.",
   "runbook_heading": "超时轮：候选关系已被既有臂先占（739）",
