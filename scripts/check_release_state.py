@@ -33611,6 +33611,7 @@ def main() -> int:
     bad_a_filing_names_the_agent_its_row_names = _a_filing_names_the_agent_its_row_names_unbound(root)
     bad_a_filing_names_the_cycle_its_suite_record_names = _a_filing_names_the_cycle_its_suite_record_names_unbound(root)
     bad_a_row_is_created_on_the_day_its_filing_was_written = _a_row_is_created_on_the_day_its_filing_was_written_unbound(root)
+    bad_a_suite_is_recorded_on_the_day_its_row_is_created = _a_suite_is_recorded_on_the_day_its_row_is_created_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34342,6 +34343,9 @@ def main() -> int:
         (not bad_a_row_is_created_on_the_day_its_filing_was_written,
          "a row is created on a different day than the filing it records: "
          + "; ".join(bad_a_row_is_created_on_the_day_its_filing_was_written)),
+        (not bad_a_suite_is_recorded_on_the_day_its_row_is_created,
+         "a suite is recorded on a different day than the row it belongs to: "
+         + "; ".join(bad_a_suite_is_recorded_on_the_day_its_row_is_created)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -47056,6 +47060,59 @@ def _a_row_is_created_on_the_day_its_filing_was_written_unbound(root) -> list[st
             bad.append(
                 f"{run}: the row is created on {write_day} while its filing was "
                 f"written on {file_day}, so the round is dated twice"
+            )
+    return bad
+
+def _a_suite_is_recorded_on_the_day_its_row_is_created_unbound(root) -> list[str]:
+    """A suite's ``recorded_at`` day must be the day its row is created.
+
+    The suite record is stamped when the slice finishes and the rgow is written
+    straight after it, so the two share a calendar day.  The arms that compare a
+    day compare a decision to its filing and a row to its filing; nothing read
+    the row against the score file the round actually ran, so a row written days
+    later -- a re-file, a hand-edit, a copy-forward -- dates the round after the
+    suite it records, and every ordering arm stays green.
+
+    Read one relation per row: where both stamps start with a ``YYYY-MM-DD``
+    calendar day, the two name the same day.  The time within the day is not
+    compared, and a stamp that is not a whole date on either side is skipped.
+
+    Measured: 358 rows state a day their suite record states too, and every pair
+    names the same day -- 0 breaks.
+
+    Not judged: a row with no ``pytest.json``, either side stating no stamp, a
+    stamp that is not a whole calendar day, and either side stating something
+    that is not text.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir() or not ledger.is_dir():
+        return bad
+    for row_path in sorted(ledger.glob("*.json")):
+        row = load(row_path)
+        if not isinstance(row, dict):
+            continue
+        created = row.get("created_at")
+        if not isinstance(created, str) or len(created.strip()) < 10:
+            continue
+        run = row_path.stem
+        if not (gates / run / "pytest.json").is_file():
+            continue
+        suite = load(gates / run / "pytest.json")
+        if not isinstance(suite, dict):
+            continue
+        recorded = suite.get("recorded_at")
+        if not isinstance(recorded, str) or len(recorded.strip()) < 10:
+            continue
+        write_day = created.strip()[:10]
+        run_day = recorded.strip()[:10]
+        if not _is_a_calendar_day(write_day) or not _is_a_calendar_day(run_day):
+            continue
+        if write_day != run_day:
+            bad.append(
+                f"{run}: the row is created on {write_day} while its suite was "
+                f"recorded on {run_day}, so the round is dated twice"
             )
     return bad
 
