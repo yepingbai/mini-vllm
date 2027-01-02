@@ -66115,3 +66115,27 @@ Read-only checker round: no gate ran and no perf claim is made.
 - **Index.** `docs/CHECKER_ARM_INDEX.md` regenerated in this commit: 746→747 arms.
 - **Rule 7.** Construction committed inside the T+6 box (lock 00:39:16, box
   00:45:16).
+
+## 8.664 Round 011212 — timeout
+
+Read-only checker round that landed nothing: the T+6 box closed with no
+construction commit, so the round stops and burns no gate.
+
+Probed and turned away, each already read or carrying legacy rows a new
+grandfather set would have to swallow:
+
+- arm index coverage, per-row line numbers, note = docstring first line, row
+  order, numbering from one (arms 33869, 37683, 37736, 37806, 37865) and the
+  one-line/docstring rules landed at 000614 and 003916 — the page is fully read;
+- `ledger/run_id` vs the file name (`_row_run_id_names_its_file_unbound`);
+- `no_gate` suite echo vs `pytest.json` (328 of 2039 rows differ);
+- `pytest` arithmetic `baseline.passed + new_tests == passed` (1605 legacy rows
+  carry an integer `baseline`);
+- `timed_path_proof` citing its own `base_sha` (1700 of 2077 rows);
+- `metrics` null iff `no_gate`, `failure_reasons` non-empty unless accepted,
+  `accuracy.mode` exact when passed, gate-dir ↔ ledger stem, proposal `id`
+  prefix, `kind` echo (31 rows), duplicate proposal titles (117) and `rel`
+  strings (60, the same eight lanes refiled each round).
+
+No new relation survived, so nothing was built. Suite: the same 782 files and
+12542 cases round 003916 ran.

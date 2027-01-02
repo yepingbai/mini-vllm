@@ -1,0 +1,24 @@
+{
+ "agent": "agent1",
+ "branch": "bench-dev-improved-011212-agent1",
+ "cycle": "011212",
+ "filed_at": "2027-01-03T01:12:59+08:00",
+ "proposals": [
+  {
+   "binds": 0,
+   "breaks": 0,
+   "detail": "探针：臂索引覆盖/行号/注/顺序/连号（33869、37683、37736、37806、37865 已读，注与单行规则由 000614、003916 落地）；`ledger/run_id` 对文件名（`_row_run_id_names_its_file_unbound` 已读）；`no_gate` 套件回显对 `pytest.json`（2039 行中 328 行不同）；`pytest` 算术（1605 行老记录的 `baseline` 是整数）；`timed_path_proof` 引用自己的 `base_sha`（2077 行中 1700 行）；`metrics` 为空当且仅当 `no_gate`、`failure_reasons` 非空除非 accepted、`accuracy.mode` 在 passed 时为 exact、gate 目录对 ledger 名、提案 id 前缀、`kind` 回显（31 行）、提案标题（117 个）与 `rel`（60 个）重复（八条只读车道每轮重提同样文案）。没有一个能作为新关系落地。",
+   "filed_at": "2027-01-03T01:12:59+08:00",
+   "filed_clock": "01:12:59",
+   "id": "011212-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "落地",
+   "rel": "none of the nine probed relations is unread",
+   "title": "超时轮：九个候选关系都已被既有臂读过，或带需要新祖父集的老行破口",
+   "why": "档案已饱和：本会话刚把臂索引一整面（声明、行号、注、顺序、连号、注唯一）读干净，其余候选要么已是既有臂，要么破口需要新祖父集吞下上千条老行。"
+  }
+ ],
+ "run_id": "011212"
+}

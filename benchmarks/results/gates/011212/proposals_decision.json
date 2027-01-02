@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "011212-p1",
+  "title": "超时轮：九个候选关系都已被既有臂读过，或带需要新祖父集的老行破口"
+ },
+ "approved_proposal": "011212-p1",
+ "base_sha": "470df6527b3b5ae4de41ab66c1b4d9c3bca40c2b",
+ "branch": "bench-dev-improved-011212-agent1",
+ "cycle": "011212",
+ "decided_at": "2027-01-03T01:12:59+08:00",
+ "filed": [
+  "011212-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
