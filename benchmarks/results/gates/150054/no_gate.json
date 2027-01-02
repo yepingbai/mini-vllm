@@ -35,14 +35,11 @@
   },
   "reason": "a read-only checker round that binds a round's schema_version across the records it writes: each arm reads its own record's fields, but nothing compared the versions a filing, its decision and the verdict declare, so a round can file under one schema and rule under another while every record reads as well formed on its own. The round lands _a_round_states_one_schema_version_unbound: where two or more records state an integer version, they state the same one -- 440 archived rounds, 439 agree and one (191509) is grandfathered by id. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "rule7_note": "T0 15:00:54. construction committed at 15:01:31, inside the T+6 box (15:06:54): no perf claim and no gate burned.",
   "runbook_heading": "同一轮几份记录必须声明同一个 schema_version（738）",
