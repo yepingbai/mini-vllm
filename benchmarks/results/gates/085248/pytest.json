@@ -13,8 +13,8 @@
  "scope": "the 762 files and 12162 cases round 080600 ran plus tests/test_check_release_state_read_only_lane_stamps_its_proposal.py, whose 19 cases carry the arm this round landed: no file was removed and 19 cases were added, so the round measures 763 files and 12181 cases",
  "suite_size": 12181,
  "published": {
-  "final_head": "054e6b54a9fddcd148d4d14f39e525c2ef5c0dfb",
-  "final_tree": "74ad7d94df20ed546d7b8e956dbfdb020459455b",
+  "final_head": "1c0a9cd538eea1d8bf96791b748fb756964442a1",
+  "final_tree": "3c6f267d5ee6c93aea683f3d47e473e093a7dc94",
   "refs_containing": [
    "refs/heads/bench-dev-improved-085248-agent1"
   ],

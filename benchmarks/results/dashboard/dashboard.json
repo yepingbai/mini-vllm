@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T08:53:51+0800",
+ "generated_at": "2027-01-02T09:11:16+0800",
  "git": {
   "branch": "bench-dev-improved-085248-agent1",
-  "head_sha": "054e6b54",
-  "head_subject": "cycle 085248: arm 728 stamps a read-only lane's proposal read-only"
+  "head_sha": "1c0a9cd5",
+  "head_subject": "cycle 085248: ledger, artifacts, boards"
  },
  "summary": {
   "cycles": 2162,
