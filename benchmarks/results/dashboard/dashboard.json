@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-02T14:50:40+0800",
+ "generated_at": "2027-01-02T15:23:58+0800",
  "git": {
-  "branch": "bench-dev-improved-143118-agent1",
-  "head_sha": "1da4f0e0",
-  "head_subject": "bench(143118): artifacts and boards for the decision-suite zone arm"
+  "branch": "bench-dev-improved-150054-agent1",
+  "head_sha": "8a9f5b6d",
+  "head_subject": "bench(150054): artifacts and boards for the schema-version arm"
  },
  "summary": {
-  "cycles": 2172,
+  "cycles": 2173,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -26075,6 +26075,18 @@
    "n": 2172,
    "run_id": "143118",
    "created_at": "2027-01-02T14:31:54+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2173,
+   "run_id": "150054",
+   "created_at": "2027-01-02T15:01:38+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
