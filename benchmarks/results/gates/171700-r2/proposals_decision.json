@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "171700-r2-p1",
+  "title": "提案封面的 agent 与它的 ledger 行必须是同一个 worker"
+ },
+ "approved_proposal": "171700-r2-p1",
+ "base_sha": "f66d0f3614a6bef22d53f99a3a024a134208381e",
+ "branch": "bench-dev-improved-171700-r2-agent1",
+ "cycle": "171700-r2",
+ "decided_at": "2027-01-02T17:21:35+08:00",
+ "filed": [
+  "171700-r2-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "APPROVED"
+}

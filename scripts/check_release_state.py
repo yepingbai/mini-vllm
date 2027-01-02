@@ -33608,6 +33608,7 @@ def main() -> int:
     bad_a_suite_is_recorded_in_the_zone_its_round_filed_in = _a_suite_is_recorded_in_the_zone_its_round_filed_in_unbound(root)
     bad_a_decision_is_stamped_in_the_zone_its_suite_record_is_stamped = _a_decision_is_stamped_in_the_zone_its_suite_record_is_stamped_unbound(root)
     bad_a_round_states_one_schema_version = _a_round_states_one_schema_version_unbound(root)
+    bad_a_filing_names_the_agent_its_row_names = _a_filing_names_the_agent_its_row_names_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34330,6 +34331,9 @@ def main() -> int:
         (not bad_a_round_states_one_schema_version,
          "a round states one schema version in one record and another in the next: "
          + "; ".join(bad_a_round_states_one_schema_version)),
+        (not bad_a_filing_names_the_agent_its_row_names,
+         "a filing names an agent its row does not: "
+         + "; ".join(bad_a_filing_names_the_agent_its_row_names)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -46889,6 +46893,55 @@ def _a_round_states_one_schema_version_unbound(root) -> list[str]:
         )
     return bad
 
+
+def _a_filing_names_the_agent_its_row_names_unbound(root) -> list[str]:
+    """A filing's ``agent`` must be the agent its ledger row names.
+
+    A round records who ran it twice: ``proposals.json`` states ``agent`` on the
+    cover of the filing the lanes handed over, and the ledger row states
+    ``agent`` on the record the archive groups its censuses by.  The arm beside
+    this one binds the row to the gate artifact it cites; nothing read the
+    filing's copy, so a filing assembled by one lane and filed by another leaves
+    the row attributing the round to a worker whose document says otherwise, and
+    both files read fine alone.
+
+    Read one relation per filing: where the cover and the row beside it both
+    state a non-blank ``agent``, the two name the same worker, compared as
+    written.
+
+    Measured: 229 archived filings state an agent their row states too, and
+    every pair agrees -- 0 breaks.
+
+    Not judged: a directory with no ledger row, a cover that states no agent, a
+    proposals file kept as prose rather than an object (the early format), and
+    either side stating something that is not text.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir() or not ledger.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        run = path.parent.name
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        stated = doc.get("agent")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        row = load(ledger / f"{run}.json")
+        if not isinstance(row, dict):
+            continue
+        written = row.get("agent")
+        if not isinstance(written, str) or not written.strip():
+            continue
+        if stated.strip() != written.strip():
+            bad.append(
+                f"gates/{run}/proposals.json: the filing names agent "
+                f"{stated.strip()!r} while benchmarks/ledger/{run}.json names "
+                f"{written.strip()!r}, so the round is attributed to two workers"
+            )
+    return bad
 
 if __name__ == "__main__":
     raise SystemExit(main())
