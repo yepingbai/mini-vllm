@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-080600-agent1",
+ "cycle": "080600",
+ "filed_at": "2027-01-02T08:08:00+08:00",
+ "proposals": [
+  {
+   "binds": 758,
+   "breaks": 0,
+   "detail": "本轮落地：`gates/<轮>/proposals.json` 里每份提案的 `binds` 是数字时必须为正——一条关系的普查为零就不是普查。机械扫描：758 份归档提案写了数字 `binds`，全部至少绑一条记录，0 破，无需豁免集。",
+   "filed_at": "2027-01-02T08:08:00+08:00",
+   "filed_clock": "08:08:00",
+   "id": "080600-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，本轮落地",
+   "rel": "交上来的提案的 binds 必须是正数（至少试过一条记录）",
+   "title": "交上来的提案至少绑一条记录",
+   "why": "否则提案可以写 binds: 0 / breaks: 0，算数全对、读 census 与 breaks≤binds 的臂全绿，而这一轮是拿一条没试过任何记录的关系换来的。"
+  }
+ ],
+ "run_id": "080600"
+}
