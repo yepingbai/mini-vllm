@@ -1,4 +1,4 @@
-"""A suite artifact has to be recorded at or after the round filed its scope."""
+"""A suite record must not precede the filing that approved its round."""
 
 import json
 import sys
@@ -9,116 +9,129 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import check_release_state  # noqa: E402
 
-ARM = check_release_state._the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound
+ARM = check_release_state._a_suite_is_recorded_after_the_filing_that_approved_it_unbound
 
 
-def _repo(tmp_path, rounds):
-    gates = tmp_path / "benchmarks" / "results" / "gates"
-    gates.mkdir(parents=True, exist_ok=True)
-    for rid, (recorded, filed, raw_pytest, raw_proposals) in rounds.items():
-        d = gates / rid
-        d.mkdir(parents=True, exist_ok=True)
-        (d / "pytest.json").write_text(
-            raw_pytest if raw_pytest is not None else json.dumps({"recorded_at": recorded}), encoding="utf-8"
-        )
-        (d / "proposals.json").write_text(
-            raw_proposals if raw_proposals is not None else json.dumps({"filed_at": filed}), encoding="utf-8"
-        )
-    return tmp_path
+def _dirs(tmp_path, run="194445"):
+    gate = tmp_path / "benchmarks" / "results" / "gates" / run
+    gate.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "benchmarks" / "ledger").mkdir(parents=True, exist_ok=True)
+    return gate
 
 
-def test_a_tree_with_no_gates_dir_is_silent(tmp_path):
+def _pair(tmp_path, filed_at, recorded_at, run="194445"):
+    gate = _dirs(tmp_path, run)
+    (gate / "proposals.json").write_text(json.dumps({"filed_at": filed_at}), encoding="utf-8")
+    (gate / "pytest.json").write_text(json.dumps({"recorded_at": recorded_at}), encoding="utf-8")
+    path = tmp_path / "benchmarks" / "ledger" / f"{run}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"run_id": run}), encoding="utf-8")
+    return gate
+
+
+def test_a_tree_without_ledger_is_silent(tmp_path):
     assert ARM(tmp_path) == []
 
 
-def test_a_round_with_no_artifact_is_silent(tmp_path):
-    gates = tmp_path / "benchmarks" / "results" / "gates" / "101010"
-    gates.mkdir(parents=True)
+def test_a_tree_without_gates_is_silent(tmp_path):
+    (tmp_path / "benchmarks" / "ledger").mkdir(parents=True)
+    (tmp_path / "benchmarks" / "ledger" / "194445.json").write_text("{}", encoding="utf-8")
     assert ARM(tmp_path) == []
 
 
-def test_an_unreadable_artifact_is_silent(tmp_path):
-    assert ARM(_repo(tmp_path, {"101010": (None, None, "{nope", json.dumps({"filed_at": "2027-01-01T10:00:00+08:00"}))})) == []
-
-
-def test_an_artifact_that_is_not_an_object_is_silent(tmp_path):
-    assert ARM(_repo(tmp_path, {"101010": (None, None, "[1]", json.dumps({"filed_at": "2027-01-01T10:00:00+08:00"}))})) == []
-
-
-def test_an_artifact_with_no_stamp_is_silent(tmp_path):
-    assert ARM(_repo(tmp_path, {"101010": (None, "2027-01-01T10:00:00+08:00", json.dumps({}), None)})) == []
-
-
-def test_no_proposals_record_is_silent(tmp_path):
-    d = tmp_path / "benchmarks" / "results" / "gates" / "101010"
-    d.mkdir(parents=True)
-    (d / "pytest.json").write_text(json.dumps({"recorded_at": "2027-01-01T10:05:00+08:00"}), encoding="utf-8")
+def test_a_row_with_no_filing_is_not_judged(tmp_path):
+    gate = _dirs(tmp_path)
+    (gate / "pytest.json").write_text(json.dumps({"recorded_at": "2027-01-02T20:00:00+08:00"}), encoding="utf-8")
+    (tmp_path / "benchmarks" / "ledger" / "194445.json").write_text("{}", encoding="utf-8")
     assert ARM(tmp_path) == []
 
 
-def test_a_proposals_record_with_no_stamp_is_silent(tmp_path):
-    assert ARM(_repo(tmp_path, {"101010": ("2027-01-01T10:05:00+08:00", None, None, json.dumps({"filed_at": ""}))})) == []
+def test_a_row_with_no_suite_record_is_not_judged(tmp_path):
+    gate = _dirs(tmp_path)
+    (gate / "proposals.json").write_text(json.dumps({"filed_at": "2027-01-02T19:48:00+08:00"}), encoding="utf-8")
+    (tmp_path / "benchmarks" / "ledger" / "194445.json").write_text("{}", encoding="utf-8")
+    assert ARM(tmp_path) == []
 
 
-def test_an_unreadable_proposals_record_is_silent(tmp_path):
-    assert ARM(_repo(tmp_path, {"101010": ("2027-01-01T10:05:00+08:00", None, None, "{nope")})) == []
+def test_a_suite_recorded_after_its_filing_is_silent(tmp_path):
+    _pair(tmp_path, "2027-01-02T19:48:00+08:00", "2027-01-02T20:07:00+08:00")
+    assert ARM(tmp_path) == []
 
 
-def test_a_suite_recorded_after_the_filing_is_silent(tmp_path):
-    assert ARM(_repo(tmp_path, {"101010": ("2027-01-01T10:35:00+08:00", "2027-01-01T10:05:00+08:00", None, None)})) == []
+def test_a_suite_recorded_at_the_same_second_is_silent(tmp_path):
+    _pair(tmp_path, "2027-01-02T19:48:00+08:00", "2027-01-02T19:48:00+08:00")
+    assert ARM(tmp_path) == []
 
 
-def test_a_suite_recorded_at_the_filing_is_silent(tmp_path):
-    assert ARM(_repo(tmp_path, {"101010": ("2027-01-01T10:05:00+08:00", "2027-01-01T10:05:00+08:00", None, None)})) == []
+def test_a_suite_recorded_before_its_filing_is_reported(tmp_path):
+    _pair(tmp_path, "2027-01-02T19:48:00+08:00", "2027-01-02T19:12:00+08:00")
+    bad = ARM(tmp_path)
+    assert len(bad) == 1
+    assert "19:48:00" in bad[0] and "19:12:00" in bad[0]
 
 
-def test_a_suite_recorded_before_the_filing_is_a_break(tmp_path):
-    assert len(ARM(_repo(tmp_path, {"101010": ("2027-01-01T09:05:00+08:00", "2027-01-01T10:05:00+08:00", None, None)}))) == 1
+def test_the_finding_names_the_round_it_read(tmp_path):
+    _pair(tmp_path, "2027-01-02T19:48:00+08:00", "2027-01-02T19:12:00+08:00")
+    assert "194445" in ARM(tmp_path)[0]
 
 
-def test_the_finding_names_the_artifact(tmp_path):
-    got = ARM(_repo(tmp_path, {"101010": ("2027-01-01T09:05:00+08:00", "2027-01-01T10:05:00+08:00", None, None)}))
-    assert "benchmarks/results/gates/101010/pytest.json" in got[0]
+def test_each_broken_row_is_named_once(tmp_path):
+    for run in ("194445", "194446"):
+        _pair(tmp_path, "2027-01-02T19:48:00+08:00", "2027-01-02T19:12:00+08:00", run)
+    bad = ARM(tmp_path)
+    assert len(bad) == 2
+    assert sorted(b.split(":")[0] for b in bad) == ["194445", "194446"]
 
 
-def test_the_finding_names_the_proposals_record(tmp_path):
-    got = ARM(_repo(tmp_path, {"101010": ("2027-01-01T09:05:00+08:00", "2027-01-01T10:05:00+08:00", None, None)}))
-    assert "benchmarks/results/gates/101010/proposals.json" in got[0]
+def test_a_pair_that_names_two_days_is_not_judged(tmp_path):
+    _pair(tmp_path, "2027-01-02T23:57:00+08:00", "2027-01-03T00:37:00+08:00")
+    assert ARM(tmp_path) == []
 
 
-def test_the_finding_carries_both_stamps(tmp_path):
-    got = ARM(_repo(tmp_path, {"101010": ("2027-01-01T09:05:00+08:00", "2027-01-01T10:05:00+08:00", None, None)}))
-    assert "2027-01-01T09:05:00+08:00" in got[0] and "2027-01-01T10:05:00+08:00" in got[0]
+def test_a_short_filing_stamp_is_not_judged(tmp_path):
+    _pair(tmp_path, "2027-01-02T19:48", "2027-01-02T19:12:00+08:00")
+    assert ARM(tmp_path) == []
 
 
-def test_the_finding_says_the_suite_ran_before_its_scope(tmp_path):
-    got = ARM(_repo(tmp_path, {"101010": ("2027-01-01T09:05:00+08:00", "2027-01-01T10:05:00+08:00", None, None)}))
-    assert "ran before the scope" in got[0]
+def test_a_short_suite_stamp_is_not_judged(tmp_path):
+    _pair(tmp_path, "2027-01-02T19:48:00+08:00", "2027-01-02T19:12")
+    assert ARM(tmp_path) == []
 
 
-def test_two_rounds_out_of_order_report_two_findings(tmp_path):
-    rounds = {
-        "101010": ("2027-01-01T09:05:00+08:00", "2027-01-01T10:05:00+08:00", None, None),
-        "111111": ("2027-01-01T11:01:00+08:00", "2027-01-01T12:05:00+08:00", None, None),
-    }
-    assert len(ARM(_repo(tmp_path, rounds))) == 2
+def test_a_numeric_filing_stamp_is_not_judged(tmp_path):
+    _pair(tmp_path, 20270102194800, "2027-01-02T19:12:00+08:00")
+    assert ARM(tmp_path) == []
 
 
-def test_a_good_round_does_not_mask_a_bad_one(tmp_path):
-    rounds = {
-        "101010": ("2027-01-01T10:35:00+08:00", "2027-01-01T10:05:00+08:00", None, None),
-        "111111": ("2027-01-01T11:01:00+08:00", "2027-01-01T12:05:00+08:00", None, None),
-    }
-    got = ARM(_repo(tmp_path, rounds))
-    assert len(got) == 1 and "111111" in got[0]
+def test_a_numeric_suite_stamp_is_not_judged(tmp_path):
+    _pair(tmp_path, "2027-01-02T19:48:00+08:00", 20270102191200)
+    assert ARM(tmp_path) == []
 
 
-def test_a_blank_stamp_is_not_read_as_a_clock(tmp_path):
-    assert ARM(_repo(tmp_path, {"101010": ("   ", "2027-01-01T10:05:00+08:00", None, None)})) == []
+def test_a_filing_record_that_is_not_an_object_is_not_judged(tmp_path):
+    gate = _pair(tmp_path, "2027-01-02T19:48:00+08:00", "2027-01-02T19:12:00+08:00")
+    (gate / "proposals.json").write_text("[]", encoding="utf-8")
+    assert ARM(tmp_path) == []
 
 
-def test_a_filing_with_no_suite_artifact_beside_it_is_silent(tmp_path):
-    gates = tmp_path / "benchmarks" / "results" / "gates" / "101010"
-    gates.mkdir(parents=True)
-    (gates / "proposals.json").write_text(json.dumps({"filed_at": "2027-01-01T10:05:00+08:00"}), encoding="utf-8")
+def test_a_suite_record_that_is_not_an_object_is_not_judged(tmp_path):
+    gate = _pair(tmp_path, "2027-01-02T19:48:00+08:00", "2027-01-02T19:12:00+08:00")
+    (gate / "pytest.json").write_text("[]", encoding="utf-8")
+    assert ARM(tmp_path) == []
+
+
+def test_a_row_is_read_by_its_stem_not_by_a_field(tmp_path):
+    _pair(tmp_path, "2027-01-02T19:48:00+08:00", "2027-01-02T19:12:00+08:00")
+    (tmp_path / "benchmarks" / "ledger" / "194445.json").write_text("{}", encoding="utf-8")
+    bad = ARM(tmp_path)
+    assert len(bad) == 1 and bad[0].startswith("194445:")
+
+
+def test_stamps_are_compared_as_times_not_as_strings(tmp_path):
+    _pair(tmp_path, "2027-01-02T09:00:00+08:00", "2027-01-02T10:00:00+08:00")
+    assert ARM(tmp_path) == []
+
+
+def test_an_unbroken_round_is_silent(tmp_path):
+    _pair(tmp_path, "2027-01-02T19:48:00+08:00", "2027-01-02T20:07:00+08:00")
     assert ARM(tmp_path) == []

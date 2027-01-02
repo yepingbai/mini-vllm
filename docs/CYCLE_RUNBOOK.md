@@ -65980,3 +65980,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - Coverage: 358 rows state a day their suite record states too; 0 breaks. Skipped: no `pytest.json`,
   either side stating no stamp, a stamp that is not a whole calendar day, either side not text.
 - Suite: 776 → 777 files, 12428 → 12447 cases.
+
+## 8.655 Round 194445 — arm 743: a suite record is stamped after the filing that approved it
+
+- Lane: read-only checker arm (no gate, no perf claim).
+- Variable: `_a_suite_is_recorded_after_the_filing_that_approved_it_unbound` compares
+  `benchmarks/results/gates/<run>/pytest.json` `recorded_at` against the same round's
+  `proposals.json` `filed_at`, both on the same calendar day, as `HH:MM:SS`.
+- Relation not previously read: the ordering arms compare a decision to its filing; nothing read the
+  score file the round ran against the filing that approved it, so a copied or back-dated suite record
+  preceded its own approval while every count arm stayed green.
+- Coverage: 355 rows record their suite on the day they filed; 0 breaks. A pair naming two days is
+  skipped, since the round may have crossed midnight and the clock comparison would lose its date.
+- Suite: 777 → 778 files, 12447 → 12466 cases.
