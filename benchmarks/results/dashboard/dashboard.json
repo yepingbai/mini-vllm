@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-02T15:23:58+0800",
+ "generated_at": "2027-01-02T15:53:58+0800",
  "git": {
-  "branch": "bench-dev-improved-150054-agent1",
-  "head_sha": "8a9f5b6d",
-  "head_subject": "bench(150054): artifacts and boards for the schema-version arm"
+  "branch": "bench-dev-improved-153414-agent1",
+  "head_sha": "1b033a2d",
+  "head_subject": "cycle 153414: timeout round (no new relation survived its probe; standing suite)"
  },
  "summary": {
-  "cycles": 2173,
+  "cycles": 2174,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -26088,6 +26088,18 @@
    "run_id": "150054",
    "created_at": "2027-01-02T15:01:38+08:00",
    "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2174,
+   "run_id": "153414",
+   "created_at": "2027-01-02T15:35:18+08:00",
+   "decision": "timeout",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
