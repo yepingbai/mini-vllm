@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-121022-agent1",
+ "cycle": "121022",
+ "filed_at": "2027-01-02T12:11:38+08:00",
+ "proposals": [
+  {
+   "binds": 489,
+   "breaks": 0,
+   "detail": "本轮落地：`gates/<轮>/no_gate.json` 与同目录 `pytest.json` 的 `cycle` 必须同名（去空白）。机械扫描：489 份归档回执与评分文件同时写了 cycle，全部同名，0 破。",
+   "filed_at": "2027-01-02T12:11:38+08:00",
+   "filed_clock": "12:11:38",
+   "id": "121022-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，本轮落地",
+   "rel": "回执写的 cycle 必须与同轮评分文件写的是同一个",
+   "title": "回执写的 cycle 必须与评分文件同名",
+   "why": "否则从邻轮抄来的评分文件只要目录名对得上，就能挂在一份合规回执旁边。"
+  }
+ ],
+ "run_id": "121022"
+}
