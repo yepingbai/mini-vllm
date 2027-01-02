@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T18:37:17+0800",
+ "generated_at": "2027-01-02T18:55:58+0800",
  "git": {
   "branch": "bench-dev-improved-182443-agent1",
-  "head_sha": "7f520067",
-  "head_subject": "cycle 182443: tighten the day check, fix the test helper"
+  "head_sha": "66d66da2",
+  "head_subject": "cycle 182443: artifacts for arm 741"
  },
  "summary": {
   "cycles": 2178,
