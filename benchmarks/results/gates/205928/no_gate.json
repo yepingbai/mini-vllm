@@ -32,14 +32,11 @@
   },
   "reason": "a round whose construction box closed without a commit: nine candidate relations were probed and every one was either already read by an existing arm (proposal-id uniqueness at 1039, runbook numbering at 12327, registry pinning at 4320, regenerated-artifact resolution stated in 30627's docstring) or too noisy to land without a new grandfather set (27 breaks on row proposal_id vs the decision's filed list, 13 on the filing clock against the run id's start clock), so the box closed before one could be built",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "rule7_note": "T0 20:59:28. the T+6 box (21:05:28) closed with no construction commit: the round stops and burns no gate.",
   "runbook_heading": "超时轮：九个候选关系都已被既有臂读过或过噪（743）",

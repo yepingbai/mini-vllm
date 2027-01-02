@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T21:00:15+0800",
+ "generated_at": "2027-01-02T21:23:27+0800",
  "git": {
   "branch": "bench-dev-improved-205928-agent1",
-  "head_sha": "292d02c7",
-  "head_subject": "merge: round 202002-r3 arm 743 row zone vs suite zone"
+  "head_sha": "48b4e03a",
+  "head_subject": "timeout round 205928: nine candidate relations already read or too noisy"
  },
  "summary": {
   "cycles": 2182,

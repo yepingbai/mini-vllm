@@ -13,12 +13,10 @@
  "scope": "the same 778 files and 12466 cases round 202002-r3 ran, including tests/test_check_release_state_row_zone_names_suite_zone.py; this round landed no source, test or checker change -- every probed relation was already read or noisy -- so it cut the same list with /tmp/scope205928.txt and the counts are the standing ones that round measured (778 files, 12466 cases) -- no new case was added",
  "suite_size": 12466,
  "published": {
-  "final_head": "292d02c7b387a5bcf4fdec0099609c30dbfdbeaf",
-  "final_tree": "071c102d5c699f8dccb0091d58832ccb2d9da1e3",
+  "final_head": "48b4e03a54284b8f25b998788460fa3a1e167ee4",
+  "final_tree": "fff36ba135230180200585f852ae1f628e04d9c9",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-205928-agent1",
-   "refs/heads/prerelease",
-   "refs/remotes/origin/prerelease"
+   "refs/heads/bench-dev-improved-205928-agent1"
   ],
   "contract": "run-tree-sha/1"
  }
