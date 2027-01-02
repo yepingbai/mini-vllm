@@ -33615,6 +33615,7 @@ def main() -> int:
     bad_a_row_is_stamped_in_the_zone_its_suite_record_is_stamped = _a_row_is_stamped_in_the_zone_its_suite_record_is_stamped_unbound(root)
     bad_a_metrics_square_names_the_cases_it_measures = _a_metrics_square_names_the_cases_it_measures_unbound(root)
     bad_a_row_notes_name_an_arm_the_checker_holds = _a_row_notes_name_an_arm_the_checker_holds_unbound(root)
+    bad_every_arm_states_the_reading_it_makes = _every_arm_states_the_reading_it_makes_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -35772,6 +35773,9 @@ def main() -> int:
         (not bad_a_row_notes_name_an_arm_the_checker_holds,
          "a row's notes cite a checker arm the file does not declare: "
          + "; ".join(bad_a_row_notes_name_an_arm_the_checker_holds)),
+        (not bad_every_arm_states_the_reading_it_makes,
+         "a checker arm does not state in one line what it reads: "
+         + "; ".join(bad_every_arm_states_the_reading_it_makes)),
         (_close(printed_chain, chain),
          f"cumulative chain {_text(chain)} != dashboard summary {_text(printed_chain)}"),
         (len(bundles) == accepted,
@@ -47299,6 +47303,67 @@ def _a_row_notes_name_an_arm_the_checker_holds_unbound(root) -> list[str]:
             f"{run}: notes cite {missing}, which the checker does not declare, so "
             "the remark sends a reader to an arm that is not there"
         )
+    return bad
+
+#: Arms written before the file settled on documenting every arm.  Each says what
+#: it reads in the round that grew it rather than in its own body, so the page
+#: generated from these docstrings lists it under an empty or dangling note.
+ARM_UNDOCUMENTED_GRANDFATHERED = frozenset({
+    "_proposal_outcome_word_unbound",
+    "_published_standard_is_the_gate_it_enforces_unbound",
+    "_repeat_counts_are_the_runs_the_archive_holds_unbound",
+    "_results_recommendations_cite_the_measurement_unbound",
+    "_runbook_heading_sequence_unbound",
+    "_scripts_define_once_unbound",
+})
+
+
+def _every_arm_states_the_reading_it_makes_unbound(root) -> list[str]:
+    """Every checker arm must open its docstring with one line saying what it reads.
+
+    ``docs/CHECKER_ARM_INDEX.md`` gives each arm a note taken from the first line
+    of its docstring, and the arm that reads that page checks the note is
+    exactly that first line -- so an arm that documents nothing carries an empty
+    note and stays green, while the page lists it as a name with no account of
+    what it reads.  Nothing asked an arm to say anything at all.
+
+    Measured: the file declares 745 arms; 739 open a docstring whose first line
+    ends in a full stop, and the 6 grandfathered arms either state nothing (3) or
+    stop mid sentence (3) -- 0 breaks.
+
+    Not judged: a tree without ``scripts/check_release_state.py``, a source that
+    does not parse, a function whose name is not an ``_unbound`` arm, and
+    everything in a docstring after its first line.
+    """
+    bad: list[str] = []
+    script = Path(root) / "scripts" / "check_release_state.py"
+    if not script.is_file():
+        return bad
+    try:
+        source = script.read_text(encoding="utf-8")
+        tree = ast.parse(source)
+    except (OSError, ValueError, SyntaxError):
+        return bad
+    for node in tree.body:
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        if not node.name.endswith("_unbound"):
+            continue
+        if node.name in ARM_UNDOCUMENTED_GRANDFATHERED:
+            continue
+        doc = ast.get_docstring(node)
+        if doc is None or not doc.strip():
+            bad.append(
+                f"scripts/check_release_state.py declares {node.name} without a "
+                "docstring, so the arm index lists it under a note that says nothing"
+            )
+            continue
+        first = doc.strip().splitlines()[0].strip()
+        if not first.endswith("."):
+            bad.append(
+                f"scripts/check_release_state.py declares {node.name}, whose first "
+                "line stops before a full stop, so its note reads as a fragment"
+            )
     return bad
 
 if __name__ == "__main__":

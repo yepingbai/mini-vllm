@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-02T23:55:00+0800",
+ "generated_at": "2027-01-03T00:28:48+0800",
  "git": {
-  "branch": "bench-dev-improved-230903-agent1",
-  "head_sha": "c088b669",
-  "head_subject": "round 230903: publish the boards the slice reads"
+  "branch": "bench-dev-improved-000614-agent1",
+  "head_sha": "72dc0017",
+  "head_subject": "round 000614: ledger and no-gate record for arm 746"
  },
  "summary": {
-  "cycles": 2186,
+  "cycles": 2187,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -26244,6 +26244,18 @@
    "run_id": "230903",
    "created_at": "2027-01-02T23:15:38+08:00",
    "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2187,
+   "run_id": "000614",
+   "created_at": "2027-01-03T00:07:02+08:00",
+   "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,

@@ -1,0 +1,24 @@
+{
+ "agent": "agent1",
+ "branch": "bench-dev-improved-000614-agent1",
+ "cycle": "000614",
+ "filed_at": "2027-01-03T00:07:02+08:00",
+ "proposals": [
+  {
+   "binds": 745,
+   "breaks": 0,
+   "detail": "探针：`scripts/check_release_state.py` 的每个顶层 `_..._unbound` 臂必须有一条 docstring，取其首行作为该臂「读什么」的一句注；臂索引把这条首行抄成表格的 note 列，而旁边那条臂只校验 note 等于该首行——臂没有 docstring 时首行是空串，note 也是空串，两边相等照样绿。745 条臂：739 条有注，6 条无注（三条完全无 docstring，三条首行不以句号收束），登记为新祖父集 ARM_UNDOCUMENTED_GRANDFATHERED，未祖父 0 破。",
+   "filed_at": "2027-01-03T00:07:02+08:00",
+   "filed_clock": "00:07:02",
+   "id": "000614-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "落地",
+   "rel": "every checker arm declares in one line what it reads",
+   "title": "臂索引的每一条注必须描述该臂真的读的东西，而没有任何一条检查臂声明过它读什么",
+   "why": "索引是这张表的唯一阅读面，一条空注让读者看到臂名却读不到它到底核对什么，而相邻那条臂因为是跟空串比对，永远发现不了。"
+  }
+ ],
+ "run_id": "000614"
+}

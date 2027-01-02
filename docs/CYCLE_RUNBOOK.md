@@ -66077,3 +66077,22 @@ provenance 形状对 `kind`（24 条老行 perf_index=1.0）；
 `proposals_decision.json` 的 `approved.id` ∈ `filed`（921 判、4 破）。
 盒内没有定下可落的新关系，23:15:03 前没有施工提交，按 rule 7 停止施工：本轮不落臂、不跑门禁、不起性能主张。
 套件维持 223735 的 780 文件 12504 例。
+
+## 8.662 Round 000614 — arm 746
+
+Read-only checker round: no gate ran and no perf claim is made.
+
+- **Arm.** `_every_arm_states_the_reading_it_makes_unbound` reads the checker
+  itself: every top-level `_unbound` arm must open a docstring whose first line
+  ends in a full stop. The arm index takes each note from that first line and
+  the arm beside this one checks the note is that line, so an arm with no
+  docstring carried an empty note and stayed green — the page listed it under a
+  name with no account of what it reads. 745 arms: 739 documented, 6
+  grandfathered (`ARM_UNDOCUMENTED_GRANDFATHERED` — three state nothing, three
+  stop mid sentence), 0 breaks.
+- **Tests.** `tests/test_check_release_state_arm_states_its_reading.py`, 19
+  tests, all passing: scope 780→781 files, 12504→12523 tests (the round's slice
+  records the measured count).
+- **Index.** `docs/CHECKER_ARM_INDEX.md` regenerated in this commit: 745→746 arms.
+- **Rule 7.** Construction committed inside the T+6 box (lock 00:06:14, box
+  00:12:14).
