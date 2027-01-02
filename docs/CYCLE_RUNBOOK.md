@@ -65849,3 +65849,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 配套：`tests/test_check_release_state_receipt_approves_decision_id.py`（19 例）；
 `docs/CHECKER_ARM_INDEX.md` 重生成（臂数 732）。切片 766 → 767 文件，12238 → 12257 例，无性能主张、无门禁。
+
+## 8.642
+
+一轮只读检查臂（round 114053）。新臂 `_a_receipt_names_the_cycle_its_filing_names_unbound`
+（`scripts/check_release_state.py`）：`gates/<run>/no_gate.json` 与同目录 `proposals.json` 都写 `cycle`；已有臂把每份文件自己的 `cycle`
+跟它所在的目录对，没人把同一轮写的这两份文件互相对，于是从邻轮抄来的回执只要目录名对得上就照样读成一份合规回执。判法：回执的
+`cycle` 是有内容的字符串、同目录提案文件也写了有内容的字符串时，去空白后两者必须是同一个 cycle。实测：737 份归档回执与提案文件
+同时写了 cycle，每一对都同名，0 破。不判：目录里没有 `proposals.json`、任一侧没写 `cycle`、值全空白、值不是字符串、文件不是对象。
+
+配套：`tests/test_check_release_state_receipt_names_the_filing_cycle.py`（19 例）；
+`docs/CHECKER_ARM_INDEX.md` 重生成（臂数 733）。切片 767 → 768 文件，12257 → 12276 例，无性能主张、无门禁。

@@ -33602,6 +33602,7 @@ def main() -> int:
     bad_a_receipt_files_the_proposals_the_decision_files = _a_receipt_files_the_proposals_the_decision_files_unbound(root)
     bad_a_receipt_names_the_base_its_decision_names = _a_receipt_names_the_base_its_decision_names_unbound(root)
     bad_a_receipt_approves_the_id_the_decision_approved = _a_receipt_approves_the_id_the_decision_approved_unbound(root)
+    bad_a_receipt_names_the_cycle_its_filing_names = _a_receipt_names_the_cycle_its_filing_names_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34306,6 +34307,9 @@ def main() -> int:
         (not bad_a_receipt_approves_the_id_the_decision_approved,
          "a receipt approves a different id than the decision beside it: "
          + "; ".join(bad_a_receipt_approves_the_id_the_decision_approved)),
+        (not bad_a_receipt_names_the_cycle_its_filing_names,
+         "a receipt names a different cycle than the proposals beside it: "
+         + "; ".join(bad_a_receipt_names_the_cycle_its_filing_names)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -46500,6 +46504,60 @@ def _a_receipt_approves_the_id_the_decision_approved_unbound(root) -> list[str]:
             f"{path.parent.name}: the receipt approves {stated.strip()!r} but "
             f"the decision beside it approves {decided.strip()!r}"
         )
+    return bad
+
+
+def _a_receipt_names_the_cycle_its_filing_names_unbound(root) -> list[str]:
+    """A receipt names the cycle the proposals file beside it names.
+
+    ``no_gate.json`` and the ``proposals.json`` beside it both stamp the cycle
+    the round ran as: the receipt in ``cycle``, the filing in ``cycle`` too.  The
+    arms read each file's own cycle against the directory that holds it, so a
+    receipt copied in from a neighbour round still reads as a well-formed
+    receipt as long as it stamps the same directory -- nothing compares the two
+    files one round writes.
+
+    Read one relation per receipt: where the receipt states a ``cycle`` with a
+    word in it and the filing beside it states one too, the two name the same
+    cycle.
+
+    Measured: 737 archived receipts state a cycle beside a filing that states
+    one, and every pair names the same cycle -- 0 breaks.
+
+    Not judged: a gate directory without a ``proposals.json``, a receipt or
+    filing with no ``cycle``, a blank value, and a value that is not text.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/no_gate.json")):
+        try:
+            receipt = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(receipt, dict):
+            continue
+        stated = receipt.get("cycle")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        filing_path = path.parent / "proposals.json"
+        if not filing_path.is_file():
+            continue
+        try:
+            filing = json.loads(filing_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(filing, dict):
+            continue
+        filed = filing.get("cycle")
+        if not isinstance(filed, str) or not filed.strip():
+            continue
+        if stated.strip() != filed.strip():
+            bad.append(
+                f"{path.parent.name}: the receipt names cycle {stated.strip()!r} "
+                f"but the proposals beside it name {filed.strip()!r}"
+            )
     return bad
 
 if __name__ == "__main__":
