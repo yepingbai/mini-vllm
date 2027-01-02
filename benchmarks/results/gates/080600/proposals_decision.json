@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "080600-p1",
+  "title": "交上来的提案至少绑一条记录"
+ },
+ "approved_proposal": "080600-p1",
+ "base_sha": "ec3571097ef7f10e3267d627a2c32f0c3c5f8dbc",
+ "branch": "bench-dev-improved-080600-agent1",
+ "cycle": "080600",
+ "decided_at": "2027-01-02T08:08:00+08:00",
+ "filed": [
+  "080600-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

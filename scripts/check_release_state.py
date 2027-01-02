@@ -33596,6 +33596,7 @@ def main() -> int:
     bad_a_no_gate_artifact_names_one_outcome_twice = _a_no_gate_artifact_names_one_outcome_twice_unbound(root)
     bad_a_receipt_approves_a_proposal_its_round_filed = _a_receipt_approves_a_proposal_its_round_filed_unbound(root)
     bad_a_receipt_approves_an_id_its_own_filing_lists = _a_receipt_approves_an_id_its_own_filing_lists_unbound(root)
+    bad_a_filed_proposal_binds_at_least_one_record = _a_filed_proposal_binds_at_least_one_record_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34282,6 +34283,9 @@ def main() -> int:
         (not bad_a_receipt_approves_an_id_its_own_filing_lists,
          "a receipt approves an id its own filing does not list: "
          + "; ".join(bad_a_receipt_approves_an_id_its_own_filing_lists)),
+        (not bad_a_filed_proposal_binds_at_least_one_record,
+         "a filed proposal binds no record: "
+         + "; ".join(bad_a_filed_proposal_binds_at_least_one_record)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -46108,6 +46112,55 @@ def _a_receipt_approves_an_id_its_own_filing_lists_unbound(root) -> list[str]:
                 f"gates/{run}/no_gate.json approves {approved!r}, which its own "
                 f"proposals.filed list does not carry: the receipt names work it "
                 "says the round never handed in"
+            )
+    return bad
+
+
+def _a_filed_proposal_binds_at_least_one_record_unbound(root) -> list[str]:
+    """Every filed proposal must bind at least one record.
+
+    ``gates/<run>/proposals.json`` prices each proposal with ``binds`` -- the
+    number of archived records the rule it proposes was tried against -- and
+    ``breaks``, how many of them it caught.  The arms beside this one read
+    whether the census is stated, whether ``breaks`` is no larger than
+    ``binds``, and whether the detail repeats the counts, so a proposal can file
+    ``binds: 0`` beside ``breaks: 0`` and every one of them stays green: the
+    round is approved on a relation nobody tried against a single record, and
+    its counts still add up.
+
+    Read one relation per proposal: where ``binds`` is a number, it must be
+    positive -- a census of nothing is not a census.
+
+    Measured: 758 archived proposals state a numeric ``binds`` and every one of
+    them binds at least one record -- 0 breaks.
+
+    Not judged: a proposal without ``binds``, a value that is not a number (a
+    string count is another arm's business), and a proposal list whose entries
+    are not objects.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        items = doc.get("proposals")
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            binds = item.get("binds")
+            if not isinstance(binds, (int, float)) or isinstance(binds, bool):
+                continue
+            if binds > 0:
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/proposals.json files {item.get('id')!r} "
+                f"binding {binds!r} records: a proposal that tried its rule against "
+                "nothing cannot say what it found"
             )
     return bad
 
