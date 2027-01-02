@@ -65822,3 +65822,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 配套：`tests/test_check_release_state_receipt_files_the_decision_filing.py`（19 例）；
 `docs/CHECKER_ARM_INDEX.md` 重生成（臂数 730）。切片 764 → 765 文件，12200 → 12219 例，无性能主张、无门禁。
+
+## 8.640
+
+一轮只读检查臂（round 102426）。新臂 `_a_receipt_names_the_base_its_decision_names_unbound`
+（`scripts/check_release_state.py`）：`gates/<run>/no_gate.json` 与同目录 `proposals_decision.json` 都写 `base_sha`（这一轮从哪个
+`prerelease` 尖端切出来的）；已有臂读台账行与树的 base、读决策的落地提交是否从自己的 base 下来、读门禁记录与轮的 base，没人把同一轮
+写的这两份产物对上，于是回执可以写一个 base、决策写另一个，两份各自都能解析，归档里同一轮就有了两个起点，读者打开哪个文件就重建
+哪份 diff。判法：回执的 `base_sha` 是有内容的字符串、同目录决策也写了有内容的字符串时，两个对象名必须相同（比较前各自去空白）。
+实测：1223 份归档回执与决策同时写了 base，每一对都同名，0 破。不判：目录里没有决策、任一侧没写 `base_sha`、值全空白、值不是字符串、
+以及老轮次留在字段里的文字标记。
+
+配套：`tests/test_check_release_state_receipt_names_the_decision_base.py`（19 例）；
+`docs/CHECKER_ARM_INDEX.md` 重生成（臂数 731）。切片 765 → 766 文件，12219 → 12238 例，无性能主张、无门禁。

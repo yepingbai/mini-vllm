@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "102426-p1",
+  "title": "回执写的 base 必须与决策同名"
+ },
+ "approved_proposal": "102426-p1",
+ "base_sha": "b727730bf51e26ab6e10aa4848b3655c697b9ff9",
+ "branch": "bench-dev-improved-102426-agent1",
+ "cycle": "102426",
+ "decided_at": "2027-01-02T10:25:15+08:00",
+ "filed": [
+  "102426-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
