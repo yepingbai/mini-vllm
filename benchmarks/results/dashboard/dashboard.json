@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T14:32:03+0800",
+ "generated_at": "2027-01-02T14:50:40+0800",
  "git": {
   "branch": "bench-dev-improved-143118-agent1",
-  "head_sha": "5e05bfa4",
-  "head_subject": "check_release_state: a decision is stamped in its suite record's zone (arm 737)"
+  "head_sha": "1da4f0e0",
+  "head_subject": "bench(143118): artifacts and boards for the decision-suite zone arm"
  },
  "summary": {
   "cycles": 2172,
